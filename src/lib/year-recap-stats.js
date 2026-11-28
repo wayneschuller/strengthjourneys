@@ -7,10 +7,10 @@
 // next to would be worse than no summary at all.
 //
 // Key constraint: everything is calendar-year based (Jan 1 - Dec 31), matching
-// how the cards are titled. The one concession to a year in progress is the
-// consistency denominator, which is pro-rated to the days elapsed so far (see
-// computeSessionStatsForYear) — otherwise every lifter is graded against a full
-// twelve months of training for the first eleven months of every year.
+// how the cards are titled. The one exception is the consistency denominator,
+// which counts only the days that have happened and that the log covers (see
+// getTrackedDaysInYear) — otherwise a year in progress, or an athlete's first
+// year, would be graded against twelve months they have not had.
 
 import {
   BIG_FOUR_LIFT_TYPES,
@@ -22,6 +22,7 @@ import {
   addDaysFromStr,
   daysInMonth,
   formatDateToYmdLocal,
+  getDaysBetweenYmd,
   getWeekKeyFromDateStr,
   parseYmdUtc,
 } from "@/lib/date-utils";
@@ -34,20 +35,22 @@ import { LB_PER_KG, toKg } from "@/lib/weight-units";
 // A week counts towards a streak once it contains this many sessions.
 const STREAK_SESSIONS_PER_WEEK = 3;
 
-// Floor on the pro-rated denominator for a year in progress. In the first weeks
-// of January a handful of days is too small a sample: one extra session could
-// swing the grade from "." to A+. Grading against at least four weeks keeps early
-// January grades stable without meaningfully affecting the rest of the year.
-const MIN_ELAPSED_DAYS_FOR_GRADE = 28;
+// Floor on the pro-rated denominator. In early January, or the first weeks of a
+// new log, a handful of days is too small a sample: one extra session could swing
+// the grade from "." to A+. Grading against at least four weeks keeps it stable.
+const MIN_TRACKED_DAYS_FOR_GRADE = 28;
+
+// Spans shorter than this read in weeks, longer ones in months.
+const MIN_DAYS_FOR_MONTHS_LABEL = 84;
+const DAYS_PER_MONTH = 365.25 / 12;
 
 const RECAP_URL = "https://www.strengthjourneys.xyz/strength-year-in-review";
 
 /**
  * Session count, best streak, and consistency grade for one calendar year.
  *
- * For a year still in progress the consistency denominator counts only the days
- * elapsed so far, so a lifter training 3x/week in August is graded on August's
- * eight months rather than on a full year they have not lived yet.
+ * Consistency counts only the days elapsed so far, and in an athlete's first
+ * year only those since their first session, as the dashboard rings do.
  *
  * @param {Array} parsedData - Parsed lift entries.
  * @param {number|string} year - Calendar year.
@@ -55,9 +58,11 @@ const RECAP_URL = "https://www.strengthjourneys.xyz/strength-year-in-review";
  * @returns {{count: number, prevYearCount: number|null,
  *   prevYearCountToDate: number|null, bestStreak: number,
  *   consistencyGrade: object|null, consistencyPercentage: number,
- *   sessionsPerWeek: number|null, expectedSessions: number,
- *   isPartialYear: boolean}} `sessionsPerWeek` is to one decimal place, and null
- *   until the year has run long enough to average.
+ *   sessionsPerWeek: number|null, firstYearSpan: string|null,
+ *   expectedSessions: number, isPartialYear: boolean}} `sessionsPerWeek` is to
+ *   one decimal place, and null until there are enough days to average.
+ *   `firstYearSpan` is how long that average covers when the athlete started
+ *   logging part way through the year, e.g. "6 weeks" or "3 months".
  */
 export function computeSessionStatsForYear(parsedData, year, todayYmd) {
   const empty = {
@@ -68,6 +73,7 @@ export function computeSessionStatsForYear(parsedData, year, todayYmd) {
     consistencyGrade: null,
     consistencyPercentage: 0,
     sessionsPerWeek: null,
+    firstYearSpan: null,
     expectedSessions: 0,
     isPartialYear: false,
   };
@@ -81,9 +87,11 @@ export function computeSessionStatsForYear(parsedData, year, todayYmd) {
 
   const sessionDates = new Set();
   const prevYearDates = new Set();
+  let firstDate = null;
 
   parsedData.forEach((entry) => {
     if (!entry.date) return;
+    if (!firstDate || entry.date < firstDate) firstDate = entry.date;
     if (entry.date >= yearStart && entry.date <= yearEnd) {
       sessionDates.add(entry.date);
     }
@@ -101,13 +109,15 @@ export function computeSessionStatsForYear(parsedData, year, todayYmd) {
     (date) => date <= prevYearCutoff,
   ).length;
 
-  const { elapsedDays, isFloored, isPartialYear } = getElapsedDaysInYear(
+  const { trackedDays, isFirstYear, isPartialYear } = getTrackedDaysInYear(
     year,
+    firstDate,
     todayYmd,
   );
+  const gradedDays = Math.max(MIN_TRACKED_DAYS_FOR_GRADE, trackedDays);
   // Shares the Long Game target so a year cannot grade A here and A- on the
   // dashboard rings: three a week, less the fortnight off a year.
-  const expectedSessions = Math.max(1, getTargetSessions(elapsedDays));
+  const expectedSessions = Math.max(1, getTargetSessions(gradedDays));
   const consistencyPercentage = Math.min(
     100,
     Math.round((count / expectedSessions) * 100),
@@ -115,9 +125,12 @@ export function computeSessionStatsForYear(parsedData, year, todayYmd) {
   const consistencyGrade = getGradeAndColor(consistencyPercentage);
   // A plain average, unlike the grade, so the floored denominator would make
   // it untrue.
-  const sessionsPerWeek = isFloored
-    ? null
-    : Math.round((count / (elapsedDays / 7)) * 10) / 10;
+  const canAverage = trackedDays >= MIN_TRACKED_DAYS_FOR_GRADE;
+  const sessionsPerWeek = canAverage
+    ? Math.round((count / (trackedDays / 7)) * 10) / 10
+    : null;
+  const firstYearSpan =
+    canAverage && isFirstYear ? getSpanLabel(trackedDays) : null;
   const prevCount = prevYearDates.size;
 
   return {
@@ -128,6 +141,7 @@ export function computeSessionStatsForYear(parsedData, year, todayYmd) {
     consistencyGrade,
     consistencyPercentage,
     sessionsPerWeek,
+    firstYearSpan,
     expectedSessions,
     isPartialYear,
   };
@@ -762,31 +776,33 @@ export function buildRecapSummaryText({
 // --- Supporting functions ---
 
 /**
- * Days of `year` that have actually happened. A past year returns its full
- * length; the current year returns the day-of-year so far (floored, see
- * MIN_ELAPSED_DAYS_FOR_GRADE, with `isFloored` true while the floor applies); a
- * future year is treated as full length so nothing divides by zero.
+ * Days of `year` that have happened and that the log covers. A past year counts
+ * in full and the current one up to today, but the year of the athlete's first
+ * session starts from that session (`isFirstYear`). Not floored, so it can be
+ * tiny, or below zero when the first session is dated in the future. A future
+ * year is treated as full length.
  */
-function getElapsedDaysInYear(year, todayYmd) {
-  const yearNum = parseInt(year, 10);
+function getTrackedDaysInYear(year, firstDate, todayYmd) {
   const today = todayYmd || formatDateToYmdLocal(new Date());
-  const currentYear = parseInt(today.slice(0, 4), 10);
-  const fullYearDays = isLeapYear(yearNum) ? 366 : 365;
+  const yearStart = `${year}-01-01`;
+  const yearEnd = `${year}-12-31`;
+  const isCurrentYear = today >= yearStart && today <= yearEnd;
+  const isFirstYear = firstDate > yearStart && firstDate <= yearEnd;
 
-  if (yearNum !== currentYear) {
-    return {
-      elapsedDays: fullYearDays,
-      isFloored: false,
-      isPartialYear: false,
-    };
-  }
-
-  const dayOfYear = getDayOfYear(today);
+  const start = isFirstYear ? firstDate : yearStart;
+  const end = isCurrentYear ? today : yearEnd;
   return {
-    elapsedDays: Math.max(MIN_ELAPSED_DAYS_FOR_GRADE, dayOfYear),
-    isFloored: dayOfYear < MIN_ELAPSED_DAYS_FOR_GRADE,
-    isPartialYear: dayOfYear < fullYearDays,
+    trackedDays: getDaysBetweenYmd(start, end) + 1,
+    isFirstYear,
+    isPartialYear: isCurrentYear && today < yearEnd,
   };
+}
+
+// "6 weeks" or "3 months", or null once it rounds to the whole year.
+function getSpanLabel(days) {
+  if (days < MIN_DAYS_FOR_MONTHS_LABEL) return `${Math.round(days / 7)} weeks`;
+  const months = Math.round(days / DAYS_PER_MONTH);
+  return months < 12 ? `${months} months` : null;
 }
 
 // The last day of the previous year a comparison may count: the same date as
@@ -797,19 +813,6 @@ function getPrevYearCutoff(year, todayYmd) {
   return today.startsWith(`${year}-`)
     ? `${prevYear}${today.slice(4)}`
     : `${prevYear}-12-31`;
-}
-
-function isLeapYear(year) {
-  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
-}
-
-function getDayOfYear(ymd) {
-  const [y, m, d] = ymd.split("-").map(Number);
-  let days = d;
-  for (let month = 1; month < m; month++) {
-    days += daysInMonth(y, month);
-  }
-  return days;
 }
 
 function computeBestStreakForYear(sessionDates, year) {

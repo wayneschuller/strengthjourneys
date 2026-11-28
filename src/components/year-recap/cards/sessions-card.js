@@ -42,6 +42,7 @@ export function SessionsCard({ year, isDemo, isActive = true }) {
     consistencyGrade,
     consistencyPercentage,
     sessionsPerWeek,
+    firstYearSpan,
     isPartialYear,
   } = stats;
   const displayCount = useCountUp(count, isActive);
@@ -77,7 +78,7 @@ export function SessionsCard({ year, isDemo, isActive = true }) {
   const periodLabel = isPartialYear ? `so far in ${year}` : `in ${year}`;
   const consistencyLabel = isPartialYear
     ? `${year} consistency so far`
-    : "Yearly consistency";
+    : `${year} consistency`;
 
   return (
     <div className="flex flex-col items-center justify-center gap-0 text-center">
@@ -166,8 +167,8 @@ export function SessionsCard({ year, isDemo, isActive = true }) {
             animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 }}
             transition={{ delay: isActive ? 0.31 : 0 }}
           >
-            {sessionsPerWeek} session{sessionsPerWeek === 1 ? "" : "s"} per week
-            in {year}
+            {sessionsPerWeek} session{sessionsPerWeek === 1 ? "" : "s"} per week{" "}
+            {firstYearSpan ? `over ${firstYearSpan}` : `in ${year}`}
           </motion.p>
         )}
         {comparisonText && (

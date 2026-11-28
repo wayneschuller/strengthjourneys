@@ -16,6 +16,12 @@
 // invisible on the page. html2canvas skips hidden elements, so a node inside a
 // [data-recap-capture-hidden] container is made visible in the cloned document
 // only, where nobody sees it.
+//
+// Themed lift drawings need help to survive. On the page they are an SVG <use>
+// pointing at a file in public/lifts/, coloured by the theme's CSS variables.
+// html2canvas turns each SVG into a standalone image, which may not load other
+// files and cannot see the page's variables, so the drawing would come out
+// blank. The clone gets the drawing and the colours written into it instead.
 
 // Native story width. 1080x1920 is what Instagram, TikTok, and Snapchat expect.
 export const RECAP_EXPORT_WIDTH = 1080;
@@ -23,6 +29,19 @@ export const RECAP_EXPORT_WIDTH = 1080;
 // html2canvas allocates a canvas of scale^2 * source pixels; past 4x that is a
 // lot of memory on a phone for no visible gain.
 const MAX_CAPTURE_SCALE = 4;
+
+// The theme colours a lift drawing may use (see globals.css).
+const LIFT_COLOR_VARIABLES = [
+  "--lift-kit",
+  "--lift-kit-shade",
+  "--lift-kit-highlight",
+  "--lift-plate",
+  "--lift-plate-rim",
+  "--lift-plate-hub",
+];
+
+// Parsed drawing files by path, so saving all cards reads each file once.
+const svgFileCache = new Map();
 
 /**
  * Capture one recap slide element as a PNG blob at story resolution.
@@ -53,15 +72,21 @@ export async function captureRecapSlideBlob(slideEl, options = {}) {
     const canvas = await html2canvas(slideEl, {
       backgroundColor: null,
       scale,
-      onclone: isInHiddenDeck
-        ? (clonedDocument) => {
-            clonedDocument
-              .querySelectorAll("[data-recap-capture-hidden]")
-              .forEach((el) => {
-                el.style.visibility = "visible";
-              });
-          }
-        : undefined,
+      onclone: async (clonedDocument, clonedSlide) => {
+        if (isInHiddenDeck) {
+          clonedDocument
+            .querySelectorAll("[data-recap-capture-hidden]")
+            .forEach((el) => {
+              el.style.visibility = "visible";
+            });
+          // html2canvas writes computed styles onto every SVG node it clones,
+          // so each one holds its own "hidden" and ignores the container's.
+          clonedSlide.querySelectorAll("svg, svg *").forEach((el) => {
+            el.style.visibility = "visible";
+          });
+        }
+        await inlineExternalSvgs(clonedSlide, getComputedStyle(slideEl));
+      },
     });
     const blob = await new Promise((resolve) => {
       canvas.toBlob(resolve, "image/png");
@@ -129,6 +154,51 @@ export function canNativeShareFiles() {
 }
 
 // --- Supporting functions ---
+
+// Replace every <use href="/file.svg#id"> in the clone with a local copy of
+// that symbol, and hand each SVG the theme's colours. A drawing that fails to
+// load is left alone: a card without its drawing still beats no card.
+async function inlineExternalSvgs(clonedSlide, sourceStyle) {
+  const colors = LIFT_COLOR_VARIABLES.map((name) => [
+    name,
+    sourceStyle.getPropertyValue(name).trim(),
+  ]).filter(([, value]) => value);
+
+  await Promise.all(
+    Array.from(clonedSlide.querySelectorAll("svg use"), async (useEl) => {
+      const [path, id] = (useEl.getAttribute("href") ?? "").split("#");
+      if (!path || !id) return;
+      try {
+        const file = await loadSvgFile(path);
+        const symbol = file.getElementById(id);
+        const svg = useEl.ownerSVGElement;
+        if (!symbol || !svg) return;
+        if (!svg.querySelector(`symbol[id="${id}"]`)) {
+          svg.prepend(svg.ownerDocument.importNode(symbol, true));
+          colors.forEach(([name, value]) => svg.style.setProperty(name, value));
+        }
+        useEl.setAttribute("href", `#${id}`);
+      } catch (error) {
+        console.error("Could not inline artwork:", path, error);
+      }
+    }),
+  );
+}
+
+function loadSvgFile(path) {
+  if (!svgFileCache.has(path)) {
+    const load = fetch(path)
+      .then((response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return response.text();
+      })
+      .then((text) => new DOMParser().parseFromString(text, "image/svg+xml"));
+    // Forget a failure, so the next capture tries again.
+    load.catch(() => svgFileCache.delete(path));
+    svgFileCache.set(path, load);
+  }
+  return svgFileCache.get(path);
+}
 
 function appendWatermark(slideEl) {
   const watermarkEl = document.createElement("div");

@@ -164,7 +164,9 @@ export function computeMilestonesForYear(
  * @param {Object} options
  * @param {boolean} options.isMetric - Display preference from useAthleteBio().
  * @param {string} [options.e1rmFormula] - e.g. "Brzycki".
- * @returns {Array<{liftType: string, target: number, gap: number, unit: string}>}
+ * @returns {Array<{liftType: string, target: number, best: number, unit: string}>}
+ *   best is what the target was measured from, rounded down so the two never
+ *   read as the same number.
  */
 export function computeNextTargets(
   parsedData,
@@ -197,7 +199,7 @@ export function computeNextTargets(
       // Rounded first, so 159.99 kg from a converted set counts as 160.
       const best = Math.round(bests[liftType] * 10) / 10;
       const target = (Math.floor(best / step) + 1) * step;
-      return { liftType, target, gap: Math.ceil(target - best), unit };
+      return { liftType, target, best: Math.floor(best), unit };
     },
   );
 }

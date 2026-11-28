@@ -1,12 +1,18 @@
 // The last Strength Unwrapped card. For the year being lived, or the one just
 // finished, it looks forward: the next round number on each big lift. An older
 // year has no "next" worth setting a target for, so it closes with a line.
+//
+// Every card before this one is a result, so a lifter arrives expecting
+// another. The targets have to read as suggestions at a glance, saved images
+// included: the card says the results are over, calls them suggested, words
+// each as "Aim for", and draws them with dashed outlines instead of the solid
+// rows and gain badges that results use.
 
 import { useMemo } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { useLocalStorage } from "usehooks-ts";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Target } from "lucide-react";
 
 import {
   pickRecapPhrase,
@@ -21,7 +27,7 @@ import { computeNextTargets } from "@/lib/year-recap-milestones";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 
 /**
- * Final recap slide: the lifter's next targets and a way into the log, or a
+ * Final recap slide: suggested next targets and a way into the log, or a
  * closing line for an older year.
  * @param {Object} props
  * @param {number|string} props.year - The recap year.
@@ -55,6 +61,21 @@ export function ClosingCard({ year, isActive = true }) {
 
   return (
     <div className="flex w-full flex-col items-center justify-center text-center">
+      {hasTargets && (
+        <motion.div
+          className="mb-5 flex flex-col items-center"
+          initial={{ opacity: 0, y: -10 }}
+          animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: -10 }}
+          transition={{ type: "spring", stiffness: 220, damping: 22 }}
+        >
+          <p className="text-muted-foreground text-sm">
+            {isInSeason
+              ? `That was your ${year}. What's next?`
+              : `That's your ${year} so far. What's next?`}
+          </p>
+          <Target className="text-chart-2 mt-4 h-10 w-10" />
+        </motion.div>
+      )}
       <motion.p
         className="text-foreground text-3xl leading-tight font-bold tracking-tight"
         initial={{ opacity: 0, scale: 0.95 }}
@@ -66,11 +87,15 @@ export function ClosingCard({ year, isActive = true }) {
         {!hasTargets
           ? phrase
           : isInSeason
-            ? `Bring on ${yearNum + 1}`
-            : "Next up"}
+            ? `Suggested targets for ${yearNum + 1}`
+            : "Suggested next targets"}
       </motion.p>
       <motion.p
-        className="text-chart-2 mt-2"
+        className={
+          hasTargets
+            ? "text-muted-foreground mt-2 text-sm"
+            : "text-chart-2 mt-2"
+        }
         initial={{ opacity: 0, y: 12 }}
         animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
         transition={{
@@ -81,7 +106,7 @@ export function ClosingCard({ year, isActive = true }) {
         }}
       >
         {hasTargets
-          ? "Your next big numbers"
+          ? `The next round number above your ${year} estimated max`
           : "Keep training. The next year awaits."}
       </motion.p>
 
@@ -130,10 +155,10 @@ export function ClosingCard({ year, isActive = true }) {
 }
 
 function TargetRow({ target, index, isActive }) {
-  const { liftType, target: weight, gap, unit } = target;
+  const { liftType, target: weight, best, unit } = target;
   return (
     <motion.li
-      className="bg-background/60 flex items-center gap-3 rounded-lg border px-2 py-1.5 text-left"
+      className="border-muted-foreground/50 flex items-center gap-3 rounded-lg border border-dashed px-2 py-1.5 text-left"
       initial={{ opacity: 0, x: -16 }}
       animate={isActive ? { opacity: 1, x: 0 } : { opacity: 0, x: -16 }}
       transition={{
@@ -146,12 +171,12 @@ function TargetRow({ target, index, isActive }) {
       <LiftArtwork liftType={liftType} size="sm" animate={false} />
       <div className="min-w-0 flex-1">
         <p className="text-muted-foreground truncate text-xs">{liftType}</p>
-        <p className="text-foreground text-xl leading-tight font-bold tabular-nums">
-          {weight} {unit}
+        <p className="text-foreground text-base leading-tight font-semibold tabular-nums">
+          Aim for {weight} {unit}
         </p>
       </div>
-      <span className="text-chart-2 shrink-0 text-xs font-medium tabular-nums">
-        {gap} {unit} to go
+      <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
+        from {best} {unit}
       </span>
     </motion.li>
   );

@@ -8,20 +8,57 @@
 // wherever a card has to be referred to outside its own slide. `accent` picks
 // the two theme chart colours that glow behind the card, so the deck changes
 // colour as it plays, the way a Wrapped story does, in every theme.
+//
+// `isAvailable` leaves a card out of a deck it has nothing to say in. Always
+// read the deck through useRecapCards, so counts, share actions and saved
+// images agree on which cards it holds.
 
+import { useMemo } from "react";
+
+import { useUserLiftingData } from "@/hooks/use-userlift-data";
+import { useRecapMilestones } from "@/components/year-recap/use-recap-milestones";
+import { computeTrainingYears } from "@/lib/year-recap-stats";
 import { TitleCard } from "@/components/year-recap/cards/title-card";
 import { SessionsCard } from "@/components/year-recap/cards/sessions-card";
 import { TrainingCalendarCard } from "@/components/year-recap/cards/training-calendar-card";
 import { TonnageCard } from "@/components/year-recap/cards/tonnage-card";
 import { MostTrainedLiftCard } from "@/components/year-recap/cards/most-trained-lift-card";
 import { StrengthGainsCard } from "@/components/year-recap/cards/strength-gains-card";
+import { MilestonesCard } from "@/components/year-recap/cards/milestones-card";
 import { LifetimePRsCard } from "@/components/year-recap/cards/lifetime-prs-card";
 import { NotableLiftsCard } from "@/components/year-recap/cards/notable-lifts-card";
+import { TrainingYearsCard } from "@/components/year-recap/cards/training-years-card";
 import { LifterTypeCard } from "@/components/year-recap/cards/lifter-type-card";
 import { SummaryCard } from "@/components/year-recap/cards/summary-card";
 import { ClosingCard } from "@/components/year-recap/cards/closing-card";
 
-export const RECAP_CARDS = [
+// The long view needs a few years behind it before it says anything.
+const MIN_TRAINING_YEARS = 3;
+
+/**
+ * The cards in one year's deck, in running order.
+ * @param {number|string} year - The recap year.
+ * @returns {Array<{id: string, label: string, accent: number[], Component: Function}>}
+ */
+export function useRecapCards(year) {
+  const { parsedData } = useUserLiftingData();
+  const milestoneCount = useRecapMilestones(year).length;
+  const trainingYears = useMemo(
+    () => computeTrainingYears(parsedData, year).yearCount,
+    [parsedData, year],
+  );
+
+  return useMemo(
+    () =>
+      RECAP_CARDS.filter(
+        ({ isAvailable }) =>
+          !isAvailable || isAvailable({ milestoneCount, trainingYears }),
+      ),
+    [milestoneCount, trainingYears],
+  );
+}
+
+const RECAP_CARDS = [
   { id: "title", label: "Title", accent: [4, 1], Component: TitleCard },
   {
     id: "sessions",
@@ -49,6 +86,13 @@ export const RECAP_CARDS = [
     Component: StrengthGainsCard,
   },
   {
+    id: "milestones",
+    label: "Milestones",
+    accent: [4, 3],
+    Component: MilestonesCard,
+    isAvailable: ({ milestoneCount }) => milestoneCount > 0,
+  },
+  {
     id: "lifetime-prs",
     label: "Lifetime PRs",
     accent: [1, 4],
@@ -59,6 +103,13 @@ export const RECAP_CARDS = [
     label: "Notable lifts",
     accent: [5, 2],
     Component: NotableLiftsCard,
+  },
+  {
+    id: "training-years",
+    label: "Training years",
+    accent: [5, 4],
+    Component: TrainingYearsCard,
+    isAvailable: ({ trainingYears }) => trainingYears >= MIN_TRAINING_YEARS,
   },
   {
     id: "lifter-type",

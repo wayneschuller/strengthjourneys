@@ -461,6 +461,38 @@ export function computeStrengthGainsForYear(parsedData, year, e1rmFormula) {
   };
 }
 
+/**
+ * The lifter's whole training history up to the end of a year: which year of
+ * training it was, when it began, every session so far, and the sessions in
+ * each year trained.
+ *
+ * @param {Array} parsedData - Parsed lift entries.
+ * @param {number|string} year - Calendar year.
+ * @returns {{yearCount: number, firstYear: number|null, totalSessions: number,
+ *   years: Array<{year: number, sessions: number}>}} yearCount counts years
+ *   with training in them, so a year away does not add to it.
+ */
+export function computeTrainingYears(parsedData, year) {
+  const lastYear = String(year);
+  const datesByYear = new Map();
+  (parsedData || []).forEach(({ date }) => {
+    const entryYear = date?.slice(0, 4);
+    if (!entryYear || entryYear > lastYear) return;
+    if (!datesByYear.has(entryYear)) datesByYear.set(entryYear, new Set());
+    datesByYear.get(entryYear).add(date);
+  });
+  const years = Array.from(datesByYear, ([y, dates]) => ({
+    year: Number(y),
+    sessions: dates.size,
+  })).sort((a, b) => a.year - b.year);
+  return {
+    yearCount: years.length,
+    firstYear: years[0]?.year ?? null,
+    totalSessions: years.reduce((sum, y) => sum + y.sessions, 0),
+    years,
+  };
+}
+
 // Lifter types, checked in order; the first that fits names the year. Every
 // one is something to be proud of, including the fallback, because a recap is
 // a celebration and not an assessment.

@@ -28,7 +28,7 @@ import {
 import { buildRecapSummaryText } from "@/lib/year-recap-stats";
 import { ShareCopyButton } from "@/components/share-copy-button";
 import { DemoModeBadge } from "@/components/demo-mode-badge";
-import { RECAP_CARDS } from "@/components/year-recap/recap-cards";
+import { useRecapCards } from "@/components/year-recap/recap-cards";
 import { cn } from "@/lib/utils";
 import {
   Copy,
@@ -46,8 +46,9 @@ import {
 // enough to catch someone before they leave.
 const NUDGE_DELAY_MS = 4500;
 
-// Cards that open with confetti: the title, and the lifter type reveal.
-const CONFETTI_CARD_IDS = new Set(["title", "lifter-type"]);
+// Cards that open with confetti: the title, any milestones, and the lifter
+// type reveal.
+const CONFETTI_CARD_IDS = new Set(["title", "milestones", "lifter-type"]);
 
 // The hidden deck plays every card's entrance at once; the slowest (the lifter
 // type) settles at about 1.5s, so capture waits a little past that.
@@ -70,14 +71,15 @@ function fireConfetti() {
  * Story-style carousel of Strength Unwrapped recap slides for a given year.
  * Segments across the top show progress and jump to a card; tapping the right
  * of a card moves on and the left goes back, like a story. Confetti greets the
- * title and the lifter type reveal. Sharing covers the active card (native
- * share sheet, clipboard, 1080x1920 PNG), every card at once, and a plain-text
- * summary for text-first places like Reddit or X.
+ * title, any milestones and the lifter type reveal. Sharing covers the active
+ * card (native share sheet, clipboard, 1080x1920 PNG), every card at once, and
+ * a plain-text summary for text-first places like Reddit or X.
  * @param {Object} props
  * @param {number|string} props.year - The recap year to display across all slide cards.
  * @param {boolean} props.isDemo - When true, suppresses confetti and hides sharing in favour of a "Demo mode" label.
  */
 export function YearRecapCarousel({ year, isDemo }) {
+  const cards = useRecapCards(year);
   const [api, setApi] = useState(null);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const shareRef = useRef(null);
@@ -119,11 +121,17 @@ export function YearRecapCarousel({ year, isDemo }) {
       markInteracted();
     };
 
+    // Decks differ in length, so changing year can leave the old position past
+    // the end. Embla moves to a real card and says so here; nobody touched it.
+    const onReInit = () => setSelectedIndex(api.selectedScrollSnap());
+
     api.on("select", onSelect);
+    api.on("reInit", onReInit);
     // Counts a swipe or a drag that lands back on the same card as interaction.
     api.on("pointerDown", markInteracted);
     return () => {
       api.off("select", onSelect);
+      api.off("reInit", onReInit);
       api.off("pointerDown", markInteracted);
     };
   }, [api]);
@@ -140,7 +148,7 @@ export function YearRecapCarousel({ year, isDemo }) {
     firedConfettiRef.current = new Set();
   }, [year]);
 
-  const activeSlideId = RECAP_CARDS[selectedIndex]?.id;
+  const activeSlideId = cards[selectedIndex]?.id;
 
   useEffect(() => {
     if (isDemo || !CONFETTI_CARD_IDS.has(activeSlideId)) return;
@@ -291,7 +299,7 @@ export function YearRecapCarousel({ year, isDemo }) {
         const blob = await captureRecapSlideBlob(slides[i]);
         const name = recapImageFileName(
           year,
-          `${String(i + 1).padStart(2, "0")}-${RECAP_CARDS[i].id}`,
+          `${String(i + 1).padStart(2, "0")}-${slides[i].dataset.recapSlide}`,
         );
         files.push(new File([blob], name, { type: "image/png" }));
         setBatch((prev) => prev && { ...prev, done: i + 1 });
@@ -363,7 +371,7 @@ export function YearRecapCarousel({ year, isDemo }) {
         className="bg-card mx-auto max-w-[360px] rounded-xl border"
       >
         <nav className="flex gap-1 px-3 pt-3 pb-2" aria-label="Recap cards">
-          {RECAP_CARDS.map(({ id, label }, index) => (
+          {cards.map(({ id, label }, index) => (
             <button
               key={id}
               type="button"
@@ -386,7 +394,7 @@ export function YearRecapCarousel({ year, isDemo }) {
 
         <Carousel setApi={setApi} className="w-full">
           <CarouselContent className="-ml-0">
-            {RECAP_CARDS.map((card, index) => (
+            {cards.map((card, index) => (
               <CarouselItem key={card.id} className="pl-0">
                 <RecapSlide
                   card={card}
@@ -412,14 +420,14 @@ export function YearRecapCarousel({ year, isDemo }) {
           className="flex items-center justify-between gap-2 border-t px-4 py-3"
         >
           <span className="text-muted-foreground text-sm">
-            {selectedIndex + 1} of {RECAP_CARDS.length}
+            {selectedIndex + 1} of {cards.length}
           </span>
           {isDemo ? (
             <DemoModeBadge size="sm" />
           ) : batch ? (
             <BatchStatus
               batch={batch}
-              total={RECAP_CARDS.length}
+              total={cards.length}
               onShare={handleShareAllReady}
               onCancel={() => setBatch(null)}
             />
@@ -501,7 +509,7 @@ export function YearRecapCarousel({ year, isDemo }) {
             className="pointer-events-none fixed top-0 left-0 w-[360px]"
             style={{ visibility: "hidden" }}
           >
-            {RECAP_CARDS.map((card) => (
+            {cards.map((card) => (
               <div key={card.id} className="absolute inset-x-0 top-0">
                 <RecapSlide card={card} year={year} isDemo={isDemo} isActive />
               </div>
@@ -522,7 +530,7 @@ function RecapSlide({ card, year, isDemo, isActive, onClick }) {
   const { id, accent, Component } = card;
   return (
     <div
-      data-recap-slide
+      data-recap-slide={id}
       onClick={onClick}
       className="border-border bg-card relative flex aspect-[9/16] w-full items-center justify-center overflow-hidden rounded-xl border p-6"
     >

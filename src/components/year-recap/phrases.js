@@ -243,3 +243,21 @@ export const SUMMARY_PHRASES = [
   "Your year in strength",
   "Every rep, summed up",
 ];
+
+export const MILESTONE_PHRASES = [
+  "You only get a first once",
+  "Nobody can take these back",
+  "One for the history books",
+  "Worth every warm up",
+  "Past you would be amazed",
+  "Remember this one",
+];
+
+export const TRAINING_YEARS_PHRASES = [
+  "Strength is a long game",
+  "Built one session at a time",
+  "This is what patience looks like",
+  "Year after year, you came back",
+  "A habit for life",
+  "The long road suits you",
+];

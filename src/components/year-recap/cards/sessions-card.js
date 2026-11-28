@@ -3,6 +3,7 @@ import { motion, animate } from "motion/react";
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import {
   computeSessionStatsForYear,
+  getPrevYearComparisonLabel,
   STREAK_SESSIONS_PER_WEEK,
 } from "@/lib/year-recap-stats";
 import { CircularProgressWithLetter } from "@/components/year-recap/cards/circular-progress-with-letter";
@@ -39,7 +40,7 @@ export function SessionsCard({ year, isDemo, isActive = true }) {
 
   const {
     count,
-    prevYearCount,
+    prevYearCountToDate,
     bestStreak,
     consistencyGrade,
     consistencyPercentage,
@@ -61,26 +62,14 @@ export function SessionsCard({ year, isDemo, isActive = true }) {
     return () => controls.stop();
   }, [isActive, consistencyPercentage, consistencyGrade]);
 
-  const showPrevYearComparison = useMemo(() => {
-    const now = new Date();
-    const currentYear = now.getFullYear();
-    const isDecember = now.getMonth() === 11;
-    const yearNum = parseInt(year, 10);
-    return yearNum < currentYear || (yearNum === currentYear && isDecember);
-  }, [year]);
-
-  const isCurrentYear = Number(year) === new Date().getFullYear();
-  const comparisonYearWord = isCurrentYear ? "last" : "previous";
-
-  const comparisonText = useMemo(() => {
-    if (!showPrevYearComparison || prevYearCount == null || prevYearCount === 0)
-      return null;
-    const diff = count - prevYearCount;
-    if (diff > 0) return `Up ${diff} from ${comparisonYearWord} year`;
-    if (diff < 0)
-      return `${Math.abs(diff)} fewer than ${comparisonYearWord} year`;
-    return `Same as ${comparisonYearWord} year`;
-  }, [showPrevYearComparison, count, prevYearCount, comparisonYearWord]);
+  // Like for like with last year, and only when it is good news: the recap
+  // celebrates, the same rule the strength gains card follows.
+  const comparisonLabel = getPrevYearComparisonLabel(year);
+  const sessionsUp = count - (prevYearCountToDate ?? count);
+  const comparisonText =
+    comparisonLabel && sessionsUp > 0
+      ? `Up ${sessionsUp} on ${comparisonLabel}`
+      : null;
 
   const grade = consistencyGrade?.grade ?? null;
   const showGrade = grade && grade !== ".";

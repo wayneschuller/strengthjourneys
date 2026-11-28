@@ -52,7 +52,8 @@ const RECAP_URL = "https://www.strengthjourneys.xyz/strength-year-in-review";
  * @param {Array} parsedData - Parsed lift entries.
  * @param {number|string} year - Calendar year.
  * @param {string} [todayYmd] - Override for "today" (testing); defaults to the local date.
- * @returns {{count: number, prevYearCount: number|null, bestStreak: number,
+ * @returns {{count: number, prevYearCount: number|null,
+ *   prevYearCountToDate: number|null, bestStreak: number,
  *   consistencyGrade: object|null, consistencyPercentage: number,
  *   expectedSessions: number, isPartialYear: boolean}}
  */
@@ -60,6 +61,7 @@ export function computeSessionStatsForYear(parsedData, year, todayYmd) {
   const empty = {
     count: 0,
     prevYearCount: null,
+    prevYearCountToDate: null,
     bestStreak: 0,
     consistencyGrade: null,
     consistencyPercentage: 0,
@@ -91,6 +93,11 @@ export function computeSessionStatsForYear(parsedData, year, todayYmd) {
   const count = sessionDates.size;
   const bestStreak = computeBestStreakForYear(sortedDates, year);
 
+  const prevYearCutoff = getPrevYearCutoff(year, todayYmd);
+  const prevCountToDate = Array.from(prevYearDates).filter(
+    (date) => date <= prevYearCutoff,
+  ).length;
+
   const { elapsedDays, isPartialYear } = getElapsedDaysInYear(year, todayYmd);
   // Shares the Long Game target so a year cannot grade A here and A- on the
   // dashboard rings: three a week, less the fortnight off a year.
@@ -105,6 +112,7 @@ export function computeSessionStatsForYear(parsedData, year, todayYmd) {
   return {
     count,
     prevYearCount: prevCount > 0 ? prevCount : null,
+    prevYearCountToDate: prevCountToDate > 0 ? prevCountToDate : null,
     bestStreak,
     consistencyGrade,
     consistencyPercentage,
@@ -114,22 +122,47 @@ export function computeSessionStatsForYear(parsedData, year, todayYmd) {
 }
 
 /**
- * Total tonnage for a year, the previous year's total for comparison, and the
- * Big Four split. Mixed-unit histories are converted into the user's preferred
- * unit when that unit appears in the data, otherwise into whichever unit does.
+ * What a recap card calls the year it compares with, or null when it is too
+ * early to compare. The current year is compared from December, against last
+ * year up to the same date, so eleven months never goes up against twelve.
+ *
+ * @param {number|string} year - Calendar year.
+ * @param {string} [todayYmd] - Override for "today" (testing).
+ * @returns {string|null} e.g. "this time last year".
+ */
+export function getPrevYearComparisonLabel(year, todayYmd) {
+  const today = todayYmd || formatDateToYmdLocal(new Date());
+  const yearNum = parseInt(year, 10);
+  const currentYear = parseInt(today.slice(0, 4), 10);
+  if (yearNum < currentYear) return "the year before";
+  if (yearNum > currentYear || today.slice(5, 7) !== "12") return null;
+  return today.endsWith("-12-31") ? "last year" : "this time last year";
+}
+
+/**
+ * Total tonnage for a year, the previous year's tonnage up to the same date for
+ * comparison (all of it once the year is over), and the Big Four split.
+ * Mixed-unit histories are converted into the user's preferred unit when that
+ * unit appears in the data, otherwise into whichever unit does.
  *
  * @param {Array} parsedData - Parsed lift entries.
  * @param {number|string} year - Calendar year.
  * @param {string} preferredUnit - "kg" or "lb".
- * @returns {{tonnage: number, primaryUnit: string, prevYearTonnage: number|null,
+ * @param {string} [todayYmd] - Override for "today" (testing).
+ * @returns {{tonnage: number, primaryUnit: string, prevYearTonnageToDate: number|null,
  *   tonnageByLift: Array<{liftType: string, tonnage: number}>}}
  */
-export function computeTonnageForYear(parsedData, year, preferredUnit) {
+export function computeTonnageForYear(
+  parsedData,
+  year,
+  preferredUnit,
+  todayYmd,
+) {
   if (!parsedData || !year) {
     return {
       tonnage: 0,
       primaryUnit: preferredUnit || "lb",
-      prevYearTonnage: null,
+      prevYearTonnageToDate: null,
       tonnageByLift: [],
     };
   }
@@ -137,7 +170,7 @@ export function computeTonnageForYear(parsedData, year, preferredUnit) {
   const yearStart = `${year}-01-01`;
   const yearEnd = `${year}-12-31`;
   const prevYearStart = `${prevYear}-01-01`;
-  const prevYearEnd = `${prevYear}-12-31`;
+  const prevYearCutoff = getPrevYearCutoff(year, todayYmd);
   const tonnageByUnit = {};
   const prevYearTonnageByUnit = {};
   const tonnageByLiftRaw = {};
@@ -154,7 +187,7 @@ export function computeTonnageForYear(parsedData, year, preferredUnit) {
           (tonnageByLiftRaw[entry.liftType][u] ?? 0) + t;
       }
     }
-    if (entry.date >= prevYearStart && entry.date <= prevYearEnd) {
+    if (entry.date >= prevYearStart && entry.date <= prevYearCutoff) {
       prevYearTonnageByUnit[u] = (prevYearTonnageByUnit[u] ?? 0) + t;
     }
   });
@@ -196,7 +229,7 @@ export function computeTonnageForYear(parsedData, year, preferredUnit) {
   return {
     tonnage,
     primaryUnit,
-    prevYearTonnage: prevYearTonnage > 0 ? prevYearTonnage : null,
+    prevYearTonnageToDate: prevYearTonnage > 0 ? prevYearTonnage : null,
     tonnageByLift,
   };
 }
@@ -705,6 +738,16 @@ function getElapsedDaysInYear(year, todayYmd) {
     elapsedDays: Math.max(MIN_ELAPSED_DAYS_FOR_GRADE, dayOfYear),
     isPartialYear: dayOfYear < fullYearDays,
   };
+}
+
+// The last day of the previous year a comparison may count: the same date as
+// today while `year` is under way, its whole twelve months otherwise.
+function getPrevYearCutoff(year, todayYmd) {
+  const today = todayYmd || formatDateToYmdLocal(new Date());
+  const prevYear = parseInt(year, 10) - 1;
+  return today.startsWith(`${year}-`)
+    ? `${prevYear}${today.slice(4)}`
+    : `${prevYear}-12-31`;
 }
 
 function isLeapYear(year) {

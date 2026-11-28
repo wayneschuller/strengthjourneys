@@ -3,7 +3,10 @@ import { motion } from "motion/react";
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { useAthleteBio } from "@/hooks/use-athlete-biodata";
 import { Dumbbell } from "lucide-react";
-import { computeTonnageForYear } from "@/lib/year-recap-stats";
+import {
+  computeTonnageForYear,
+  getPrevYearComparisonLabel,
+} from "@/lib/year-recap-stats";
 import { getLiftArtwork, LiftArtworkImage } from "@/components/lift-artwork";
 import { pickRecapPhrase } from "@/components/year-recap/phrases";
 import { useCountUp } from "@/components/year-recap/use-count-up";
@@ -20,43 +23,31 @@ export function TonnageCard({ year, isDemo, isActive = true }) {
   const { parsedData } = useUserLiftingData();
   const { isMetric } = useAthleteBio();
 
-  const { tonnage, primaryUnit, prevYearTonnage, tonnageByLift } = useMemo(
-    () => computeTonnageForYear(parsedData, year, isMetric ? "kg" : "lb"),
-    [parsedData, year, isMetric],
-  );
+  const { tonnage, primaryUnit, prevYearTonnageToDate, tonnageByLift } =
+    useMemo(
+      () => computeTonnageForYear(parsedData, year, isMetric ? "kg" : "lb"),
+      [parsedData, year, isMetric],
+    );
 
   const equiv = pickTonnageEquivalent(tonnage, primaryUnit, year);
   const displayTonnage = useCountUp(Math.round(tonnage), isActive, {
     duration: 1.4,
   });
 
-  const showPrevYearComparison = useMemo(() => {
-    const now = new Date();
-    const currentYear = now.getFullYear();
-    const isDecember = now.getMonth() === 11;
-    const yearNum = parseInt(year, 10);
-    return yearNum < currentYear || (yearNum === currentYear && isDecember);
-  }, [year]);
+  // Like for like with last year, and only when it is good news: the recap
+  // celebrates, the same rule the strength gains card follows.
+  const comparisonLabel = getPrevYearComparisonLabel(year);
+  const percentUp = prevYearTonnageToDate
+    ? Math.round(
+        ((tonnage - prevYearTonnageToDate) / prevYearTonnageToDate) * 100,
+      )
+    : 0;
+  const comparisonText =
+    comparisonLabel && percentUp > 0
+      ? `Up ${percentUp}% on ${comparisonLabel}`
+      : null;
 
   const isCurrentYear = Number(year) === new Date().getFullYear();
-  const comparisonYearWord = isCurrentYear ? "last" : "previous";
-
-  const comparisonText = useMemo(() => {
-    if (
-      !showPrevYearComparison ||
-      prevYearTonnage == null ||
-      prevYearTonnage <= 0
-    )
-      return null;
-    const pct = Math.round(
-      ((tonnage - prevYearTonnage) / prevYearTonnage) * 100,
-    );
-    if (pct > 0) return `Up ${pct}% from ${comparisonYearWord} year`;
-    if (pct < 0)
-      return `${Math.abs(pct)}% less than ${comparisonYearWord} year`;
-    return `Same as ${comparisonYearWord} year`;
-  }, [showPrevYearComparison, tonnage, prevYearTonnage, comparisonYearWord]);
-
   const yearPhrase = isCurrentYear ? "this year" : `in ${year}`;
 
   const formattedCount =

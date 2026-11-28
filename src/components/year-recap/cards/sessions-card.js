@@ -10,12 +10,9 @@ import { CircularProgressWithLetter } from "@/components/year-recap/cards/circul
 import {
   pickRecapPhrase,
   SESSIONS_PHRASES,
-  CONSISTENCY_PHRASES,
 } from "@/components/year-recap/phrases";
 import { useCountUp } from "@/components/year-recap/use-count-up";
 import { Calendar } from "lucide-react";
-
-const MERGED_PHRASES = [...SESSIONS_PHRASES, ...CONSISTENCY_PHRASES];
 
 /**
  * Recap slide showing total training sessions, consistency grade, best weekly streak, and a year-over-year comparison.
@@ -28,7 +25,7 @@ const MERGED_PHRASES = [...SESSIONS_PHRASES, ...CONSISTENCY_PHRASES];
 export function SessionsCard({ year, isDemo, isActive = true }) {
   const { parsedData } = useUserLiftingData();
   const phrase = pickRecapPhrase(
-    MERGED_PHRASES,
+    SESSIONS_PHRASES,
     "sessions",
     year,
     parsedData?.length ?? 0,

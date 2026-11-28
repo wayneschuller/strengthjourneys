@@ -99,7 +99,7 @@ export function MostTrainedLiftCard({ year, isDemo, isActive = true }) {
           delay: isActive ? 0.35 : 0,
         }}
       >
-        {lift ?? "—"}
+        {lift ?? "Still to come"}
       </motion.p>
       {lift && (sets > 0 || reps > 0) && (
         <motion.p

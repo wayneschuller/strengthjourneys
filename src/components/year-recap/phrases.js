@@ -24,27 +24,30 @@ export function pickRecapPhrase(phrases, ...seedParts) {
   return phrases[Math.abs(hash) % phrases.length];
 }
 
+// Every phrase here describes a whole year, finished or still going. A lifter
+// with five sessions reads the same lines as one with two hundred, so each has
+// to be true of both.
 export const SESSIONS_PHRASES = [
-  "Actually showed up",
-  "Did the thing",
-  "Mission accomplished",
+  "You showed up. That matters most.",
+  "Every one of them counts",
+  "Session by session, it adds up",
+  "Each one made you stronger",
+  "Time well spent",
+  "That's a lot of chalk",
+  "Every session, a deposit",
+  "All that work is yours to keep",
+  "Future you is very grateful",
+  "Text a friend and brag a little",
+  "You've earned couch time",
+  "Go have a beer. You earned it.",
+  "Winner winner chicken dinner",
+  "Coach brain: approved",
   "Zero regrets",
-  "Future you approves",
-  "Crushing it",
-  "No excuses",
   "Living the dream",
-  "Today's winner",
-  "Checked off",
-  "Done and dusted",
-  "You did it",
-  "On it",
-  "Showed up",
-  "Tick tick tick",
-  "No procrastinating",
-  "Adulting",
-  "Today's hero",
-  "Done the thing",
-  "Keep showing up",
+  "Small habits, big results",
+  "The bar was always glad to see you",
+  "Stronger for every one",
+  "A year worth logging",
 ];
 
 export const MOST_TRAINED_LIFT_LABELS = [
@@ -83,29 +86,6 @@ export const MOST_TRAINED_LIFT_PHRASES = [
   "The one you show up for",
 ];
 
-export const CONSISTENCY_PHRASES = [
-  "Go have a beer.",
-  "You've earned couch time.",
-  "You're on track.",
-  "Winner winner chicken dinner.",
-  "Crushing it. Keep going.",
-  "Consistency looks good on you.",
-  "This is how PR streaks start.",
-  "Text a friend and brag a little.",
-  "You showed up. That matters most.",
-  "Momentum is on your side.",
-  "Future you is very grateful.",
-  "Your streak graph would be proud.",
-  "Log it, then relax. You did work.",
-  "Tiny habits, big results.",
-  "You vs. last week: you're winning.",
-  "Banked another week. Nice.",
-  "Coach brain: approved.",
-  "Solid work. Sleep like an athlete.",
-  "You did the hard part today.",
-  "Bookmark this feeling.",
-];
-
 export const NOTABLE_LIFTS_PHRASES = [
   "More solid work",
   "Other peaks worth noting",
@@ -124,7 +104,7 @@ export const PR_EMPTY_PHRASES = [
   "Next year's PRs are waiting",
   "The bar is patient",
   "Building the foundation",
-  "This is how comebacks start",
+  "Strength in the making",
   "The iron never forgets",
   "Your next PR is out there",
   "Every rep counts",
@@ -229,7 +209,7 @@ export const STRENGTH_GAINS_PHRASES = [
 ];
 
 export const STRENGTH_BESTS_PHRASES = [
-  "Your top sets this year",
+  "Your top sets of the year",
   "The heaviest work you did",
   "Your strongest sets",
   "Where the year peaked",

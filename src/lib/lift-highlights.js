@@ -239,6 +239,27 @@ const PLAIN = { priority: 5, emoji: null, note: null };
 
 const RANK_EMOJI = ["🥇", "🥈", "🥉", "💪", "👌"];
 
+/**
+ * Where one set stands among others at its rep count. Also used by the year
+ * recap, so both say the same thing about the same set.
+ *
+ * @param {{date: string, reps: number, weight: number}} set
+ * @param {Array<{date: string, reps: number, weight: number}>} sets - The sets
+ *   to rank it among, itself included, all in one unit.
+ * @returns {{rank: number, isFirstTime: boolean, daysSinceEqualled: number|null}}
+ *   rank counts distinct weights, 0 for the heaviest, or -1 if not found.
+ */
+export function getRepStanding(set, sets) {
+  const history = buildRepHistory(
+    sets.filter((other) => other.reps === set.reps),
+  ).get(set.reps);
+  return {
+    rank: history ? history.weights.indexOf(set.weight) : -1,
+    isFirstTime: history?.firstDateByWeight.get(set.weight) === set.date,
+    daysSinceEqualled: daysSinceEqualled(set, history),
+  };
+}
+
 /** Best estimate of each training day, for the ramp-up test above. */
 function buildSessionBests(sets) {
   const bests = new Map();

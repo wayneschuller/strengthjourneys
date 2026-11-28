@@ -16,6 +16,7 @@
 import { useMemo } from "react";
 
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
+import { useRecapNotableLifts } from "@/components/year-recap/use-recap-notable-lifts";
 import { useRecapMilestones } from "@/components/year-recap/use-recap-milestones";
 import { computeTrainingYears } from "@/lib/year-recap-stats";
 import { TitleCard } from "@/components/year-recap/cards/title-card";
@@ -43,6 +44,7 @@ const MIN_TRAINING_YEARS = 3;
 export function useRecapCards(year) {
   const { parsedData } = useUserLiftingData();
   const milestoneCount = useRecapMilestones(year).length;
+  const notableCount = useRecapNotableLifts(year).length;
   const trainingYears = useMemo(
     () => computeTrainingYears(parsedData, year).yearCount,
     [parsedData, year],
@@ -52,9 +54,10 @@ export function useRecapCards(year) {
     () =>
       RECAP_CARDS.filter(
         ({ isAvailable }) =>
-          !isAvailable || isAvailable({ milestoneCount, trainingYears }),
+          !isAvailable ||
+          isAvailable({ milestoneCount, notableCount, trainingYears }),
       ),
-    [milestoneCount, trainingYears],
+    [milestoneCount, notableCount, trainingYears],
   );
 }
 
@@ -103,6 +106,7 @@ const RECAP_CARDS = [
     label: "Notable lifts",
     accent: [5, 2],
     Component: NotableLiftsCard,
+    isAvailable: ({ notableCount }) => notableCount > 0,
   },
   {
     id: "training-years",

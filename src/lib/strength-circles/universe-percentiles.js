@@ -54,6 +54,37 @@ export function getLiftPercentiles(age, bodyWeightKg, sex, liftKey, lift1RmKg) {
   return result;
 }
 
+// A percentile below this is not something to show off.
+const MIN_PERCENTILE_TO_QUOTE = 60;
+
+const UNIVERSE_LABELS = {
+  "General Population": "the general population",
+  "Gym-Goers": "gym-goers",
+  "Barbell Lifters": "barbell lifters",
+  "Powerlifting Culture": "the powerlifting community",
+};
+
+/**
+ * The most elite universe worth quoting, for "Stronger than 72% of gym-goers".
+ *
+ * @param {{ [universe: string]: number }|null} percentiles - From getLiftPercentiles.
+ * @returns {{universe: string, percentile: number, label: string}|null}
+ */
+export function pickBestUniverse(percentiles) {
+  if (!percentiles) return null;
+  // UNIVERSES runs from the widest to the most elite.
+  const universe = UNIVERSES.findLast(
+    (name) => percentiles[name] >= MIN_PERCENTILE_TO_QUOTE,
+  );
+  return universe
+    ? {
+        universe,
+        percentile: percentiles[universe],
+        label: UNIVERSE_LABELS[universe],
+      }
+    : null;
+}
+
 /**
  * Compute the full results object used by the page.
  *

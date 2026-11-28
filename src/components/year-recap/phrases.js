@@ -118,25 +118,6 @@ export const PR_EMPTY_PHRASES = [
   "Warming up for greatness",
 ];
 
-/** Encouraging phrases when there are no notable lifts this year */
-export const NOTABLE_LIFTS_EMPTY_PHRASES = [
-  "More highlights incoming",
-  "The full picture is forming",
-  "Building blocks",
-  "Story still unfolding",
-  "More to come",
-  "Every session adds up",
-  "The grind continues",
-  "Next year's highlights are brewing",
-  "Keep stacking",
-  "Foundation work",
-  "Consistency is the real win",
-  "The best chapters are ahead",
-  "More to celebrate soon",
-  "Your data is growing",
-  "Stay the course",
-];
-
 export const PR_HIGHLIGHTS_PHRASES = [
   "Look at this champion",
   "Someone get this hero some beers",

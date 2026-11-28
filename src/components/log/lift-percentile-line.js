@@ -7,20 +7,13 @@ import { useMemo } from "react";
 import Link from "next/link";
 import {
   getLiftPercentiles,
-  UNIVERSES,
+  pickBestUniverse,
 } from "@/lib/strength-circles/universe-percentiles";
 import {
   LIFT_TYPE_TO_PERCENTILE_KEY,
   LIFT_TYPE_TO_CALCULATOR_URL,
 } from "@/lib/strength-circles/strength-score";
 import { toKg, unitTypeFor } from "@/lib/weight-units";
-
-const UNIVERSE_LABELS = {
-  "General Population": "the general population",
-  "Gym-Goers": "gym-goers",
-  "Barbell Lifters": "barbell lifters",
-  "Powerlifting Culture": "the powerlifting community",
-};
 
 export function LiftPercentileLine({
   liftType,
@@ -40,28 +33,15 @@ export function LiftPercentileLine({
 
     const bodyWeightKg = toKg(bodyWeight, unitTypeFor(isMetric));
     const e1rmKg = toKg(e1rmValue, unitTypeFor(isMetric));
-    const allPercentiles = getLiftPercentiles(
-      age,
-      bodyWeightKg,
-      sex === "female" ? "female" : "male",
-      percentileKey,
-      e1rmKg,
+    return pickBestUniverse(
+      getLiftPercentiles(
+        age,
+        bodyWeightKg,
+        sex === "female" ? "female" : "male",
+        percentileKey,
+        e1rmKg,
+      ),
     );
-    if (!allPercentiles) return null;
-
-    // Pick the most elite (rightmost) universe where percentile >= 60
-    let best = null;
-    for (const universe of UNIVERSES) {
-      const pct = allPercentiles[universe];
-      if (pct != null && pct >= 60) {
-        best = {
-          universe,
-          percentile: pct,
-          label: UNIVERSE_LABELS[universe],
-        };
-      }
-    }
-    return best;
   }, [age, bodyWeight, e1rmValue, isMetric, percentileKey, sex]);
 
   if (!bestUniverse) return null;

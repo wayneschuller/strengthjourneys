@@ -28,7 +28,7 @@ const CLUB_LIFTS = ["Back Squat", "Bench Press", "Deadlift"];
 const CLUBS_LB = [1000, 1200, 1500];
 
 // Reaching the lowest two levels is not news worth a card.
-const LEVELS = ["Intermediate", "Advanced", "Elite"];
+export const MILESTONE_LEVELS = ["Intermediate", "Advanced", "Elite"];
 
 const BARBELL = {
   lb: { bar: 45, pair: 90 },
@@ -111,7 +111,7 @@ export function computeMilestonesForYear(
     lift.bestKg = e1rmKg;
 
     const levelName = rateLift?.(entry, convertWeight(e1rm, unitType, unit));
-    const level = LEVELS.indexOf(levelName);
+    const level = MILESTONE_LEVELS.indexOf(levelName);
     if (level > lift.level) {
       lift.level = level;
       if (isEarned(date, [liftType])) {
@@ -210,8 +210,8 @@ function isBigFourSet({ liftType, reps, weight }) {
   return reps >= 1 && weight > 0 && BIG_FOUR_LIFT_TYPES.includes(liftType);
 }
 
-// Full-size plates a side: 225 lb and 100 kg are both two.
-function countPlates(weight, unit) {
+/** Full-size plates a side: 225 lb and 100 kg are both two. */
+export function countPlates(weight, unit) {
   const { bar, pair } = BARBELL[unit];
   return Math.max(0, Math.floor((weight + PLATE_TOLERANCE - bar) / pair));
 }

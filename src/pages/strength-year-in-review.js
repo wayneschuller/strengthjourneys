@@ -123,9 +123,9 @@ function CarouselSkeleton() {
   );
 }
 
-// The year to open on when the link names none. In early January the newest
-// year holds a session or two, while the recap everyone has come for is last
-// year's, so the season decides first.
+// The year to open on when the link names none. All through January that is
+// last year, even for a lifter already training in the new one: last year is
+// the recap they came for, and the year buttons offer the rest.
 function getDefaultRecapYear(yearsWithData) {
   const seasonYear = getRecapSeasonYear();
   return yearsWithData.includes(seasonYear)

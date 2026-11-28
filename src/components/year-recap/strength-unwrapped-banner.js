@@ -19,25 +19,32 @@ import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import { getLiftArtwork, LiftArtworkImage } from "@/components/lift-artwork";
 import { getRecapFirstName } from "@/components/year-recap/cards/title-card";
 
-// Wrapped season runs through December, and people are still looking back in
-// the first fortnight of January, so the banner stays up for last year's recap.
-const JANUARY_DAYS_IN_SEASON = 15;
+// Lifters look back on the year just gone all through January, even once they
+// are training in the new one, so the recap season covers the whole month. The
+// banner is an interruption, so it stops halfway.
+const BANNER_LAST_JANUARY_DAY = 15;
 const MIN_SESSIONS_FOR_TEASER = 3;
 // Closing the banner hides it this long. Short enough that it comes back
 // before the season slips away, since a lifter who closed it meant "later".
 const SNOOZE_MS = 4 * 24 * 60 * 60 * 1000;
 
 /**
- * Which year's recap is in season, or null outside the season.
+ * Which year's recap is in season, or null outside the season: this year's in
+ * December, last year's all January. The recap page opens on this year and its
+ * closing card looks ahead from it. The banner keeps shorter dates of its own.
  * @param {Date} [now]
  * @returns {number|null}
  */
 export function getRecapSeasonYear(now = new Date()) {
   if (now.getMonth() === 11) return now.getFullYear();
-  if (now.getMonth() === 0 && now.getDate() <= JANUARY_DAYS_IN_SEASON) {
-    return now.getFullYear() - 1;
-  }
+  if (now.getMonth() === 0) return now.getFullYear() - 1;
   return null;
+}
+
+function getBannerSeasonYear(now = new Date()) {
+  const isPastBannerDates =
+    now.getMonth() === 0 && now.getDate() > BANNER_LAST_JANUARY_DAY;
+  return isPastBannerDates ? null : getRecapSeasonYear(now);
 }
 
 /**
@@ -68,7 +75,8 @@ export function StrengthUnwrappedBanner() {
   // The preview flag beats a snooze or a viewing, so it always shows.
   const forceShow = router.query?.showRecapBanner === "1";
   const seasonYear =
-    getRecapSeasonYear() ?? (forceShow ? new Date().getFullYear() : null);
+    getBannerSeasonYear() ??
+    (forceShow ? (getRecapSeasonYear() ?? new Date().getFullYear()) : null);
   const ownData = isOwnData(dataSource);
   // Client only, since the season depends on today and the snooze on storage.
   // Wait for the lifter's data too, so they never see the generic version

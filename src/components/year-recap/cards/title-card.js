@@ -178,7 +178,7 @@ export function TitleCard({ year, isDemo, isActive = true }) {
             variants={yearVariants}
             initial="hidden"
             animate={isActive ? "visible" : "hidden"}
-            className="text-chart-4 mt-1 block text-4xl font-extrabold tracking-tight drop-shadow-sm md:text-7xl"
+            className="recap-year text-chart-4 mt-1 block text-4xl font-extrabold tracking-tight drop-shadow-sm md:text-7xl"
           >
             {year}
           </motion.span>

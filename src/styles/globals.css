@@ -1987,6 +1987,23 @@ html:not([data-restoring]) [data-returning-visit] {
   }
 }
 
+/* The Strength Unwrapped year (`recap-year`) sits inside the title heading,
+   where Fraunces gives it fussy, curly numerals, so it goes back to the sans.
+   Its digits get their own family name: the app only loads DM Sans 400, and an
+   800 file under the same name would take over every semibold and bold word. */
+@font-face {
+  font-family: "DM Sans Digits";
+  font-weight: 800;
+  font-display: swap;
+  unicode-range: U+0030-0039;
+  src: url("../../node_modules/@fontsource/dm-sans/files/dm-sans-latin-800-normal.woff2")
+    format("woff2");
+}
+
+:is(.evergreen, .evergreen-dark) .recap-year {
+  font-family: "DM Sans Digits", var(--font-sans);
+}
+
 /* Primary buttons and Log pills: pine with a soft top light and a brass
    hairline inside the edge. */
 :is(.evergreen, .evergreen-dark)

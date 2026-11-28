@@ -15,7 +15,7 @@ import { useCountUp } from "@/components/year-recap/use-count-up";
 import { Calendar } from "lucide-react";
 
 /**
- * Recap slide showing total training sessions, consistency grade, best weekly streak, and a year-over-year comparison.
+ * Recap slide showing total training sessions, consistency grade, average sessions per week, best weekly streak, and a year-over-year comparison.
  * Animates a circular progress indicator when the slide becomes active.
  * @param {Object} props
  * @param {number|string} props.year - The recap year to compute session stats for.
@@ -41,6 +41,7 @@ export function SessionsCard({ year, isDemo, isActive = true }) {
     bestStreak,
     consistencyGrade,
     consistencyPercentage,
+    sessionsPerWeek,
     isPartialYear,
   } = stats;
   const displayCount = useCountUp(count, isActive);
@@ -65,7 +66,7 @@ export function SessionsCard({ year, isDemo, isActive = true }) {
   const sessionsUp = count - (prevYearCountToDate ?? count);
   const comparisonText =
     comparisonLabel && sessionsUp > 0
-      ? `Up ${sessionsUp} on ${comparisonLabel}`
+      ? `Up ${sessionsUp} session${sessionsUp === 1 ? "" : "s"} on ${comparisonLabel}`
       : null;
 
   const grade = consistencyGrade?.grade ?? null;
@@ -154,6 +155,19 @@ export function SessionsCard({ year, isDemo, isActive = true }) {
             transition={{ delay: isActive ? 0.3 : 0 }}
           >
             {consistencyLabel}
+          </motion.p>
+        )}
+        {/* Goes with the grade: both average the same days. The labels above
+            already say "so far", so this line does not repeat it. */}
+        {showGrade && sessionsPerWeek && (
+          <motion.p
+            className="text-foreground mt-1 text-base font-semibold"
+            initial={{ opacity: 0, y: 8 }}
+            animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 }}
+            transition={{ delay: isActive ? 0.31 : 0 }}
+          >
+            {sessionsPerWeek} session{sessionsPerWeek === 1 ? "" : "s"} per week
+            in {year}
           </motion.p>
         )}
         {comparisonText && (

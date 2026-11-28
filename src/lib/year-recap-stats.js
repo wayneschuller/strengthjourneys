@@ -55,7 +55,9 @@ const RECAP_URL = "https://www.strengthjourneys.xyz/strength-year-in-review";
  * @returns {{count: number, prevYearCount: number|null,
  *   prevYearCountToDate: number|null, bestStreak: number,
  *   consistencyGrade: object|null, consistencyPercentage: number,
- *   expectedSessions: number, isPartialYear: boolean}}
+ *   sessionsPerWeek: number|null, expectedSessions: number,
+ *   isPartialYear: boolean}} `sessionsPerWeek` is to one decimal place, and null
+ *   until the year has run long enough to average.
  */
 export function computeSessionStatsForYear(parsedData, year, todayYmd) {
   const empty = {
@@ -65,6 +67,7 @@ export function computeSessionStatsForYear(parsedData, year, todayYmd) {
     bestStreak: 0,
     consistencyGrade: null,
     consistencyPercentage: 0,
+    sessionsPerWeek: null,
     expectedSessions: 0,
     isPartialYear: false,
   };
@@ -98,7 +101,10 @@ export function computeSessionStatsForYear(parsedData, year, todayYmd) {
     (date) => date <= prevYearCutoff,
   ).length;
 
-  const { elapsedDays, isPartialYear } = getElapsedDaysInYear(year, todayYmd);
+  const { elapsedDays, isFloored, isPartialYear } = getElapsedDaysInYear(
+    year,
+    todayYmd,
+  );
   // Shares the Long Game target so a year cannot grade A here and A- on the
   // dashboard rings: three a week, less the fortnight off a year.
   const expectedSessions = Math.max(1, getTargetSessions(elapsedDays));
@@ -107,6 +113,11 @@ export function computeSessionStatsForYear(parsedData, year, todayYmd) {
     Math.round((count / expectedSessions) * 100),
   );
   const consistencyGrade = getGradeAndColor(consistencyPercentage);
+  // A plain average, unlike the grade, so the floored denominator would make
+  // it untrue.
+  const sessionsPerWeek = isFloored
+    ? null
+    : Math.round((count / (elapsedDays / 7)) * 10) / 10;
   const prevCount = prevYearDates.size;
 
   return {
@@ -116,6 +127,7 @@ export function computeSessionStatsForYear(parsedData, year, todayYmd) {
     bestStreak,
     consistencyGrade,
     consistencyPercentage,
+    sessionsPerWeek,
     expectedSessions,
     isPartialYear,
   };
@@ -752,8 +764,8 @@ export function buildRecapSummaryText({
 /**
  * Days of `year` that have actually happened. A past year returns its full
  * length; the current year returns the day-of-year so far (floored, see
- * MIN_ELAPSED_DAYS_FOR_GRADE); a future year is treated as full length so
- * nothing divides by zero.
+ * MIN_ELAPSED_DAYS_FOR_GRADE, with `isFloored` true while the floor applies); a
+ * future year is treated as full length so nothing divides by zero.
  */
 function getElapsedDaysInYear(year, todayYmd) {
   const yearNum = parseInt(year, 10);
@@ -762,12 +774,17 @@ function getElapsedDaysInYear(year, todayYmd) {
   const fullYearDays = isLeapYear(yearNum) ? 366 : 365;
 
   if (yearNum !== currentYear) {
-    return { elapsedDays: fullYearDays, isPartialYear: false };
+    return {
+      elapsedDays: fullYearDays,
+      isFloored: false,
+      isPartialYear: false,
+    };
   }
 
   const dayOfYear = getDayOfYear(today);
   return {
     elapsedDays: Math.max(MIN_ELAPSED_DAYS_FOR_GRADE, dayOfYear),
+    isFloored: dayOfYear < MIN_ELAPSED_DAYS_FOR_GRADE,
     isPartialYear: dayOfYear < fullYearDays,
   };
 }

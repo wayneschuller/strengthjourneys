@@ -123,6 +123,16 @@ function CarouselSkeleton() {
   );
 }
 
+// The year to open on when the link names none. In early January the newest
+// year holds a session or two, while the recap everyone has come for is last
+// year's, so the season decides first.
+function getDefaultRecapYear(yearsWithData) {
+  const seasonYear = getRecapSeasonYear();
+  return yearsWithData.includes(seasonYear)
+    ? seasonYear
+    : Math.max(...yearsWithData);
+}
+
 function formatThemeLabel(theme) {
   return theme.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
@@ -230,8 +240,8 @@ function RecapCustomiseSidebar() {
             Next up:{" "}
             <span className="text-foreground font-medium">
               {nextReward.label}
-            </span>{" "}
-            — {getThemeUnlockSentence(nextReward.value, rewards)}
+            </span>
+            . {getThemeUnlockSentence(nextReward.value, rewards)}
           </p>
         )}
       </div>
@@ -266,7 +276,7 @@ function StrengthYearInReviewMain() {
     if (yearFromQuery && yearsWithData.includes(yearFromQuery)) {
       setSelectedYear(yearFromQuery);
     } else if (yearsWithData.length > 1 && !selectedYear) {
-      setSelectedYear(Math.max(...yearsWithData));
+      setSelectedYear(getDefaultRecapYear(yearsWithData));
     }
   }, [authStatus, yearFromQuery, yearsWithData, selectedYear]);
 

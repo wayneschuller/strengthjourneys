@@ -8,36 +8,47 @@
  * slides of its own — a picture of raw spreadsheet rows sells the old data-entry
  * chore instead of the log, and burns hero slots doing it. Keep sheet imagery
  * out of the rotation and let every slide show the app working for the lifter.
+ *
+ * Composition note (Dec 2026 polish): one message stack, read top to bottom.
+ * Pill, headline, one sentence, a row of plain facts, two buttons, one real
+ * lifter's words. A rotating slogan band used to sit above the pill, which gave
+ * a stranger three competing first lines; keep the stack to one voice.
  */
 
 import { useState, useEffect, useCallback } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { Upload, ArrowRight } from "lucide-react";
+import { Upload, ArrowRight, Check } from "lucide-react";
 import { GoogleSignInButton } from "@/components/onboarding/google-sign-in";
 import { GOOGLE_SHEETS_ICON_URL } from "@/lib/sheet/google-sheets-icon";
 import { openSheetSetupDialog } from "@/lib/sheet/open-sheet-setup";
 import { useUserLiftingData, isOwnData } from "@/hooks/use-userlift-data";
 import { gaEvent, GA_EVENT_TAGS } from "@/lib/analytics/analytics";
-import { SloganCarousel } from "@/components/homepage/slogan-carousel";
 import { Button } from "@/components/ui/button";
 import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
 
+// Plain facts a stranger weighs before signing in, each one true today. The
+// apps are named because a lifter recognising their own app is what makes the
+// import story land, and those are the words people search for.
+const HERO_FACTS = [
+  "Free forever",
+  "Try every tool without signing in",
+  "Imports Hevy, Strong and Wodify",
+  "Open source",
+];
+
 /**
- * Landing page hero section. Renders the slogan carousel as a full-width band,
- * then the headline stack and primary CTAs beside the product showcase.
+ * Landing page hero section: the headline stack and primary CTAs beside the
+ * product showcase.
  *
  * @param {Object} props - No props.
  */
 export function HeroSection() {
   return (
-    <div>
-      <div className="mb-8 flex flex-row justify-center">
-        <SloganCarousel />
-      </div>
-      <div className="grid grid-cols-1 items-center gap-8 xl:grid-cols-2 xl:gap-12">
+    <div className="pt-6 md:pt-10">
+      <div className="grid grid-cols-1 items-center gap-10 xl:grid-cols-2 xl:gap-14">
         <div>
           {/* The text column only sits beside the showcase from xl, so it stays
               centred until then. Left-aligning it any earlier strands it above a
@@ -55,7 +66,7 @@ export function HeroSection() {
               <ArrowRight className="h-3 w-3" aria-hidden />
             </a>
           </div>
-          <h1 className="mt-3 mb-4 text-center text-3xl leading-tight font-extrabold tracking-tight text-balance md:mb-5 lg:text-4xl xl:text-left xl:text-5xl">
+          <h1 className="mt-5 mb-5 text-center text-4xl leading-[1.08] font-extrabold tracking-tight text-balance md:text-5xl xl:text-left">
             Every barbell set you&rsquo;ve ever lifted, in one place
             you&rsquo;ll never lose.
           </h1>
@@ -63,11 +74,46 @@ export function HeroSection() {
             Log today&rsquo;s session in seconds, watch your estimated one rep
             max climb, and keep the whole history in a Google Sheet you own.
           </p>
+          <ul className="text-muted-foreground mx-auto mb-8 flex max-w-xl flex-wrap justify-center gap-x-5 gap-y-2 text-sm xl:mx-0 xl:justify-start">
+            {HERO_FACTS.map((fact) => (
+              <li key={fact} className="inline-flex items-center gap-1.5">
+                <Check className="text-chart-2 h-4 w-4 shrink-0" aria-hidden />
+                {fact}
+              </li>
+            ))}
+          </ul>
           <HeroPrimaryCta />
+          <HeroLifterQuote />
         </div>
         <ProductShowcase />
       </div>
     </div>
+  );
+}
+
+// One real lifter's words under the buttons, where a stranger decides. It stands
+// in for the user count other landing pages put here: we would rather quote a
+// person than round up a number. The full set lives further down the page.
+function HeroLifterQuote() {
+  return (
+    <figure className="mt-8 flex items-center justify-center gap-3 xl:justify-start">
+      <Image
+        src="/avatars/avatar_stacey.jpg"
+        alt=""
+        width={40}
+        height={40}
+        className="ring-background h-10 w-10 shrink-0 rounded-full object-cover ring-2"
+      />
+      <div className="text-left text-sm leading-snug">
+        <blockquote className="text-foreground font-medium">
+          &ldquo;I feel like I&rsquo;m getting rewarded for going to the
+          gym.&rdquo;
+        </blockquote>
+        <figcaption className="text-muted-foreground">
+          Stacey, 32, gym enthusiast
+        </figcaption>
+      </div>
+    </figure>
   );
 }
 
@@ -86,83 +132,55 @@ function HeroPrimaryCta() {
   const importCtaLabel = hasSsid
     ? "Import More Lifting History"
     : "Import From Another App";
-  // Name the source apps for unauthenticated visitors: "another fitness app" is
-  // abstract, while seeing their own app named is what makes the merge story
-  // land — and those are the words people actually search for.
-  const importCtaDescription = isAuthed
-    ? hasSsid
-      ? "Instant preview first. Merge new entries into your linked sheet when you're ready."
-      : "Instant preview first. Save your data into a free Google Sheet when you're ready."
-    : "Hevy, Strong, Wodify, or a spreadsheet. No sign-in required.";
 
+  // The facts row above carries what the small print under each button used to
+  // say, so the buttons stand alone and line up. Stacked full width on phones,
+  // side by side from sm.
   return (
-    <div className="flex flex-col items-center gap-4">
-      {/* Primary + secondary CTAs side by side on sm+, stacked on mobile.
-          Once side by side the columns must top-align: the two descriptions
-          wrap to different line counts, so centering them vertically pushes the
-          buttons out of line with each other. */}
-      <div className="flex w-full flex-col items-center gap-3 sm:flex-row sm:items-start sm:justify-center xl:justify-start">
-        {/* Primary CTA column */}
-        <div className="flex w-full flex-col items-center sm:w-auto">
-          {isAuthed ? (
-            <Button
-              size="lg"
-              className="w-full hover:ring-2 sm:w-auto"
-              onClick={() => {
-                openSheetSetupDialog("bootstrap");
-              }}
-            >
-              <img
-                src={GOOGLE_SHEETS_ICON_URL}
-                alt=""
-                className="h-5 w-5 shrink-0"
-                aria-hidden
-              />
-              Set Up Your Free Lifting Log
-            </Button>
-          ) : (
-            <GoogleSignInButton
-              size="lg"
-              className="w-full hover:ring-2 sm:w-auto"
-              cta="hero"
-            >
-              <span className="hidden sm:inline">
-                Start Your Strength Journey
-              </span>
-              <span className="sm:hidden">Start Your Journey</span>
-            </GoogleSignInButton>
-          )}
-          <p className="text-muted-foreground mt-1.5 text-xs">
-            Free forever. Your data stays yours.
-          </p>
-        </div>
-
-        {/* Secondary CTA column */}
-        <div className="flex w-full flex-col items-center sm:w-auto">
-          <Button
-            variant="outline"
-            size="lg"
-            className="w-full sm:w-auto"
-            asChild
-            onClick={() =>
-              gaEvent(GA_EVENT_TAGS.HERO_IMPORT_CLICK, { page: "/" })
-            }
-          >
-            <Link
-              href={{
-                pathname: "/import",
-                query: { from: "hero", returnTo: "/" },
-              }}
-            >
-              <Upload className="mr-2 h-4 w-4" />
-              {importCtaLabel}
-            </Link>
-          </Button>
-          <p className="text-muted-foreground mt-1.5 max-w-[16rem] text-center text-xs text-balance">
-            {importCtaDescription}
-          </p>
-        </div>
-      </div>
+    <div className="flex w-full flex-col items-center gap-3 sm:flex-row sm:justify-center xl:justify-start">
+      {isAuthed ? (
+        <Button
+          size="lg"
+          className="w-full hover:ring-2 sm:w-auto"
+          onClick={() => {
+            openSheetSetupDialog("bootstrap");
+          }}
+        >
+          <img
+            src={GOOGLE_SHEETS_ICON_URL}
+            alt=""
+            className="h-5 w-5 shrink-0"
+            aria-hidden
+          />
+          Set Up Your Free Lifting Log
+        </Button>
+      ) : (
+        <GoogleSignInButton
+          size="lg"
+          className="w-full hover:ring-2 sm:w-auto"
+          cta="hero"
+        >
+          <span className="hidden sm:inline">Start Your Strength Journey</span>
+          <span className="sm:hidden">Start Your Journey</span>
+        </GoogleSignInButton>
+      )}
+      <Button
+        variant="outline"
+        size="lg"
+        className="w-full sm:w-auto"
+        asChild
+        onClick={() => gaEvent(GA_EVENT_TAGS.HERO_IMPORT_CLICK, { page: "/" })}
+      >
+        <Link
+          href={{
+            pathname: "/import",
+            query: { from: "hero", returnTo: "/" },
+          }}
+        >
+          <Upload className="mr-2 h-4 w-4" />
+          {importCtaLabel}
+        </Link>
+      </Button>
     </div>
   );
 }

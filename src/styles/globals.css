@@ -82,6 +82,17 @@
   }
 }
 
+/* Fills the landing showcase's active tab bar over one slide. Purely a picture
+   of the slide timer, which lives in hero-section.js. */
+@keyframes showcase-tab-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
 @keyframes marquee-vertical {
   from {
     transform: translateY(0);

@@ -195,12 +195,14 @@ const SLIDE_DURATION = 5000; // ms per slide
 // The slides are real captures of a real training history, each in a different
 // theme, because a decade of data sells what sample data cannot and the themes
 // are a reward lifters earn. Weights are shown in lb for our mostly US audience.
-// To add a feature, drop a 16:9 WebP in /public and add an entry.
+// To add a feature, drop a 16:9 WebP in /public and add an entry. Keep
+// tabLabel to one short word: six of them share a phone-width row.
 const SHOWCASE_SLIDES = [
   {
     src: "/hero-log.webp",
     alt: "Workout log in the Evergreen theme showing a deadlift session building to a lifetime best single of 463 pounds, with the lifter's notes and personal record badges",
     caption: "Log today's session in seconds",
+    tabLabel: "Log",
     themeName: "Evergreen",
     href: "/log",
     linkLabel: "Explore the live demo",
@@ -209,6 +211,7 @@ const SHOWCASE_SLIDES = [
     src: "/hero-all-time-chart.webp",
     alt: "Blueprint Dark theme chart of estimated one rep max for squat, bench and deadlift from 2014 to 2026, with five meets marked by gold medals",
     caption: "Twelve years of lifting, every meet marked in gold",
+    tabLabel: "Progress",
     themeName: "Blueprint Dark",
     href: "/visualizer",
     linkLabel: "Open the strength visualizer",
@@ -217,6 +220,7 @@ const SHOWCASE_SLIDES = [
     src: "/hero-how-strong.webp",
     alt: "How Strong Am I page in the Starry Night Dark theme, with four percentile rings and a strength story beside them",
     caption: "See how strong you really are. Free, no sign-in",
+    tabLabel: "Strength",
     themeName: "Starry Night Dark",
     href: "/how-strong-am-i",
     linkLabel: "Try How Strong Am I?",
@@ -225,6 +229,7 @@ const SHOWCASE_SLIDES = [
     src: "/hero-plate-milestones.webp",
     alt: "Plate Milestones page in the Neo Brutalism theme, showing one to four plates earned across press, bench, squat and deadlift, with the date of each",
     caption: "Plates get dates. Free, no sign-in",
+    tabLabel: "Plates",
     themeName: "Neo Brutalism",
     href: "/plate-milestones",
     linkLabel: "Check your plate milestones",
@@ -233,6 +238,7 @@ const SHOWCASE_SLIDES = [
     src: "/hero-lift-explorer.webp",
     alt: "Lift Explorer in the Retro Arcade theme, with an illustrated tile for each barbell lift",
     caption: "Every lift you train, with a guide of its own",
+    tabLabel: "Lifts",
     themeName: "Retro Arcade",
     href: "/lift-explorer",
     linkLabel: "Open the lift explorer",
@@ -241,6 +247,7 @@ const SHOWCASE_SLIDES = [
     src: "/hero-ai-coach.webp",
     alt: "AI Lifting Assistant in the Retro Arcade Dark theme, with a robot coach greeting the athlete above a message box and suggested questions",
     caption: "An AI coach who reads your training",
+    tabLabel: "Coach",
     themeName: "Retro Arcade Dark",
     href: "/ai-lifting-assistant",
     linkLabel: "Talk to the AI coach",
@@ -261,11 +268,12 @@ function showSlide(previous, nextIndex) {
 
 /**
  * Product screenshot slideshow for the hero. Crossfades real captures in the
- * frame, with the caption underneath so it never covers the screenshot, over a
- * data-ownership strip and slide dots.
+ * frame, with a row of named tabs underneath, then the caption (never over the
+ * screenshot), then a data-ownership strip.
  *
  * Auto-advance pauses on hover/focus and is disabled entirely under
- * prefers-reduced-motion, where the dots become the only way to change slide.
+ * prefers-reduced-motion, where the tabs become the only way to change slide.
+ * The active tab's bar fills over the slide's time as a quiet countdown.
  *
  * @param {Object} props - No props.
  */
@@ -276,15 +284,18 @@ export default function ProductShowcase() {
   const [isPaused, setIsPaused] = useState(false);
   const prefersReducedMotion = useReducedMotion();
 
+  // One timeout per slide rather than a free-running interval, so a tab click
+  // or the end of a hover pause gives the slide its full time again, in step
+  // with the tab bar, which restarts at the same moments.
   useEffect(() => {
     if (prefersReducedMotion || isPaused) return;
-    const timer = setInterval(() => {
+    const timer = setTimeout(() => {
       setShow((previous) =>
         showSlide(previous, (previous.index + 1) % SHOWCASE_SLIDES.length),
       );
     }, SLIDE_DURATION);
-    return () => clearInterval(timer);
-  }, [prefersReducedMotion, isPaused]);
+    return () => clearTimeout(timer);
+  }, [prefersReducedMotion, isPaused, index]);
 
   const handleSlideClick = useCallback((href) => {
     gaEvent(GA_EVENT_TAGS.HERO_DEMO_CLICK, { page: "/", destination: href });
@@ -341,35 +352,30 @@ export default function ProductShowcase() {
         </div>
       </Link>
 
-      {/* Controls and the ownership strip live outside the link so the dots stay
+      {/* Controls and the ownership strip live outside the link so the tabs stay
           independently operable. The caption sits here too, since the old floating
           pill covered part of every screenshot and most of a phone-sized one. The
           Google Sheet claim reads as a caption to the whole showcase: "everything
           you just saw is stored in your own sheet", on screen the whole rotation. */}
-      <div className="flex w-full max-w-2xl flex-col items-center gap-2">
+      <div className="flex w-full max-w-2xl flex-col items-center gap-3">
+        <div className="flex items-start justify-center gap-0.5 sm:gap-2">
+          {SHOWCASE_SLIDES.map((item, i) => (
+            <ShowcaseTab
+              key={item.src}
+              label={item.tabLabel}
+              caption={item.caption}
+              isActive={i === index}
+              isRunning={!isPaused && !prefersReducedMotion}
+              onSelect={() => setShow((previous) => showSlide(previous, i))}
+            />
+          ))}
+        </div>
         <p className="min-h-11 text-center text-sm font-semibold text-balance sm:min-h-6 md:text-base">
           {slide.caption}
           <span className="text-muted-foreground ml-2 text-xs font-medium whitespace-nowrap">
             {slide.themeName} theme
           </span>
         </p>
-        <div className="flex items-center gap-1.5">
-          {SHOWCASE_SLIDES.map((item, i) => (
-            <button
-              key={item.src}
-              type="button"
-              aria-label={`Show slide ${i + 1}: ${item.caption}`}
-              aria-current={i === index}
-              onClick={() => setShow((previous) => showSlide(previous, i))}
-              className={cn(
-                "h-2 rounded-full transition-all",
-                i === index
-                  ? "bg-foreground/70 w-5"
-                  : "bg-foreground/25 hover:bg-foreground/45 w-2",
-              )}
-            />
-          ))}
-        </div>
         <div className="flex flex-col items-center gap-x-4 gap-y-1 sm:flex-row sm:justify-center">
           <span className="text-muted-foreground inline-flex items-center gap-1.5 text-xs font-medium">
             <img
@@ -391,5 +397,58 @@ export default function ProductShowcase() {
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * One named tab under the showcase, with a hairline bar beneath its label.
+ * The active tab's bar fills over the slide's time while autoplay runs, and
+ * shows full and still while paused or under reduced motion. The bar is only a
+ * picture of the timer: the slide changes on ProductShowcase's timeout, never
+ * on this animation, because the global reduced-motion rule shortens every
+ * animation to nothing.
+ *
+ * @param {Object} props
+ * @param {string} props.label - One-word tab name.
+ * @param {string} props.caption - The slide's caption, for the accessible name.
+ * @param {boolean} props.isActive - Whether this tab's slide is showing.
+ * @param {boolean} props.isRunning - Whether autoplay is counting down now.
+ * @param {() => void} props.onSelect - Shows this tab's slide.
+ */
+function ShowcaseTab({ label, caption, isActive, isRunning, onSelect }) {
+  return (
+    <button
+      type="button"
+      aria-label={`${label}: ${caption}`}
+      aria-current={isActive}
+      onClick={onSelect}
+      className={cn(
+        "flex min-w-11 flex-col items-stretch gap-1.5 rounded-sm px-1.5 pt-1 pb-1 text-xs font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none sm:min-w-14 sm:px-2 sm:text-sm",
+        isActive
+          ? "text-foreground"
+          : "text-muted-foreground hover:text-foreground",
+      )}
+    >
+      <span className="text-center">{label}</span>
+      <span
+        className="bg-foreground/10 block h-0.5 w-full overflow-hidden rounded-full"
+        aria-hidden
+      >
+        {isActive && (
+          // Adding the animation to a fresh or resumed bar starts it from empty,
+          // the same moment the showcase's timeout restarts.
+          <span
+            className="bg-foreground/70 block h-full w-full origin-left rounded-full"
+            style={
+              isRunning
+                ? {
+                    animation: `showcase-tab-fill ${SLIDE_DURATION}ms linear forwards`,
+                  }
+                : undefined
+            }
+          />
+        )}
+      </span>
+    </button>
   );
 }

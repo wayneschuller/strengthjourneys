@@ -406,7 +406,7 @@ html:not([data-restoring]) [data-returning-visit] {
     --sidebar-accent-foreground: hsl(240 5.9% 10%);
     --sidebar-border: hsl(220 13% 91%);
     --sidebar-ring: hsl(217.2 91.2% 59.8%);
-    --font-sans: Geist, Inter, sans-serif;
+    --font-sans: "Geist Sans", Inter, sans-serif;
     --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
     --font-mono: Space Mono, monospace;
     --tracking-normal: 0em;
@@ -439,7 +439,7 @@ html:not([data-restoring]) [data-returning-visit] {
     --input: hsl(12 6.5% 15.1%);
     --ring: hsl(24 5.7% 82.9%);
     --radius: 0.5rem;
-    --font-sans: Geist, Inter, sans-serif;
+    --font-sans: "Geist Sans", Inter, sans-serif;
     --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
     --font-mono: Space Mono, monospace;
     /* 202407 shadcn-ui charts */

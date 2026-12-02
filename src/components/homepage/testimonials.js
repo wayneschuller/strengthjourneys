@@ -12,10 +12,17 @@ export function Testimonials({}) {
   const secondRow = testimonialData.slice(testimonialData.length / 2);
 
   return (
-    <section className="mt-10">
-      <h2 className="text-xl font-semibold">💬 What Lifters Say</h2>
+    <section className="mt-24 md:mt-32">
+      <div className="mb-10 text-center">
+        <h2 className="text-2xl font-bold tracking-tight text-balance md:text-3xl">
+          What Lifters Say
+        </h2>
+        <p className="text-muted-foreground mx-auto mt-3 max-w-2xl text-pretty">
+          A few of the notes lifters have sent us.
+        </p>
+      </div>
       {/* The mask fades both edges without needing to know the page background. */}
-      <div className="relative mt-4 flex w-full flex-col overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)]">
+      <div className="relative flex w-full flex-col overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)]">
         <Marquee pauseOnHover repeat={3} className="[--duration:70s]">
           {firstRow.map((testimony) => (
             <TestimonialCard key={testimony.name} testimony={testimony} />

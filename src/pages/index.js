@@ -51,8 +51,9 @@ const Testimonials = dynamic(
     import("@/components/homepage/testimonials").then((m) => m.Testimonials),
   {
     ssr: false,
+    // Same top margin as the loaded section, so the page does not jump.
     loading: () => (
-      <div className="mx-4 mt-10 md:mx-10">
+      <div className="mx-4 mt-24 md:mx-10 md:mt-32">
         <div className="text-muted-foreground flex h-32 items-center justify-center rounded-lg border p-4 text-center text-sm">
           Loading testimonials...
         </div>
@@ -76,13 +77,13 @@ const GettingStartedCard = dynamic(
     ),
   },
 );
-import { Separator } from "@/components/ui/separator";
 import { HeroSection } from "@/components/homepage/hero-section";
 import { HomeDashboard } from "@/components/home-dashboard/home-dashboard";
 import { HomeWelcome } from "@/components/homepage/home-welcome";
 import { BigFourLiftCards } from "@/components/homepage/big-four-lift-cards";
 import { BigFourSubtitle } from "@/components/homepage/big-four-subtitle";
 import { GorillaIcon } from "@/components/gorilla-icon";
+import { cn } from "@/lib/utils";
 
 // Landing page tiers: group feature cards by purpose for visual hierarchy.
 // "Your Training" tools become richer with user data, "Calculators & Standards"
@@ -301,6 +302,7 @@ export default function Home({ starterArticles = [] }) {
   }, [dataSource]);
 
   const showWelcome = surface === "welcome";
+  const isLanding = surface === "hero";
 
   // Delay the Big Four lift cards entrance until after the home dashboard intro
   // (hero fade + row processing ~1.2s + top stat cards ~2.2s). For guests and
@@ -396,16 +398,28 @@ export default function Home({ starterArticles = [] }) {
 
         {/* The welcome state promotes these into the hero slot, so skip the
             second copy rather than showing the same four cards twice. */}
+        {/* Sections are parted by whitespace, not rules, and on the landing page
+            each opens with a centred heading so the page reads as one column of
+            ideas. The dashboard keeps its quieter left-aligned headings. */}
         {!showWelcome && (
-          <>
+          <section className={isLanding ? "mt-24 md:mt-32" : "mt-10"}>
             <h2
-              className={`mt-8 text-xl font-semibold ${showBigFourSubtitle ? "mb-1" : "mb-4"}`}
+              className={cn(
+                isLanding
+                  ? "text-center text-2xl font-bold tracking-tight text-balance md:text-3xl"
+                  : "text-xl font-semibold",
+                showBigFourSubtitle ? "mb-2" : isLanding ? "mb-8" : "mb-4",
+              )}
             >
-              🏋️ The Big Four Barbell Lifts
+              The Big Four Barbell Lifts
             </h2>
             {showBigFourSubtitle && (
               <div data-first-visit="">
-                <BigFourSubtitle className="mb-4" />
+                <BigFourSubtitle
+                  className={
+                    isLanding ? "mb-8 flex justify-center text-center" : "mb-4"
+                  }
+                />
               </div>
             )}
 
@@ -413,72 +427,64 @@ export default function Home({ starterArticles = [] }) {
               animated={bigFourAnimated}
               enhancedStats={showEnhancedBigFourStats}
             />
-          </>
+          </section>
         )}
 
-        <Separator className="my-8" />
+        <section className={isLanding ? "mt-24 md:mt-32" : "mt-14"}>
+          {/* The free tools are half of what a stranger came for, so say so before
+              the first tier. A lifter with their own data already knows. */}
+          {isLanding && (
+            <div
+              id="free-tools"
+              data-first-visit=""
+              className="mb-12 scroll-mt-24 text-center"
+            >
+              <h2 className="text-2xl font-bold tracking-tight text-balance md:text-3xl">
+                A full rack of free tools. No sign-in needed.
+              </h2>
+              <p className="text-muted-foreground mx-auto mt-3 max-w-2xl text-pretty">
+                Every one of these works right now, on your own numbers or our
+                sample lifter. Sign in only when you want your whole lifting
+                history behind them.
+              </p>
+            </div>
+          )}
 
-        {/* The free tools are half of what a stranger came for, so say so before
-            the first tier. A lifter with their own data already knows. */}
-        {surface === "hero" && (
-          <div
-            id="free-tools"
-            data-first-visit=""
-            className="mb-8 scroll-mt-24 text-center"
-          >
-            <h2 className="text-2xl font-bold tracking-tight md:text-3xl">
-              A full rack of free tools. No sign-in needed.
-            </h2>
-            <p className="text-muted-foreground mx-auto mt-2 max-w-2xl text-pretty">
-              Every one of these works right now, on your own numbers or our
-              sample lifter. Sign in only when you want your whole lifting
-              history behind them.
-            </p>
-          </div>
-        )}
+          <ToolTier title="Your Training">
+            <div className="grid grid-cols-1 gap-3 sm:gap-5 md:grid-cols-2 lg:grid-cols-4">
+              {insightTools.map((card, index) => (
+                <FeatureCard key={card.href} index={index} {...card} />
+              ))}
+            </div>
+          </ToolTier>
 
-        {/* Tier 1: Training insight tools */}
-        <h2 className="text-xl font-semibold">📊 Your Training</h2>
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:gap-6 md:grid-cols-2 lg:grid-cols-4">
-          {insightTools.map((card, index) => (
-            <FeatureCard key={card.href} index={index} {...card} />
-          ))}
-        </div>
+          <ToolTier title="Calculators & Standards">
+            <div className="grid grid-cols-1 gap-3 sm:gap-5 md:grid-cols-2 lg:grid-cols-4">
+              {calculatorTools.map((card, index) => (
+                <FeatureCard
+                  key={card.href}
+                  index={index + insightTools.length}
+                  {...card}
+                />
+              ))}
+            </div>
+          </ToolTier>
 
-        <Separator className="my-8" />
-
-        {/* Tier 2: Calculators and strength standards */}
-        <h2 className="text-xl font-semibold">🧮 Calculators & Standards</h2>
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:gap-6 md:grid-cols-2 lg:grid-cols-4">
-          {calculatorTools.map((card, index) => (
-            <FeatureCard
-              key={card.href}
-              index={index + insightTools.length}
-              {...card}
-            />
-          ))}
-        </div>
-
-        <Separator className="my-8" />
-
-        {/* Tier 3: Strength journey milestones */}
-        <h2 className="text-xl font-semibold">
-          🏆 Strength Journey Milestones
-        </h2>
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:gap-6 md:grid-cols-2 lg:grid-cols-3">
-          {milestoneTools.map((card, index) => (
-            <FeatureCard
-              key={card.href}
-              index={index + insightTools.length + calculatorTools.length}
-              {...card}
-            />
-          ))}
-        </div>
-
-        <Separator className="my-8" />
+          <ToolTier title="Strength Journey Milestones">
+            <div className="grid grid-cols-1 gap-3 sm:gap-5 md:grid-cols-2 lg:grid-cols-3">
+              {milestoneTools.map((card, index) => (
+                <FeatureCard
+                  key={card.href}
+                  index={index + insightTools.length + calculatorTools.length}
+                  {...card}
+                />
+              ))}
+            </div>
+          </ToolTier>
+        </section>
 
         {/* Tier 4: Compact strip for supplementary tools */}
-        <div className="mb-16 flex flex-wrap items-center justify-center gap-3">
+        <div className="mt-12 flex flex-wrap items-center justify-center gap-3">
           {moreTools.map((tool) => (
             <Link
               key={tool.href}
@@ -494,11 +500,27 @@ export default function Home({ starterArticles = [] }) {
 
         <Testimonials />
 
-        <div className="mx-4 mt-10 md:mx-10">
+        <div className="mx-4 mt-24 md:mx-10 md:mt-32">
           <GettingStartedCard />
         </div>
       </main>
     </>
+  );
+}
+
+/**
+ * One labelled row of tool cards. The label only names the group, quietly,
+ * since every card carries its own title.
+ * @param {Object} props
+ * @param {string} props.title - Group name shown above the row.
+ * @param {React.ReactNode} props.children - The row's card grid.
+ */
+function ToolTier({ title, children }) {
+  return (
+    <div className="mt-12">
+      <h3 className="mb-4 text-lg font-semibold tracking-tight">{title}</h3>
+      {children}
+    </div>
   );
 }
 
@@ -523,7 +545,9 @@ function FeatureCard({
   const iconDelay = (index % 12) * 0.04;
 
   return (
-    <Card className="group ring-ring relative h-full shadow-lg ring-0 transition-shadow hover:shadow-xl hover:ring-1">
+    // A light shadow that deepens and lifts a touch on hover reads as one calm
+    // grid; the old heavy shadow and dark hover ring made eleven cards shout.
+    <Card className="group hover:border-foreground/20 relative h-full shadow-sm transition-[box-shadow,border-color,translate] duration-200 hover:-translate-y-0.5 hover:shadow-md">
       {pill && (
         // Lands after the card's big icon has sprung in below.
         <FreshPill
@@ -547,7 +571,9 @@ function FeatureCard({
           <IconComponent size={36} strokeWidth={1.5} />
         </div>
         <CardHeader className="p-0 sm:p-6 sm:pb-2">
-          <CardTitle className="text-lg sm:text-2xl">{title}</CardTitle>
+          <CardTitle className="text-lg tracking-tight sm:text-xl">
+            {title}
+          </CardTitle>
           <CardDescription>{description}</CardDescription>
         </CardHeader>
         <CardContent
@@ -565,7 +591,7 @@ function FeatureCard({
               delay: iconDelay,
             }}
           >
-            <IconComponent size={64} strokeWidth={1.25} className="shrink-0" />
+            <IconComponent size={56} strokeWidth={1.25} className="shrink-0" />
           </motion.div>
         </CardContent>
       </Link>

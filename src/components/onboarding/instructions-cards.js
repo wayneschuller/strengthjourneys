@@ -2,7 +2,7 @@ import { openSheetSetupDialog } from "@/lib/sheet/open-sheet-setup";
 import { Button } from "@/components/ui/button";
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import Image from "next/image";
-import { Check, FileUp } from "lucide-react";
+import { ChartColumn, Check, Dumbbell, FileUp, Lock } from "lucide-react";
 import { motion } from "motion/react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
@@ -57,7 +57,7 @@ export function GettingStartedCard() {
           />
           Google Sheets setup, simplified
         </div>
-        <CardTitle className="max-w-2xl text-2xl tracking-tight md:text-3xl">
+        <CardTitle className="max-w-2xl text-2xl tracking-tight text-balance md:text-3xl">
           Track the lifts that got you here. See what&apos;s next.
         </CardTitle>
         <CardDescription className="max-w-2xl text-base leading-relaxed">
@@ -71,23 +71,29 @@ export function GettingStartedCard() {
           <div className="grid gap-3 sm:grid-cols-3">
             {[
               {
-                icon: "🏋️",
+                Icon: Dumbbell,
                 text: "Built for serious lifting history, not generic workout logging.",
               },
               {
-                icon: "📊",
+                Icon: ChartColumn,
                 text: "Every set becomes a data point: PRs, trends, and session recaps.",
               },
               {
-                icon: "🔒",
+                Icon: Lock,
                 text: "Your data lives in your own Google Sheet, not on our servers.",
               },
-            ].map(({ icon, text }) => (
+            ].map(({ Icon, text }) => (
               <div
                 key={text}
                 className="bg-card/85 ring-border rounded-2xl p-4 text-sm leading-relaxed shadow-sm ring-1"
               >
-                <span className="mb-2 block text-lg">{icon}</span>
+                {/* Line icons in the page's one accent colour, matching the
+                    landing hero's checks, rather than emoji. */}
+                <Icon
+                  className="text-chart-2 mb-2 h-5 w-5"
+                  strokeWidth={1.75}
+                  aria-hidden
+                />
                 {text}
               </div>
             ))}

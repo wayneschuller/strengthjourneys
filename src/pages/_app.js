@@ -28,17 +28,13 @@ import { LiftColorsProvider } from "@/hooks/use-lift-colors";
 import { AthleteBioProvider } from "@/hooks/use-athlete-biodata";
 
 // Fonts needed for themes defined in global.css
-// Geist for light and dark, in every weight the app uses (index.css alone is 400
-// only). The package names the family "Geist Sans", which the theme tokens must
-// match: until Dec 2026 they said "Geist" and both themes rendered in the system
-// fallback font.
-import "@fontsource/geist-sans/300.css";
-import "@fontsource/geist-sans/400.css";
-import "@fontsource/geist-sans/500.css";
-import "@fontsource/geist-sans/600.css";
-import "@fontsource/geist-sans/700.css";
-import "@fontsource/geist-sans/800.css";
-import "@fontsource/geist-sans/900.css";
+// Geist for light and dark, as one variable font: a single ~29 KB latin file
+// covers every weight from 100 to 900, where the static package needed a ~34 KB
+// file per weight (five on the landing page). The package names the family
+// "Geist Variable", which the theme tokens in globals.css must match: until
+// Dec 2026 they said "Geist", matched nothing, and both themes rendered in the
+// system fallback font.
+import "@fontsource-variable/geist";
 import "@fontsource/dm-sans/index.css"; // Used in: neo-brutalism, neo-brutalism-dark
 import "@fontsource/outfit/index.css"; // Used in: retro-arcade, retro-arcade-dark
 import "@fontsource/space-mono/latin-400.css"; // Scoreboard numbers in retro-arcade, retro-arcade-dark

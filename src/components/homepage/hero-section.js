@@ -19,7 +19,7 @@ import { useState, useEffect, useCallback } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
-import { Upload, ArrowRight, Check } from "lucide-react";
+import { Upload, ArrowRight, ArrowDown, Check } from "lucide-react";
 import { GoogleSignInButton } from "@/components/onboarding/google-sign-in";
 import { GOOGLE_SHEETS_ICON_URL } from "@/lib/sheet/google-sheets-icon";
 import { openSheetSetupDialog } from "@/lib/sheet/open-sheet-setup";
@@ -93,27 +93,39 @@ export function HeroSection() {
 
 // One real lifter's words under the buttons, where a stranger decides. It stands
 // in for the user count other landing pages put here: we would rather quote a
-// person than round up a number. The full set lives further down the page.
+// person than round up a number. It links down to the full set, whose anchor
+// (#what-lifters-say) lives on a wrapper in pages/index.js.
 function HeroLifterQuote() {
   return (
-    <figure className="mt-8 flex items-center justify-center gap-3 xl:justify-start">
-      <Image
-        src="/avatars/avatar_stacey.jpg"
-        alt=""
-        width={40}
-        height={40}
-        className="ring-background h-10 w-10 shrink-0 rounded-full object-cover ring-2"
-      />
-      <div className="text-left text-sm leading-snug">
-        <blockquote className="text-foreground font-medium">
-          &ldquo;I feel like I&rsquo;m getting rewarded for going to the
-          gym.&rdquo;
-        </blockquote>
-        <figcaption className="text-muted-foreground">
-          Stacey, 32, gym enthusiast
-        </figcaption>
-      </div>
-    </figure>
+    // mt-10 less the link's -m-2 hit area keeps the gap above the quote at 2rem.
+    <div className="mt-10 flex justify-center xl:justify-start">
+      <a
+        href="#what-lifters-say"
+        className="group focus-visible:ring-ring -m-2 flex items-center gap-3 rounded-lg p-2 focus-visible:ring-2 focus-visible:outline-none"
+      >
+        <Image
+          src="/avatars/avatar_stacey.jpg"
+          alt=""
+          width={40}
+          height={40}
+          className="ring-background h-10 w-10 shrink-0 rounded-full object-cover ring-2"
+        />
+        <figure className="text-left text-sm leading-snug">
+          <blockquote className="text-foreground decoration-foreground/30 font-medium underline-offset-4 group-hover:underline">
+            &ldquo;I feel like I&rsquo;m getting rewarded for going to the
+            gym.&rdquo;
+          </blockquote>
+          <figcaption className="text-muted-foreground group-hover:text-foreground inline-flex items-center gap-1 transition-colors">
+            Stacey, 32, gym enthusiast
+            <ArrowDown
+              className="h-3.5 w-3.5 transition-transform group-hover:translate-y-0.5"
+              aria-hidden
+            />
+            <span className="sr-only">. Read more from lifters below.</span>
+          </figcaption>
+        </figure>
+      </a>
+    </div>
   );
 }
 

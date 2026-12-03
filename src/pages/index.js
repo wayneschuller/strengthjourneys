@@ -500,7 +500,12 @@ export default function Home({ starterArticles = [] }) {
           ))}
         </div>
 
-        <Testimonials />
+        {/* The hero's lifter quote links here. The anchor sits on this wrapper
+            rather than inside Testimonials, which loads on the client, so the
+            target exists before the quotes arrive. */}
+        <div id="what-lifters-say" className="scroll-mt-24">
+          <Testimonials />
+        </div>
 
         {/* The slogan that rode above the hero for years now signs off the page:
             our voice after the lifters have had theirs. Strangers only, like the

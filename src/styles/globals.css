@@ -510,7 +510,7 @@ html:not([data-restoring]) [data-returning-visit] {
     --sidebar-accent-foreground: hsl(0 0% 100%);
     --sidebar-border: hsl(0 0% 0%);
     --sidebar-ring: hsl(0 100% 60%);
-    --font-sans: DM Sans, sans-serif;
+    --font-sans: "DM Sans Variable", sans-serif;
     --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
     --font-mono: Space Mono, monospace;
     --radius: 0px;
@@ -575,7 +575,7 @@ html:not([data-restoring]) [data-returning-visit] {
     --sidebar-accent-foreground: hsl(0 0% 0%);
     --sidebar-border: hsl(0 0% 100%);
     --sidebar-ring: hsl(0 100% 70%);
-    --font-sans: DM Sans, sans-serif;
+    --font-sans: "DM Sans Variable", sans-serif;
     --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
     --font-mono: Space Mono, monospace;
     --radius: 0px;
@@ -639,7 +639,7 @@ html:not([data-restoring]) [data-returning-visit] {
     --sidebar-accent-foreground: hsl(0 0% 100%);
     --sidebar-border: hsl(186.3158 8.2969% 55.098%);
     --sidebar-ring: hsl(330.9554 64.0816% 51.9608%);
-    --font-sans: Outfit, sans-serif;
+    --font-sans: "Outfit Variable", sans-serif;
     --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
     --font-mono: Space Mono, monospace;
     --radius: 0.25rem;
@@ -710,7 +710,7 @@ html:not([data-restoring]) [data-returning-visit] {
     --sidebar-accent-foreground: hsl(0 0% 100%);
     --sidebar-border: hsl(194.4828 14.1463% 40.1961%);
     --sidebar-ring: hsl(330.9554 64.0816% 51.9608%);
-    --font-sans: Outfit, sans-serif;
+    --font-sans: "Outfit Variable", sans-serif;
     --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
     --font-mono: Space Mono, monospace;
     --radius: 0.25rem;
@@ -926,7 +926,7 @@ html:not([data-restoring]) [data-returning-visit] {
     --sidebar-accent-foreground: oklch(0.24 0.04 160);
     --sidebar-border: oklch(0.85 0.03 130);
     --sidebar-ring: oklch(0.72 0.13 75);
-    --font-sans: DM Sans, sans-serif;
+    --font-sans: "DM Sans Variable", sans-serif;
     --font-serif: "Fraunces Variable", Georgia, serif;
     --font-mono:
       ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
@@ -1002,7 +1002,7 @@ html:not([data-restoring]) [data-returning-visit] {
     --sidebar-accent-foreground: oklch(0.93 0.025 90);
     --sidebar-border: oklch(0.34 0.03 160);
     --sidebar-ring: oklch(0.76 0.12 78);
-    --font-sans: DM Sans, sans-serif;
+    --font-sans: "DM Sans Variable", sans-serif;
     --font-serif: "Fraunces Variable", Georgia, serif;
     --font-mono:
       ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
@@ -1076,7 +1076,7 @@ html:not([data-restoring]) [data-returning-visit] {
     --sidebar-accent-foreground: oklch(0.255 0.075 266);
     --sidebar-border: oklch(0.85 0.045 82);
     --sidebar-ring: oklch(0.8 0.15 84);
-    --font-sans: Libre Baskerville, serif;
+    --font-sans: "Libre Baskerville Variable", serif;
     --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
     --font-mono:
       ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
@@ -1153,7 +1153,7 @@ html:not([data-restoring]) [data-returning-visit] {
     --sidebar-accent-foreground: oklch(0.96 0.02 92);
     --sidebar-border: oklch(0.34 0.065 270);
     --sidebar-ring: oklch(0.86 0.15 88);
-    --font-sans: Libre Baskerville, serif;
+    --font-sans: "Libre Baskerville Variable", serif;
     --font-serif: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
     --font-mono:
       ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
@@ -2000,19 +2000,9 @@ html:not([data-restoring]) [data-returning-visit] {
 
 /* The Strength Unwrapped year (`recap-year`) sits inside the title heading,
    where Fraunces gives it fussy, curly numerals, so it goes back to the sans.
-   Its digits get their own family name: the app only loads DM Sans 400, and an
-   800 file under the same name would take over every semibold and bold word. */
-@font-face {
-  font-family: "DM Sans Digits";
-  font-weight: 800;
-  font-display: swap;
-  unicode-range: U+0030-0039;
-  src: url("../../node_modules/@fontsource/dm-sans/files/dm-sans-latin-800-normal.woff2")
-    format("woff2");
-}
-
+   DM Sans is variable since Dec 2026, so its extra-bold is a real weight. */
 :is(.evergreen, .evergreen-dark) .recap-year {
-  font-family: "DM Sans Digits", var(--font-sans);
+  font-family: var(--font-sans);
 }
 
 /* Primary buttons and Log pills: pine with a soft top light and a brass

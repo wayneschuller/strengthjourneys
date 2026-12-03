@@ -35,18 +35,31 @@ import { AthleteBioProvider } from "@/hooks/use-athlete-biodata";
 // Dec 2026 they said "Geist", matched nothing, and both themes rendered in the
 // system fallback font.
 import "@fontsource-variable/geist";
-import "@fontsource/dm-sans/index.css"; // Used in: neo-brutalism, neo-brutalism-dark
-import "@fontsource/outfit/index.css"; // Used in: retro-arcade, retro-arcade-dark
+//
+// Every theme font needs its bold weights, or the browser fakes bold by smearing
+// the regular one: until Dec 2026 Neo Brutalism, Retro Arcade, Blueprint and
+// Evergreen loaded only 400 and every heading and button was faked. A variable
+// file covers all weights in one download, so use one wherever it exists. The
+// browser only fetches a font when text on screen uses it, so a theme's fonts
+// cost nothing to lifters on other themes.
+import "@fontsource-variable/dm-sans/wght.css"; // "DM Sans Variable": neo-brutalism, evergreen (body)
+import "@fontsource-variable/outfit/wght.css"; // "Outfit Variable": retro-arcade
 import "@fontsource/space-mono/latin-400.css"; // Scoreboard numbers in retro-arcade, retro-arcade-dark
 import "@fontsource/space-mono/latin-700.css";
+// No variable cut of the condensed Plex exists, so its weights come one file
+// each. Medium (500) is left out and renders as regular.
 import "@fontsource/ibm-plex-sans-condensed/index.css"; // Used in: blueprint, blueprint-dark
-import "@fontsource/libre-baskerville/index.css"; // Used in: starry-night, starry-night-dark (400 weight)
-import "@fontsource/libre-baskerville/500.css"; // font-medium
-import "@fontsource/libre-baskerville/600.css"; // font-semibold
-import "@fontsource/libre-baskerville/700.css"; // font-bold — without these, bold text fell back to browser-faked bold
+import "@fontsource/ibm-plex-sans-condensed/latin-600.css";
+import "@fontsource/ibm-plex-sans-condensed/latin-700.css";
+import "@fontsource-variable/libre-baskerville/wght.css"; // "Libre Baskerville Variable": starry-night
+// Fraunces keeps its optical-size axis: Evergreen's large headings are where
+// it earns its character.
 import "@fontsource-variable/fraunces/opsz.css"; // Headings in: evergreen, evergreen-dark
-import "@fontsource-variable/source-serif-4/opsz.css"; // font-coach: AI coach answers in every theme
-import "@fontsource-variable/source-serif-4/opsz-italic.css";
+// The coach's answers are body text, where the optical-size axis is all but
+// invisible, so the weight-only files (~50 KB each) replace the opsz ones
+// (~120 KB each).
+import "@fontsource-variable/source-serif-4/wght.css"; // font-coach: AI coach answers in every theme
+import "@fontsource-variable/source-serif-4/wght-italic.css";
 
 export default function App({ Component, pageProps, session }) {
   const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GOOGLE_ANALYTICS;

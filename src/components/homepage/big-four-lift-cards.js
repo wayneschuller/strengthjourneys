@@ -69,12 +69,17 @@ export const BIG_FOUR_CARD_LIFTS = BIG_FOUR_LIFTS.map(
  * @param {string} [props.gridClassName] - Tailwind grid classes for the card container. Defaults
  *   to the full-width landing page row. The signed-in-no-sheet welcome state passes a 2x2 grid so
  *   the four lifts can sit in the hero slot beside the activation CTAs.
+ * @param {boolean} [props.compactOnPhones=false] - Lay the four out 2x2 on phones, with smaller
+ *   titles and artwork and the description hidden, so a stranger on the landing page reaches the
+ *   tools after one screen of lifts rather than four. Overrides gridClassName. Only the plain
+ *   descriptive cards are compacted; stats mode keeps its full layout.
  */
 export function BigFourLiftCards({
   lifts = BIG_FOUR_CARD_LIFTS,
   animated = true,
   enhancedStats = true,
   gridClassName = "grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4",
+  compactOnPhones = false,
 }) {
   const {
     dataSource,
@@ -216,7 +221,13 @@ export function BigFourLiftCards({
   })();
 
   return (
-    <div className={gridClassName}>
+    <div
+      className={
+        compactOnPhones
+          ? "grid grid-cols-2 gap-3 sm:gap-6 xl:grid-cols-4"
+          : gridClassName
+      }
+    >
       {lifts.map((lift, index) => {
         const stats = getStatsForLift(lift.liftType);
         const hasAnyData =
@@ -258,6 +269,7 @@ export function BigFourLiftCards({
             : [];
 
         const showStats = statsVisibleCount > index;
+        const isCompact = compactOnPhones && !isStatsMode;
 
         const miniBarData =
           isStatsMode && parsedData
@@ -271,12 +283,16 @@ export function BigFourLiftCards({
             : null;
 
         return (
+          // The same light shadow and small hover lift as the landing page's
+          // tool cards, so the two rows read as one family.
           <Card
             key={lift.slug}
-            className="group ring-ring relative shadow-lg ring-0 hover:ring-1"
+            className="group hover:border-foreground/20 relative shadow-sm transition-[box-shadow,border-color,translate] duration-200 hover:-translate-y-0.5 hover:shadow-md"
           >
             <Link href={`/${lift.slug}`} prefetch={false}>
-              <CardHeader className="pb-2">
+              <CardHeader
+                className={cn("pb-2", isCompact && "p-4 pb-1 sm:p-6 sm:pb-2")}
+              >
                 <div className="flex items-start gap-3">
                   {/* The two-line reserve only matters beside the stacked
                         stats badges; without them it strands the description. */}
@@ -284,6 +300,7 @@ export function BigFourLiftCards({
                     className={cn(
                       "min-w-0 flex-1 text-xl leading-tight sm:text-2xl",
                       isStatsMode && "lg:min-h-[3.8rem]",
+                      isCompact && "text-lg",
                     )}
                   >
                     {lift.liftType}
@@ -321,7 +338,12 @@ export function BigFourLiftCards({
                 </div>
               </CardHeader>
               {!isStatsMode && (
-                <CardContent className="px-6 pt-0 pb-2">
+                <CardContent
+                  className={cn(
+                    "px-6 pt-0 pb-2",
+                    isCompact && "hidden sm:block",
+                  )}
+                >
                   <p className="text-muted-foreground text-sm">
                     {lift.liftDescription}
                   </p>
@@ -359,7 +381,12 @@ export function BigFourLiftCards({
                   </div>
                 </motion.div>
               )}
-              <CardFooter className="flex justify-center px-2 pt-4 pb-6">
+              <CardFooter
+                className={cn(
+                  "flex justify-center px-2 pt-4 pb-6",
+                  isCompact && "pt-2 pb-4 sm:pt-4 sm:pb-6",
+                )}
+              >
                 <motion.div
                   className="flex justify-center"
                   initial={false}
@@ -393,7 +420,10 @@ export function BigFourLiftCards({
                     <LiftArtworkImage
                       src={getLiftArtwork(lift.liftType)}
                       alt={`${lift.liftType} diagram`}
-                      className="h-36 w-auto max-w-full object-contain transition-transform group-hover:scale-110"
+                      className={cn(
+                        "h-36 w-auto max-w-full object-contain transition-transform group-hover:scale-110",
+                        isCompact && "h-24 sm:h-36",
+                      )}
                     />
                   </motion.div>
                 </motion.div>

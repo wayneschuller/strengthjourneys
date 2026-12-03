@@ -426,6 +426,7 @@ export default function Home({ starterArticles = [] }) {
             <BigFourLiftCards
               animated={bigFourAnimated}
               enhancedStats={showEnhancedBigFourStats}
+              compactOnPhones={isLanding}
             />
           </section>
         )}

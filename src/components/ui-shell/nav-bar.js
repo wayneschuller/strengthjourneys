@@ -95,9 +95,29 @@ import {
 export function NavBar() {
   const { status: authStatus } = useSession();
   const { importProfile, dataSource } = useUserLiftingData();
+  const pathname = usePathname();
   const canOpenLog = dataSource === "sheet" || dataSource === "import";
   const hasImportRitual = Boolean(importProfile?.lastSourceId);
   const importHref = getRepeatImportHref(importProfile, "repeat-import-nav");
+
+  // A stranger gets a calmer bar: the menus, one quiet way into the log demo,
+  // the theme, and sign in. Signed-in lifters, a returning lifter whose sheet is
+  // still loading ("restoring"), and anyone previewing an import keep the full
+  // bar. "loading" counts as a stranger so the server render, which cannot see
+  // the session, matches what most first visitors end up with.
+  const isStranger =
+    authStatus !== "authenticated" &&
+    (dataSource === "demo" || dataSource === "loading");
+  // Bio data changes the numbers on the tool pages, so strangers keep the bio
+  // button there, where it earns its place. On the home page and the reading
+  // pages it would only be an unexplained icon.
+  const showBioSettings =
+    !isStranger ||
+    !STRANGER_QUIET_PAGES.some((href) =>
+      href === "/"
+        ? pathname === "/"
+        : pathname === href || pathname.startsWith(href + "/"),
+    );
 
   return (
     <Collapsible className="app-nav bg-background/50 relative mx-2 my-3 rounded-lg md:mx-10 xl:mx-12 2xl:mx-24">
@@ -118,29 +138,46 @@ export function NavBar() {
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button
-                  asChild
-                  size="sm"
-                  className="log-pill mr-0 inline-flex h-9 shrink-0 rounded-full bg-zinc-700 px-3 text-zinc-50 shadow-sm transition-colors hover:bg-zinc-600 focus-visible:ring-zinc-700 md:mr-2 dark:bg-zinc-300 dark:text-zinc-950 dark:hover:bg-zinc-200"
-                >
-                  <Link href="/log" prefetch={false}>
-                    {canOpenLog && dataSource !== "import" ? (
-                      <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
-                    ) : (
-                      <NotebookText className="h-3.5 w-3.5" strokeWidth={2.5} />
-                    )}
-                    <span className="xl:hidden">
-                      {canOpenLog && dataSource !== "import"
-                        ? "Log"
-                        : "Sessions"}
-                    </span>
-                    <span className="hidden xl:inline">
-                      {canOpenLog && dataSource !== "import"
-                        ? "Log Session"
-                        : "Session Browser"}
-                    </span>
-                  </Link>
-                </Button>
+                {isStranger ? (
+                  <Button
+                    asChild
+                    variant="ghost"
+                    size="sm"
+                    className="text-foreground/70 hover:text-foreground mr-0 inline-flex h-9 shrink-0 rounded-full px-3 md:mr-1"
+                  >
+                    <Link href="/log" prefetch={false}>
+                      <NotebookText className="h-3.5 w-3.5" strokeWidth={2} />
+                      Try the Log
+                    </Link>
+                  </Button>
+                ) : (
+                  <Button
+                    asChild
+                    size="sm"
+                    className="log-pill mr-0 inline-flex h-9 shrink-0 rounded-full bg-zinc-700 px-3 text-zinc-50 shadow-sm transition-colors hover:bg-zinc-600 focus-visible:ring-zinc-700 md:mr-2 dark:bg-zinc-300 dark:text-zinc-950 dark:hover:bg-zinc-200"
+                  >
+                    <Link href="/log" prefetch={false}>
+                      {canOpenLog && dataSource !== "import" ? (
+                        <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
+                      ) : (
+                        <NotebookText
+                          className="h-3.5 w-3.5"
+                          strokeWidth={2.5}
+                        />
+                      )}
+                      <span className="xl:hidden">
+                        {canOpenLog && dataSource !== "import"
+                          ? "Log"
+                          : "Sessions"}
+                      </span>
+                      <span className="hidden xl:inline">
+                        {canOpenLog && dataSource !== "import"
+                          ? "Log Session"
+                          : "Session Browser"}
+                      </span>
+                    </Link>
+                  </Button>
+                )}
               </TooltipTrigger>
               {!canOpenLog && (
                 <TooltipContent>
@@ -150,31 +187,35 @@ export function NavBar() {
               )}
             </Tooltip>
           </TooltipProvider>
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  asChild
-                  variant="outline"
-                  size="sm"
-                  className="mr-2 hidden h-9 shrink-0 rounded-full px-3 xl:inline-flex"
-                >
-                  <Link
-                    href={hasImportRitual ? importHref : "/import"}
-                    prefetch={false}
+          {/* Strangers find import in the Insights menu and as the landing
+              hero's second button, so it leaves their bar. */}
+          {!isStranger && (
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    asChild
+                    variant="outline"
+                    size="sm"
+                    className="mr-2 hidden h-9 shrink-0 rounded-full px-3 xl:inline-flex"
                   >
-                    <Upload className="h-3.5 w-3.5" strokeWidth={2.5} />
-                    Import / Export
-                  </Link>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                {hasImportRitual
-                  ? `Your last import came from ${getLastImportSourcePhrase(importProfile)}. Update from there, switch to any supported format, or export your SJ data.`
-                  : "Import from any supported app or spreadsheet, or export your Strength Journeys data."}
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+                    <Link
+                      href={hasImportRitual ? importHref : "/import"}
+                      prefetch={false}
+                    >
+                      <Upload className="h-3.5 w-3.5" strokeWidth={2.5} />
+                      Import / Export
+                    </Link>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  {hasImportRitual
+                    ? `Your last import came from ${getLastImportSourcePhrase(importProfile)}. Update from there, switch to any supported format, or export your SJ data.`
+                    : "Import from any supported app or spreadsheet, or export your Strength Journeys data."}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          )}
           {hasImportRitual && (
             <TooltipProvider>
               <Tooltip>
@@ -223,10 +264,10 @@ export function NavBar() {
           )}
           <MiniTimer />
 
-          {/* Logged-in users always get the bio settings button. For guests we only show it on
-              pages where bio data (age, sex, bodyweight) actively changes the output — we don't
-              want the pulsing badge distracting first-time visitors on the landing page. */}
-          <AthleteBioQuickSettings />
+          {/* Logged-in users always get the bio settings button. Strangers get it only on
+              pages where bio data (age, sex, bodyweight) changes the output; see
+              STRANGER_QUIET_PAGES. */}
+          {showBioSettings && <AthleteBioQuickSettings />}
           <div className="hidden md:block">
             <ThemeChooser />
           </div>
@@ -236,6 +277,11 @@ export function NavBar() {
     </Collapsible>
   );
 }
+
+// Pages where a stranger's bar drops the bio button: the landing page and the
+// reading pages, where bio data changes nothing on screen. Matched as a prefix,
+// except "/", which is the home page alone.
+const STRANGER_QUIET_PAGES = ["/", "/articles", "/changelog"];
 
 // FIXME: use the featurePages array in lib/feature-pages.js?
 

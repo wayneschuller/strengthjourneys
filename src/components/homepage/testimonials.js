@@ -18,7 +18,8 @@ export function Testimonials({}) {
           What Lifters Say
         </h2>
         <p className="text-muted-foreground mx-auto mt-3 max-w-2xl text-pretty">
-          A few of the notes lifters have sent us.
+          Built by lifters, for lifters. A few of the notes they&rsquo;ve sent
+          us.
         </p>
       </div>
       {/* The mask fades both edges without needing to know the page background. */}

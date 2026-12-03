@@ -82,6 +82,7 @@ import { HomeDashboard } from "@/components/home-dashboard/home-dashboard";
 import { HomeWelcome } from "@/components/homepage/home-welcome";
 import { BigFourLiftCards } from "@/components/homepage/big-four-lift-cards";
 import { BigFourSubtitle } from "@/components/homepage/big-four-subtitle";
+import { RotatingSlogan } from "@/components/homepage/rotating-slogan";
 import { GorillaIcon } from "@/components/gorilla-icon";
 import { cn } from "@/lib/utils";
 
@@ -116,7 +117,7 @@ const insightTools = [
     href: "/visualizer",
     title: "Strength Visualizer",
     description:
-      "Chart lifts beyond the Big Four with full-range E1RM history over time.",
+      "Progress you can see, not just feel. Full-range E1RM history for every lift you train.",
     IconComponent: LineChart,
   },
 ];
@@ -500,6 +501,15 @@ export default function Home({ starterArticles = [] }) {
         </div>
 
         <Testimonials />
+
+        {/* The slogan that rode above the hero for years now signs off the page:
+            our voice after the lifters have had theirs. Strangers only, like the
+            rest of the pitch. */}
+        {isLanding && (
+          <div data-first-visit="">
+            <RotatingSlogan className="mt-24 md:mt-32" />
+          </div>
+        )}
 
         <div className="mx-4 mt-24 md:mx-10 md:mt-32">
           <GettingStartedCard />

@@ -201,7 +201,7 @@ const SHOWCASE_SLIDES = [
   {
     src: "/hero-log.webp",
     alt: "Workout log in the Evergreen theme showing a deadlift session building to a lifetime best single of 463 pounds, with the lifter's notes and personal record badges",
-    caption: "Log today's session in seconds",
+    caption: "More time lifting, less time logging",
     tabLabel: "Log",
     themeName: "Evergreen",
     href: "/log",

@@ -58,7 +58,7 @@ export function GettingStartedCard() {
           Google Sheets setup, simplified
         </div>
         <CardTitle className="max-w-2xl text-2xl tracking-tight text-balance md:text-3xl">
-          Track the lifts that got you here. See what&apos;s next.
+          Track the Lifts That Got You Here. See What&apos;s Next.
         </CardTitle>
         <CardDescription className="max-w-2xl text-base leading-relaxed">
           Sign in once and Strength Journeys sets up your lifting log, then
@@ -152,7 +152,7 @@ export function GettingStartedCard() {
           <div className="mb-3 flex items-center justify-between gap-3">
             <div>
               <p className="text-sm font-semibold">
-                The spreadsheet we set up for you
+                The Spreadsheet We Set Up for You
               </p>
               <p className="text-muted-foreground text-xs">
                 Clean rows. Fast logging. Built to age well.

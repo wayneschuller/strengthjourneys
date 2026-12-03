@@ -441,7 +441,7 @@ export default function Home({ starterArticles = [] }) {
               className="mb-12 scroll-mt-24 text-center"
             >
               <h2 className="text-2xl font-bold tracking-tight text-balance md:text-3xl">
-                A full rack of free tools. No sign-in needed.
+                A Full Rack of Free Tools. No Sign-In Needed.
               </h2>
               <p className="text-muted-foreground mx-auto mt-3 max-w-2xl text-pretty">
                 Every one of these works right now, on your own numbers or our

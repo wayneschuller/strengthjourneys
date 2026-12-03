@@ -67,8 +67,8 @@ export function HeroSection() {
             </a>
           </div>
           <h1 className="mt-5 mb-5 text-center text-4xl leading-[1.08] font-extrabold tracking-tight text-balance md:text-5xl xl:text-left">
-            Every barbell set you&rsquo;ve ever lifted, in one place
-            you&rsquo;ll never lose.
+            Every Barbell Set You&rsquo;ve Ever Lifted, in One Place
+            You&rsquo;ll Never Lose.
           </h1>
           <p className="text-muted-foreground mx-auto mb-6 max-w-xl text-center text-base leading-relaxed text-pretty md:text-lg xl:mx-0 xl:text-left">
             Log today&rsquo;s session in seconds, watch your estimated one rep

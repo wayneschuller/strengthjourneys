@@ -15,6 +15,10 @@
  * and superlatives stay hedged ("little else", "one of the few") rather than
  * absolute, because the reader we want is the skeptical one.
  *
+ * Lead with what lifting builds, never with what age takes away. A line has to
+ * land for a 25-year-old as well as a 55-year-old: Wayne cut "the strength you
+ * notice losing first" (Dec 2026) as negative and meaningless to anyone under 40.
+ *
  * Keep every line under ~90 characters. The subtitle reserves two lines of
  * height so the cards below hold still during the delayed reveal, and a longer
  * line wraps to three on a phone and reintroduces the jump.
@@ -26,7 +30,7 @@ export const BIG_FOUR_SUBTITLES = [
   "Years of cable machines and nothing to show? Machines hold you steady. Barbells don't.",
   "Loading your spine and hips is one of the few things that builds bone, not just keeps it.",
   "Grip strength tracks with healthy ageing better than almost anything else in a gym.",
-  "Standing up, pushing, pulling, reaching overhead: the strength you notice losing first.",
+  "Each lift is something you already do: stand up, push, pull, reach overhead. Just heavier.",
   "Everyone starts these unimpressive. The empty bar is a legitimate place to begin.",
   "Small jumps across a year add up to a number you would not have believed in January.",
   "There is no shortcut to a body that looks trained. There is a barbell.",
@@ -38,7 +42,7 @@ export const BIG_FOUR_SUBTITLES = [
   "Four lifts, a few months, and most people stop recognising their old self.",
   "Nobody expects a barbell to change much beyond their body. It usually does.",
   "The point is not lifting at 40. The point is still lifting at 80.",
-  "Muscle is the tissue you spend your last decades either keeping or missing.",
+  "Strength built now keeps paying for decades. Few things compound like that.",
   "Strength is one of the few things about ageing you get a real say in.",
   "Adults lose muscle every decade after 30. Barbells are the most direct way back.",
   "Little else builds muscle per hour like a heavy compound lift with a barbell.",

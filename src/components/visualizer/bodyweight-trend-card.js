@@ -138,7 +138,8 @@ export function BodyweightTrendCard({ series } = {}) {
             <YAxis
               {...CHART_AXIS_PROPS}
               width={48}
-              domain={["auto", "auto"]}
+              domain={getBodyweightDomain(weightPoints)}
+              allowDecimals={false}
               tickFormatter={(value) => `${round(value, 0)}${unit}`}
             />
             <Tooltip
@@ -308,6 +309,21 @@ function toTime(date) {
 function shiftDate(date, days) {
   const time = toTime(date) + days * 86400000;
   return new Date(time).toISOString().slice(0, 10);
+}
+
+// The axis never spans less than this share of the average weight, so a 1%
+// wobble reads as a gentle ripple rather than a cliff. A real cut or bulk
+// still fills the chart.
+const MIN_RANGE_FRACTION = 0.06;
+
+function getBodyweightDomain(points) {
+  const values = points.map((point) => point.bodyweight);
+  const dataMin = Math.min(...values);
+  const dataMax = Math.max(...values);
+  const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+  const range = Math.max(dataMax - dataMin, mean * MIN_RANGE_FRACTION, 2);
+  const middle = (dataMin + dataMax) / 2;
+  return [Math.floor(middle - range / 2), Math.ceil(middle + range / 2)];
 }
 
 function formatTick(time) {

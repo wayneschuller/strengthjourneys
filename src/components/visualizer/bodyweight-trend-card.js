@@ -95,6 +95,7 @@ export function BodyweightTrendCard({ series } = {}) {
   const first = weightPoints[0];
   const last = weightPoints[weightPoints.length - 1];
   const change = round(last.bodyweight - first.bodyweight, 1);
+  const weightAxis = getBodyweightAxis(weightPoints);
   const ratioConfig = Object.fromEntries(
     ratioLifts.map((liftType) => [
       liftType,
@@ -138,8 +139,8 @@ export function BodyweightTrendCard({ series } = {}) {
             <YAxis
               {...CHART_AXIS_PROPS}
               width={48}
-              domain={getBodyweightDomain(weightPoints)}
-              allowDecimals={false}
+              domain={weightAxis.domain}
+              ticks={weightAxis.ticks}
               tickFormatter={(value) => `${round(value, 0)}${unit}`}
             />
             <Tooltip
@@ -312,18 +313,25 @@ function shiftDate(date, days) {
 }
 
 // The axis never spans less than this share of the average weight, so a 1%
-// wobble reads as a gentle ripple rather than a cliff. A real cut or bulk
-// still fills the chart.
-const MIN_RANGE_FRACTION = 0.06;
+// wobble reads as a gentle ripple rather than a cliff. A full-size chart
+// gets a wider floor than the home sparkline (6%). A real cut or bulk still
+// fills the chart.
+const MIN_RANGE_FRACTION = 0.15;
 
-function getBodyweightDomain(points) {
+// Evenly spaced round-number ticks, so labels never crowd or repeat.
+function getBodyweightAxis(points) {
   const values = points.map((point) => point.bodyweight);
   const dataMin = Math.min(...values);
   const dataMax = Math.max(...values);
   const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
-  const range = Math.max(dataMax - dataMin, mean * MIN_RANGE_FRACTION, 2);
+  const range = Math.max(dataMax - dataMin, mean * MIN_RANGE_FRACTION, 4);
   const middle = (dataMin + dataMax) / 2;
-  return [Math.floor(middle - range / 2), Math.ceil(middle + range / 2)];
+  const step = [1, 2, 5, 10, 20, 50].find((size) => range / size <= 5) ?? 100;
+  const low = Math.floor((middle - range / 2) / step) * step;
+  const high = Math.ceil((middle + range / 2) / step) * step;
+  const ticks = [];
+  for (let tick = low; tick <= high; tick += step) ticks.push(tick);
+  return { domain: [low, high], ticks };
 }
 
 function formatTick(time) {

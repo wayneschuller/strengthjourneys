@@ -1,20 +1,22 @@
 /**
- * The log session as plain text, for the "Copy today's session" button: the
- * athlete pastes it into whatever AI or chat they like, so it has to read on
- * its own with no app around it.
+ * The log session as text, for the "Copy today's session" button: the athlete
+ * pastes it into whatever AI or chat they like (Claude, ChatGPT), so it has to
+ * read on its own with no app around it.
  *
- * One heading line with the date, then one line per lift with every set in
- * the order it was logged: "Back Squat: 5@100kg, 5@105kg, 3@110kg (PR)". A
- * note follows the set it belongs to, in full, since notes hold the story.
- * Missed attempts (0 reps) stay in as "Missed 110kg". Sets still on their way
- * to the sheet are left out, so the text matches what the sheet will hold.
+ * Written as light markdown, which a chat AI reads cleanly and which still
+ * looks tidy as plain text: a heading with the full date (the year included,
+ * since the AI has no other way to know it), then a heading per lift and one
+ * bullet per set in the order it was logged. A run of identical sets with no
+ * notes folds into one bullet ("3 × 5 reps @ 100 kg"). A note sits on the set
+ * it belongs to, in full, since notes hold the story. Missed attempts (0 reps)
+ * stay in and say so. Sets still on their way to the sheet are left out, so
+ * the text matches what the sheet will hold.
  *
  * Kept apart from the in-app AI review prompt on purpose: that prompt speaks
  * to our coach, this text speaks to whoever the athlete pastes it to.
  */
 
-import { getLongReadableDateString } from "@/lib/date-utils";
-import { formatSetText, isMissedSet } from "@/lib/missed-sets";
+import { isMissedSet } from "@/lib/missed-sets";
 import { getDisplayWeight } from "@/lib/processing-utils";
 
 /**
@@ -29,44 +31,109 @@ export function buildSessionCopyText({
   sessionLiftsWithPending,
   isMetric,
 }) {
-  const liftLines = Object.entries(sessionLiftsWithPending ?? {})
+  let hasMiss = false;
+  const liftBlocks = Object.entries(sessionLiftsWithPending ?? {})
     .map(([liftType, sets]) => {
-      const setTexts = (Array.isArray(sets) ? sets : [])
+      const copySets = (Array.isArray(sets) ? sets : [])
         .filter((set) => !set._pending)
-        .map((set) => formatCopySet(set, isMetric))
+        .map((set) => toCopySet(set, isMetric))
         .filter(Boolean);
-      return setTexts.length > 0 ? `${liftType}: ${setTexts.join(", ")}` : null;
+      if (copySets.length === 0) return null;
+      if (copySets.some((set) => set.isMissed)) hasMiss = true;
+      const bullets = groupRepeats(copySets).map(formatBullet);
+      return [`## ${liftType}`, ...bullets].join("\n");
     })
     .filter(Boolean);
 
-  if (liftLines.length === 0) return "";
+  if (liftBlocks.length === 0) return "";
 
-  const readableDate = getLongReadableDateString(sessionDate) ?? sessionDate;
-  return [`Lifting session, ${readableDate}`, "", ...liftLines].join("\n");
+  const lines = [`# Lifting session, ${formatFullDate(sessionDate)}`, ""];
+  // One line so "Missed" is never read as a skipped set.
+  if (hasMiss) {
+    lines.push(
+      "A missed set is an attempt at that weight that did not go up.",
+      "",
+    );
+  }
+  return [...lines, liftBlocks.join("\n\n")].join("\n");
 }
 
-function formatCopySet(set, isMetric) {
+function toCopySet(set, isMetric) {
   const reps = set.reps ?? 0;
-  const weight = set.weight ?? 0;
-  if (reps <= 0 && !isMissedSet(set)) return null;
+  const isMissed = isMissedSet(set);
+  if (reps <= 0 && !isMissed) return null;
 
-  let text;
+  const weight = set.weight ?? 0;
+  let load = null;
   if (weight > 0) {
     const { value, unit } = getDisplayWeight(set, isMetric);
-    text = formatSetText({ reps, weight: formatNumber(value), unit });
-  } else if (reps > 0) {
-    // A bodyweight set: the reps are the whole story.
-    text = `${reps} reps`;
-  } else {
+    load = `${formatNumber(value)} ${unit}`;
+  } else if (isMissed) {
     return null;
   }
 
-  if (set.isHistoricalPR && !isMissedSet(set)) text += " (PR)";
+  return {
+    reps,
+    load,
+    isMissed,
+    isPR: Boolean(set.isHistoricalPR) && !isMissed,
+    note:
+      typeof set.notes === "string"
+        ? set.notes.replace(/\s+/g, " ").trim()
+        : "",
+  };
+}
 
-  const note = typeof set.notes === "string" ? set.notes.trim() : "";
-  if (note) text += ` [note: ${note.replace(/\s+/g, " ")}]`;
+// Consecutive identical sets fold together, but only while none carries a
+// note or a PR: those belong to one set and must stay on it.
+function groupRepeats(copySets) {
+  const groups = [];
+  for (const set of copySets) {
+    const last = groups.at(-1);
+    const plain = !set.note && !set.isPR;
+    if (
+      last &&
+      plain &&
+      last.plain &&
+      last.set.reps === set.reps &&
+      last.set.load === set.load
+    ) {
+      last.count += 1;
+    } else {
+      groups.push({ set, count: 1, plain });
+    }
+  }
+  return groups;
+}
 
-  return text;
+function formatBullet({ set, count }) {
+  let text;
+  if (set.isMissed) {
+    text = `Missed ${set.load}`;
+  } else {
+    const reps = `${set.reps} ${set.reps === 1 ? "rep" : "reps"}`;
+    text = set.load ? `${reps} @ ${set.load}` : `${reps}, bodyweight`;
+  }
+  if (count > 1) text = `${count} × ${text}`;
+  if (set.isPR) text += " (PR)";
+  if (set.note) text += `. Note: ${set.note}`;
+  return `- ${text}`;
+}
+
+// "Saturday, December 5, 2026" in the athlete's own locale, year always
+// included.
+function formatFullDate(sessionDate) {
+  const [y, m, d] = String(sessionDate ?? "")
+    .split("-")
+    .map(Number);
+  if (!y || !m || !d) return sessionDate ?? "";
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(undefined, {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC",
+  });
 }
 
 function formatNumber(value) {

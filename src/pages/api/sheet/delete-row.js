@@ -83,32 +83,31 @@ export default async function handler(req, res) {
     // whether the target row "looks like" an anchor in the UI. Blank and
     // note-only rows are passed over: the parser never reads Date or Lift Type
     // from them, so an anchor promoted onto one would leave the sets below it
-    // belonging to the session above.
-    let promoteTo = null;
+    // belonging to the session above. A Session Note row is the exception
+    // for the date: it reads its date from above like a set, so it can be
+    // the date's heir while the set below it takes the lift type.
     const { columns } = verification;
-    const promotion = planAnchorPromotion(
+    const heirs = planAnchorPromotion(
       verification.actual,
       await readRowsBelow({ ssid, rowIndex, headers }),
       columns,
     );
-    if (promotion) {
-      promoteTo = {
-        rowIndex: rowIndex + 1 + promotion.offset,
-        date: promotion.date,
-        liftType: promotion.liftType,
-      };
-    }
+    const promoteTo = heirs.map((heir) => ({
+      rowIndex: rowIndex + 1 + heir.offset,
+      date: heir.date,
+      liftType: heir.liftType,
+    }));
 
-    // The heir takes over the deleted row's own Date / Lift Type cells, copied
-    // as they stand so a real date stays a date. Promotion and deletion go in
-    // one batch: Google applies both or neither, so a failure cannot leave an
-    // anchor promoted under a row that is still there.
+    // Each heir takes over the deleted row's own Date / Lift Type cells,
+    // copied as they stand so a real date stays a date. Promotion and
+    // deletion go in one batch: Google applies all or none, so a failure
+    // cannot leave an anchor promoted under a row that is still there.
     const requests = [];
-    if (promoteTo) {
-      const heirRowIndex0 = promoteTo.rowIndex - 1;
+    for (const heir of promoteTo) {
+      const heirRowIndex0 = heir.rowIndex - 1;
       for (const [columnIndex, value] of [
-        [columns.date, promoteTo.date],
-        [columns.liftType, promoteTo.liftType],
+        [columns.date, heir.date],
+        [columns.liftType, heir.liftType],
       ]) {
         if (value === null) continue;
         requests.push({

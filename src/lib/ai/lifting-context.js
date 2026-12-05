@@ -42,6 +42,10 @@ const RECENT_SESSIONS_MAX_CHARS = 7000;
 // are cut so one essay cannot eat the session budget.
 const NOTE_MAX_CHARS = 120;
 const NOTES_PER_LIFT = 4;
+// Notes about the whole session run longer than set notes, and there are few
+// of them: a lifter's longest closing note is a couple of sentences.
+const SESSION_NOTE_MAX_CHARS = 280;
+const SESSION_NOTES_PER_DAY = 4;
 const MAIN_LIFT_LIMIT = 6;
 const WEEKS_OF_SESSION_COUNTS = 12;
 const BIG_FOUR = ["Back Squat", "Bench Press", "Deadlift", "Strict Press"];
@@ -83,6 +87,7 @@ const MONTHS = [
  * @param {boolean} args.isMetric The lifter's preferred unit; every weight is shown in it.
  * @param {Object} [args.standards] Per-lift standards in the preferred unit, for the lifter's age, sex and bodyweight.
  * @param {string} [args.e1rmFormula]
+ * @param {Map<string, string[]>} [args.sessionNotesByDate] The lifter's notes about whole sessions, by date (see groupSessionNotesByDate in @/lib/session-notes).
  * @param {string} args.today The lifter's local date, YYYY-MM-DD.
  * @returns {string}
  */
@@ -98,6 +103,7 @@ export function buildLiftingContext({
   isMetric,
   standards = {},
   e1rmFormula = "Brzycki",
+  sessionNotesByDate = null,
   today,
 }) {
   const timings = [];
@@ -113,6 +119,7 @@ export function buildLiftingContext({
     unit,
     today,
     e1rmFormula,
+    sessionNotesByDate,
     toUnit: (entry) => convertWeight(entry.weight, entry.unitType, unit),
   };
 
@@ -785,6 +792,16 @@ function formatSessionBlock(date, sessionEntries, lifts, mainLifts, ctx) {
   if (byLift.size > 1) {
     lines.push(`  Session total ${round(sessionTonnage)}${ctx.unit}.`);
   }
+  // The lifter's words about the whole day: how it felt, how long it took,
+  // what they changed and why. Often the best context the session has.
+  const sessionNotes = (ctx.sessionNotesByDate?.get(date) ?? [])
+    .slice(0, SESSION_NOTES_PER_DAY)
+    .map((note) => clipNote(note.replace(/\s+/g, " "), SESSION_NOTE_MAX_CHARS));
+  if (sessionNotes.length) {
+    lines.push(
+      `  Lifter's session notes: ${sessionNotes.map((note) => `"${note}"`).join("; ")}.`,
+    );
+  }
   return lines.join("\n");
 }
 
@@ -835,14 +852,17 @@ function collectLifterNotes(liftEntries) {
       .map((part) => part.replace(/\s+/g, " ").trim())
       .filter((part) => part && !IMPORT_PROVENANCE.test(part))
       .forEach((part) => {
-        const note =
-          part.length > NOTE_MAX_CHARS
-            ? `${part.slice(0, NOTE_MAX_CHARS - 3).trim()}...`
-            : part;
+        const note = clipNote(part, NOTE_MAX_CHARS);
         if (!notes.includes(note)) notes.push(note);
       });
   });
   return notes.slice(0, NOTES_PER_LIFT);
+}
+
+function clipNote(text, maxChars) {
+  return text.length > maxChars
+    ? `${text.slice(0, maxChars - 3).trim()}...`
+    : text;
 }
 
 // Written by the importers in src/lib/import/provenance.js.

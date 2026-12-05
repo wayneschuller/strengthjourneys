@@ -34,6 +34,8 @@
  * it against a simulated sheet with failures injected.
  */
 
+import { isSessionNoteLiftType } from "@/lib/session-notes";
+
 const QUEUED = "queued";
 const SENDING = "sending";
 const UNCERTAIN = "uncertain";
@@ -387,7 +389,10 @@ export function planRequest(state, op) {
     let sheetDate = op.date;
     let sheetLift = op.liftType;
 
-    if (sameLift.length) {
+    // A session note names itself on every row (a blank lift cell would
+    // read as a set of the lift above), so another note for the day goes
+    // after the session's last row like the first set of a new lift.
+    if (sameLift.length && !isSessionNoteLiftType(op.liftType)) {
       // A plain set row: blank date and lift cells, inherited from above.
       predecessor = lastBySheetIndex(sameLift);
       sheetDate = sheetText(predecessor).date;

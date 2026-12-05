@@ -10,7 +10,8 @@
  * notes folds into one bullet ("3 × 5 reps @ 100 kg"). A note sits on the set
  * it belongs to, in full, since notes hold the story. Missed attempts (0 reps)
  * stay in and say so. Sets still on their way to the sheet are left out, so
- * the text matches what the sheet will hold.
+ * the text matches what the sheet will hold. The lifter's session notes close
+ * the text under their own heading.
  *
  * Kept apart from the in-app AI review prompt on purpose: that prompt speaks
  * to our coach, this text speaks to whoever the athlete pastes it to.
@@ -24,12 +25,14 @@ import { getDisplayWeight } from "@/lib/processing-utils";
  * @param {string} args.sessionDate - "YYYY-MM-DD".
  * @param {Object<string, Array>} args.sessionLiftsWithPending - Sets by lift type.
  * @param {boolean} args.isMetric - The athlete's preferred unit.
+ * @param {string[]} [args.sessionNotes] - The athlete's notes about the whole session.
  * @returns {string} The session as text, or "" when there is nothing to copy.
  */
 export function buildSessionCopyText({
   sessionDate,
   sessionLiftsWithPending,
   isMetric,
+  sessionNotes = [],
 }) {
   let hasMiss = false;
   const liftBlocks = Object.entries(sessionLiftsWithPending ?? {})
@@ -55,7 +58,13 @@ export function buildSessionCopyText({
       "",
     );
   }
-  return [...lines, liftBlocks.join("\n\n")].join("\n");
+  const notes = sessionNotes
+    .map((note) => String(note ?? "").trim())
+    .filter(Boolean);
+  const notesBlock = notes.length
+    ? ["", "## Session notes", ...notes.map((note) => `- ${note}`)]
+    : [];
+  return [...lines, liftBlocks.join("\n\n"), ...notesBlock].join("\n");
 }
 
 function toCopySet(set, isMetric) {

@@ -24,6 +24,7 @@
  */
 
 import { isWeighInLiftType } from "@/lib/bodyweight";
+import { isSessionNoteLiftType } from "@/lib/session-notes";
 import { normalizeColumnName } from "@/lib/import/parsers/parser-utilities";
 
 // --- Where a sheet keeps its columns -----------------------------------------
@@ -263,51 +264,75 @@ export function readRowsBelow({ ssid, rowIndex, headers }) {
 }
 
 /**
- * Which row takes over the Date / Lift Type of a row about to be deleted, and
- * which of the two it needs.
+ * Which rows take over the Date / Lift Type of a row about to be deleted, and
+ * which of the two each needs.
  *
- * The heir is the next set row, the first row below with both reps and
+ * The usual heir is the next set row, the first row below with both reps and
  * weight (or a weigh-in, which has no reps), because that is the next row the
- * parser reads anchors from. It
- * needs a cell only if it leaves that cell blank and is still in the deleted
- * row's session. A cell it fills itself is reported as null so the write
- * skips it; an empty string there would clear it.
+ * parser reads anchors from. It needs a cell only if it leaves that cell
+ * blank and is still in the deleted row's session. A cell it fills itself is
+ * reported as null so the write skips it; an empty string there would clear
+ * it.
+ *
+ * A session note row reads its date from above like a set, but always names
+ * its own lift type and never passes one on (src/lib/session-notes.js). So a
+ * note before the next set can be the date's heir while that set is still
+ * the lift type's, and a deleted note leaves no lift type to anyone.
  *
  * @param {{rawDate: string, rawLiftType: string, date: string, liftType: string}} target
  *   Logical row being deleted.
  * @param {string[][]} following Raw rows below it, in sheet order.
  * @param {object} [columns] The sheet's column map.
- * @returns {{offset: number, date: string|null, liftType: string|null}|null}
- *   `offset` 0 is the row directly below.
+ * @returns {{offset: number, date: string|null, liftType: string|null}[]}
+ *   One entry per heir, empty when none is needed. `offset` 0 is the row
+ *   directly below.
  */
 export function planAnchorPromotion(
   target,
   following,
   columns = STANDARD_COLUMNS,
 ) {
+  const heirs = [];
+  let needsDate = Boolean(target.rawDate);
+  let needsLiftType =
+    Boolean(target.rawLiftType) && !isSessionNoteLiftType(target.rawLiftType);
+
   for (let offset = 0; offset < following.length; offset += 1) {
+    if (!needsDate && !needsLiftType) break;
     const row = toRawRow(following[offset], columns, null);
+    const isNoteRow = isSessionNoteLiftType(row.rawLiftType);
     // A weigh-in row has no reps, but it is read like a set: it takes its
     // date from the nearest one above, so it can inherit one too.
     const isSetRow =
       row.weight !== "" &&
       (row.reps !== "" || isWeighInLiftType(row.rawLiftType));
-    if (!isSetRow) continue;
+    if (!isNoteRow && !isSetRow) continue;
 
     const { rawDate, rawLiftType } = row;
-    const staysInSameSession = !rawDate || rawDate === target.date;
-    const needsDate = staysInSameSession && Boolean(target.rawDate) && !rawDate;
-    const needsLiftType =
-      staysInSameSession && Boolean(target.rawLiftType) && !rawLiftType;
-    if (!needsDate && !needsLiftType) return null;
+    // A row with a date of its own starts the next session: nothing below
+    // it inherits from the deleted row.
+    if (rawDate && rawDate !== target.date) break;
 
-    return {
-      offset,
-      date: needsDate ? target.date : null,
-      liftType: needsLiftType ? target.liftType : null,
-    };
+    if (isNoteRow) {
+      if (needsDate && !rawDate) {
+        heirs.push({ offset, date: target.date, liftType: null });
+      }
+      if (rawDate || needsDate) needsDate = false;
+      continue;
+    }
+
+    const takesDate = needsDate && !rawDate;
+    const takesLiftType = needsLiftType && !rawLiftType;
+    if (takesDate || takesLiftType) {
+      heirs.push({
+        offset,
+        date: takesDate ? target.date : null,
+        liftType: takesLiftType ? target.liftType : null,
+      });
+    }
+    break;
   }
-  return null;
+  return heirs;
 }
 
 export function getAnchorTypeFromLogicalRow(row) {

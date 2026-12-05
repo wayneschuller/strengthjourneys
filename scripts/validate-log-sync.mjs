@@ -41,7 +41,7 @@ const {
   parseStrengthJourneysData,
   getSheetLayout,
   getSheetWriteColumns,
-  getRowsWithWeighIns,
+  getLogSyncRows,
   getSheetBodyweightEntries,
 } = await import("../src/lib/import/parsers/strength-journeys-parser.js");
 
@@ -234,13 +234,13 @@ class FakeSheet {
       const { rowIndex, before } = body;
       const verification = this.verify(rowIndex, before, columns);
       if (!verification.ok) return conflict(verification);
-      const promotion = planAnchorPromotion(
+      const heirs = planAnchorPromotion(
         verification.actual,
         this.values.slice(rowIndex),
         columns,
       );
-      if (promotion) {
-        // The route copies the deleted row's own cells onto the heir.
+      for (const promotion of heirs) {
+        // The route copies the deleted row's own cells onto each heir.
         const heir = this.cells(rowIndex + 1 + promotion.offset);
         const source = this.cells(rowIndex);
         if (promotion.date !== null) heir[columns.date] = source[columns.date];
@@ -389,7 +389,7 @@ function createWorld({
         : parseStrengthJourneysData(values);
     swr.fingerprint = fingerprint;
     // The engine works from the sets and the weigh-ins, as the log does.
-    const rows = getRowsWithWeighIns(parsed);
+    const rows = getLogSyncRows(parsed);
     // The page works the write columns out from the parse, as log.js does.
     const columns = getSheetWriteColumns(getSheetLayout(parsed));
     const data = { rows, readAt, columns, parsed };
@@ -461,7 +461,7 @@ function createWorld({
     }
   };
   world.sheetSession = (date) =>
-    getRowsWithWeighIns(parseStrengthJourneysData(sheet.snapshot())).filter(
+    getLogSyncRows(parseStrengthJourneysData(sheet.snapshot())).filter(
       (row) => row.date === date,
     );
   world.sheetWeighIns = () =>
@@ -731,7 +731,100 @@ const keyAt = (world, date, liftType, position) =>
 
 const WEIGH_IN = { reps: "", weight: 84.2, unitType: "kg", notes: "", url: "" };
 
+const NOTE = (notes) => ({
+  reps: "",
+  weight: "",
+  unitType: "",
+  notes,
+  url: "",
+});
+
 const scenarios = {
+  async "session notes go after the day's rows and name themselves"() {
+    const world = createWorld({ rows: baseRows() });
+    await world.start(TODAY);
+    const lifter = createLifter(world);
+    lifter.seed(TODAY);
+    const first = lifter.add(TODAY, "Session Note", NOTE("Slept badly"));
+    await settle(world, lifter, "first note");
+    lifter.add(TODAY, "Back Squat", { reps: 3, weight: 110 });
+    lifter.add(TODAY, "Deadlift", { reps: 1, weight: 200 });
+    lifter.add(TODAY, "Session Note", NOTE("Done 12:02pm"));
+    lifter.edit(TODAY, first, { notes: "Slept badly, moved well anyway" });
+    await settle(world, lifter, "notes around sets");
+    lifter.checkSheet("notes around sets");
+    const noteCells = world.sheet
+      .snapshot()
+      .filter((row) => row[4] === "Done 12:02pm" || row[4]?.startsWith("Slept"))
+      .map((row) => row[1]);
+    assert.deepEqual(noteCells, ["Session Note", "Session Note"]);
+    assert.equal(world.failures.length, 0);
+  },
+
+  async "a note on a day without lifts, then a lift, keeps one session"() {
+    const world = createWorld({ rows: baseRows() });
+    await world.start(TODAY);
+    const lifter = createLifter(world);
+    lifter.seed("2026-03-09");
+    lifter.add("2026-03-09", "Session Note", NOTE("Rest day, sick"));
+    await settle(world, lifter, "rest day note");
+    lifter.add("2026-03-09", "Back Squat", { reps: 5, weight: 60 });
+    await settle(world, lifter, "lift after rest day note");
+    lifter.checkSheet("lift after rest day note");
+    assert.equal(world.sheetSession("2026-03-09").length, 2);
+    assert.equal(world.failures.length, 0);
+  },
+
+  async "deleting the set above a mid-lift note keeps the date and the lift"() {
+    const rows = [
+      [TODAY, "Back Squat", "5", "100kg", "", ""],
+      ["", "Session Note", "", "", "back feels good", ""],
+      ["", "", "5", "105kg", "", ""],
+      [YESTERDAY, "Deadlift", "1", "180kg", "", ""],
+    ];
+    const world = createWorld({ rows });
+    await world.start(TODAY);
+    const lifter = createLifter(world);
+    lifter.seed(TODAY);
+    lifter.remove(TODAY, keyAt(world, TODAY, "Back Squat", 0));
+    await settle(world, lifter, "delete above note");
+    lifter.checkSheet("delete above note");
+    assert.deepEqual(
+      world.sheetSession(TODAY).map((row) => [row.liftType, row.weight]),
+      [
+        ["Session Note", null],
+        ["Back Squat", 105],
+      ],
+    );
+    assert.equal(world.failures.length, 0);
+  },
+
+  async "deleting a dated note hands the date to the set below"() {
+    const rows = [
+      [TODAY, "Session Note", "", "", "felt strong", ""],
+      ["", "Back Squat", "5", "100kg", "", ""],
+      ["", "Session Note", "", "", "done", ""],
+      ["", "", "5", "105kg", "", ""],
+      [YESTERDAY, "Deadlift", "1", "180kg", "", ""],
+    ];
+    const world = createWorld({ rows });
+    await world.start(TODAY);
+    const lifter = createLifter(world);
+    lifter.seed(TODAY);
+    lifter.remove(TODAY, keyAt(world, TODAY, "Session Note", 0));
+    await settle(world, lifter, "delete dated note");
+    lifter.checkSheet("delete dated note");
+    assert.deepEqual(
+      world.sheetSession(TODAY).map((row) => [row.liftType, row.weight]),
+      [
+        ["Back Squat", 100],
+        ["Session Note", null],
+        ["Back Squat", 105],
+      ],
+    );
+    assert.equal(world.failures.length, 0);
+  },
+
   async "a weigh-in sits with its session and sets added after stay in their blocks"() {
     const world = createWorld({ rows: baseRows() });
     await world.start(TODAY);

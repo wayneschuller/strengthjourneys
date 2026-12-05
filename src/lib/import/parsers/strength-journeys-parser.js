@@ -19,6 +19,10 @@
 import { recordTiming } from "@/lib/processing-utils";
 import { normalizeDateInput, resolveDateColumnLocale } from "@/lib/date-utils";
 import { isWeighInLiftType, WEIGH_IN_LIFT_TYPE } from "@/lib/bodyweight";
+import {
+  isSessionNoteLiftType,
+  SESSION_NOTE_LIFT_TYPE,
+} from "@/lib/session-notes";
 import { getCuratedLift } from "@/lib/lifts/lift-registry";
 import {
   normalizeLiftTypeNames,
@@ -78,29 +82,47 @@ export function getSheetBodyweightEntries(parsedData) {
   return (parsedData && sheetBodyweights.get(parsedData)) ?? [];
 }
 
-const rowsWithWeighIns = new WeakMap();
+// The session note rows each parse found, kept beside the lifts it returned.
+const sheetSessionNotes = new WeakMap();
 
 /**
- * Every row the log's sync works from: the sets plus the weigh-ins, ordered
- * by date and then by sheet row, as the parse would have read them. The sync
- * engine places a write by the rows it knows, so it has to know a weigh-in is
- * there before it can keep a set from landing under it. Without weigh-ins
- * this is the parse itself, the same array, so nothing downstream sees a
- * change of identity.
+ * The session note rows behind a parse: entries shaped like lifts (date,
+ * notes, rowIndex and the raw cell text) with liftType "Session Note" and no
+ * reps or weight, oldest first and in sheet order within a day. See
+ * src/lib/session-notes.js.
+ *
+ * @param {import("./index").ParsedData} parsedData As returned by
+ *   parseStrengthJourneysData (the same array, not a copy).
+ * @returns {object[]}
+ */
+export function getSheetSessionNotes(parsedData) {
+  return (parsedData && sheetSessionNotes.get(parsedData)) ?? [];
+}
+
+const logSyncRows = new WeakMap();
+
+/**
+ * Every row the log's sync works from: the sets plus the weigh-ins and
+ * session notes, ordered by date and then by sheet row, as the parse would
+ * have read them. The sync engine places a write by the rows it knows, so it
+ * has to know a weigh-in or a note is there before it can keep a set from
+ * landing under it. Without either this is the parse itself, the same array,
+ * so nothing downstream sees a change of identity.
  *
  * @param {import("./index").ParsedData} parsedData As returned by
  *   parseStrengthJourneysData.
  */
-export function getRowsWithWeighIns(parsedData) {
+export function getLogSyncRows(parsedData) {
   const weighIns = getSheetBodyweightEntries(parsedData);
-  if (!weighIns.length) return parsedData;
-  const cached = rowsWithWeighIns.get(parsedData);
+  const notes = getSheetSessionNotes(parsedData);
+  if (!weighIns.length && !notes.length) return parsedData;
+  const cached = logSyncRows.get(parsedData);
   if (cached) return cached;
-  const merged = [...parsedData, ...weighIns].sort(
+  const merged = [...parsedData, ...weighIns, ...notes].sort(
     (a, b) =>
       a.date.localeCompare(b.date) || (a.rowIndex ?? 0) - (b.rowIndex ?? 0),
   );
-  rowsWithWeighIns.set(parsedData, merged);
+  logSyncRows.set(parsedData, merged);
   return merged;
 }
 
@@ -245,8 +267,10 @@ export function parseStrengthJourneysData(
   }
 
   const objectsArray = [];
-  // Weigh-in rows, kept beside the lifts rather than among them.
+  // Weigh-in and session note rows, kept beside the lifts rather than
+  // among them.
   const weighIns = [];
+  const sessionNotes = [];
   // Units the sheet wrote out ("100kg", "225lb"), counted as rows are kept,
   // and the rows that wrote none ("100"), to be given the sheet's own unit
   // once the count is in (see below the loop).
@@ -272,10 +296,18 @@ export function parseStrengthJourneysData(
     const isWeighInRow = row[liftTypeCol]
       ? isWeighInLiftType(row[liftTypeCol])
       : previousLiftType === WEIGH_IN_LIFT_TYPE;
+    // A session note always names itself; a blank lift cell is never one.
+    // See src/lib/session-notes.js.
+    const isSessionNoteRow =
+      Boolean(row[liftTypeCol]) && isSessionNoteLiftType(row[liftTypeCol]);
 
     // Quick validation check for required fields before processing
     // Google Sheets API always returns strings (or numbers) for cells, never null/undefined
-    if (!isWeighInRow && (row[repsCol] === "" || row[weightCol] === "")) {
+    if (
+      !isWeighInRow &&
+      !isSessionNoteRow &&
+      (row[repsCol] === "" || row[weightCol] === "")
+    ) {
       continue;
     }
 
@@ -316,6 +348,25 @@ export function parseStrengthJourneysData(
     // way rawLiftType and rawWeight already do for their cells.
     if (previousRawDate !== obj.date) obj.rawDate = String(previousRawDate);
     // --- END DATE HANDLING LOGIC ---
+
+    if (isSessionNoteRow) {
+      // previousLiftType and previousRawLiftType are left alone: the rows
+      // below a note still belong to the lift above it.
+      const text = notesCol >= 0 ? String(row[notesCol] ?? "").trim() : "";
+      if (!text) continue;
+      obj.rawLiftType = row[liftTypeCol];
+      obj.liftType = SESSION_NOTE_LIFT_TYPE;
+      obj.reps = null;
+      obj.weight = null;
+      // The cells as they stand, so the log's checked writes match them.
+      obj.rawReps = String(row[repsCol] ?? "");
+      obj.rawWeight = String(row[weightCol] ?? "");
+      obj.notes = row[notesCol];
+      if (urlCol >= 0 && row[urlCol]) obj.URL = row[urlCol];
+      obj.rowIndex = i + 1;
+      sessionNotes.push(obj);
+      continue;
+    }
 
     if (isWeighInRow) {
       if (row[liftTypeCol]) {
@@ -470,6 +521,11 @@ export function parseStrengthJourneysData(
     repair: planHeaderRepair(layout, data),
   });
   sheetBodyweights.set(objectsArray, weighIns);
+  // Sheet order within a day is kept: a day's notes read top to bottom.
+  sessionNotes.sort(
+    (a, b) => a.date.localeCompare(b.date) || a.rowIndex - b.rowIndex,
+  );
+  sheetSessionNotes.set(objectsArray, sessionNotes);
 
   return objectsArray;
 }

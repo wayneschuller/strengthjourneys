@@ -55,6 +55,7 @@ import {
 import { getSheetWriteColumns } from "@/lib/import/parsers/strength-journeys-parser";
 import { LogDateNav } from "@/components/log/log-date-nav";
 import { WeighInStrip } from "@/components/log/weigh-in-strip";
+import { SessionNotes } from "@/components/log/session-notes";
 import { MeetDayBanner } from "@/components/log/meet-day-banner";
 import { PreviewLogCta } from "@/components/log/preview-log-cta";
 
@@ -276,6 +277,11 @@ export default function LogSessionPage({
     weighIn,
     saveWeighIn,
     deleteWeighIn,
+    sessionNotes,
+    canWriteSessionNotes,
+    addSessionNote,
+    updateSessionNote,
+    deleteSessionNote,
     updateSet,
     deleteSet,
     addSet,
@@ -366,6 +372,12 @@ export default function LogSessionPage({
       }),
     [sessionDate, sessionLiftsWithPending, sessionTonnageLookup],
   );
+  // Notes still on their way to the sheet are left out, as pending sets are.
+  const savedSessionNoteTexts = useMemo(
+    () =>
+      sessionNotes.filter((note) => !note._pending).map((note) => note.notes),
+    [sessionNotes],
+  );
   const aiSessionReviewLink = useMemo(() => {
     const sessionSummaries = buildLogSessionPromptSummaries({
       sessionLiftsWithPending,
@@ -379,14 +391,26 @@ export default function LogSessionPage({
         sessionSummaries,
         tonnageSummaries:
           buildLogSessionTonnagePromptSummaries(perLiftTonnageStats),
+        sessionNotes: savedSessionNoteTexts,
       }),
       { resetChat: true },
     );
-  }, [isMetric, perLiftTonnageStats, sessionDate, sessionLiftsWithPending]);
+  }, [
+    isMetric,
+    perLiftTonnageStats,
+    sessionDate,
+    sessionLiftsWithPending,
+    savedSessionNoteTexts,
+  ]);
   const sessionCopyText = useMemo(
     () =>
-      buildSessionCopyText({ sessionDate, sessionLiftsWithPending, isMetric }),
-    [isMetric, sessionDate, sessionLiftsWithPending],
+      buildSessionCopyText({
+        sessionDate,
+        sessionLiftsWithPending,
+        isMetric,
+        sessionNotes: savedSessionNoteTexts,
+      }),
+    [isMetric, sessionDate, sessionLiftsWithPending, savedSessionNoteTexts],
   );
   const isToday = sessionDate === todayIso;
   // A week-old session is history. The artwork gallery stays behind one
@@ -949,6 +973,26 @@ export default function LogSessionPage({
                           {sessionFooter}
                         </>
                       )}
+                    </div>
+                  )}
+
+                  {/* Notes about the whole day close the session, under
+                      everything else (see SessionNotes). A day with no
+                      lifts can still hold one. */}
+                  {!showSessionBootstrap && !isLoading && (
+                    <div className="mt-5">
+                      <SessionNotes
+                        notes={sessionNotes}
+                        canWrite={
+                          canWriteSessionNotes &&
+                          !previewMode &&
+                          !isWriteBlocked
+                        }
+                        isToday={isToday}
+                        onAdd={addSessionNote}
+                        onUpdate={updateSessionNote}
+                        onDelete={deleteSessionNote}
+                      />
                     </div>
                   )}
                 </div>

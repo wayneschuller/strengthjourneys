@@ -958,6 +958,64 @@ assert.equal(normalizeDateInput("2026-10-17x"), null);
   }
 }
 
+// Session notes are rows of the log ("Session Note | | | felt strong") that
+// the parser lifts out of the sets. A note can carry a session's date, never
+// passes its lift type on, and a blank-lift note-only row stays unread.
+{
+  const { getSheetSessionNotes, getLogSyncRows } =
+    await import("../src/lib/import/parsers/strength-journeys-parser.js");
+  const { isSessionNoteLiftType, groupSessionNotesByDate } =
+    await import("../src/lib/session-notes.js");
+  const rows = [
+    ["Date", "Lift Type", "Reps", "Weight", "Notes", "URL"],
+    ["2026-12-06", "Session Note", "", "", "Slept badly", ""],
+    ["", "Back Squat", "5", "140kg", "", ""],
+    ["", "Session Note", "", "", "Back feels good today", ""],
+    ["", "", "5", "145kg", "", ""],
+    ["", "Session Note", "", "", "Done 12:02pm, 80 minutes", ""],
+    ["", "Session Note", "", "", "", ""],
+    ["", "", "", "", "an old blank-lift note", ""],
+    ["2026-12-04", "Workout Notes", "", "", "Rest day, sick", ""],
+    ["2026-12-01", "Bench Press", "5", "100kg", "", ""],
+  ];
+  const parsedRows = quietly(() => parseStrengthJourneysData(rows));
+  assert.deepEqual(
+    parsedRows.map((entry) => [entry.date, entry.liftType, entry.reps]),
+    [
+      ["2026-12-01", "Bench Press", 5],
+      ["2026-12-06", "Back Squat", 5],
+      ["2026-12-06", "Back Squat", 5],
+    ],
+  );
+  const notes = getSheetSessionNotes(parsedRows);
+  assert.deepEqual(
+    notes.map((entry) => [
+      entry.date,
+      entry.liftType,
+      entry.notes,
+      entry.rowIndex,
+    ]),
+    [
+      ["2026-12-04", "Session Note", "Rest day, sick", 9],
+      ["2026-12-06", "Session Note", "Slept badly", 2],
+      ["2026-12-06", "Session Note", "Back feels good today", 4],
+      ["2026-12-06", "Session Note", "Done 12:02pm, 80 minutes", 6],
+    ],
+  );
+  assert.deepEqual(groupSessionNotesByDate(notes).get("2026-12-06"), [
+    "Slept badly",
+    "Back feels good today",
+    "Done 12:02pm, 80 minutes",
+  ]);
+  assert.equal(getLogSyncRows(parsedRows).length, 7);
+  for (const name of ["Session Note", "session notes", "Workout note"]) {
+    assert.equal(isSessionNoteLiftType(name), true, name);
+  }
+  for (const name of ["Session", "Notes", "Back Squat", ""]) {
+    assert.equal(isSessionNoteLiftType(name), false, name);
+  }
+}
+
 console.log("Strength Journeys parser checks passed.");
 
 function permutations(values) {

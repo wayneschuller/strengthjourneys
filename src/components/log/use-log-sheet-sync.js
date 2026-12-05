@@ -29,8 +29,9 @@ import {
 } from "@/hooks/use-userlift-data";
 import { getDefaultBarbellWeight } from "@/lib/barbell-defaults";
 import { parseData } from "@/lib/import/import-dispatcher";
-import { getRowsWithWeighIns } from "@/lib/import/parsers/strength-journeys-parser";
+import { getLogSyncRows } from "@/lib/import/parsers/strength-journeys-parser";
 import { getBodyweightSeries, WEIGH_IN_LIFT_TYPE } from "@/lib/bodyweight";
+import { SESSION_NOTE_LIFT_TYPE } from "@/lib/session-notes";
 import { convertWeight } from "@/lib/weight-units";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import { getDisplayWeight } from "@/lib/processing-utils";
@@ -101,7 +102,7 @@ const store = createLogSyncStore({
     if (!data?.values || readAt === null) return null;
     return {
       readAt,
-      rows: needRows ? getRowsWithWeighIns(parseData(data.values)) : null,
+      rows: needRows ? getLogSyncRows(parseData(data.values)) : null,
     };
   },
 
@@ -115,6 +116,7 @@ const store = createLogSyncStore({
 const STALL_NOTICE_MS = 8000;
 
 const EMPTY_STATE = createEngineState();
+const EMPTY_NOTES = [];
 const getServerState = () => EMPTY_STATE;
 
 /**
@@ -192,10 +194,11 @@ export function useLogSheetSync({
     getServerState,
   );
   const isLive = Boolean(canWrite && ssid && Array.isArray(parsedData));
-  // The engine places every write by the rows it knows, weigh-ins included,
-  // so a set can never land under a weigh-in or a weigh-in between sets.
+  // The engine places every write by the rows it knows, weigh-ins and
+  // session notes included, so a set can never land under a weigh-in or a
+  // weigh-in between sets.
   const syncRows = useMemo(
-    () => (Array.isArray(parsedData) ? getRowsWithWeighIns(parsedData) : null),
+    () => (Array.isArray(parsedData) ? getLogSyncRows(parsedData) : null),
     [parsedData],
   );
 
@@ -252,14 +255,19 @@ export function useLogSheetSync({
     sessionDate,
   ]);
 
-  // The session's weigh-in is drawn apart from its lifts: a row of the sheet
-  // like a set, but never a lift block.
-  const { sessionLifts, weighIn } = useMemo(() => {
-    const { [WEIGH_IN_LIFT_TYPE]: weighIns, ...lifts } = projectSession(
-      viewState,
-      sessionDate,
-    );
-    return { sessionLifts: lifts, weighIn: weighIns?.[0] ?? null };
+  // The session's weigh-in and notes are drawn apart from its lifts: rows of
+  // the sheet like sets, but never lift blocks.
+  const { sessionLifts, weighIn, sessionNotes } = useMemo(() => {
+    const {
+      [WEIGH_IN_LIFT_TYPE]: weighIns,
+      [SESSION_NOTE_LIFT_TYPE]: notes,
+      ...lifts
+    } = projectSession(viewState, sessionDate);
+    return {
+      sessionLifts: lifts,
+      weighIn: weighIns?.[0] ?? null,
+      sessionNotes: notes ?? EMPTY_NOTES,
+    };
   }, [viewState, sessionDate]);
 
   // Every weigh-in as the lifter should see it, on any date: the sheet's
@@ -554,6 +562,47 @@ export function useLogSheetSync({
     [isLive, sessionDate, weighIn, viewState],
   );
 
+  // --- Session notes ---
+  //
+  // Each note is its own "Session Note" row (src/lib/session-notes.js). A
+  // sheet without a Notes column has nowhere to keep one, so nothing is
+  // queued there.
+
+  const addSessionNote = useCallback(
+    (text) => {
+      const notes = String(text ?? "").trim();
+      if (!isLive || !hasNotesColumn || !notes) return;
+      store.addSet({
+        date: sessionDate,
+        liftType: SESSION_NOTE_LIFT_TYPE,
+        fields: { reps: "", weight: "", unitType: "", notes, url: "" },
+      });
+    },
+    [isLive, hasNotesColumn, sessionDate],
+  );
+
+  /** An emptied note is deleted rather than kept as a blank row. */
+  const updateSessionNote = useCallback(
+    (key, text) => {
+      if (!isLive || !hasNotesColumn) return;
+      const notes = String(text ?? "").trim();
+      if (!notes) {
+        store.deleteSet({ date: sessionDate, key });
+        return;
+      }
+      store.editSet({ date: sessionDate, key, patch: { notes } });
+    },
+    [isLive, hasNotesColumn, sessionDate],
+  );
+
+  const deleteSessionNote = useCallback(
+    (key) => {
+      if (!isLive) return;
+      store.deleteSet({ date: sessionDate, key });
+    },
+    [isLive, sessionDate],
+  );
+
   return {
     syncState,
     isDeletingSession,
@@ -563,6 +612,11 @@ export function useLogSheetSync({
     weighInSeries,
     saveWeighIn,
     deleteWeighIn,
+    sessionNotes,
+    canWriteSessionNotes: isLive && hasNotesColumn,
+    addSessionNote,
+    updateSessionNote,
+    deleteSessionNote,
     updateSet,
     deleteSet,
     addSet,

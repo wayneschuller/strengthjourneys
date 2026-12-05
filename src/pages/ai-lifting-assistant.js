@@ -106,6 +106,8 @@ import {
   FollowUpSuggestions,
 } from "@/components/ai-assistant/coach-welcome";
 import { toKg } from "@/lib/weight-units";
+import { groupSessionNotesByDate } from "@/lib/session-notes";
+import { getSheetSessionNotes } from "@/lib/import/parsers/strength-journeys-parser";
 import {
   ChatQuotaLimitNotice,
   ChatQuotaMeter,
@@ -313,6 +315,9 @@ function AILiftingAssistantMain({ relatedArticles, openingScores }) {
       isMetric,
       standards,
       e1rmFormula,
+      sessionNotesByDate: groupSessionNotesByDate(
+        getSheetSessionNotes(parsedData),
+      ),
       today: format(new Date(), "yyyy-MM-dd"),
     });
   }, [

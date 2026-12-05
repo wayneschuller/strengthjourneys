@@ -82,6 +82,7 @@ export function buildLogSessionReviewPrompt({
   sessionDate,
   sessionSummaries,
   tonnageSummaries,
+  sessionNotes = [],
 }) {
   const dateText = sessionDate ? ` on ${sessionDate}` : "";
   const visibleSessionText =
@@ -92,8 +93,23 @@ export function buildLogSessionReviewPrompt({
     Array.isArray(tonnageSummaries) && tonnageSummaries.length > 0
       ? `\n\nVisible tonnage context:\n${tonnageSummaries.join("\n")}`
       : "";
+  // The lifter's words about the whole day, after the numbers they explain.
+  const noteLines = (Array.isArray(sessionNotes) ? sessionNotes : [])
+    .map((note) =>
+      String(note ?? "")
+        .replace(/\s+/g, " ")
+        .trim(),
+    )
+    .filter(Boolean)
+    .slice(0, 4)
+    .map(
+      (note) => `- ${note.length > 280 ? `${note.slice(0, 277)}...` : note}`,
+    );
+  const sessionNotesText = noteLines.length
+    ? `\n\nMy notes about the session:\n${noteLines.join("\n")}`
+    : "";
 
-  return `Review my lifting session${dateText}. Use the visible log data below as the source of truth for this session review; do not assume extra sets beyond this list unless I have shared broader training data with you.${visibleSessionText}${visibleTonnageText}`;
+  return `Review my lifting session${dateText}. Use the visible log data below as the source of truth for this session review; do not assume extra sets beyond this list unless I have shared broader training data with you.${visibleSessionText}${visibleTonnageText}${sessionNotesText}`;
 }
 
 /**

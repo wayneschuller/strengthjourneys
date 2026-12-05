@@ -10,8 +10,23 @@
  * question never sits a thumb-width from the AI button.
  */
 
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Bot, Copy, LayoutDashboard, Loader2, Trash2, X } from "lucide-react";
+import {
+  AnimatePresence,
+  motion,
+  useAnimate,
+  useReducedMotion,
+} from "motion/react";
+import {
+  Bot,
+  Check,
+  Copy,
+  LayoutDashboard,
+  Loader2,
+  Trash2,
+  X,
+} from "lucide-react";
 
 import { getLongReadableDateString } from "@/lib/date-utils";
 import { stashAiAssistantPrompt } from "@/lib/ai/review-prompts";
@@ -44,10 +59,28 @@ export function SessionFooterActions({
     ? "Review today with AI"
     : "Review this session with AI";
   const copyLabel = isToday ? "Copy today's session" : "Copy this session";
+  const prefersReducedMotion = useReducedMotion();
+  // A copy that landed: the icon spins into a tick and the button gives a
+  // small bounce, then settles back. The toast alone sat in a corner, away
+  // from the thumb that tapped.
+  const [bounceScope, animateBounce] = useAnimate();
+  const [justCopied, setJustCopied] = useState(false);
+  const copiedTimerRef = useRef(null);
+  useEffect(() => () => clearTimeout(copiedTimerRef.current), []);
 
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(sessionCopyText);
+      setJustCopied(true);
+      if (!prefersReducedMotion && bounceScope.current) {
+        animateBounce(
+          bounceScope.current,
+          { scale: [1, 0.93, 1.05, 1] },
+          { duration: 0.45, ease: "easeOut" },
+        );
+      }
+      clearTimeout(copiedTimerRef.current);
+      copiedTimerRef.current = setTimeout(() => setJustCopied(false), 1800);
       toast({
         title: "Session copied",
         description: "Paste it into any AI chat to talk it through.",
@@ -105,14 +138,37 @@ export function SessionFooterActions({
   // Copy is a plain outline at the start, delete a red one at the far end, so
   // deleting a day is available without dominating it.
   const copyButton = sessionCopyText ? (
-    <Button
-      variant="outline"
-      className="h-12 gap-2 rounded-xl px-5"
-      onClick={handleCopy}
-    >
-      <Copy />
-      <span>{copyLabel}</span>
-    </Button>
+    <div ref={bounceScope}>
+      <Button
+        variant="outline"
+        className="h-12 gap-2 rounded-xl px-5"
+        onClick={handleCopy}
+      >
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.span
+            key={justCopied ? "copied" : "copy"}
+            className="inline-flex"
+            initial={
+              prefersReducedMotion
+                ? { opacity: 0 }
+                : { opacity: 0, scale: 0.3, rotate: -90 }
+            }
+            animate={{ opacity: 1, scale: 1, rotate: 0 }}
+            exit={
+              prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.3 }
+            }
+            transition={{ type: "spring", stiffness: 520, damping: 20 }}
+          >
+            {justCopied ? (
+              <Check className="text-emerald-600 dark:text-emerald-400" />
+            ) : (
+              <Copy />
+            )}
+          </motion.span>
+        </AnimatePresence>
+        <span>{justCopied ? "Copied" : copyLabel}</span>
+      </Button>
+    </div>
   ) : null;
 
   const deleteButton =

@@ -221,8 +221,9 @@ export function buildLiftChronology(
   while (cursor <= end && i < 5000) {
     const key = cursor.toISOString().slice(0, 10);
     const agg = aggregates.get(key);
+    // A missed attempt is never a top set.
     const topSets = (agg?.sets ?? [])
-      .slice()
+      .filter((set) => set.reps > 0)
       .sort((a, b) => b.weight - a.weight || b.reps - a.reps)
       .slice(0, 5);
     bars.push({

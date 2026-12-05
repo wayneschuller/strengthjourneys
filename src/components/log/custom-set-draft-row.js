@@ -218,7 +218,7 @@ export function CustomSetDraftRow({
           disabled={disabled}
           className={`h-11 shrink-0 self-start rounded-md border px-4 text-base transition-colors disabled:cursor-not-allowed disabled:opacity-50 md:h-7 md:px-2.5 md:text-xs ${
             isMissed
-              ? "border-foreground/40 bg-muted text-foreground border-dashed font-semibold"
+              ? "border-destructive/40 bg-destructive/10 text-destructive font-semibold"
               : "border-input text-muted-foreground hover:text-foreground"
           }`}
           onClick={toggleMissed}

@@ -176,7 +176,7 @@ export function SessionExerciseBlock({
             key={index}
             className={`flex flex-col gap-1 rounded-lg border transition-colors ${padClass} ${
               isHighlighted ? highlightClass : "border-border/60 bg-muted/30"
-            } ${isMissedSet(workout) ? "border-dashed" : ""}`}
+            } ${isMissedSet(workout) ? "border-destructive/30 text-destructive" : ""}`}
           >
             <div className="flex items-center gap-2">
               <span className={`tabular-nums ${size.text} ${textClass}`}>
@@ -384,7 +384,7 @@ export function SessionExerciseBlock({
             key={firstIdx}
             className={`flex flex-col gap-1 rounded-lg border transition-colors ${padClass} ${
               isHighlighted ? highlightClass : "border-border/60 bg-muted/30"
-            } ${isMissedSet(firstWorkout) ? "border-dashed" : ""}`}
+            } ${isMissedSet(firstWorkout) ? "border-destructive/30 text-destructive" : ""}`}
           >
             <div className="flex items-center gap-2">
               <span

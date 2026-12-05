@@ -3,15 +3,15 @@
  * Holds only what is being typed. The `set` it is given already carries every
  * change the lifter has made, saved or still on its way to the sheet, so the
  * row draws it as it is and reports each committed field through `onUpdate`.
- * A set of 0 reps is a missed attempt (lib/missed-sets.js): it draws on a
- * quieter dashed card with a cross for its reps and "Missed" before its note.
+ * A set of 0 reps is a missed attempt (lib/missed-sets.js): a faint red card
+ * with a red "Missed" tag before its note.
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 
 import { motion } from "motion/react";
-import { Loader2, Trash2, X } from "lucide-react";
+import { Loader2, Trash2 } from "lucide-react";
 
 import { getCelebrationStyles } from "@/lib/celebration";
 import { getVideoSourceMeta } from "@/lib/video-thumbnails";
@@ -103,17 +103,8 @@ export function SetRow({
 
   const displayReps = set.reps;
   const isMissed = isMissedSet(set);
-  // A miss shows a cross where the reps go; "Missed" sits before the note.
-  const repsContent = isMissed ? (
-    <span className="text-muted-foreground flex justify-end">
-      <X className="h-8 w-8 md:h-6 md:w-6" aria-hidden="true" />
-      <span className="sr-only">{MISSED_SET_LABEL}</span>
-    </span>
-  ) : (
-    displayReps
-  );
   const missedTag = isMissed ? (
-    <span className="border-foreground/30 text-foreground/70 mr-2 inline-flex rounded-full border border-dashed px-2 py-0.5 text-xs font-semibold">
+    <span className="border-destructive/40 bg-destructive/10 text-destructive mr-2 inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold">
       {MISSED_SET_LABEL}
     </span>
   ) : null;
@@ -396,9 +387,7 @@ export function SetRow({
         // where the numbers, note and badge row stack tall.
         "border-border/60 rounded-xl border px-3",
         !celebrationStyles.rowClassName &&
-          (isMissed
-            ? "border-foreground/25 bg-muted/40 border-dashed"
-            : "bg-card"),
+          (isMissed ? "border-destructive/25 bg-destructive/5" : "bg-card"),
         celebrationStyles.rowClassName,
         celebrationStyles.rowClassName && "mx-0 rounded-xl",
       )}
@@ -499,7 +488,7 @@ export function SetRow({
               />
             ) : isReadOnly ? (
               <div className="text-foreground/80 w-full py-0.5 text-right text-3xl font-semibold tabular-nums md:text-2xl">
-                {repsContent}
+                {displayReps}
               </div>
             ) : (
               <button
@@ -509,11 +498,8 @@ export function SetRow({
                   cancelledEditRef.current = false;
                   setEditingReps(true);
                 }}
-                aria-label={
-                  isMissed ? `${MISSED_SET_LABEL}, edit reps` : undefined
-                }
               >
-                {repsContent}
+                {displayReps}
               </button>
             )}
           </div>

@@ -71,7 +71,10 @@ function normalizeComparableEntry(entry) {
   const { liftName, liftType } = getComparableLiftName(
     String(entry.liftType || "").trim(),
   );
-  const reps = Number(entry.reps) || 0;
+  // 0 reps is a missed attempt (lib/missed-sets.js), a set like any other.
+  // An empty cell is not.
+  const reps =
+    entry.reps === "" || entry.reps == null ? NaN : Number(entry.reps);
   const numericWeight = Number(entry.weight);
   const weight = Math.round(numericWeight * 100);
   const unitType = String(entry.unitType || "kg")
@@ -81,7 +84,8 @@ function normalizeComparableEntry(entry) {
   if (
     !date ||
     !liftType ||
-    !reps ||
+    !Number.isInteger(reps) ||
+    reps < 0 ||
     !isValidLiftWeight(liftName, numericWeight)
   ) {
     return null;

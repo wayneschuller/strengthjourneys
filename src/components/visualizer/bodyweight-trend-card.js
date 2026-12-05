@@ -334,10 +334,11 @@ function getBodyweightAxis(points) {
   return { domain: [low, high], ticks };
 }
 
+// "Nov 2019", not "Nov 19", which reads as a day of the month.
 function formatTick(time) {
   return new Date(time).toLocaleDateString(undefined, {
     month: "short",
-    year: "2-digit",
+    year: "numeric",
     timeZone: "UTC",
   });
 }

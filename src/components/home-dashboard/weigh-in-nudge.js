@@ -214,8 +214,12 @@ function BodyweightSparklineLink({ series, todayIso, unit }) {
 const SPARK_WIDTH = 100;
 const SPARK_HEIGHT = 32;
 
+// The vertical scale never spans less than this share of the average weight,
+// so a 1% wobble stays a gentle ripple instead of filling the whole height.
+const SPARK_MIN_RANGE_FRACTION = 0.06;
+
 // Spaced by date, not by index, so a gap between weigh-ins reads as a gap.
-// A flat series sits in the middle rather than on an edge.
+// A small or flat series sits in the middle rather than on an edge.
 function getSparklinePath(points) {
   if (points.length < 2) return null;
   const first = Date.parse(`${points[0].date}T00:00:00Z`);
@@ -223,9 +227,11 @@ function getSparklinePath(points) {
   const span = last - first;
   if (!(span > 0)) return null;
   const values = points.map((point) => point.kg);
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const range = max - min;
+  const dataMin = Math.min(...values);
+  const dataMax = Math.max(...values);
+  const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+  const range = Math.max(dataMax - dataMin, mean * SPARK_MIN_RANGE_FRACTION);
+  const min = (dataMin + dataMax) / 2 - range / 2;
   const pad = 3;
   const line = points
     .map((point, index) => {

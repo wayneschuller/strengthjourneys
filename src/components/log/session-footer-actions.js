@@ -1,19 +1,22 @@
 /**
  * The row of actions that closes out a log session: ask the AI coach about it,
- * head back to the dashboard, or delete the day.
+ * head back to the dashboard, copy the session as text, or delete the day.
  *
- * The main actions are tall and share the row. Delete is red text on an
- * outline, only as wide as its label: easy to find, never the loudest thing
- * under a session. Its confirm step sits on its own line underneath so the
- * destructive question never sits a thumb-width from the AI button.
+ * The main actions are tall and share the row. Copy and delete sit on a
+ * quieter line underneath, each only as wide as its label, copy at the start
+ * and delete at the far end so the two never crowd each other. Delete is red
+ * text on an outline: easy to find, never the loudest thing under a session.
+ * Its confirm step sits on its own line underneath so the destructive
+ * question never sits a thumb-width from the AI button.
  */
 
 import Link from "next/link";
-import { Bot, LayoutDashboard, Loader2, Trash2, X } from "lucide-react";
+import { Bot, Copy, LayoutDashboard, Loader2, Trash2, X } from "lucide-react";
 
 import { getLongReadableDateString } from "@/lib/date-utils";
 import { stashAiAssistantPrompt } from "@/lib/ai/review-prompts";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
 // Shared with the collapsed "Add a lift" control so the row under a session
@@ -32,12 +35,31 @@ export function SessionFooterActions({
   previewMode,
   sessionDate,
   showConfirm,
+  sessionCopyText,
   embedded = false,
 }) {
+  const { toast } = useToast();
   const canDelete = !previewMode;
   const reviewLabel = isToday
     ? "Review today with AI"
     : "Review this session with AI";
+  const copyLabel = isToday ? "Copy today's session" : "Copy this session";
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(sessionCopyText);
+      toast({
+        title: "Session copied",
+        description: "Paste it into any AI chat to talk it through.",
+      });
+    } catch {
+      toast({
+        variant: "destructive",
+        title: "Your browser held back the clipboard",
+        description: "Give it another tap, or try from a different browser.",
+      });
+    }
+  };
 
   const review = aiReviewLink ? (
     <Button
@@ -79,19 +101,42 @@ export function SessionFooterActions({
     </Button>
   );
 
-  // Hug the label. The other actions fill the row; this one stays a
-  // quieter red control so deleting a day is available without dominating it.
+  // Hug the labels. The main actions fill the row above; these stay quieter.
+  // Copy is a plain outline at the start, delete a red one at the far end, so
+  // deleting a day is available without dominating it.
+  const copyButton = sessionCopyText ? (
+    <Button
+      variant="outline"
+      className="h-12 gap-2 rounded-xl px-5"
+      onClick={handleCopy}
+    >
+      <Copy />
+      <span>{copyLabel}</span>
+    </Button>
+  ) : null;
+
   const deleteButton =
     canDelete && !showConfirm ? (
-      <div className={cn("flex justify-end", embedded && "sm:col-span-full")}>
-        <Button
-          variant="outline"
-          className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive h-12 gap-2 rounded-xl px-5"
-          onClick={onRequestConfirm}
-        >
-          <Trash2 />
-          <span>Delete this session</span>
-        </Button>
+      <Button
+        variant="outline"
+        className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive ml-auto h-12 gap-2 rounded-xl px-5"
+        onClick={onRequestConfirm}
+      >
+        <Trash2 />
+        <span>Delete this session</span>
+      </Button>
+    ) : null;
+
+  const secondaryRow =
+    copyButton || deleteButton ? (
+      <div
+        className={cn(
+          "flex flex-wrap items-center gap-3",
+          embedded && "sm:col-span-full",
+        )}
+      >
+        {copyButton}
+        {deleteButton}
       </div>
     ) : null;
 
@@ -141,7 +186,7 @@ export function SessionFooterActions({
       <>
         {review}
         {dashboard}
-        {deleteButton}
+        {secondaryRow}
         {confirm}
       </>
     );
@@ -153,7 +198,7 @@ export function SessionFooterActions({
         {review}
         {dashboard}
       </div>
-      {deleteButton}
+      {secondaryRow}
       {confirm}
     </div>
   );

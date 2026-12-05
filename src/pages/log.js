@@ -44,6 +44,7 @@ import { useLogSheetSync } from "@/components/log/use-log-sheet-sync";
 import { useSessionSwipe } from "@/components/log/use-session-swipe";
 import { LiftBlock } from "@/components/log/lift-block";
 import { SessionFooterActions } from "@/components/log/session-footer-actions";
+import { buildSessionCopyText } from "@/components/log/session-copy-text";
 import { EmptySessionState } from "@/components/log/empty-session-state";
 import { useNextLiftPlan } from "@/components/log/big-four-next-up";
 import {
@@ -382,6 +383,11 @@ export default function LogSessionPage({
       { resetChat: true },
     );
   }, [isMetric, perLiftTonnageStats, sessionDate, sessionLiftsWithPending]);
+  const sessionCopyText = useMemo(
+    () =>
+      buildSessionCopyText({ sessionDate, sessionLiftsWithPending, isMetric }),
+    [isMetric, sessionDate, sessionLiftsWithPending],
+  );
   const isToday = sessionDate === todayIso;
   // A week-old session is history. The artwork gallery stays behind one
   // button, since that day is rarely where a new lift gets added.
@@ -700,6 +706,7 @@ export default function LogSessionPage({
       previewMode={previewMode}
       sessionDate={sessionDate}
       showConfirm={showDeleteConfirm}
+      sessionCopyText={sessionCopyText}
       embedded={collapseAddLiftGallery}
     />
   );

@@ -7,6 +7,7 @@ import {
 } from "@/components/ui/tooltip";
 import { Badge } from "@/components/ui/badge";
 import { estimateEntryE1RM } from "@/lib/estimate-e1rm";
+import { formatSetText, isMissedSet } from "@/lib/missed-sets";
 import { useUserLiftingData, isOwnData } from "@/hooks/use-userlift-data";
 import { cn } from "@/lib/utils";
 import {
@@ -175,13 +176,23 @@ export function SessionExerciseBlock({
             key={index}
             className={`flex flex-col gap-1 rounded-lg border transition-colors ${padClass} ${
               isHighlighted ? highlightClass : "border-border/60 bg-muted/30"
-            }`}
+            } ${isMissedSet(workout) ? "border-dashed" : ""}`}
           >
             <div className="flex items-center gap-2">
               <span className={`tabular-nums ${size.text} ${textClass}`}>
-                {workout.reps}×
-                {getDisplayWeight(workout, isMetric ?? false).value}
-                {getDisplayWeight(workout, isMetric ?? false).unit}
+                {isMissedSet(workout) ? (
+                  formatSetText({
+                    reps: 0,
+                    weight: getDisplayWeight(workout, isMetric ?? false).value,
+                    unit: getDisplayWeight(workout, isMetric ?? false).unit,
+                  })
+                ) : (
+                  <>
+                    {workout.reps}×
+                    {getDisplayWeight(workout, isMetric ?? false).value}
+                    {getDisplayWeight(workout, isMetric ?? false).unit}
+                  </>
+                )}
               </span>
               <div className="flex shrink-0 items-center gap-1.5 md:gap-2">
                 {workout.lifetimeRanking !== -1 && (
@@ -356,10 +367,12 @@ export function SessionExerciseBlock({
           firstWorkout,
           isMetric ?? false,
         );
-        const displayText =
-          count > 1
-            ? `${count}×${firstWorkout.reps}@${weightValue}${weightUnit}`
-            : `${firstWorkout.reps}@${weightValue}${weightUnit}`;
+        const displayText = formatSetText({
+          reps: firstWorkout.reps,
+          weight: weightValue,
+          unit: weightUnit,
+          count,
+        });
 
         const padClass = isHighlighted ? "px-3.5 py-2.5" : "px-2.5 py-2";
         const textClass = isHighlighted
@@ -371,7 +384,7 @@ export function SessionExerciseBlock({
             key={firstIdx}
             className={`flex flex-col gap-1 rounded-lg border transition-colors ${padClass} ${
               isHighlighted ? highlightClass : "border-border/60 bg-muted/30"
-            }`}
+            } ${isMissedSet(firstWorkout) ? "border-dashed" : ""}`}
           >
             <div className="flex items-center gap-2">
               <span

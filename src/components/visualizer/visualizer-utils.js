@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { getDisplayWeight } from "@/lib/processing-utils";
 import { getReadableDateString } from "@/lib/date-utils";
 import { e1rmFormulae } from "@/lib/estimate-e1rm";
+import { formatSetText } from "@/lib/missed-sets";
 import { getConsecutiveWorkoutGroups } from "@/components/home-dashboard/session-exercise-block";
 import {
   Select,
@@ -45,10 +46,12 @@ export const SessionRow = ({ date, lifts, isMetric, showDate = true }) => {
         const firstLift = lifts[group[0]];
         const count = group.length;
         const { value, unit } = getDisplayWeight(firstLift, isMetric ?? false);
-        const text =
-          count > 1
-            ? `${count}×${firstLift.reps}@${value}${unit}`
-            : `${firstLift.reps}@${value}${unit}`;
+        const text = formatSetText({
+          reps: firstLift.reps,
+          weight: value,
+          unit,
+          count,
+        });
         return (
           <span key={index}>
             {text}

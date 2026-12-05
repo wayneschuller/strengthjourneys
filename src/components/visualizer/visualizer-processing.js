@@ -7,6 +7,7 @@
  * one-off dips once the plotted history spans five years.
  */
 import { estimateLiftE1RM } from "@/lib/estimate-e1rm";
+import { isMissedSet } from "@/lib/missed-sets";
 import { devLog, logTiming, getDisplayWeight } from "@/lib/processing-utils";
 
 export function processVisualizerData(
@@ -32,6 +33,9 @@ export function processVisualizerData(
   parsedData.forEach((lift) => {
     const { date, liftType, reps, label } = lift;
     if (date < timeRange) return; // Skip if date out of range of chart
+    // A missed attempt predicts nothing. Plotted, a day of only misses
+    // dropped the line to zero.
+    if (isMissedSet(lift)) return;
 
     // Skip if the lift type is not selected
     if (selectedLiftTypes && !selectedLiftTypes.includes(liftType)) {

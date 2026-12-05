@@ -2,6 +2,7 @@ import { ChartContainer, ChartTooltip } from "@/components/ui/chart";
 import { cn } from "@/lib/utils";
 import { BarChart, Bar, XAxis, Cell } from "recharts";
 import { getDisplayWeight } from "@/lib/processing-utils";
+import { formatSetText } from "@/lib/missed-sets";
 
 const BAR_OUTLINE = "var(--muted-foreground)";
 
@@ -361,8 +362,12 @@ function ChronologyBarTooltip({ active, payload }) {
               className="flex justify-between gap-3 tabular-nums"
             >
               <span>
-                {idx + 1}. {set.reps}@{set.weight}
-                {set.unit}
+                {idx + 1}.{" "}
+                {formatSetText({
+                  reps: set.reps,
+                  weight: set.weight,
+                  unit: set.unit,
+                })}
               </span>
               <span className="text-muted-foreground">
                 {formatTooltipDate(set.date)}

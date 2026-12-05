@@ -4,6 +4,7 @@
  */
 
 import { getDisplayWeight } from "@/lib/processing-utils";
+import { isMissedSet } from "@/lib/missed-sets";
 import { generateSessionSets } from "@/lib/warmups";
 import { getRankingMeta } from "@/lib/pr-ranking";
 import { getDefaultBarbellWeight } from "@/lib/barbell-defaults";
@@ -76,10 +77,10 @@ export const RECENT_TOP_SET_SESSION_LIMIT = 6;
 export function getLiftBlockCoachingState({
   dashboardStage,
   isMetric,
-  lastRealSet,
+  lastRealSet: lastLoggedSet,
   liftType,
-  parsedData,
-  realSets,
+  parsedData: allParsedData,
+  realSets: allRealSets,
   sessionDate,
   sex,
   standards,
@@ -88,7 +89,19 @@ export function getLiftBlockCoachingState({
   topLiftsByTypeAndReps,
   topLiftsByTypeAndRepsLast12Months,
 }) {
-  if (!parsedData) return null;
+  if (!allParsedData) return null;
+
+  // Suggestions plan from sets that went up. A missed attempt (0 reps) as
+  // the last set or last session's top would otherwise suggest 0@ the next
+  // weight. With the miss set aside, the plan carries on from the last set
+  // that went up, so the missed weight comes round again as a retry.
+  const parsedData = allParsedData.filter(
+    (entry) => entry.liftType === liftType && !isMissedSet(entry),
+  );
+  const realSets = allRealSets.filter((set) => !isMissedSet(set));
+  const lastRealSet = isMissedSet(lastLoggedSet)
+    ? realSets[realSets.length - 1]
+    : lastLoggedSet;
 
   const unitType = isMetric ? "kg" : "lb";
   const barWeight = getDefaultBarbellWeight({ isMetric, sex, storedBarType });
@@ -878,7 +891,9 @@ export function getRecentTopSetHistory({ prior, isMetric, limit }) {
   const setsByDate = new Map();
 
   for (const set of prior) {
-    if (!set?.date) continue;
+    // A missed attempt is never the top set. Left in, a miss above the day's
+    // best made set took the top spot and the whole session dropped out.
+    if (!set?.date || isMissedSet(set)) continue;
     if (!setsByDate.has(set.date)) {
       setsByDate.set(set.date, []);
       dateOrder.push(set.date);

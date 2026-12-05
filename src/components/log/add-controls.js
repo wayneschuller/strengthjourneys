@@ -38,6 +38,7 @@ import { DRAWN_LIFT_TYPES, LiftArtwork } from "@/components/lift-artwork";
 import { logFatActionClass } from "@/components/log/session-footer-actions";
 import { getCuratedLift } from "@/lib/lifts/lift-registry";
 import { getDisplayWeight } from "@/lib/processing-utils";
+import { formatSetText, isMissedSet } from "@/lib/missed-sets";
 import { getDaysBetweenYmd, getReadableDateString } from "@/lib/date-utils";
 import { useLiftColors } from "@/hooks/use-lift-colors";
 import { getAnyLiftExamples } from "@/lib/any-lift-examples";
@@ -69,8 +70,12 @@ export function LiftSuggestions({
     .map((group) => {
       const firstSet = lastSets[group[0]];
       const { value, unit } = getDisplayWeight(firstSet, isMetric);
-      const baseSummary = `${firstSet.reps}@${value}${unit}`;
-      return group.length > 1 ? `${group.length}×${baseSummary}` : baseSummary;
+      return formatSetText({
+        reps: firstSet.reps,
+        weight: value,
+        unit,
+        count: group.length,
+      });
     })
     .join("  ·  ");
 
@@ -546,10 +551,11 @@ export function SmartAddButtons({
           }`}
           // Reps and weight only. Handing over the whole set would carry its
           // notes along, and a new set gets its own timestamp.
+          // After a miss, Add set is the retry: one rep at the same weight.
           onClick={() =>
             onAddSet(
               lastRealSet && {
-                reps: lastRealSet.reps,
+                reps: isMissedSet(lastRealSet) ? 1 : lastRealSet.reps,
                 weight: lastRealSet.weight,
                 unitType: lastRealSet.unitType,
               },

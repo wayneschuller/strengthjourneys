@@ -3,17 +3,24 @@
  * Holds only what is being typed. The `set` it is given already carries every
  * change the lifter has made, saved or still on its way to the sheet, so the
  * row draws it as it is and reports each committed field through `onUpdate`.
+ * A set of 0 reps is a missed attempt (lib/missed-sets.js): it draws on a
+ * quieter dashed card with a cross for its reps and "Missed" before its note.
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 
 import { motion } from "motion/react";
-import { Loader2, Trash2 } from "lucide-react";
+import { Loader2, Trash2, X } from "lucide-react";
 
 import { getCelebrationStyles } from "@/lib/celebration";
 import { getVideoSourceMeta } from "@/lib/video-thumbnails";
 import { getSetIdentityKey } from "@/lib/pr-ranking";
+import {
+  MISSED_SET_LABEL,
+  formatSetText,
+  isMissedSet,
+} from "@/lib/missed-sets";
 import { getDisplayWeight } from "@/lib/processing-utils";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
@@ -95,6 +102,21 @@ export function SetRow({
   }, [set.notes]);
 
   const displayReps = set.reps;
+  const isMissed = isMissedSet(set);
+  // A miss shows a cross where the reps go; "Missed" sits before the note.
+  const repsContent = isMissed ? (
+    <span className="text-muted-foreground flex justify-end">
+      <X className="h-8 w-8 md:h-6 md:w-6" aria-hidden="true" />
+      <span className="sr-only">{MISSED_SET_LABEL}</span>
+    </span>
+  ) : (
+    displayReps
+  );
+  const missedTag = isMissed ? (
+    <span className="border-foreground/30 text-foreground/70 mr-2 inline-flex rounded-full border border-dashed px-2 py-0.5 text-xs font-semibold">
+      {MISSED_SET_LABEL}
+    </span>
+  ) : null;
   const displayWeight = set.weight;
   const displayNotes = set.notes ?? "";
   const displayUrl = set.URL ?? "";
@@ -189,7 +211,7 @@ export function SetRow({
     onSessionUrlReleased?.(removedUrl);
     toast({
       title: "Video link removed",
-      description: `Taken off ${displayReps}@${displayWeight}${set.unitType ?? ""}.`,
+      description: `Taken off ${formatSetText({ reps: displayReps, weight: displayWeight, unit: set.unitType ?? "" })}.`,
       duration: 8000,
       action: (
         <ToastAction
@@ -373,7 +395,10 @@ export function SetRow({
         // where one set ends and the next begins, least of all on a phone
         // where the numbers, note and badge row stack tall.
         "border-border/60 rounded-xl border px-3",
-        !celebrationStyles.rowClassName && "bg-card",
+        !celebrationStyles.rowClassName &&
+          (isMissed
+            ? "border-foreground/25 bg-muted/40 border-dashed"
+            : "bg-card"),
         celebrationStyles.rowClassName,
         celebrationStyles.rowClassName && "mx-0 rounded-xl",
       )}
@@ -449,6 +474,7 @@ export function SetRow({
                 type="text"
                 inputMode="numeric"
                 className="border-primary h-14 w-20 rounded-sm border px-2 py-0.5 text-right text-3xl font-semibold tabular-nums focus:outline-none md:h-auto md:w-9 md:px-0.5 md:text-2xl"
+                title="0 reps logs a missed attempt"
                 value={draftReps}
                 onChange={(e) =>
                   setDraftReps(e.target.value.replace(/\D/g, "").slice(0, 3))
@@ -473,7 +499,7 @@ export function SetRow({
               />
             ) : isReadOnly ? (
               <div className="text-foreground/80 w-full py-0.5 text-right text-3xl font-semibold tabular-nums md:text-2xl">
-                {displayReps}
+                {repsContent}
               </div>
             ) : (
               <button
@@ -483,8 +509,11 @@ export function SetRow({
                   cancelledEditRef.current = false;
                   setEditingReps(true);
                 }}
+                aria-label={
+                  isMissed ? `${MISSED_SET_LABEL}, edit reps` : undefined
+                }
               >
-                {displayReps}
+                {repsContent}
               </button>
             )}
           </div>
@@ -635,13 +664,15 @@ export function SetRow({
             <div className="space-y-0.5">
               {isReadOnly ? (
                 <div className="text-muted-foreground w-full text-left text-sm md:text-[13px]">
-                  {displayNotes || (isReadOnly ? "" : "notes...")}
+                  {missedTag}
+                  {displayNotes}
                 </div>
               ) : (
                 <button
                   className="text-muted-foreground hover:text-foreground min-h-10 w-full text-left text-sm md:min-h-0 md:text-[13px]"
                   onClick={openNotesEdit}
                 >
+                  {missedTag}
                   {displayNotes || "notes..."}
                 </button>
               )}

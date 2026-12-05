@@ -3,6 +3,8 @@
  * a phone for editing a logged one (given its values and a "Save set" label).
  * Reps, weight and notes run as one Tab or Enter sequence, and a weight far
  * past the lifter's best asks for a second confirm before it reaches the sheet.
+ * The Missed toggle logs the attempt as 0 reps at that weight (see
+ * lib/missed-sets.js); typing 0 does the same.
  */
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
@@ -13,6 +15,7 @@ import {
   isBodyweightLoadLiftName,
   isValidLiftWeight,
 } from "@/lib/import/parsers/parser-utilities";
+import { MISSED_SET_LABEL } from "@/lib/missed-sets";
 import { parseWeightInput } from "@/components/log/sheet-snapshot-utils";
 import { UnitLabel } from "@/components/log/unit-label";
 
@@ -45,6 +48,9 @@ export function CustomSetDraftRow({
   const panelRef = useRef(null);
   // The weight string the lifter has already been asked about once.
   const [queriedWeight, setQueriedWeight] = useState(null);
+  // What the reps said before Missed was pressed, so pressing it again puts
+  // them back. A missed set being edited comes back as a single.
+  const repsBeforeMissRef = useRef("1");
 
   // Opening for an edit lands on the field the lifter tapped.
   useEffect(() => {
@@ -66,7 +72,9 @@ export function CustomSetDraftRow({
 
   const parsedReps = Number.parseInt(draftReps, 10);
   const parsedWeight = parseWeightInput(draftWeight);
-  const hasValidReps = Number.isInteger(parsedReps) && parsedReps > 0;
+  // 0 is a missed attempt, a real set to log.
+  const hasValidReps = Number.isInteger(parsedReps) && parsedReps >= 0;
+  const isMissed = parsedReps === 0;
   const hasValidWeight = isValidLiftWeight(liftType, parsedWeight);
   const weightPlaceholder = isBodyweightLoadLiftName(liftType)
     ? "0"
@@ -75,6 +83,15 @@ export function CustomSetDraftRow({
   const weightCeiling = getPlausibleWeightCeiling(heaviestWeight, unitType);
   const isSuspectWeight = hasValidWeight && parsedWeight > weightCeiling;
   const wasQueried = isSuspectWeight && queriedWeight === draftWeight;
+
+  function toggleMissed() {
+    if (isMissed) {
+      setDraftReps(repsBeforeMissRef.current);
+      return;
+    }
+    if (draftReps) repsBeforeMissRef.current = draftReps;
+    setDraftReps("0");
+  }
 
   const moveToWeight = useCallback(() => {
     if (!hasValidReps || disabled) return;
@@ -191,6 +208,23 @@ export function CustomSetDraftRow({
           />
           <UnitLabel unitType={unitType} mismatch={false} />
         </div>
+
+        {/* For an attempt that did not go up: a heavy single in training or
+            a meet attempt. Fewer reps than planned is logged as the reps
+            made, not as a miss. */}
+        <button
+          type="button"
+          aria-pressed={isMissed}
+          disabled={disabled}
+          className={`h-11 shrink-0 self-start rounded-md border px-4 text-base transition-colors disabled:cursor-not-allowed disabled:opacity-50 md:h-7 md:px-2.5 md:text-xs ${
+            isMissed
+              ? "border-foreground/40 bg-muted text-foreground border-dashed font-semibold"
+              : "border-input text-muted-foreground hover:text-foreground"
+          }`}
+          onClick={toggleMissed}
+        >
+          {MISSED_SET_LABEL}
+        </button>
 
         <div className="min-w-0 flex-1">
           {/* Two lines on a phone so a longer note can be read while it is

@@ -29,6 +29,7 @@ import {
   toKg,
 } from "@/lib/weight-units";
 import { bodyweightAt } from "@/lib/bodyweight";
+import { isMissedSet } from "@/lib/missed-sets";
 
 // The last 20 sessions, counted rather than dated, so the summary stays the
 // same size whether someone trains daily or weekly: three sessions a week
@@ -218,7 +219,9 @@ function getRecentTail(parsedData, today) {
       previousDate = entry.date;
       sessionCount += 1;
     }
-    if (!entry.liftType || !(entry.reps > 0)) continue;
+    // Missed attempts (0 reps) stay in: a miss and its note are often what
+    // the lifter most wants to talk about. Records and trends skip them.
+    if (!entry.liftType || !(entry.reps > 0 || isMissedSet(entry))) continue;
     tail.push(entry);
   }
 
@@ -251,7 +254,7 @@ function buildAboutSection({
     `Today is ${ctx.today} (${WEEKDAYS[parseDate(ctx.today).getUTCDay()]}), the lifter's local date.`,
     latestDate &&
       `Latest logged session: ${latestDate}, ${daysAgo(latestDate, ctx.today)}.`,
-    `All weights are in ${ctx.unit}. Sets are written reps@weight: 1@160 is one rep at 160${ctx.unit}. Repeated identical sets lead with a count: 3x5@100 is three sets of five at 100${ctx.unit}.`,
+    `All weights are in ${ctx.unit}. Sets are written reps@weight: 1@160 is one rep at 160${ctx.unit}. Repeated identical sets lead with a count: 3x5@100 is three sets of five at 100${ctx.unit}. A missed attempt is written missed@160: the lifter tried 160${ctx.unit} and did not complete the rep.`,
     `"Best N-rep set" is the heaviest set of exactly N reps ever logged, not a tested max, so a best 5-rep set can be heavier than a best 3-rep set when heavy triples were never done.`,
     `e1RM is an estimated one-rep max from a single set (${ctx.e1rmFormula} formula); comparing e1RMs is the fairest way to compare sets with different reps.`,
     `Tonnage is weight × reps added up over a session.`,
@@ -625,7 +628,7 @@ function summarizeLifts({ tail, mainLifts, liftTypes, topAll, top12m, ctx }) {
 
   tail.forEach((entry) => {
     const lift = lifts[entry.liftType];
-    if (!lift || entry.date < firstMonth) return;
+    if (!lift || entry.date < firstMonth || isMissedSet(entry)) return;
     const weight = ctx.toUnit(entry);
     const set = { weight, reps: entry.reps, date: entry.date };
     const e1rm = estimateE1RM(entry.reps, weight, ctx.e1rmFormula);
@@ -796,6 +799,7 @@ function describeHighlights(liftType, liftEntries, lifts, ctx) {
   const floor = (lift.bestE1RM12m?.e1rm ?? 0) * WORKING_SET_FLOOR;
 
   liftEntries.forEach((entry) => {
+    if (isMissedSet(entry)) return;
     const weight = ctx.toUnit(entry);
     if (estimateE1RM(entry.reps, weight, ctx.e1rmFormula) < floor) return;
     const allTime = lift.bestByRepsAll[entry.reps];
@@ -913,6 +917,7 @@ function combineSections(sections, maxChars) {
 }
 
 function formatSet(set) {
+  if (set.reps === 0) return `missed@${formatWeight(set.weight)}`;
   return `${set.reps}@${formatWeight(set.weight)}`;
 }
 

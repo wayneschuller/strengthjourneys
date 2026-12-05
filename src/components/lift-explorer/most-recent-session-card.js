@@ -31,6 +31,7 @@ import {
   buildAiAssistantPromptLink,
   buildLiftRecentSessionsReviewPrompt,
 } from "@/lib/ai/review-prompts";
+import { formatSetText } from "@/lib/missed-sets";
 
 const RECENT_SESSIONS_COUNT = 3;
 
@@ -537,10 +538,13 @@ function formatWorkoutsForPrompt(workouts = [], isMetric) {
       firstWorkout,
       isMetric ?? false,
     );
-    const setText =
-      count > 1
-        ? `${count}x${firstWorkout.reps}@${weightValue}${weightUnit}`
-        : `${firstWorkout.reps}@${weightValue}${weightUnit}`;
+    // A miss reads "Missed 205kg", never the ambiguous "0@205kg".
+    const setText = formatSetText({
+      reps: firstWorkout.reps,
+      weight: weightValue,
+      unit: weightUnit,
+      count,
+    });
     const markers = [];
 
     const lifetimeRanking = getBestRanking(group, workouts, "lifetimeRanking");

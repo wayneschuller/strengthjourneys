@@ -6,6 +6,7 @@
  */
 
 import { getDisplayWeight } from "@/lib/processing-utils";
+import { formatSetText, isMissedSet } from "@/lib/missed-sets";
 
 export const AI_ASSISTANT_PATH = "/ai-lifting-assistant";
 export const AI_ASSISTANT_PROMPT_STORAGE_PREFIX = "SJ_AI_ASSISTANT_PROMPT_";
@@ -98,7 +99,8 @@ export function buildLogSessionReviewPrompt({
 /**
  * One line per lift for the log's session review prompt: "- Back Squat:
  * 5@100kg, 5@105kg PR; notes: ...". Sets still on their way to the sheet are
- * left out.
+ * left out. A missed attempt is kept and written "Missed 110kg": a miss and
+ * its note are often the most useful thing in the session to review.
  */
 export function buildLogSessionPromptSummaries({
   sessionLiftsWithPending,
@@ -109,7 +111,9 @@ export function buildLogSessionPromptSummaries({
       const visibleSets = Array.isArray(sets)
         ? sets.filter(
             (set) =>
-              (set.reps ?? 0) > 0 && (set.weight ?? 0) > 0 && !set._pending,
+              ((set.reps ?? 0) > 0 || isMissedSet(set)) &&
+              (set.weight ?? 0) > 0 &&
+              !set._pending,
           )
         : [];
       if (visibleSets.length === 0) return null;
@@ -117,7 +121,7 @@ export function buildLogSessionPromptSummaries({
       const setLines = visibleSets.map((set) => {
         const { value, unit } = getDisplayWeight(set, isMetric);
         const prLabel = set.isHistoricalPR ? " PR" : "";
-        return `${set.reps}@${formatPromptNumber(value)}${unit}${prLabel}`;
+        return `${formatSetText({ reps: set.reps, weight: formatPromptNumber(value), unit })}${prLabel}`;
       });
       const noteLines = visibleSets
         .map((set) => normalizePromptNote(set.notes))

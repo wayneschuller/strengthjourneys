@@ -22,7 +22,7 @@ import { MEET_LIFTS, formatMeetTotal } from "@/lib/meet-detection";
 import { MEET_GOLD, MeetMedalGlyph } from "@/components/meet-medal";
 import { MeetShareButton } from "@/components/log/meet-share-button";
 import { VideoSourceIcon } from "@/components/log/video-source-icon";
-import { LiftArtwork } from "@/components/lift-artwork";
+import { getLiftArtwork, LiftArtworkImage } from "@/components/lift-artwork";
 import {
   Dialog,
   DialogContent,
@@ -236,10 +236,11 @@ function tileMotion(index, prefersReducedMotion) {
   };
 }
 
-// One attempt: the lift's drawing and name, the weight, the lifter's note
-// from that set, and when it was filmed a big button to watch it. Clips that
-// play here get the gold play button and open the dialog; clips that live on
-// their own site get a gold-ringed button wearing that site's mark.
+// One attempt, with the lift's drawing as its poster: the lifter stands large
+// on a gold-lit floor beside the weight and the note from that set. When the
+// attempt was filmed the drawing itself is the button, wearing a gold play
+// badge for clips that play here and the site's own mark for clips that live
+// on their own site.
 function AttemptTile({ name, liftType, set, isMetric, index, onPlay }) {
   const prefersReducedMotion = useReducedMotion();
   const { value, unit } = getDisplayWeight(set, isMetric);
@@ -248,30 +249,84 @@ function AttemptTile({ name, liftType, set, isMetric, index, onPlay }) {
   const canEmbed = !!(url && getVideoEmbedUrl(url));
   const note = set.notes?.trim();
   const label = `Watch the ${name.toLowerCase()} attempt`;
+  const src = getLiftArtwork(liftType);
 
-  const bigButtonClass =
-    "group/play relative flex h-12 w-12 shrink-0 items-center justify-center self-center rounded-full shadow-md transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none";
-  const ping = (
-    <span
-      aria-hidden="true"
-      className="absolute inset-0 rounded-full opacity-40 group-hover/play:animate-ping"
-      style={{ background: MEET_GOLD }}
-    />
+  const stage = (
+    <>
+      {/* The spotlight and the floor the lifter stands on. */}
+      <span
+        aria-hidden="true"
+        className="absolute inset-0 transition-opacity duration-300 group-hover/stage:opacity-100 sm:opacity-80"
+        style={{
+          background: `radial-gradient(ellipse 60% 70% at 50% 62%, color-mix(in srgb, ${MEET_GOLD} 30%, transparent), transparent 72%)`,
+        }}
+      />
+      <span
+        aria-hidden="true"
+        className="absolute inset-x-[12%] bottom-[3%] h-[10%] rounded-[50%] blur-[3px]"
+        style={{
+          background: `color-mix(in srgb, ${MEET_GOLD} 38%, transparent)`,
+        }}
+      />
+      {src && (
+        <motion.span
+          className="relative block transition-transform duration-300 ease-out group-hover/stage:-translate-y-0.5 group-hover/stage:scale-[1.04]"
+          initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.7 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{
+            type: "spring",
+            stiffness: 220,
+            damping: 16,
+            delay: 0.3 + index * 0.1,
+          }}
+        >
+          <LiftArtworkImage
+            src={src}
+            alt=""
+            className="h-auto w-full object-contain"
+          />
+        </motion.span>
+      )}
+      {url && (
+        <span
+          className="absolute right-0 bottom-0 flex h-10 w-10 items-center justify-center rounded-full shadow-md transition-transform duration-300 group-hover/stage:scale-110 group-focus-visible/stage:ring-2 group-focus-visible/stage:ring-offset-2"
+          style={
+            canEmbed
+              ? { background: MEET_GOLD, color: "white" }
+              : {
+                  background: "var(--background)",
+                  border: `2px solid ${MEET_GOLD}`,
+                }
+          }
+        >
+          <span
+            aria-hidden="true"
+            className="absolute inset-0 rounded-full opacity-40 group-hover/stage:animate-ping"
+            style={{ background: MEET_GOLD }}
+          />
+          {canEmbed ? (
+            <Play className="relative h-4 w-4 translate-x-px fill-current" />
+          ) : (
+            <VideoSourceIcon source={source} className="relative h-5 w-5" />
+          )}
+        </span>
+      )}
+    </>
   );
+
+  const stageClass =
+    "group/stage relative block w-32 shrink-0 self-center sm:w-44 focus-visible:outline-none";
 
   return (
     <motion.div
       {...tileMotion(index, prefersReducedMotion)}
-      className="bg-background/75 flex min-h-[6.5rem] items-stretch gap-3 rounded-xl border px-4 py-3"
+      className="bg-background/75 flex min-h-[8rem] items-stretch gap-3 overflow-hidden rounded-xl border py-3 pr-3 pl-4"
     >
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-center gap-2">
-          <LiftArtwork liftType={liftType} size="sm" animate={false} />
-          <p className="text-muted-foreground text-sm font-medium">{name}</p>
-        </div>
-        <p className="mt-0.5 text-2xl font-bold tracking-tight tabular-nums">
+      <div className="flex min-w-0 flex-1 flex-col justify-center">
+        <p className="text-muted-foreground text-sm font-medium">{name}</p>
+        <p className="mt-0.5 text-3xl font-bold tracking-tight tabular-nums">
           {value}
-          <span className="text-lg font-semibold">{unit}</span>
+          <span className="text-xl font-semibold">{unit}</span>
           {set.reps > 1 ? (
             <span className="text-muted-foreground text-base font-normal">
               {` × ${set.reps}`}
@@ -287,32 +342,29 @@ function AttemptTile({ name, liftType, set, isMetric, index, onPlay }) {
           </p>
         )}
       </div>
-      {url &&
-        (canEmbed ? (
-          <button
-            type="button"
-            onClick={onPlay}
-            aria-label={label}
-            className={`${bigButtonClass} text-white`}
-            style={{ background: MEET_GOLD }}
-          >
-            {ping}
-            <Play className="relative h-5 w-5 translate-x-px fill-current" />
-          </button>
-        ) : (
-          <a
-            href={url}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={`${label} on ${source?.name ?? "its site"}`}
-            title={source?.name ? `Watch on ${source.name}` : label}
-            className={`${bigButtonClass} bg-background border-2`}
-            style={{ borderColor: MEET_GOLD }}
-          >
-            {ping}
-            <VideoSourceIcon source={source} className="relative h-6 w-6" />
-          </a>
-        ))}
+      {!url ? (
+        <div className={stageClass}>{stage}</div>
+      ) : canEmbed ? (
+        <button
+          type="button"
+          onClick={onPlay}
+          aria-label={label}
+          className={`${stageClass} cursor-pointer`}
+        >
+          {stage}
+        </button>
+      ) : (
+        <a
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`${label} on ${source?.name ?? "its site"}`}
+          title={source?.name ? `Watch on ${source.name}` : label}
+          className={stageClass}
+        >
+          {stage}
+        </a>
+      )}
     </motion.div>
   );
 }
@@ -323,19 +375,32 @@ function TotalTile({ total, index }) {
   return (
     <motion.div
       {...tileMotion(index, prefersReducedMotion)}
-      className="relative flex min-h-[6.5rem] flex-col justify-center overflow-hidden rounded-xl border-2 px-4 py-3"
+      className="relative flex min-h-[8rem] flex-col justify-center overflow-hidden rounded-xl border-2 px-4 py-3"
       style={{
         borderColor: MEET_GOLD,
         background: `linear-gradient(140deg, color-mix(in srgb, ${MEET_GOLD} 22%, var(--background)) 0%, var(--background) 75%)`,
       }}
     >
       <MeetMedalGlyph
-        size={80}
-        className="pointer-events-none absolute -right-2 -bottom-3 opacity-15"
+        size={120}
+        className="pointer-events-none absolute -right-3 -bottom-5 opacity-20"
       />
+      {/* One pass of light across the total once the tiles have landed. */}
+      {!prefersReducedMotion && (
+        <motion.span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 w-1/3 -skew-x-12"
+          style={{
+            background: `linear-gradient(90deg, transparent, color-mix(in srgb, white 55%, transparent), transparent)`,
+          }}
+          initial={{ left: "-40%" }}
+          animate={{ left: "120%" }}
+          transition={{ duration: 1.1, ease: "easeInOut", delay: 0.9 }}
+        />
+      )}
       <p className="text-muted-foreground text-sm font-medium">Meet total</p>
       <p
-        className="mt-0.5 text-3xl font-extrabold tracking-tight tabular-nums sm:text-4xl"
+        className="relative mt-0.5 text-4xl font-extrabold tracking-tight tabular-nums sm:text-5xl"
         style={{ color: MEET_GOLD }}
       >
         {total}

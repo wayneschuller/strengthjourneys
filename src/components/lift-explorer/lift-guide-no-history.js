@@ -21,6 +21,7 @@ import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { formatDateToYmdLocal } from "@/lib/date-utils";
 import { GOOGLE_SHEETS_ICON_URL } from "@/lib/sheet/google-sheets-icon";
 import { openSheetSetupDialog } from "@/lib/sheet/open-sheet-setup";
+import { pickVariant } from "@/lib/copy-variants";
 
 // The card repeats on every guide without data, so its words rotate by lift
 // and day rather than reading identically page after page.
@@ -119,8 +120,3 @@ export function LiftGuideNoHistory({ liftType }) {
 }
 
 /** A stable choice from a variant set for a given seed. */
-function pickVariant(variants, seed) {
-  let hash = 0;
-  for (const char of seed) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return variants[hash % variants.length];
-}

@@ -22,6 +22,7 @@
 import { normalizeDateInput } from "@/lib/date-utils";
 import { convertWeightAndUnitType } from "@/lib/import/parsers/parser-utilities";
 import { convertWeight, toKg } from "@/lib/weight-units";
+import { roundTenth } from "@/lib/format-utils";
 
 /** The lift type the app writes on a weigh-in row. */
 export const WEIGH_IN_LIFT_TYPE = "Bodyweight";
@@ -214,10 +215,6 @@ export function parseWeighInTable(text, { unit, todayIso, bodyweightSeries }) {
       };
     });
   return { rows, skipped };
-}
-
-function roundTenth(value) {
-  return Math.round(Number(value) * 10) / 10;
 }
 
 function dayNumber(date) {

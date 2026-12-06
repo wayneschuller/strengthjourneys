@@ -55,6 +55,7 @@ import {
   computeStrengthResults,
   UNIVERSES,
 } from "@/lib/strength-circles/universe-percentiles";
+import { clamp } from "@/lib/format-utils";
 
 export async function getStaticProps() {
   const relatedArticles = getRelatedArticles("How Strong Am I?");
@@ -778,10 +779,6 @@ function HowStrongAmIPageMain() {
 
 function roundToStep(value, step) {
   return Math.round(value / step) * step;
-}
-
-function clamp(value, min, max) {
-  return Math.min(Math.max(value, min), max);
 }
 
 function normalizeLiftWeight(weight, isMetric) {

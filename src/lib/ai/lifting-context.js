@@ -30,6 +30,7 @@ import {
 } from "@/lib/weight-units";
 import { bodyweightAt } from "@/lib/bodyweight";
 import { isMissedSet } from "@/lib/missed-sets";
+import { shiftYmd } from "@/lib/date-utils";
 
 // The last 20 sessions, counted rather than dated, so the summary stays the
 // same size whether someone trains daily or weekly: three sessions a week
@@ -213,7 +214,7 @@ export function buildLiftingContext({
  */
 function getRecentTail(parsedData, today) {
   if (!parsedData?.length) return [];
-  const cutoff12m = shiftDate(today, -365);
+  const cutoff12m = shiftYmd(today, -365);
   const tail = [];
   let sessionCount = 0;
   let previousDate = null;
@@ -286,7 +287,7 @@ function buildBodyweightSection({ series, mainLifts, lifts, ctx }) {
     `Latest weigh-in: ${inUnit(latest.kg)}${ctx.unit} on ${formatDate(latest.date, ctx.today)}. ${series.length} weigh-in${series.length === 1 ? "" : "s"} logged since ${series[0].date}; between weigh-ins bodyweight is taken as a straight line.`,
   ];
   for (const weeks of [4, 12, 52]) {
-    const from = shiftDate(latest.date, -weeks * 7);
+    const from = shiftYmd(latest.date, -weeks * 7);
     if (series[0].date > from) continue;
     const change = latest.kg - bodyweightAt(series, from, "kg");
     const sign = change > 0 ? "+" : "";
@@ -507,7 +508,7 @@ function buildTrainingLoadSection({ sessionTonnageLookup, mainLifts, ctx }) {
     sessionTonnageByDate = {},
     sessionTonnageByDateAndLift = {},
   } = sessionTonnageLookup ?? {};
-  const cutoff12m = shiftDate(ctx.today, -365);
+  const cutoff12m = shiftYmd(ctx.today, -365);
   // Tonnage is stored per unit; fold any other unit into the preferred one.
   const inUnit = (byUnit) =>
     Object.entries(byUnit ?? {}).reduce(
@@ -609,8 +610,8 @@ function buildStandardsSection({ mainLifts, standards, unit }) {
 // -----------------------------------------------------------------------------
 
 function summarizeLifts({ tail, mainLifts, liftTypes, topAll, top12m, ctx }) {
-  const cutoff6w = shiftDate(ctx.today, -42);
-  const cutoff12w = shiftDate(ctx.today, -84);
+  const cutoff6w = shiftYmd(ctx.today, -42);
+  const cutoff12w = shiftYmd(ctx.today, -84);
   const firstMonth = shiftMonth(ctx.today.slice(0, 7), -11);
   const liftInfo = new Map(liftTypes.map((info) => [info.liftType, info]));
   const lifts = {};
@@ -696,7 +697,7 @@ function bestE1RMOf(bestByReps, ctx) {
  */
 function pickMainLifts({ tail, liftTypes, latestDate }) {
   const known = new Set(liftTypes.map(({ liftType }) => liftType));
-  const windowStart = latestDate ? shiftDate(latestDate, -83) : null;
+  const windowStart = latestDate ? shiftYmd(latestDate, -83) : null;
   const sessionsByLift = new Map();
   const lastDateByLift = new Map();
 
@@ -894,7 +895,7 @@ function collapseSets(sets) {
 
 function countSessionsByWeek(tail, today, weeks) {
   const currentWeekStart = startOfWeek(today);
-  const oldestWeekStart = shiftDate(currentWeekStart, -7 * (weeks - 1));
+  const oldestWeekStart = shiftYmd(currentWeekStart, -7 * (weeks - 1));
   const counts = new Map();
 
   new Set(tail.map((entry) => entry.date)).forEach((date) => {
@@ -904,7 +905,7 @@ function countSessionsByWeek(tail, today, weeks) {
   });
 
   return Array.from({ length: weeks }, (_, index) => {
-    const weekStart = shiftDate(currentWeekStart, -7 * index);
+    const weekStart = shiftYmd(currentWeekStart, -7 * index);
     return {
       weekStart,
       count: counts.get(weekStart) ?? 0,
@@ -1046,15 +1047,9 @@ function parseDate(date) {
   return new Date(`${date}T00:00:00Z`);
 }
 
-function shiftDate(date, days) {
-  const parsed = parseDate(date);
-  parsed.setUTCDate(parsed.getUTCDate() + days);
-  return parsed.toISOString().slice(0, 10);
-}
-
 function startOfWeek(date) {
   const day = parseDate(date).getUTCDay();
-  return shiftDate(date, -((day + 6) % 7));
+  return shiftYmd(date, -((day + 6) % 7));
 }
 
 function shiftMonth(month, delta) {

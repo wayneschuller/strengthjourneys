@@ -50,6 +50,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { roundTenth } from "@/lib/format-utils";
 
 // Below this many weigh-ins, adding them is the page's first job.
 const FEW_WEIGH_INS = 10;
@@ -170,7 +171,7 @@ function WeighInEntryCard({
   const latest = bodyweightSeries?.at(-1) ?? null;
   const [date, setDate] = useState(todayIso);
   const [weight, setWeight] = useState(() =>
-    latest ? String(round(convertWeight(latest.kg, "kg", unit))) : "",
+    latest ? String(roundTenth(convertWeight(latest.kg, "kg", unit))) : "",
   );
   const [notes, setNotes] = useState("");
   const [isPasteOpen, setIsPasteOpen] = useState(false);
@@ -195,7 +196,12 @@ function WeighInEntryCard({
   const add = (event) => {
     event.preventDefault();
     if (!isValid) return;
-    onSave({ date, weight: round(value), unitType: unit, notes: notes.trim() });
+    onSave({
+      date,
+      weight: roundTenth(value),
+      unitType: unit,
+      notes: notes.trim(),
+    });
     setNotes("");
     setJustAdded((previous) => previous + 1);
   };
@@ -330,7 +336,7 @@ function WeighInEntryCard({
  * moves the weigh-in there, as long as that day has none of its own.
  */
 function WeighInRow({ weighIn, unit, todayIso, takenDates, onSave, onDelete }) {
-  const shown = round(convertWeight(weighIn.kg, "kg", unit));
+  const shown = roundTenth(convertWeight(weighIn.kg, "kg", unit));
   const [isEditing, setIsEditing] = useState(false);
   const [date, setDate] = useState(weighIn.date);
   const [weight, setWeight] = useState(String(shown));
@@ -353,7 +359,7 @@ function WeighInRow({ weighIn, unit, todayIso, takenDates, onSave, onDelete }) {
     if (!isValid) return;
     const next = {
       date,
-      weight: round(value),
+      weight: roundTenth(value),
       unitType: unit,
       notes: notes.trim(),
     };
@@ -361,7 +367,7 @@ function WeighInRow({ weighIn, unit, todayIso, takenDates, onSave, onDelete }) {
       onDelete(weighIn.date);
       onSave(next);
     } else if (
-      round(value) !== shown ||
+      roundTenth(value) !== shown ||
       notes.trim() !== (weighIn.notes ?? "")
     ) {
       onSave(next);
@@ -515,8 +521,4 @@ function SignInNotice({ isAuthenticated }) {
       )}
     </Card>
   );
-}
-
-function round(value) {
-  return Math.round(Number(value) * 10) / 10;
 }

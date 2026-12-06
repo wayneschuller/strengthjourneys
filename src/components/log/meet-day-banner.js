@@ -29,6 +29,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { capitalize } from "@/lib/format-utils";
 
 /**
  * @param {Object} props
@@ -460,8 +461,4 @@ function getTimeAgo(sessionDate, todayIso) {
   if (days <= 1) return "yesterday";
   if (days < 14) return `${days} days ago`;
   return `${Math.floor(days / 7)} weeks ago`;
-}
-
-function capitalize(text) {
-  return text.charAt(0).toUpperCase() + text.slice(1);
 }

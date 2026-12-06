@@ -32,6 +32,7 @@ import { getStrengthLevelsPath } from "@/lib/lifts/lift-registry";
 import { getRatingBadgeVariant } from "@/lib/strength-level-ui";
 import { cn } from "@/lib/utils";
 import { LB_PER_KG, toKg, unitTypeFor } from "@/lib/weight-units";
+import { ordinal } from "@/lib/format-utils";
 
 const STORY_LIFTS = [
   {
@@ -707,11 +708,4 @@ function getThousandClubHref(liftWeights, isMetric) {
     Object.fromEntries(keys.map((key) => [key, String(clubLb[key])])),
   );
   return `/1000lb-club-calculator?${params}`;
-}
-
-function ordinal(n) {
-  if (n == null) return "—";
-  const suffixes = ["th", "st", "nd", "rd"];
-  const value = n % 100;
-  return n + (suffixes[(value - 20) % 10] || suffixes[value] || suffixes[0]);
 }

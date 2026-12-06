@@ -24,6 +24,7 @@ import {
   getTargetSessions,
   isRestGrade,
 } from "@/lib/consistency-grades";
+import { hashSeed } from "@/lib/copy-variants";
 
 const DAYS_PER_YEAR = 365.25;
 // A rolling window sheds its oldest week every week. Seven days is the horizon we
@@ -149,13 +150,6 @@ function pluraliseSessions(count) {
 // sentence printed nine times. The pick steps with the ring's position, so
 // neighbours never land on the same wording, and the whole row is offset by the
 // date, so it reads fresh tomorrow instead of reshuffling on every render.
-function hashPhraseSeed(seed) {
-  let hash = 0;
-  for (let i = 0; i < seed.length; i += 1) {
-    hash = (hash * 31 + seed.charCodeAt(i)) | 0;
-  }
-  return Math.abs(hash);
-}
 
 function pickPhrase(variants, rotation) {
   return variants[rotation % variants.length];
@@ -379,7 +373,7 @@ export function processConsistency(parsedData) {
   const countAfter = (date) =>
     countDatesBefore(sessionDatesDesc, (candidate) => candidate <= date);
 
-  const dayPhraseOffset = hashPhraseSeed(today);
+  const dayPhraseOffset = hashSeed(today);
 
   return relevantPeriods.map((period, periodIndex) => {
     const actualWorkouts = countFrom(periodStartDates[periodIndex].startDate);

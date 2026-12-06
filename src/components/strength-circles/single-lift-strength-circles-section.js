@@ -33,6 +33,7 @@ import {
   LIFT_TYPE_TO_PERCENTILE_KEY,
   DEFAULT_E1RM_KG,
 } from "@/lib/strength-circles/strength-score";
+import { ordinal } from "@/lib/format-utils";
 
 const TIMELINE_COLORS = {
   "General Population": "var(--chart-1)",
@@ -57,14 +58,6 @@ const UNIVERSE_PROSE = {
 
 // Rolling window each timeline point looks back over for a best e1RM.
 const WINDOW_DAYS = 90;
-
-function ordinal(value) {
-  if (value == null) return null;
-  const n = Math.round(value);
-  const mod100 = n % 100;
-  if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
-  return `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`;
-}
 
 function formatMonthYear(dateStr) {
   return new Date(dateStr).toLocaleDateString("en-US", {
@@ -365,7 +358,9 @@ function TimelineTooltip({
                 {universe}
               </span>
               <span className="tabular-nums">
-                {point[universe] != null ? ordinal(point[universe]) : "—"}
+                {point[universe] != null
+                  ? ordinal(Math.round(point[universe]))
+                  : "—"}
               </span>
             </div>
           );
@@ -442,10 +437,10 @@ function SingleLiftPercentileTimelineChart({
     const change = latestPercentile - firstPercentile;
 
     if (change >= 2)
-      return `up from ${ordinal(firstPercentile)} in ${fromYear}`;
+      return `up from ${ordinal(Math.round(firstPercentile))} in ${fromYear}`;
     if (change <= -2)
-      return `down from ${ordinal(firstPercentile)} in ${fromYear}`;
-    return `holding around ${ordinal(firstPercentile)} since ${fromYear}`;
+      return `down from ${ordinal(Math.round(firstPercentile))} in ${fromYear}`;
+    return `holding around ${ordinal(Math.round(firstPercentile))} since ${fromYear}`;
   })();
 
   // Only worth drawing the peak marker when the athlete is meaningfully below

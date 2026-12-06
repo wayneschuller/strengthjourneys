@@ -66,6 +66,8 @@ import {
   buildAiAssistantPromptLink,
   buildWeeklyReviewPrompt,
 } from "@/lib/ai/review-prompts";
+import { pickVariant } from "@/lib/copy-variants";
+import { formatTonnage } from "@/lib/format-utils";
 
 // ─── Day labels (Mon–Sun) ──────────────────────────────────────────────────
 
@@ -315,12 +317,6 @@ function getWeeklySessionRows(parsedData, boundaries, isMetric) {
 
 // ─── Formatting helpers ────────────────────────────────────────────────────
 
-function formatTonnage(value, unit) {
-  if (value >= 10000) return `${(value / 1000).toFixed(1)}k ${unit}`;
-  if (value >= 1000) return `${(value / 1000).toFixed(1)}k ${unit}`;
-  return `${Math.round(value)} ${unit}`;
-}
-
 function getTonnageDelta(current, prev) {
   if (prev === 0) return null;
   const pct = ((current - prev) / prev) * 100;
@@ -350,13 +346,6 @@ const PAST_WEEK_RECAP_LINES = [
 ];
 
 /** Pick a deterministic phrase from a pool based on the week's Monday string. */
-function pickPhrase(pool, mondayStr) {
-  let hash = 0;
-  for (let i = 0; i < mondayStr.length; i++) {
-    hash = (hash * 31 + mondayStr.charCodeAt(i)) >>> 0;
-  }
-  return pool[hash % pool.length];
-}
 
 /**
  * Compute average weekly tonnage for the 52 weeks preceding the given week.
@@ -896,7 +885,7 @@ function WeekWonBanner({ sessionCount, mondayStr }) {
       <div className="min-w-0">
         <p className="text-primary text-sm leading-5 font-bold">Week won</p>
         <p className="text-muted-foreground text-sm leading-5">
-          {`${sessionCount} sessions logged. ${pickPhrase(WEEK_WON_LINES, mondayStr)}`}
+          {`${sessionCount} sessions logged. ${pickVariant(WEEK_WON_LINES, mondayStr)}`}
         </p>
       </div>
     </motion.div>
@@ -1150,7 +1139,7 @@ function getWeekRecapCopy(stats, boundaries, unit, weeklySessionRows) {
       ? "1 training day"
       : `${weeklySessionRows.length} training days`;
   const volumeLabel = formatTonnage(stats.tonnage.current, unit);
-  const buildLine = pickPhrase(
+  const buildLine = pickVariant(
     boundaries.isCurrentWeek ? CURRENT_WEEK_RECAP_LINES : PAST_WEEK_RECAP_LINES,
     boundaries.mondayStr,
   );
@@ -1162,7 +1151,7 @@ function getWeekReviewCopy(stats, boundaries) {
   if (stats.sessions.current === 0) return "No sessions logged this week.";
 
   if (stats.sessions.current >= 3) {
-    return pickPhrase(CONSISTENCY_PHRASES, boundaries.mondayStr);
+    return pickVariant(CONSISTENCY_PHRASES, boundaries.mondayStr);
   }
 
   return `${stats.sessions.current} session${stats.sessions.current === 1 ? "" : "s"} this week.`;

@@ -42,6 +42,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { roundTenth } from "@/lib/format-utils";
 
 /**
  * @param {Object} props
@@ -426,8 +427,4 @@ function describeDate(date, sessionDate, todayIso) {
     ...(date.slice(0, 4) !== todayIso.slice(0, 4) ? { year: "numeric" } : {}),
     timeZone: "UTC",
   });
-}
-
-function roundTenth(value) {
-  return Math.round(Number(value) * 10) / 10;
 }

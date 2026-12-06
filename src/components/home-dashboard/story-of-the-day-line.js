@@ -70,6 +70,8 @@ import {
   STORY_REVEAL_DELAY_SECONDS,
   STORY_REVEAL_JITTER_SECONDS,
 } from "@/components/home-dashboard/dashboard-greeting";
+import { pickVariant } from "@/lib/copy-variants";
+import { capitalize } from "@/lib/format-utils";
 
 // Which summary stories each stage may draw on, in its preferred order.
 const SUMMARY_KEYS_BY_STAGE = {
@@ -831,16 +833,4 @@ function getRepLabel(reps) {
 
 function pluralYears(years) {
   return `${years} year${years === 1 ? "" : "s"}`;
-}
-
-function capitalize(text) {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-function pickVariant(pool, seed = "") {
-  let hash = 0;
-  for (let i = 0; i < seed.length; i++) {
-    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
-  }
-  return pool[hash % pool.length];
 }

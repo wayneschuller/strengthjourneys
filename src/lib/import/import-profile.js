@@ -4,6 +4,7 @@
  */
 
 import { getImportSource } from "@/lib/import/import-sources";
+import { ordinal } from "@/lib/format-utils";
 
 const MAX_RECENT_IMPORTS = 4;
 
@@ -180,13 +181,4 @@ function getRelationshipLabel({
     return `Repeat ${sourceName} check with changed sets to review`;
   }
   return `Repeat ${sourceName} check; already up to date`;
-}
-
-function ordinal(value) {
-  const remainder100 = value % 100;
-  if (remainder100 >= 11 && remainder100 <= 13) return `${value}th`;
-  if (value % 10 === 1) return `${value}st`;
-  if (value % 10 === 2) return `${value}nd`;
-  if (value % 10 === 3) return `${value}rd`;
-  return `${value}th`;
 }

@@ -28,7 +28,11 @@
 
 import { estimateE1RM } from "@/lib/estimate-e1rm";
 import { getDisplayWeight } from "@/lib/processing-utils";
-import { formatDateToYmdLocal, subtractDaysFromStr } from "@/lib/date-utils";
+import {
+  formatDateToYmdLocal,
+  getDaysBetweenYmd,
+  subtractDaysFromStr,
+} from "@/lib/date-utils";
 
 // Tried smallest-first. The first window holding enough separate training days
 // to be worth ranking wins, so someone on a six-week rotation still gets a
@@ -118,7 +122,7 @@ export function buildLiftHighlights({
   let windowLabel = "all time";
   let scope = "career";
 
-  if (daysBetweenYmd(lastDate, today) <= DORMANT_AFTER_DAYS) {
+  if (getDaysBetweenYmd(lastDate, today) <= DORMANT_AFTER_DAYS) {
     for (const window of HIGHLIGHT_WINDOWS) {
       const start = subtractDaysFromStr(today, window.days);
       const inWindow = sets.filter((set) => set.date >= start);
@@ -286,7 +290,7 @@ function daysSinceEqualled(set, history) {
 
   for (let i = index - 1; i >= 0; i -= 1) {
     if (byDate[i].weight >= set.weight) {
-      return daysBetweenYmd(byDate[i].date, set.date);
+      return getDaysBetweenYmd(byDate[i].date, set.date);
     }
   }
   return null;
@@ -357,7 +361,7 @@ function buildRepHistory(sets) {
  */
 function pickSpacedBest(pool, limit) {
   const dates = pool.map((set) => set.date);
-  const spanDays = daysBetweenYmd(
+  const spanDays = getDaysBetweenYmd(
     dates.reduce((a, b) => (a < b ? a : b)),
     dates.reduce((a, b) => (a > b ? a : b)),
   );
@@ -385,7 +389,8 @@ function pickSpacedBest(pool, limit) {
         continue;
       if (set.note && usedNotes.has(set.note)) continue;
       const clear = chosen.every(
-        (taken) => Math.abs(daysBetweenYmd(set.date, taken.date)) >= separation,
+        (taken) =>
+          Math.abs(getDaysBetweenYmd(set.date, taken.date)) >= separation,
       );
       if (!clear) continue;
 
@@ -403,9 +408,4 @@ function pickSpacedBest(pool, limit) {
 
 function countDates(sets) {
   return new Set(sets.map((set) => set.date)).size;
-}
-
-function daysBetweenYmd(startDate, endDate) {
-  const msPerDay = 24 * 60 * 60 * 1000;
-  return Math.round((new Date(endDate) - new Date(startDate)) / msPerDay);
 }

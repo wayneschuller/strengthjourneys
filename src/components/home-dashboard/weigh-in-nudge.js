@@ -24,6 +24,8 @@ import { convertWeight, unitTypeFor } from "@/lib/weight-units";
 import { useWeighInWriter } from "@/components/log/use-weigh-in-writer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { roundTenth } from "@/lib/format-utils";
+import { getDaysBetweenYmd } from "@/lib/date-utils";
 
 // A weigh-in older than this is worth refreshing.
 const STALE_DAYS = 28;
@@ -50,12 +52,12 @@ export function WeighInNudge({ mondayStr }) {
 
   const latest = weighInSeries?.at(-1) ?? null;
   const daysSince =
-    latest && todayIso ? daysBetween(latest.date, todayIso) : null;
+    latest && todayIso ? getDaysBetweenYmd(latest.date, todayIso) : null;
   const isDue = !latest || daysSince > STALE_DAYS;
   const isShown = canWrite && (saved || (isDue && dismissedWeek !== mondayStr));
 
   const suggested = latest
-    ? round(convertWeight(latest.kg, "kg", unit))
+    ? roundTenth(convertWeight(latest.kg, "kg", unit))
     : bodyWeightIsDefault
       ? ""
       : bodyWeight;
@@ -65,8 +67,8 @@ export function WeighInNudge({ mondayStr }) {
   const save = (event) => {
     event.preventDefault();
     if (!(value > 0)) return;
-    saveWeighIn({ date: todayIso, weight: round(value), unitType: unit });
-    setSaved(round(value));
+    saveWeighIn({ date: todayIso, weight: roundTenth(value), unitType: unit });
+    setSaved(roundTenth(value));
   };
 
   if (!isShown && canWrite && !isDue) {
@@ -162,7 +164,7 @@ function BodyweightSparklineLink({ series, todayIso, unit }) {
   const recent = useMemo(() => {
     if (!series?.length || !todayIso) return [];
     return series.filter(
-      (weighIn) => daysBetween(weighIn.date, todayIso) <= SPARKLINE_DAYS,
+      (weighIn) => getDaysBetweenYmd(weighIn.date, todayIso) <= SPARKLINE_DAYS,
     );
   }, [series, todayIso]);
 
@@ -170,8 +172,8 @@ function BodyweightSparklineLink({ series, todayIso, unit }) {
   if (recent.length < SPARKLINE_MIN_POINTS || !path) return null;
 
   const latest = recent.at(-1);
-  const latestValue = round(convertWeight(latest.kg, "kg", unit));
-  const spanDays = daysBetween(recent[0].date, latest.date);
+  const latestValue = roundTenth(convertWeight(latest.kg, "kg", unit));
+  const spanDays = getDaysBetweenYmd(recent[0].date, latest.date);
 
   return (
     <Link
@@ -253,20 +255,9 @@ function describeSpan(days) {
   return months >= 12 ? "the last year" : `${months} months`;
 }
 
-function daysBetween(from, to) {
-  return Math.round(
-    (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
-      86400000,
-  );
-}
-
 function describeAgo(days) {
   if (days < 60) return `${Math.round(days / 7)} weeks ago`;
   const months = Math.round(days / 30);
   if (months < 24) return `${months} months ago`;
   return `${Math.round(days / 365)} years ago`;
-}
-
-function round(value) {
-  return Math.round(Number(value) * 10) / 10;
 }

@@ -9,6 +9,7 @@ import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { computeMostTrainedLiftForYear } from "@/lib/year-recap-stats";
 import { Trophy } from "lucide-react";
 import { LiftArtwork } from "@/components/lift-artwork";
+import { ordinal } from "@/lib/format-utils";
 
 /**
  * Recap slide highlighting the lift the user trained most frequently during the given year, with set/rep counts and a session frequency sentence.
@@ -134,15 +135,3 @@ export function MostTrainedLiftCard({ year, isDemo, isActive = true }) {
 }
 
 // --- Supporting functions ---
-
-function ordinal(n) {
-  if (n <= 0) return String(n);
-  const s = String(n);
-  const last = s.slice(-1);
-  const lastTwo = s.slice(-2);
-  if (lastTwo === "11" || lastTwo === "12" || lastTwo === "13") return `${n}th`;
-  if (last === "1") return `${n}st`;
-  if (last === "2") return `${n}nd`;
-  if (last === "3") return `${n}rd`;
-  return `${n}th`;
-}

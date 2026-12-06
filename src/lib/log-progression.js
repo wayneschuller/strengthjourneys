@@ -6,6 +6,7 @@
  * lift has kept doing it.
  */
 import { toKg } from "@/lib/weight-units";
+import { hashSeed } from "@/lib/copy-variants";
 
 // The bar is set by this many recent sessions, not just the last one. Plenty
 // of programs wave the load within a week (heavy/light, or heavy/light/medium
@@ -108,14 +109,6 @@ const STREAK_TIERS = [
     ],
   },
 ];
-
-function hashPhraseSeed(seed) {
-  let hash = 0;
-  for (let i = 0; i < seed.length; i += 1) {
-    hash = (hash * 31 + seed.charCodeAt(i)) | 0;
-  }
-  return Math.abs(hash);
-}
 
 function daysBetween(fromYmd, toYmd) {
   return (
@@ -319,7 +312,7 @@ export function getProgressionBadges({ sets, history, sessionDate, liftType }) {
   );
 
   const progress = getSessionProgress(marked, lookback);
-  const offset = hashPhraseSeed(`${sessionDate}:${liftType}`);
+  const offset = hashSeed(`${sessionDate}:${liftType}`);
 
   const memo = new Map();
   progress

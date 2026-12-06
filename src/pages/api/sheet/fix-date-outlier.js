@@ -14,7 +14,7 @@
 
 import { authOptions } from "@/pages/api/auth/[...nextauth]";
 import { getServerSession } from "next-auth/next";
-import { normalizeDateInput } from "@/lib/date-utils";
+import { isValidYmd, normalizeDateInput } from "@/lib/date-utils";
 import {
   columnLetter,
   readSheetRows,
@@ -52,8 +52,8 @@ export default async function handler(req, res) {
     !Number.isInteger(endRowIndex) ||
     startRowIndex < 2 ||
     endRowIndex < startRowIndex ||
-    !isYmd(currentDate) ||
-    !isYmd(suggestedDate)
+    !isValidYmd(currentDate) ||
+    !isValidYmd(suggestedDate)
   ) {
     return res.status(400).json({
       error:
@@ -162,13 +162,4 @@ class DateSectionMismatchError extends Error {
     super("Date section mismatch");
     this.actual = actual;
   }
-}
-
-function isYmd(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value))) return false;
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return (
-    !Number.isNaN(parsed.getTime()) &&
-    parsed.toISOString().slice(0, 10) === value
-  );
 }

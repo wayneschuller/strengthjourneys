@@ -34,6 +34,7 @@ import { buildShareUrl } from "@/lib/share-url";
 import { LB_PER_KG } from "@/lib/weight-units";
 
 import { getLiftArtwork, LiftArtworkImage } from "@/components/lift-artwork";
+import { clamp } from "@/lib/format-utils";
 const KG_PER_LB = 1 / LB_PER_KG;
 const GORILLA_MULTIPLIER_MID = 8;
 
@@ -616,10 +617,6 @@ function convertWeight(value, fromMetric, toMetric) {
   if (fromMetric === toMetric) return value;
   if (toMetric) return value * KG_PER_LB;
   return value * LB_PER_KG;
-}
-
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
 }
 
 function getBragLine(percent, benchLb) {

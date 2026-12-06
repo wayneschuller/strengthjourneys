@@ -285,6 +285,31 @@ export function getDaysBetweenYmd(fromYmd, toYmd) {
 }
 
 /**
+ * A YYYY-MM-DD date moved by a whole number of days, either way, in UTC so no
+ * daylight-saving hour can push it onto the wrong day. Constant time, unlike
+ * the day-at-a-time addDaysFromStr / subtractDaysFromStr below, so it suits
+ * spans of weeks or a year.
+ */
+export function shiftYmd(ymd, days) {
+  return new Date(parseYmdUtc(ymd).getTime() + days * 86400000)
+    .toISOString()
+    .slice(0, 10);
+}
+
+/**
+ * True for a real calendar day written as YYYY-MM-DD. "2026-02-30" has the
+ * shape but not the day, so the string must survive a round trip through Date.
+ */
+export function isValidYmd(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value))) return false;
+  const parsed = parseYmdUtc(value);
+  return (
+    !Number.isNaN(parsed.getTime()) &&
+    parsed.toISOString().slice(0, 10) === value
+  );
+}
+
+/**
  * Spoken "how long ago" for a past YYYY-MM-DD date: "Yesterday", "5 days
  * ago", "3 weeks ago", "4 months ago", "2 years ago". Null for today or a
  * future date. Like getCompactAgeFromYmd, today comes in from the caller.

@@ -18,9 +18,10 @@
 
 import { estimateEntryE1RM } from "@/lib/estimate-e1rm";
 import { BIG_FOUR_LIFT_TYPE_SET } from "@/lib/lifts/lift-registry";
-import { subtractDaysFromStr } from "@/lib/date-utils";
+import { getDaysBetweenYmd, subtractDaysFromStr } from "@/lib/date-utils";
 import { MILESTONES } from "@/lib/home-dashboard/classic-lift";
 import { LB_PER_KG, toKg } from "@/lib/weight-units";
+import { hashSeed } from "@/lib/copy-variants";
 
 export const ANNIVERSARY_WINDOW_DAYS = 7;
 export const RECENT_PR_WINDOW_DAYS = 7;
@@ -114,7 +115,7 @@ export function rankSummaryStories(keys, todayStr) {
         SUMMARY_MAX_SCORE -
         20 -
         index * 2 +
-        (hashString(`${todayStr}:${key}`) % 20),
+        (hashSeed(`${todayStr}:${key}`) % 20),
     }))
     .sort((a, b) => b.score - a.score);
 }
@@ -203,7 +204,7 @@ function findMilestoneInReachStory(parsedData, isMetric, todayStr) {
     lift: best.recent.entry,
     date: best.recent.entry.date,
     estimate: Math.round(best.estimate * 2) / 2,
-    daysAgo: getDaysBetween(best.recent.entry.date, todayStr),
+    daysAgo: getDaysBetweenYmd(best.recent.entry.date, todayStr),
   };
 }
 
@@ -281,7 +282,7 @@ function findRecentPrStory(topLiftsByTypeAndReps, todayStr) {
     date: top.date,
     lift: top,
     previous,
-    daysAgo: getDaysBetween(top.date, todayStr),
+    daysAgo: getDaysBetweenYmd(top.date, todayStr),
   };
 }
 
@@ -435,25 +436,3 @@ const MEET_LIFT_ORDER = [
   "Deadlift",
   "Strict Press",
 ];
-
-function getDaysBetween(fromStr, toStr) {
-  const from = Date.UTC(
-    Number(fromStr.slice(0, 4)),
-    Number(fromStr.slice(5, 7)) - 1,
-    Number(fromStr.slice(8, 10)),
-  );
-  const to = Date.UTC(
-    Number(toStr.slice(0, 4)),
-    Number(toStr.slice(5, 7)) - 1,
-    Number(toStr.slice(8, 10)),
-  );
-  return Math.round((to - from) / 86400000);
-}
-
-function hashString(value) {
-  let hash = 0;
-  for (let i = 0; i < value.length; i++) {
-    hash = (hash * 31 + value.charCodeAt(i)) >>> 0;
-  }
-  return hash;
-}

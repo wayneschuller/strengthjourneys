@@ -54,6 +54,8 @@ import {
   buildAiAssistantPromptLink,
   buildMonthlyReviewPrompt,
 } from "@/lib/ai/review-prompts";
+import { pickVariant } from "@/lib/copy-variants";
+import { formatTonnage, formatTonnageFigure } from "@/lib/format-utils";
 
 // ─── Main component ────────────────────────────────────────────────────────
 
@@ -105,23 +107,23 @@ export function TheMonthInIronCard({
   );
   const monthPhraseKey = boundaries.currentMonthStart;
   const topTierVerdict = useMemo(
-    () => pickPhraseForMonth(TOP_TIER_VERDICTS, monthPhraseKey),
+    () => pickVariant(TOP_TIER_VERDICTS, monthPhraseKey),
     [monthPhraseKey],
   );
   const motivationalPhrase = useMemo(
-    () => pickPhraseForMonth(MOTIVATIONAL_PHRASES, monthPhraseKey),
+    () => pickVariant(MOTIVATIONAL_PHRASES, monthPhraseKey),
     [monthPhraseKey],
   );
   const pastMonthWinHeadline = useMemo(
-    () => pickPhraseForMonth(PAST_MONTH_WIN_HEADLINES, monthPhraseKey),
+    () => pickVariant(PAST_MONTH_WIN_HEADLINES, monthPhraseKey),
     [monthPhraseKey],
   );
   const pastMonthLossHeadline = useMemo(
-    () => pickPhraseForMonth(PAST_MONTH_LOSS_HEADLINES, monthPhraseKey),
+    () => pickVariant(PAST_MONTH_LOSS_HEADLINES, monthPhraseKey),
     [monthPhraseKey],
   );
   const pastMonthNoBaselineHeadline = useMemo(
-    () => pickPhraseForMonth(PAST_MONTH_NO_BASELINE_HEADLINES, monthPhraseKey),
+    () => pickVariant(PAST_MONTH_NO_BASELINE_HEADLINES, monthPhraseKey),
     [monthPhraseKey],
   );
 
@@ -239,7 +241,7 @@ export function TheMonthInIronCard({
     ? boundaries?.currentMonthStart
     : boundaries?.todayStr;
   const coffeeNudgeText = showCoffeeNudge
-    ? pickPhraseForMonth(COFFEE_WIN_NUDGES, coffeeNudgeSeed)
+    ? pickVariant(COFFEE_WIN_NUDGES, coffeeNudgeSeed)
     : "";
 
   useEffect(() => {
@@ -1878,7 +1880,7 @@ function getCurrentMonthEncouragement({
   comeback = false,
 }) {
   if (comeback && phase === "first-week") {
-    return pickPhraseForMonth(
+    return pickVariant(
       onTrack ? COMEBACK_ON_TRACK_HEADLINES : COMEBACK_CATCH_UP_HEADLINES,
       phraseSeed,
     );
@@ -1895,24 +1897,10 @@ function getCurrentMonthEncouragement({
       : LAST_WEEK_CATCH_UP_HEADLINES,
   };
 
-  return pickPhraseForMonth(
+  return pickVariant(
     phraseMap[phase] || MID_MONTH_CATCH_UP_HEADLINES,
     phraseSeed,
   );
-}
-
-function hashString(value = "") {
-  let hash = 0;
-  for (let i = 0; i < value.length; i++) {
-    hash = (hash * 31 + value.charCodeAt(i)) | 0;
-  }
-  return Math.abs(hash);
-}
-
-function pickPhraseForMonth(phrases, monthKey) {
-  if (!Array.isArray(phrases) || phrases.length === 0) return "";
-  const idx = hashString(monthKey) % phrases.length;
-  return phrases[idx];
 }
 
 function getConfettiOriginFromRef(ref) {
@@ -1944,17 +1932,6 @@ function fireMonthWinConfetti(cardRef) {
 }
 
 // ─── Formatting helpers ────────────────────────────────────────────────────
-
-function formatTonnage(value, unit) {
-  return `${formatTonnageFigure(value)} ${unit}`;
-}
-
-// The number half of formatTonnage, split out so CountUp can tick the figure
-// while the unit beside it stays still.
-function formatTonnageFigure(value) {
-  if (value >= 1000) return `${(value / 1000).toFixed(1)}k`;
-  return `${Math.round(value)}`;
-}
 
 // Variations that fed a row in one month, biggest first, as
 // "1.1k kg Front Squat and 900 kg Rack Pull at 50%". Null when none did.
@@ -3003,7 +2980,7 @@ function BigFourInvitationPanel({
   hasSessionsThisMonth = false,
   monthName,
 }) {
-  const headline = pickPhraseForMonth(
+  const headline = pickVariant(
     hasSessionsThisMonth
       ? BIG_FOUR_INVITATION_PARTIAL_HEADLINES
       : BIG_FOUR_INVITATION_HEADLINES,

@@ -51,6 +51,7 @@ import {
   chartActiveDotProps,
   chartCursorProps,
 } from "@/components/visualizer/chart-visuals";
+import { shiftYmd } from "@/lib/date-utils";
 
 const BODYWEIGHT_COLOR = "var(--chart-1)";
 // The ratio chart starts this long before the first weigh-in at most, so a
@@ -259,7 +260,7 @@ function buildRatioPoints(parsedData, series) {
   if (!series?.length || !Array.isArray(parsedData)) {
     return { ratioPoints: [], ratioLifts: [] };
   }
-  const start = shiftDate(series[0].date, -RATIO_LEAD_DAYS);
+  const start = shiftYmd(series[0].date, -RATIO_LEAD_DAYS);
   const lifts = new Set(BIG_FOUR_LIFT_TYPES);
   const byMonth = new Map();
   const seenLifts = new Set();
@@ -305,11 +306,6 @@ function TooltipBox({ title, children }) {
 
 function toTime(date) {
   return Date.parse(`${date}T00:00:00Z`);
-}
-
-function shiftDate(date, days) {
-  const time = toTime(date) + days * 86400000;
-  return new Date(time).toISOString().slice(0, 10);
 }
 
 // The axis never spans less than this share of the average weight, so a 1%

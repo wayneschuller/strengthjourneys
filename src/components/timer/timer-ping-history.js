@@ -19,6 +19,7 @@
 
 import { formatAlarmLabel } from "@/hooks/use-timer";
 import { cn } from "@/lib/utils";
+import { pickVariant } from "@/lib/copy-variants";
 
 // Enough markers to show the shape of a long rest without the line running off
 // the side of the card.
@@ -69,7 +70,7 @@ export function TimerPingHistory({
     },
   ];
 
-  const nudge = pickNudge(`${seed}-${pingCount}`);
+  const nudge = pickVariant(NUDGES, `${seed}-${pingCount}`);
 
   return (
     <div className="flex w-full flex-col items-center gap-1 md:items-start">
@@ -164,15 +165,3 @@ const NUDGES = [
   "Go and make the bar bend a little.",
   "The next set is the one you will be proud of.",
 ];
-
-function hashString(value = "") {
-  let hash = 0;
-  for (let i = 0; i < value.length; i++) {
-    hash = (hash * 31 + value.charCodeAt(i)) | 0;
-  }
-  return Math.abs(hash);
-}
-
-function pickNudge(seedKey) {
-  return NUDGES[hashString(String(seedKey)) % NUDGES.length];
-}

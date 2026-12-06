@@ -5,7 +5,7 @@
  * neighboring sheet sections.
  */
 
-import { getReadableDateString } from "@/lib/date-utils";
+import { getReadableDateString, isValidYmd } from "@/lib/date-utils";
 
 const MIN_YEAR_TYPO_DISTANCE_DAYS = 180;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -126,7 +126,11 @@ function getContiguousDateSections(parsedData) {
 }
 
 function getYearCorrectionCandidate({ currentDate, previousDate, nextDate }) {
-  if (!isYmd(currentDate) || !isYmd(previousDate) || !isYmd(nextDate)) {
+  if (
+    !isValidYmd(currentDate) ||
+    !isValidYmd(previousDate) ||
+    !isValidYmd(nextDate)
+  ) {
     return null;
   }
 
@@ -140,7 +144,7 @@ function getYearCorrectionCandidate({ currentDate, previousDate, nextDate }) {
   for (const year of neighborYears) {
     if (year === currentYear) continue;
     const candidate = `${year}${monthDay}`;
-    if (!isYmd(candidate)) continue;
+    if (!isValidYmd(candidate)) continue;
     if (!isBetweenInclusive(candidate, previousDate, nextDate)) continue;
     if (isBetweenInclusive(currentDate, previousDate, nextDate)) continue;
     if (dayDistance(currentDate, candidate) < MIN_YEAR_TYPO_DISTANCE_DAYS) {
@@ -189,14 +193,5 @@ function dayDistance(a, b) {
   return (
     Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) /
     MS_PER_DAY
-  );
-}
-
-function isYmd(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(value))) return false;
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return (
-    !Number.isNaN(parsed.getTime()) &&
-    parsed.toISOString().slice(0, 10) === value
   );
 }

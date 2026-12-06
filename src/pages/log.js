@@ -279,9 +279,7 @@ export default function LogSessionPage({
     deleteWeighIn,
     sessionNotes,
     canWriteSessionNotes,
-    addSessionNote,
-    updateSessionNote,
-    deleteSessionNote,
+    saveSessionNote,
     updateSet,
     deleteSet,
     addSet,
@@ -722,9 +720,7 @@ export default function LogSessionPage({
       notes={sessionNotes}
       canWrite={canWriteSessionNotes && !previewMode && !isWriteBlocked}
       isToday={isToday}
-      onAdd={addSessionNote}
-      onUpdate={updateSessionNote}
-      onDelete={deleteSessionNote}
+      onSave={saveSessionNote}
     />
   );
 

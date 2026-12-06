@@ -562,45 +562,38 @@ export function useLogSheetSync({
     [isLive, sessionDate, weighIn, viewState],
   );
 
-  // --- Session notes ---
+  // --- Session note ---
   //
-  // Each note is its own "Session Note" row (src/lib/session-notes.js). A
-  // sheet without a Notes column has nowhere to keep one, so nothing is
-  // queued there.
+  // A day has one note, kept as a "Session Note" row (src/lib/session-notes.js).
+  // Older sheets can hold a day's note over several rows (a thought per row);
+  // the log shows them as one note, and saving it writes the whole text to the
+  // first row and removes the rest. Saving it empty removes them all. A sheet
+  // without a Notes column has nowhere to keep one, so nothing is queued there.
 
-  const addSessionNote = useCallback(
+  const saveSessionNote = useCallback(
     (text) => {
-      const notes = String(text ?? "").trim();
-      if (!isLive || !hasNotesColumn || !notes) return;
-      store.addSet({
-        date: sessionDate,
-        liftType: SESSION_NOTE_LIFT_TYPE,
-        fields: { reps: "", weight: "", unitType: "", notes, url: "" },
-      });
-    },
-    [isLive, hasNotesColumn, sessionDate],
-  );
-
-  /** An emptied note is deleted rather than kept as a blank row. */
-  const updateSessionNote = useCallback(
-    (key, text) => {
       if (!isLive || !hasNotesColumn) return;
       const notes = String(text ?? "").trim();
-      if (!notes) {
-        store.deleteSet({ date: sessionDate, key });
+      const [first, ...rest] = sessionNotes;
+      if (!first) {
+        if (!notes) return;
+        store.addSet({
+          date: sessionDate,
+          liftType: SESSION_NOTE_LIFT_TYPE,
+          fields: { reps: "", weight: "", unitType: "", notes, url: "" },
+        });
         return;
       }
-      store.editSet({ date: sessionDate, key, patch: { notes } });
+      if (notes) {
+        store.editSet({ date: sessionDate, key: first._key, patch: { notes } });
+      } else {
+        store.deleteSet({ date: sessionDate, key: first._key });
+      }
+      for (const extra of rest) {
+        store.deleteSet({ date: sessionDate, key: extra._key });
+      }
     },
-    [isLive, hasNotesColumn, sessionDate],
-  );
-
-  const deleteSessionNote = useCallback(
-    (key) => {
-      if (!isLive) return;
-      store.deleteSet({ date: sessionDate, key });
-    },
-    [isLive, sessionDate],
+    [isLive, hasNotesColumn, sessionDate, sessionNotes],
   );
 
   return {
@@ -614,9 +607,7 @@ export function useLogSheetSync({
     deleteWeighIn,
     sessionNotes,
     canWriteSessionNotes: isLive && hasNotesColumn,
-    addSessionNote,
-    updateSessionNote,
-    deleteSessionNote,
+    saveSessionNote,
     updateSet,
     deleteSet,
     addSet,

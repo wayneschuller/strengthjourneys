@@ -34,6 +34,7 @@ import { useAthleteBio } from "@/hooks/use-athlete-biodata";
 import { getDisplayWeight } from "@/lib/processing-utils";
 import {
   formatDateToYmdLocal,
+  getDaysBetweenYmd,
   getReadableDateString,
   parseYmdUtc,
 } from "@/lib/date-utils";
@@ -1164,21 +1165,22 @@ function shiftYmdByYears(ymd, years) {
 }
 
 function isRecordRecent(dateStr, todayYmd) {
-  const days = daysBetweenYmd(dateStr, todayYmd);
-  return days !== null && days >= 0 && days <= RECENT_RECORD_DAYS;
+  const days = getDaysBetweenYmd(dateStr, todayYmd);
+  return days >= 0 && days <= RECENT_RECORD_DAYS;
 }
 
 // Today or yesterday: close enough that the lifter still feels it, so the date
 // says so in words rather than making them check the calendar.
 function isRecordJustNow(dateStr, todayYmd) {
-  const days = daysBetweenYmd(dateStr, todayYmd);
+  const days = getDaysBetweenYmd(dateStr, todayYmd);
   return days === 0 || days === 1;
 }
 
 // "5 years ago" beside the date, so nobody has to do the subtraction.
 function formatStandingFor(dateStr, todayYmd) {
-  const days = daysBetweenYmd(dateStr, todayYmd);
-  if (days === null || days < STANDING_SINCE_MIN_DAYS) return null;
+  const days = getDaysBetweenYmd(dateStr, todayYmd);
+  // A missing or broken date gives NaN, which fails this check too.
+  if (!(days >= STANDING_SINCE_MIN_DAYS)) return null;
 
   const years = Math.floor(days / 365);
   if (years >= 1) {
@@ -1187,16 +1189,6 @@ function formatStandingFor(dateStr, todayYmd) {
 
   const months = Math.round(days / 30);
   return `${months} months ago`;
-}
-
-function daysBetweenYmd(dateStr, todayYmd) {
-  if (!dateStr || !todayYmd) return null;
-  const from = parseYmdUtc(dateStr);
-  const to = parseYmdUtc(todayYmd);
-  if (!from || !to) return null;
-
-  const days = Math.round((to.getTime() - from.getTime()) / 86400000);
-  return Number.isFinite(days) ? days : null;
 }
 
 function getDisplayNote(note) {

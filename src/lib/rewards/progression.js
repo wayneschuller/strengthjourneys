@@ -3,6 +3,8 @@
  * Reward definitions supply metric criteria, keeping this engine feature-agnostic.
  */
 
+import { getDaysBetweenYmd } from "@/lib/date-utils";
+
 export function getRewardProgress({ isAuthenticated, parsedData, rewards }) {
   const metrics = getTrainingRewardMetrics(isAuthenticated ? parsedData : []);
   const unlockedRewardIds = new Set();
@@ -123,7 +125,8 @@ export function getTrainingRewardMetrics(parsedData) {
   return {
     setCount: completedSets.length,
     repCount,
-    historyDays: getDaysBetween(firstDate, lastDate),
+    // NaN from a missing date falls to 0, like a negative span.
+    historyDays: Math.max(0, getDaysBetweenYmd(firstDate, lastDate)) || 0,
     hasTrainingData: true,
   };
 }
@@ -140,14 +143,4 @@ export function isRewardUnlocked(reward, metrics) {
         ({ metric, threshold }) => metrics[metric] >= threshold,
       )
     : criteriaMatch;
-}
-
-function getDaysBetween(firstDate, lastDate) {
-  if (!firstDate || !lastDate) return 0;
-
-  const first = Date.parse(`${firstDate}T00:00:00Z`);
-  const last = Date.parse(`${lastDate}T00:00:00Z`);
-  if (!Number.isFinite(first) || !Number.isFinite(last)) return 0;
-
-  return Math.max(0, Math.floor((last - first) / 86_400_000));
 }

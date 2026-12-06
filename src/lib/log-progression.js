@@ -7,6 +7,7 @@
  */
 import { toKg } from "@/lib/weight-units";
 import { hashSeed } from "@/lib/copy-variants";
+import { getDaysBetweenYmd } from "@/lib/date-utils";
 
 // The bar is set by this many recent sessions, not just the last one. Plenty
 // of programs wave the load within a week (heavy/light, or heavy/light/medium
@@ -110,13 +111,6 @@ const STREAK_TIERS = [
   },
 ];
 
-function daysBetween(fromYmd, toYmd) {
-  return (
-    (Date.parse(`${toYmd}T00:00:00Z`) - Date.parse(`${fromYmd}T00:00:00Z`)) /
-    86400000
-  );
-}
-
 // Epley, only to compare how hard sets were across rep counts.
 function effort({ reps, kg }) {
   return kg * (1 + reps / 30);
@@ -173,7 +167,7 @@ function getLookback(history, endIndex, date) {
   const lookback = [];
   for (let i = endIndex - 1; i >= 0; i -= 1) {
     if (lookback.length >= LOOKBACK_SESSIONS) break;
-    if (daysBetween(history[i].date, date) > MAX_GAP_DAYS) break;
+    if (getDaysBetweenYmd(history[i].date, date) > MAX_GAP_DAYS) break;
     lookback.push(history[i]);
   }
   return lookback;

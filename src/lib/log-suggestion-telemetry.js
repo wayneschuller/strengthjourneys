@@ -18,6 +18,7 @@
  */
 
 import { getDisplayWeight } from "@/lib/processing-utils";
+import { getDaysBetweenYmd } from "@/lib/date-utils";
 
 export const LOG_SUGGESTION_EVENTS = ["suggestion", "custom"];
 export const LOG_SUGGESTION_TELEMETRY_VERSION = 1;
@@ -35,14 +36,6 @@ const roundRatio = (value) => Math.round(value * 1000) / 1000;
 function toRatio(weight, anchorWeight) {
   if (!(anchorWeight > 0) || !Number.isFinite(weight)) return null;
   return roundRatio(weight / anchorWeight);
-}
-
-function getDaysBetween(fromYmd, toYmd) {
-  if (!fromYmd || !toYmd) return null;
-  const from = Date.parse(`${fromYmd}T00:00:00Z`);
-  const to = Date.parse(`${toYmd}T00:00:00Z`);
-  if (!Number.isFinite(from) || !Number.isFinite(to)) return null;
-  return Math.round((to - from) / 86400000);
 }
 
 /**
@@ -77,6 +70,12 @@ export function buildLogSuggestionRecord({
     return null;
   }
 
+  // Null, not NaN, when there is no earlier session, so the record stays JSON.
+  const daysSincePrevious = getDaysBetweenYmd(
+    context.previousDate,
+    sessionDate,
+  );
+
   const ratioSet = ({ reps, weight }) => ({
     reps,
     weight: toRatio(weight, anchorWeight),
@@ -92,7 +91,9 @@ export function buildLogSuggestionRecord({
     increment: context.minIncrement,
     pastSession: Boolean(isPastSession),
     priorSessions: context.priorSessionCount,
-    daysSincePrevious: getDaysBetween(context.previousDate, sessionDate),
+    daysSincePrevious: Number.isFinite(daysSincePrevious)
+      ? daysSincePrevious
+      : null,
     offered: (coachState.buttons ?? []).map((button) => ({
       kind: button.kind ?? "unknown",
       ...ratioSet(button),

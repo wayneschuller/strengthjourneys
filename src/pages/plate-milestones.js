@@ -77,7 +77,11 @@ import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { useAthleteBio } from "@/hooks/use-athlete-biodata";
 import { findBestE1RM } from "@/lib/processing-utils";
 import { estimateE1RM } from "@/lib/estimate-e1rm";
-import { formatDateToYmdUtc, getLocalYmdDaysAgo } from "@/lib/date-utils";
+import {
+  formatDateToYmdUtc,
+  getDaysBetweenYmd,
+  getLocalYmdDaysAgo,
+} from "@/lib/date-utils";
 import { sampleRollingBestE1RMs } from "@/lib/lift-bests";
 import { LB_PER_KG, toLb } from "@/lib/weight-units";
 import { getLiftDetailUrl } from "@/components/lift-type-indicator";
@@ -310,12 +314,6 @@ const hashString = (s) => {
 const pickVariant = (variants, seed) =>
   variants[hashString(seed) % variants.length];
 
-const daysBetween = (laterYmd, earlierYmd) => {
-  const later = new Date(laterYmd + "T00:00:00Z").getTime();
-  const earlier = new Date(earlierYmd + "T00:00:00Z").getTime();
-  return Math.floor((later - earlier) / 86400000);
-};
-
 const SHORT_LIFT_NAMES = {
   "Strict Press": "Press",
   "Bench Press": "Bench",
@@ -374,7 +372,7 @@ function buildStatusSentence({ milestone, stats, isMetric }) {
   // BRANCH: Just crossed (latest tier crossed within 30 days)
   if (latestCrossedDate) {
     const todayYmd = getLocalYmdDaysAgo(0);
-    const daysSinceCross = daysBetween(todayYmd, latestCrossedDate);
+    const daysSinceCross = getDaysBetweenYmd(latestCrossedDate, todayYmd);
     if (daysSinceCross >= 0 && daysSinceCross <= 30) {
       const crossing = tierCrossings[latestCrossedTier];
       const tStr = tierLabel(latestCrossedTier);
@@ -416,7 +414,10 @@ function buildStatusSentence({ milestone, stats, isMetric }) {
   const targetCrossing = tierCrossings?.[targetTier];
   if (targetCrossing?.currentlyAbove) {
     const todayYmd = getLocalYmdDaysAgo(0);
-    const daysSinceTarget = daysBetween(todayYmd, targetCrossing.first.date);
+    const daysSinceTarget = getDaysBetweenYmd(
+      targetCrossing.first.date,
+      todayYmd,
+    );
     const years = Math.floor(daysSinceTarget / 365.25);
     const significantGainLb = isMetric ? 11 : 11; // ~5kg
     if (years >= 2 && Math.abs(progress6mDelta) < significantGainLb) {
@@ -437,7 +438,8 @@ function buildStatusSentence({ milestone, stats, isMetric }) {
 
   // BRANCH: AFAF stuck — recent actual single is meaningfully below PR E1RM, 6m progress is small
   const todayYmd2 = getLocalYmdDaysAgo(0);
-  const singleIsRecent = single && daysBetween(todayYmd2, single.date) <= 365;
+  const singleIsRecent =
+    single && getDaysBetweenYmd(single.date, todayYmd2) <= 365;
   const meaningfulGapLb = isMetric ? 5 : 5; // ~2.5 kg
   const smallProgressLb = isMetric ? 11 : 11; // ~5 kg
   if (
@@ -1084,7 +1086,7 @@ function PlateMilestonesMain({ relatedArticles }) {
         }
       }
 
-      const daysSinceLatest = daysBetween(todayStr, latestDate);
+      const daysSinceLatest = getDaysBetweenYmd(latestDate, todayStr);
 
       result[milestone.key] = {
         pr,

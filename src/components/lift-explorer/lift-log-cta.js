@@ -14,8 +14,8 @@ import { Clock3, Plus } from "lucide-react";
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import {
   formatDateToYmdLocal,
+  getDaysBetweenYmd,
   getLongReadableDateString,
-  parseYmdLocal,
 } from "@/lib/date-utils";
 import { Button } from "@/components/ui/button";
 
@@ -119,7 +119,7 @@ export function LiftLogCta({ liftType }) {
   const today = formatDateToYmdLocal(new Date());
   const latestLiftDate = getLatestLiftDate(parsedData, liftType);
   const daysSince = latestLiftDate
-    ? getDaysBetweenYmd(latestLiftDate, today)
+    ? Math.max(0, getDaysBetweenYmd(latestLiftDate, today))
     : null;
   const copy = getLiftLogCtaCopy(liftType, daysSince, today);
 
@@ -182,14 +182,6 @@ function getLatestLiftDate(parsedData, liftType) {
   }
 
   return latestDate;
-}
-
-function getDaysBetweenYmd(startDate, endDate) {
-  const msPerDay = 24 * 60 * 60 * 1000;
-  return Math.max(
-    0,
-    Math.round((parseYmdLocal(endDate) - parseYmdLocal(startDate)) / msPerDay),
-  );
 }
 
 function getLiftLogCtaCopy(liftType, daysSince, today) {

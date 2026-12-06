@@ -13,7 +13,11 @@
 
 import { estimateE1RM } from "@/lib/estimate-e1rm";
 import { getDisplayWeight } from "@/lib/processing-utils";
-import { formatDateToYmdLocal, subtractDaysFromStr } from "@/lib/date-utils";
+import {
+  formatDateToYmdLocal,
+  getDaysBetweenYmd,
+  subtractDaysFromStr,
+} from "@/lib/date-utils";
 
 // Two equal-length windows keep the momentum comparison honest for lifters who
 // train sporadically: a short recent window against a long baseline would read
@@ -85,16 +89,10 @@ export function summarizeLiftJourney({
     firstDate,
     lastDate,
     sessionCount: sessionDates.size,
-    daysSinceLast: lastDate ? daysBetweenYmd(lastDate, today) : null,
+    daysSinceLast: lastDate
+      ? Math.max(0, getDaysBetweenYmd(lastDate, today))
+      : null,
     recentBestE1RM,
     priorBestE1RM,
   };
-}
-
-function daysBetweenYmd(startDate, endDate) {
-  const msPerDay = 24 * 60 * 60 * 1000;
-  return Math.max(
-    0,
-    Math.round((new Date(endDate) - new Date(startDate)) / msPerDay),
-  );
 }

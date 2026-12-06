@@ -24,7 +24,7 @@
  * Everything here is pure so it can run against a real exported log in Node.
  */
 
-import { estimateE1RM } from "@/lib/estimate-e1rm";
+import { estimateEntryE1RM } from "@/lib/estimate-e1rm";
 import { BIG_FOUR_LIFT_TYPES } from "@/lib/lifts/lift-registry";
 import { LB_PER_KG, toKg } from "@/lib/weight-units";
 
@@ -139,10 +139,7 @@ export function buildClassicLiftCandidates({ parsedData, isMetric, meetDays }) {
     for (const entry of entries) {
       const { liftType, reps } = entry;
       const kg = toKg(entry.weight, entry.unitType);
-      const e1rmKg = toKg(
-        estimateE1RM(reps, entry.weight, "Brzycki"),
-        entry.unitType,
-      );
+      const e1rmKg = estimateEntryE1RM(entry, "Brzycki", "kg");
       liftsToday.add(liftType);
       firstSessionDate[liftType] ??= date;
 
@@ -254,10 +251,8 @@ export function buildClassicLiftCandidates({ parsedData, isMetric, meetDays }) {
     for (const entry of entries) {
       if (!getVideoUrl(entry) || entry.reps > 10) continue;
       const share =
-        toKg(
-          estimateE1RM(entry.reps, entry.weight, "Brzycki"),
-          entry.unitType,
-        ) / (bestE1rmKg[entry.liftType] || Infinity);
+        estimateEntryE1RM(entry, "Brzycki", "kg") /
+        (bestE1rmKg[entry.liftType] || Infinity);
       if (share < FILMED_SHARE_OF_BEST) continue;
       const year = entry.date.slice(0, 4);
       if (!filmedByYear.has(year)) filmedByYear.set(year, []);

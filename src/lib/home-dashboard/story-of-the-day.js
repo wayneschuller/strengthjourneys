@@ -16,7 +16,7 @@
  * Everything here is pure so it can run against a real exported log in Node.
  */
 
-import { estimateE1RM } from "@/lib/estimate-e1rm";
+import { estimateEntryE1RM } from "@/lib/estimate-e1rm";
 import { BIG_FOUR_LIFT_TYPE_SET } from "@/lib/lifts/lift-registry";
 import { subtractDaysFromStr } from "@/lib/date-utils";
 import { MILESTONES } from "@/lib/home-dashboard/classic-lift";
@@ -137,10 +137,7 @@ export function getYearBestSets(parsedData, todayStr) {
       continue;
     }
     if (!(entry.reps >= 1) || entry.reps > 5 || !(entry.weight > 0)) continue;
-    const e1rmKg = toKg(
-      estimateE1RM(entry.reps, entry.weight, "Brzycki"),
-      entry.unitType,
-    );
+    const e1rmKg = estimateEntryE1RM(entry, "Brzycki", "kg");
     if (!best[entry.liftType] || e1rmKg > best[entry.liftType].e1rmKg) {
       best[entry.liftType] = { e1rmKg, entry };
     }
@@ -171,10 +168,7 @@ function findMilestoneInReachStory(parsedData, isMetric, todayStr) {
     const kg = toKg(entry.weight, entry.unitType);
     heaviestKg[entry.liftType] = Math.max(heaviestKg[entry.liftType] ?? 0, kg);
     if (entry.date >= recentStart && entry.reps <= 10) {
-      const e1rmKg = toKg(
-        estimateE1RM(entry.reps, entry.weight, "Brzycki"),
-        entry.unitType,
-      );
+      const e1rmKg = estimateEntryE1RM(entry, "Brzycki", "kg");
       if (
         !recentBest[entry.liftType] ||
         e1rmKg > recentBest[entry.liftType].e1rmKg

@@ -39,7 +39,7 @@ import {
   getStrengthRatingForE1RM,
   getStandardForLiftDate,
 } from "@/hooks/use-athlete-biodata";
-import { estimateE1RM, estimateEntryE1RM } from "@/lib/estimate-e1rm";
+import { estimateEntryE1RM } from "@/lib/estimate-e1rm";
 import { toKg, unitTypeFor } from "@/lib/weight-units";
 import { LiftArtwork, getLiftArtwork } from "@/components/lift-artwork";
 import {
@@ -2960,10 +2960,7 @@ function getUpNextBestSets(parsedData, boundaries, lineup = []) {
       continue;
     }
     if (!(entry.reps >= 1) || !(entry.weight > 0)) continue;
-    const e1rmKg = toKg(
-      estimateE1RM(entry.reps, entry.weight, "Brzycki"),
-      entry.unitType,
-    );
+    const e1rmKg = estimateEntryE1RM(entry, "Brzycki", "kg");
     keepBest(bestRecent, entry, e1rmKg);
     if (!(lastDates[entry.liftType] >= entry.date)) {
       lastDates[entry.liftType] = entry.date;

@@ -238,9 +238,10 @@ function tileMotion(index, prefersReducedMotion) {
 
 // One attempt, with the lift's drawing as its poster: the lifter stands large
 // on a gold-lit floor beside the weight and the note from that set. When the
-// attempt was filmed the drawing itself is the button, wearing a gold play
-// badge for clips that play here and the site's own mark for clips that live
-// on their own site.
+// attempt was filmed a badge sits beside the weight, gold with a play mark for
+// clips that play here and wearing the site's own mark for clips that live on
+// their own site. It stays off the drawing, where it always landed on a
+// lifter, and the drawing plays the clip too for anyone who taps the lifter.
 function AttemptTile({ name, liftType, set, isMetric, index, onPlay }) {
   const prefersReducedMotion = useReducedMotion();
   const { value, unit } = getDisplayWeight(set, isMetric);
@@ -287,9 +288,57 @@ function AttemptTile({ name, liftType, set, isMetric, index, onPlay }) {
           />
         </motion.span>
       )}
-      {url && (
+    </>
+  );
+
+  const stageClass =
+    "group/stage relative block w-32 shrink-0 self-center sm:w-44 focus-visible:outline-none";
+
+  // The badge and the drawing open the same clip. Only the badge is announced
+  // and reachable by keyboard, so a screen reader hears one control, not two.
+  const watch = (className, children, { announced }) => {
+    const a11y = announced
+      ? {
+          "aria-label": canEmbed
+            ? label
+            : `${label} on ${source?.name ?? "its site"}`,
+        }
+      : { "aria-hidden": true, tabIndex: -1 };
+    return canEmbed ? (
+      <button
+        type="button"
+        onClick={onPlay}
+        className={`${className} cursor-pointer`}
+        {...a11y}
+      >
+        {children}
+      </button>
+    ) : (
+      <a
+        href={url}
+        target="_blank"
+        rel="noopener noreferrer"
+        title={source?.name ? `Watch on ${source.name}` : label}
+        className={className}
+        {...a11y}
+      >
+        {children}
+      </a>
+    );
+  };
+
+  const badge =
+    url &&
+    watch(
+      "group/play relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full shadow-md transition-transform duration-300 hover:scale-110 focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none",
+      <>
         <span
-          className="absolute right-0 bottom-0 flex h-10 w-10 items-center justify-center rounded-full shadow-md transition-transform duration-300 group-hover/stage:scale-110 group-focus-visible/stage:ring-2 group-focus-visible/stage:ring-offset-2"
+          aria-hidden="true"
+          className="absolute inset-0 rounded-full opacity-40 group-hover/play:animate-ping"
+          style={{ background: MEET_GOLD }}
+        />
+        <span
+          className="relative flex h-full w-full items-center justify-center rounded-full"
           style={
             canEmbed
               ? { background: MEET_GOLD, color: "white" }
@@ -299,23 +348,15 @@ function AttemptTile({ name, liftType, set, isMetric, index, onPlay }) {
                 }
           }
         >
-          <span
-            aria-hidden="true"
-            className="absolute inset-0 rounded-full opacity-40 group-hover/stage:animate-ping"
-            style={{ background: MEET_GOLD }}
-          />
           {canEmbed ? (
-            <Play className="relative h-4 w-4 translate-x-px fill-current" />
+            <Play className="h-4 w-4 translate-x-px fill-current" />
           ) : (
-            <VideoSourceIcon source={source} className="relative h-5 w-5" />
+            <VideoSourceIcon source={source} className="h-5 w-5" />
           )}
         </span>
-      )}
-    </>
-  );
-
-  const stageClass =
-    "group/stage relative block w-32 shrink-0 self-center sm:w-44 focus-visible:outline-none";
+      </>,
+      { announced: true },
+    );
 
   return (
     <motion.div
@@ -324,15 +365,18 @@ function AttemptTile({ name, liftType, set, isMetric, index, onPlay }) {
     >
       <div className="flex min-w-0 flex-1 flex-col justify-center">
         <p className="text-muted-foreground text-sm font-medium">{name}</p>
-        <p className="mt-0.5 text-3xl font-bold tracking-tight tabular-nums">
-          {value}
-          <span className="text-xl font-semibold">{unit}</span>
-          {set.reps > 1 ? (
-            <span className="text-muted-foreground text-base font-normal">
-              {` × ${set.reps}`}
-            </span>
-          ) : null}
-        </p>
+        <div className="mt-0.5 flex items-center gap-3">
+          <p className="text-3xl font-bold tracking-tight tabular-nums">
+            {value}
+            <span className="text-xl font-semibold">{unit}</span>
+            {set.reps > 1 ? (
+              <span className="text-muted-foreground text-base font-normal">
+                {` × ${set.reps}`}
+              </span>
+            ) : null}
+          </p>
+          {badge}
+        </div>
         {note && (
           <p
             className="text-muted-foreground mt-1 line-clamp-2 text-sm leading-snug italic"
@@ -342,28 +386,10 @@ function AttemptTile({ name, liftType, set, isMetric, index, onPlay }) {
           </p>
         )}
       </div>
-      {!url ? (
-        <div className={stageClass}>{stage}</div>
-      ) : canEmbed ? (
-        <button
-          type="button"
-          onClick={onPlay}
-          aria-label={label}
-          className={`${stageClass} cursor-pointer`}
-        >
-          {stage}
-        </button>
+      {url ? (
+        watch(stageClass, stage, { announced: false })
       ) : (
-        <a
-          href={url}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={`${label} on ${source?.name ?? "its site"}`}
-          title={source?.name ? `Watch on ${source.name}` : label}
-          className={stageClass}
-        >
-          {stage}
-        </a>
+        <div className={stageClass}>{stage}</div>
       )}
     </motion.div>
   );

@@ -16,6 +16,7 @@ import { shouldSendFounderNotification } from "@/lib/founder/founder-notificatio
 import { isLeaderboardAdminEmail } from "@/lib/playlists/playlist-security";
 import { mergeUserRecord, readUserRecord } from "@/lib/user-kv-keys";
 import { devLog } from "@/lib/processing-utils";
+import { describeDaysAgo } from "@/lib/date-utils";
 
 const scopes = [
   "https://www.googleapis.com/auth/userinfo.email",
@@ -312,13 +313,13 @@ function friendlyDate(isoString) {
   });
 }
 
+// Whole days since a stored timestamp, counted from now, in words.
 function daysAgo(isoString) {
-  const days = Math.floor(
-    (Date.now() - new Date(isoString).getTime()) / (24 * 60 * 60 * 1000),
+  return describeDaysAgo(
+    Math.floor(
+      (Date.now() - new Date(isoString).getTime()) / (24 * 60 * 60 * 1000),
+    ),
   );
-  if (days === 0) return "today";
-  if (days === 1) return "yesterday";
-  return `${days} days ago`;
 }
 
 const PROMPT_MESSAGES = {

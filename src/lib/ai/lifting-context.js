@@ -30,7 +30,7 @@ import {
 } from "@/lib/weight-units";
 import { bodyweightAt } from "@/lib/bodyweight";
 import { isMissedSet } from "@/lib/missed-sets";
-import { shiftYmd } from "@/lib/date-utils";
+import { describeDaysAgo, getDaysBetweenYmd, shiftYmd } from "@/lib/date-utils";
 
 // The last 20 sessions, counted rather than dated, so the summary stays the
 // same size whether someone trains daily or weekly: three sessions a week
@@ -261,7 +261,7 @@ function buildAboutSection({
   return section("about this data", [
     `Today is ${ctx.today} (${WEEKDAYS[parseDate(ctx.today).getUTCDay()]}), the lifter's local date.`,
     latestDate &&
-      `Latest logged session: ${latestDate}, ${daysAgo(latestDate, ctx.today)}.`,
+      `Latest logged session: ${latestDate}, ${describeDaysAgo(getDaysBetweenYmd(latestDate, ctx.today))}.`,
     `All weights are in ${ctx.unit}. Sets are written reps@weight: 1@160 is one rep at 160${ctx.unit}. Repeated identical sets lead with a count: 3x5@100 is three sets of five at 100${ctx.unit}. A missed attempt is written missed@160: the lifter tried 160${ctx.unit} and did not complete the rep.`,
     `"Best N-rep set" is the heaviest set of exactly N reps ever logged, not a tested max, so a best 5-rep set can be heavier than a best 3-rep set when heavy triples were never done.`,
     `e1RM is an estimated one-rep max from a single set (${ctx.e1rmFormula} formula); comparing e1RMs is the fairest way to compare sets with different reps.`,
@@ -987,18 +987,13 @@ function formatMonthlyE1RM(monthlyE1RM, firstDate, ctx) {
     .join(", ");
 }
 
-/** "2026-09-25 (Fri, 1 day ago)" within 60 days, otherwise just the date. */
+/** "2026-09-25 (Fri, yesterday)" within 60 days, otherwise just the date. */
 function formatDate(date, today) {
   if (!date) return "unknown";
   const days = Math.round((parseDate(today) - parseDate(date)) / DAY_MS);
   if (days < 0 || days > 60) return date;
   const weekday = WEEKDAYS[parseDate(date).getUTCDay()];
-  return `${date} (${weekday}, ${daysAgo(date, today)})`;
-}
-
-function daysAgo(date, today) {
-  const days = Math.round((parseDate(today) - parseDate(date)) / DAY_MS);
-  return days === 0 ? "today" : days === 1 ? "1 day ago" : `${days} days ago`;
+  return `${date} (${weekday}, ${describeDaysAgo(days)})`;
 }
 
 function formatShortDate(date) {

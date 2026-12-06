@@ -326,6 +326,18 @@ export function getRelativeDayLabel(dateStr, todayYmd) {
   return years === 1 ? "1 year ago" : `${years} years ago`;
 }
 
+/**
+ * An exact day count in words: "today", "yesterday", "12 days ago". For
+ * places that want the precise count, such as the AI coach's context and the
+ * founder emails; getRelativeDayLabel rounds to weeks and months instead.
+ * Callers count the days themselves, from dates or from a timestamp.
+ */
+export function describeDaysAgo(days) {
+  if (days === 0) return "today";
+  if (days === 1) return "yesterday";
+  return `${days} days ago`;
+}
+
 export function getYearFromYmd(dateStr) {
   if (!dateStr || dateStr.length < 4) return null;
   const year = Number.parseInt(dateStr.slice(0, 4), 10);

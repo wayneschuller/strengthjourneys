@@ -434,6 +434,30 @@ export default function LogSessionPage({
   // The demo painted before auth resolves. A returning lifter's pre-paint
   // mark hides it and shows the skeleton in its place (see _document.js).
   const isPresumedDemo = dataSource === "demo" && authStatus === "loading";
+
+  // A past day's notes lead the session, above its lifts: looking back, the
+  // note is the story of the day. Today they stay at the bottom, where the
+  // lifter is when they finish. The choice is fixed when the day opens, so a
+  // note added at the bottom of a past day stays where it was written rather
+  // than jumping out of view.
+  const [notesPlacement, setNotesPlacement] = useState({
+    date: null,
+    top: false,
+  });
+  if (
+    !showSessionBootstrap &&
+    !isLoading &&
+    notesPlacement.date !== sessionDate
+  ) {
+    setNotesPlacement({
+      date: sessionDate,
+      top: !isToday && sessionNotes.length > 0,
+    });
+  }
+  const sessionNotesOnTop =
+    notesPlacement.date === sessionDate &&
+    notesPlacement.top &&
+    sessionNotes.length > 0;
   // A save, a background refresh or a lost connection blocks nothing: the
   // sync queues whatever the lifter does next, saves it on the phone so a
   // closed tab loses nothing, and sends it once a read of the sheet says
@@ -692,6 +716,18 @@ export default function LogSessionPage({
     />
   );
 
+  const sessionNotesBlock = (
+    <SessionNotes
+      key={sessionDate}
+      notes={sessionNotes}
+      canWrite={canWriteSessionNotes && !previewMode && !isWriteBlocked}
+      isToday={isToday}
+      onAdd={addSessionNote}
+      onUpdate={updateSessionNote}
+      onDelete={deleteSessionNote}
+    />
+  );
+
   // Heads the read-only lift gallery that preview visitors browse.
   const previewLogCta = <PreviewLogCta dataSource={dataSource} />;
 
@@ -890,6 +926,10 @@ export default function LogSessionPage({
                       />
                     )}
 
+                  {sessionNotesOnTop && (
+                    <div className="mb-5">{sessionNotesBlock}</div>
+                  )}
+
                   {!showSessionBootstrap && hasSession && (
                     <div
                       className="space-y-5"
@@ -976,25 +1016,15 @@ export default function LogSessionPage({
                     </div>
                   )}
 
-                  {/* Notes about the whole day close the session, under
-                      everything else (see SessionNotes). A day with no
-                      lifts can still hold one. */}
-                  {!showSessionBootstrap && !isLoading && (
-                    <div className="mt-5">
-                      <SessionNotes
-                        notes={sessionNotes}
-                        canWrite={
-                          canWriteSessionNotes &&
-                          !previewMode &&
-                          !isWriteBlocked
-                        }
-                        isToday={isToday}
-                        onAdd={addSessionNote}
-                        onUpdate={updateSessionNote}
-                        onDelete={deleteSessionNote}
-                      />
-                    </div>
-                  )}
+                  {/* Notes about the whole day close today's session, under
+                      everything else; a past day's notes lead it instead
+                      (see sessionNotesOnTop). A day with no lifts can still
+                      hold one. */}
+                  {!showSessionBootstrap &&
+                    !isLoading &&
+                    !sessionNotesOnTop && (
+                      <div className="mt-5">{sessionNotesBlock}</div>
+                    )}
                 </div>
               </motion.div>
 

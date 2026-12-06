@@ -1,19 +1,23 @@
 /**
- * The day's session notes on the log: a few words about the whole session,
- * under its lifts. Most notes close a session ("Done 12:02pm, 80 minutes,
- * felt strong"), so they sit at the bottom, where the lifter is when they
- * finish, and never push the lifts down on a phone.
+ * The day's session notes on the log: a few words about the whole session.
  *
- * Without notes it is one quiet "Add a note" line. Each note shows in full
- * with its own edit button; adding another appends a new note rather than
- * replacing the last, because lifters note things as the session goes ("back
- * feels tweaky, stopping here"). Emptying a note deletes it.
+ * Today they close the session, under its lifts, where the lifter is when
+ * they finish ("Done 12:02pm, 80 minutes, felt strong"). Looking back at a
+ * past day, the log page lifts a day's notes above its lifts instead (see
+ * placement in log.js), because then the note is the story of the day and
+ * the first thing worth reading.
+ *
+ * Notes sit in their own tinted card in reading-size text. Tapping a note
+ * edits it in place; adding another appends a new note rather than replacing
+ * the last, because lifters note things as the session goes ("back feels
+ * tweaky, stopping here"). Emptying a note deletes it. Without notes it is
+ * one quiet "Add a note" line.
  *
  * Each note is its own "Session Note" row in the sheet, written through the
  * log's sync like a set. See src/lib/session-notes.js.
  */
 import { useState } from "react";
-import { NotebookPen, Pencil, Trash2 } from "lucide-react";
+import { NotebookPen, Pencil, Plus, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -45,72 +49,23 @@ export function SessionNotes({
 
   const placeholder = isToday ? "How did today go?" : "How did it go?";
 
-  return (
-    <section aria-label="Session notes" className="space-y-2">
-      {notes.length > 0 && (
-        <div className="bg-card space-y-2 rounded-xl border px-4 py-3">
-          <p className="text-muted-foreground flex items-center gap-2 text-sm">
-            <NotebookPen className="h-4 w-4 shrink-0" aria-hidden />
-            Session notes
-          </p>
-          <ul className="space-y-2">
-            {notes.map((note) =>
-              editing === note._key ? (
-                <li key={note._key}>
-                  <NoteEditor
-                    initialText={note.notes ?? ""}
-                    placeholder={placeholder}
-                    onSave={(text) => {
-                      onUpdate(note._key, text);
-                      setEditing(null);
-                    }}
-                    onCancel={() => setEditing(null)}
-                    onDelete={() => {
-                      onDelete(note._key);
-                      setEditing(null);
-                    }}
-                  />
-                </li>
-              ) : (
-                <li key={note._key} className="group flex items-start gap-2">
-                  <p
-                    className={cn(
-                      "min-w-0 flex-1 text-sm break-words whitespace-pre-wrap",
-                      note._pending && "opacity-70",
-                    )}
-                  >
-                    {note.notes}
-                  </p>
-                  {canWrite && (
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      className="-my-1 h-8 w-8 shrink-0"
-                      aria-label="Edit this note"
-                      onClick={() => setEditing(note._key)}
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </Button>
-                  )}
-                </li>
-              ),
-            )}
-          </ul>
-        </div>
-      )}
+  const newNoteEditor = (
+    <NoteEditor
+      initialText=""
+      placeholder={placeholder}
+      onSave={(text) => {
+        onAdd(text);
+        setEditing(null);
+      }}
+      onCancel={() => setEditing(null)}
+    />
+  );
 
-      {canWrite &&
-        (editing === "new" ? (
-          <NoteEditor
-            initialText=""
-            placeholder={placeholder}
-            onSave={(text) => {
-              onAdd(text);
-              setEditing(null);
-            }}
-            onCancel={() => setEditing(null)}
-          />
+  if (!notes.length) {
+    return (
+      <section aria-label="Session notes">
+        {editing === "new" ? (
+          newNoteEditor
         ) : (
           <Button
             type="button"
@@ -120,12 +75,93 @@ export function SessionNotes({
             onClick={() => setEditing("new")}
           >
             <NotebookPen className="h-4 w-4" aria-hidden />
-            {notes.length
-              ? "Add another note"
-              : "Add a note about this session"}
+            Add a note about this session
+          </Button>
+        )}
+      </section>
+    );
+  }
+
+  return (
+    <section
+      aria-label="Session notes"
+      className="border-primary/25 bg-primary/5 rounded-xl border px-4 py-3.5 sm:px-5"
+    >
+      <h2 className="text-primary mb-2 flex items-center gap-2 text-sm font-medium">
+        <NotebookPen className="h-4 w-4 shrink-0" aria-hidden />
+        {notes.length > 1 ? "Session Notes" : "Session Note"}
+      </h2>
+
+      <ul className="divide-primary/15 divide-y">
+        {notes.map((note) => (
+          <li key={note._key} className="py-1.5 first:pt-0 last:pb-0">
+            {editing === note._key ? (
+              <NoteEditor
+                initialText={note.notes ?? ""}
+                placeholder={placeholder}
+                onSave={(text) => {
+                  onUpdate(note._key, text);
+                  setEditing(null);
+                }}
+                onCancel={() => setEditing(null)}
+                onDelete={() => {
+                  onDelete(note._key);
+                  setEditing(null);
+                }}
+              />
+            ) : canWrite ? (
+              <button
+                type="button"
+                aria-label={`Edit note: ${note.notes}`}
+                onClick={() => setEditing(note._key)}
+                className="group hover:bg-primary/10 focus-visible:ring-ring -mx-2 flex w-[calc(100%+1rem)] items-start gap-2 rounded-lg px-2 py-1.5 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none"
+              >
+                <NoteText note={note} />
+                <Pencil
+                  className="text-muted-foreground mt-1 h-3.5 w-3.5 shrink-0 opacity-40 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
+                  aria-hidden
+                />
+              </button>
+            ) : (
+              <div className="py-1.5">
+                <NoteText note={note} />
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      {canWrite &&
+        (editing === "new" ? (
+          <div className="border-primary/15 mt-2 border-t pt-3">
+            {newNoteEditor}
+          </div>
+        ) : (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="text-muted-foreground mt-1 -ml-2 h-8 gap-1.5"
+            onClick={() => setEditing("new")}
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden />
+            Add another note
           </Button>
         ))}
     </section>
+  );
+}
+
+function NoteText({ note }) {
+  return (
+    <p
+      className={cn(
+        "min-w-0 flex-1 text-base leading-relaxed break-words whitespace-pre-wrap",
+        note._pending && "opacity-70",
+      )}
+    >
+      {note.notes}
+    </p>
   );
 }
 

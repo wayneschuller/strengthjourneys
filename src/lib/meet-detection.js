@@ -42,9 +42,10 @@ const MEET_NOTE_EXCLUDE_PATTERN =
 // The event's name as written in a note, e.g. "2021 Strength Haven Novice
 // Powerlifting Competition". Short joining words may sit between the
 // capitalised ones: "Jungle Strength and Performance Berwick Winter
-// Powerlifting Comp".
+// Powerlifting Comp". A name never starts mid-token, so the "02" of a
+// "07:02" timestamp is not taken as its first word.
 const MEET_NAME_PATTERN =
-  /([A-Z0-9][\w'&.-]*(?:\s+(?:(?:and|of|the|at|in|for|de|du|la)\s+)?[A-Z0-9][\w'&.-]*)*\s+(?:Powerlifting\s+)?(?:Competition|Comp|Meet|Championships?|Contest|Open))/;
+  /(?<![\w:.])([A-Z0-9][\w'&.-]*(?:\s+(?:(?:and|of|the|at|in|for|de|du|la)\s+)?[A-Z0-9][\w'&.-]*)*\s+(?:Powerlifting\s+)?(?:Competition|Comp|Meet|Championships?|Contest|Open))/;
 
 // The lifts of a full-power meet in the order they run, with the names
 // lifters say.

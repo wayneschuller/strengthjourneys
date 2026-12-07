@@ -41,6 +41,9 @@ const Slider = React.forwardRef(
               "bg-popover text-popover-foreground rounded-md border px-2 py-0.5 text-xs font-semibold whitespace-nowrap tabular-nums shadow-md",
               "opacity-0 transition-opacity duration-150",
               "group-focus-within/slider:opacity-100 group-hover/slider:opacity-100 group-active/slider:opacity-100",
+              // A fingertip covers the thumb and a few millimetres around it,
+              // so on touch screens the value floats well clear and larger.
+              "pointer-coarse:mb-10 pointer-coarse:px-2.5 pointer-coarse:py-1 pointer-coarse:text-sm",
             )}
           >
             {tooltip}

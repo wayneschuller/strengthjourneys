@@ -97,6 +97,7 @@ export function HowStrongStoryPanel({
   // the story sentence once they have. Decided once, never mid-typing; see
   // CompactAthleteBio for when it folds itself.
   const [bioOpenChoice, setBioOpenChoice] = useState(null);
+  const [draggingLift, setDraggingLift] = useState(null);
   if (bioOpenChoice === null && bioDataIsInitialized) {
     setBioOpenChoice(bioDataIsDefault);
   }
@@ -322,15 +323,28 @@ export function HowStrongStoryPanel({
                     {linkText}
                   </Link>{" "}
                   is{" "}
-                  <StoryValue className="whitespace-nowrap">
+                  <StoryValue
+                    className={cn(
+                      // Scaled, not resized, so the slider never shifts under
+                      // the finger that is dragging it.
+                      "inline-block origin-bottom-left whitespace-nowrap transition-transform duration-150",
+                      draggingLift === key && "text-primary scale-150",
+                    )}
+                  >
                     {liftWeights[key]}
                     {unit}
                   </StoryValue>
                   .
                 </p>
 
-                <div className="relative mt-2 pb-5">
+                <div
+                  className="relative mt-2 pb-5"
+                  onPointerDown={() => setDraggingLift(key)}
+                  onPointerUp={() => setDraggingLift(null)}
+                  onPointerCancel={() => setDraggingLift(null)}
+                >
                   <Slider
+                    onValueCommit={() => setDraggingLift(null)}
                     value={[liftWeights[key]]}
                     tooltip={`${liftWeights[key]} ${unit}`}
                     className={

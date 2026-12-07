@@ -387,6 +387,7 @@ export const UserLiftingDataProvider = ({ children, demoAnchorDate }) => {
       fileName = null,
       diagnostics = null,
       bodyweightEntries = null,
+      funnelSource = formatId,
     }) => {
       const processed = markHigherWeightAsHistoricalPRs(entries);
       setImportedParsedData(processed);
@@ -424,7 +425,7 @@ export const UserLiftingDataProvider = ({ children, demoAnchorDate }) => {
       // The start of the pre-sign-in funnel: a stranger now sees their own
       // data. Signed-in athletes merging a file are not part of it.
       if (authStatus === "unauthenticated") {
-        notePreviewStarted({ source: formatId });
+        notePreviewStarted({ source: funnelSource });
       }
       return processed;
     },
@@ -439,6 +440,7 @@ export const UserLiftingDataProvider = ({ children, demoAnchorDate }) => {
         formatName,
         diagnostics,
         bodyweightEntries,
+        ownSpreadsheet,
       } = await parseImportedFile(file, {
         preferredUnit: readChosenUnitPreference(),
       });
@@ -449,6 +451,10 @@ export const UserLiftingDataProvider = ({ children, demoAnchorDate }) => {
         fileName: file?.name || null,
         diagnostics,
         bodyweightEntries,
+        // Which app the file came from is the funnel's question, so a
+        // lifter's own spreadsheet is named apart from a Strength Journeys
+        // export, though both import through the same format.
+        funnelSource: ownSpreadsheet ? "own-spreadsheet" : formatId,
       });
       return {
         count: processed.length,

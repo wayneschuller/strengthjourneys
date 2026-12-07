@@ -169,3 +169,40 @@ for (const [label, group] of [
     );
   }
 }
+
+// --- By app ---------------------------------------------------------------
+// Which way in works: each source from first preview to a sheet in use.
+// "own-spreadsheet" is a lifter's own sheet; "quick-entry" is lifts typed
+// from memory; "strength-journeys" is one of our own exports.
+const sources = [...new Set(previews.map((p) => p.firstSource || "(none)"))];
+if (sources.length) {
+  const athletes = athleteFunnel(fromPreview);
+  const rows = sources
+    .map((source) => {
+      const started = previews.filter(
+        (p) => (p.firstSource || "(none)") === source,
+      );
+      const group = fromPreview.filter(
+        (u) => (u.previewSource || "(none)") === source,
+      );
+      const setUp = group.filter((u) => athletes.readDays(u).length);
+      const returned = setUp.filter((u) => {
+        const days = athletes.readDays(u);
+        return days.some((d) => d > days[0]);
+      });
+      return {
+        source,
+        started: started.length,
+        signedIn: started.filter((p) => p.signedInAt).length,
+        setUp: setUp.length,
+        returned: returned.length,
+      };
+    })
+    .sort((a, b) => b.started - a.started);
+  console.log("\nBy app: started -> signed in -> set up -> came back");
+  for (const r of rows) {
+    console.log(
+      `  ${r.source.padEnd(18)} ${String(r.started).padStart(4)} -> ${String(r.signedIn).padStart(3)} (${pct(r.signedIn, r.started)}) -> ${String(r.setUp).padStart(3)} -> ${String(r.returned).padStart(3)}`,
+    );
+  }
+}

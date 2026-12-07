@@ -3,7 +3,8 @@
  *
  * One small record per anonymous preview id, `sj:preview:<id>`:
  *   firstStartedAt, lastStartedAt, starts   when and how often they previewed
- *   firstSource, lastSource                 import format id, e.g. "quick-entry"
+ *   firstSource, lastSource                 which app: "wodify", "hevy", ...,
+ *                                           "quick-entry" or "own-spreadsheet"
  *   firstPage                               the path the first preview began on
  *   signedInAt                              set when the id arrives at sign-in
  *
@@ -11,7 +12,7 @@
  * `sj:user` record (previewStartedAt and friends), written at sign-in. Records
  * expire after 180 days. Dev and preview deployments write their own keys.
  *
- * Read it with `node --env-file=.env scripts/preview-funnel-stats.mjs`.
+ * Read it with `node scripts/preview-funnel-stats.mjs`.
  */
 
 import { kv } from "@/lib/kv";
@@ -19,7 +20,12 @@ import { IMPORT_SOURCES } from "@/lib/import/import-sources";
 import { isPreviewVisitorId } from "@/lib/preview-funnel";
 
 const RECORD_TTL_SECONDS = 180 * 24 * 60 * 60;
-const KNOWN_SOURCES = new Set(IMPORT_SOURCES.map((source) => source.id));
+// Every import app, lifts typed from memory ("quick-entry"), and a lifter's
+// own spreadsheet, which imports through the Strength Journeys format.
+const KNOWN_SOURCES = new Set([
+  ...IMPORT_SOURCES.map((source) => source.id),
+  "own-spreadsheet",
+]);
 
 /** Production writes the real records; dev and preview get their own. */
 export function previewKey(id, env = process.env.VERCEL_ENV) {

@@ -242,7 +242,7 @@ export async function parseImportedFile(file, context = {}) {
  *   note some formats write into the first set of each workout.
  *   `preferredUnit` is the lifter's unit setting, for a file that does not
  *   say its unit.
- * @returns {{ data: ParsedData, formatId: string, formatName: string, diagnostics: ImportDiagnostics | null, bodyweightEntries: {date: string, weight: number, unitType: string}[] }}
+ * @returns {{ data: ParsedData, formatId: string, formatName: string, ownSpreadsheet: boolean, diagnostics: ImportDiagnostics | null, bodyweightEntries: {date: string, weight: number, unitType: string}[] }}
  *   `bodyweightEntries` is empty for a format that keeps no weigh-ins.
  * @throws {Error} If the format is unrecognized or holds no valid entries
  */
@@ -257,6 +257,10 @@ export function parseImportedRows(
   const headers = rows[0];
   let format = detectFormat(headers);
   let parsed = null;
+  // True when no app's headings matched and the columns were worked out from
+  // the lifter's own spreadsheet. The import still uses the Strength Journeys
+  // format; this only tells the two apart, for the pre-sign-in funnel.
+  let ownSpreadsheet = false;
 
   // No app's export has these headings. It may still be a lifter's own
   // spreadsheet: one set per row, with a date, a lift, reps and a weight
@@ -269,6 +273,7 @@ export function parseImportedRows(
     if (data) {
       format = strengthJourneysFormat;
       parsed = { data, diagnostics: null };
+      ownSpreadsheet = true;
     }
   }
 
@@ -296,6 +301,7 @@ export function parseImportedRows(
     data: parsed.data,
     formatId: format.id,
     formatName: format.name,
+    ownSpreadsheet,
     diagnostics: parsed.diagnostics,
     bodyweightEntries: parsed.bodyweights ?? [],
   };

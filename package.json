@@ -117,6 +117,7 @@
     "preact": "^10.28.2",
     "picomatch": "^4.0.4",
     "flatted": "^3.4.2",
-    "source-map-js": "^1.2.2"
+    "source-map-js": "^1.2.2",
+    "postcss-selector-parser": "^6.1.6"
   }
 }

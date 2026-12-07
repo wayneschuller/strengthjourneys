@@ -14,7 +14,11 @@ import { motion, useReducedMotion } from "motion/react";
 
 import { AthleteBioSliderSettings } from "@/components/athlete-bio-quick-settings";
 import { RelatedArticles } from "@/components/articles/article-cards";
-import { GoogleSignInButton } from "@/components/onboarding/google-sign-in";
+import {
+  QUICK_ENTRY_FORMAT_ID,
+  QuickLiftsEntry,
+  QuickLiftsSavePrompt,
+} from "@/components/onboarding/quick-lifts-entry";
 import { QuickLinkCard } from "@/components/quick-link-card";
 import {
   InlineMarkdown,
@@ -510,15 +514,38 @@ function StrengthStandardsLiftPageMain({ page, relatedArticles }) {
   );
 }
 
+// A visitor ranks their own lifts here before any sign-in: they type their
+// best from memory, see it on the slider above, and are then offered to keep
+// it. Signing in first, to see a ranking, lost most visitors at Google's Drive
+// checkbox (KV, Aug-Nov 2026: 5 of 15 finished setting up from this page).
 function StrengthLevelsDataCta({ page }) {
   const { status: authStatus } = useSession();
-  const { dataSource } = useUserLiftingData();
+  const { dataSource, importedFormatId } = useUserLiftingData();
 
-  if (isOwnData(dataSource)) return null;
   if (dataSource === "restoring") return null;
+  if (isOwnData(dataSource)) {
+    return importedFormatId === QUICK_ENTRY_FORMAT_ID ? (
+      <QuickLiftsSavePrompt />
+    ) : null;
+  }
 
-  const showSignIn = authStatus === "unauthenticated";
-  const showSheetSetup = authStatus === "authenticated";
+  // Strangers are most of this page's visitors, so the form is also what the
+  // server renders while the session is still loading.
+  if (authStatus !== "authenticated") {
+    return (
+      <QuickLiftsEntry
+        liftType={page.liftType}
+        onRanked={() => {
+          const reduce = window.matchMedia?.(
+            "(prefers-reduced-motion: reduce)",
+          )?.matches;
+          document
+            .getElementById("strength-standards")
+            ?.scrollIntoView({ behavior: reduce ? "auto" : "smooth" });
+        }}
+      />
+    );
+  }
 
   return (
     <div
@@ -531,39 +558,26 @@ function StrengthLevelsDataCta({ page }) {
             See Your Actual Lifts Ranked
           </h3>
           <p className="text-muted-foreground text-sm">
-            Sign in to create your free lifting log. Track your real lifts over
-            time and see how your strength level stacks up against these
-            standards.
+            Connect your free lifting log. Track your real lifts over time and
+            see how your strength level stacks up against these standards.
           </p>
         </div>
 
         <div className="flex flex-col gap-2 sm:flex-row">
-          {showSignIn && (
-            <GoogleSignInButton
-              className="flex items-center gap-2"
-              cta="strength_levels_page"
-              iconSize={16}
-            >
-              Sign In With Google
-            </GoogleSignInButton>
-          )}
-
-          {showSheetSetup && (
-            <Button
-              className="flex items-center gap-2"
-              onClick={() => {
-                openSheetSetupDialog("bootstrap");
-              }}
-            >
-              <img
-                src={GOOGLE_SHEETS_ICON_URL}
-                alt=""
-                className="h-4 w-4 shrink-0"
-                aria-hidden
-              />
-              Connect Google Sheet
-            </Button>
-          )}
+          <Button
+            className="flex items-center gap-2"
+            onClick={() => {
+              openSheetSetupDialog("bootstrap");
+            }}
+          >
+            <img
+              src={GOOGLE_SHEETS_ICON_URL}
+              alt=""
+              className="h-4 w-4 shrink-0"
+              aria-hidden
+            />
+            Connect Google Sheet
+          </Button>
         </div>
       </div>
     </div>

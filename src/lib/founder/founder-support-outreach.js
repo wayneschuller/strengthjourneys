@@ -350,6 +350,7 @@ const SIGN_IN_SOURCE_LABELS = {
   milestone: "a Long Game milestone",
   nav_avatar: "the nav avatar menu",
   preview_banner: "the preview banner",
+  quick_lifts_ranked: "the ranked-from-memory save prompt",
   sentence: "a Long Game prompt",
   sheet_scope_repair: "the Drive scope repair panel",
   sign_in_invite: "the sign-in invite card",

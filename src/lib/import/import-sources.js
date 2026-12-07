@@ -24,6 +24,10 @@ const IMPORT_SOURCES = [
   // lifter logs in themselves date a set by when it happened.
   { id: "turnkey", name: "TurnKey", scheduledDates: true },
   { id: "strength-journeys", name: "Strength Journeys" },
+  // Not an app: best lifts an athlete typed in from memory, on a page such as
+  // the strength standards, to see them ranked before signing in. There is no
+  // file to go back to, so nothing nudges a repeat import from it.
+  { id: "quick-entry", name: "Lifts entered from memory", typedIn: true },
 ];
 
 const SOURCES_BY_ID = new Map(
@@ -102,6 +106,9 @@ export function getLastImportSourcePhrase(profile) {
   if (profile?.lastSourceId === "strength-journeys") {
     return "a Strength Journeys export";
   }
+  if (SOURCES_BY_ID.get(profile?.lastSourceId)?.typedIn) {
+    return "lifts you entered from memory";
+  }
   return profile?.lastSourceName || "another app";
 }
 
@@ -110,7 +117,9 @@ export function getLastImportSourcePhrase(profile) {
 // go back to for a fresh file, so those return null.
 export function getRepeatImportAppName(profile) {
   const source = SOURCES_BY_ID.get(profile?.lastSourceId);
-  if (!source || source.id === "strength-journeys") return null;
+  if (!source || source.id === "strength-journeys" || source.typedIn) {
+    return null;
+  }
   return source.name;
 }
 

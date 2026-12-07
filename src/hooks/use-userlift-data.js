@@ -373,59 +373,100 @@ export const UserLiftingDataProvider = ({ children, demoAnchorDate }) => {
     }
   }, []);
 
-  const importFile = useCallback(async (file) => {
-    const {
-      data: parsed,
-      formatId,
-      formatName,
-      diagnostics,
-      bodyweightEntries,
-    } = await parseImportedFile(file, {
-      preferredUnit: readChosenUnitPreference(),
-    });
-    const processed = markHigherWeightAsHistoricalPRs(parsed);
-    setImportedParsedData(processed);
-    setImportedFormatName(formatName);
-    setImportedFormatId(formatId);
-    setImportedFileName(file?.name || null);
-    setImportedDiagnostics(diagnostics);
-    setImportedBodyweightEntries(
-      bodyweightEntries?.length ? bodyweightEntries : null,
-    );
-    try {
-      if (bodyweightEntries?.length) {
-        sessionStorage.setItem(
-          "sj_importedBodyweights",
-          JSON.stringify(bodyweightEntries),
-        );
-      } else {
-        sessionStorage.removeItem("sj_importedBodyweights");
-      }
-      sessionStorage.setItem("sj_importedData", JSON.stringify(processed));
-      sessionStorage.setItem("sj_importedFormat", formatName);
-      sessionStorage.setItem("sj_importedFormatId", formatId);
-      sessionStorage.setItem("sj_importedFileName", file?.name || "");
-      if (diagnostics) {
-        sessionStorage.setItem(
-          "sj_importedDiagnostics",
-          JSON.stringify(diagnostics),
-        );
-      } else {
-        sessionStorage.removeItem("sj_importedDiagnostics");
-      }
-    } catch {
-      // sessionStorage full or unavailable — data still works for this session
-    }
-    return {
-      count: processed.length,
+  // One preview, whatever brought it in: a parsed file or lifts typed from
+  // memory. Both live in sessionStorage, which survives the Google sign-in
+  // round trip in the same tab, so "Save my data" still has them afterwards.
+  const storeImportedPreview = useCallback(
+    ({
+      entries,
       formatName,
       formatId,
-      fileName: file?.name || null,
-      entries: processed,
-      diagnostics,
-      bodyweightEntries: bodyweightEntries ?? [],
-    };
-  }, []);
+      fileName = null,
+      diagnostics = null,
+      bodyweightEntries = null,
+    }) => {
+      const processed = markHigherWeightAsHistoricalPRs(entries);
+      setImportedParsedData(processed);
+      setImportedFormatName(formatName);
+      setImportedFormatId(formatId);
+      setImportedFileName(fileName);
+      setImportedDiagnostics(diagnostics);
+      setImportedBodyweightEntries(
+        bodyweightEntries?.length ? bodyweightEntries : null,
+      );
+      try {
+        if (bodyweightEntries?.length) {
+          sessionStorage.setItem(
+            "sj_importedBodyweights",
+            JSON.stringify(bodyweightEntries),
+          );
+        } else {
+          sessionStorage.removeItem("sj_importedBodyweights");
+        }
+        sessionStorage.setItem("sj_importedData", JSON.stringify(processed));
+        sessionStorage.setItem("sj_importedFormat", formatName);
+        sessionStorage.setItem("sj_importedFormatId", formatId);
+        sessionStorage.setItem("sj_importedFileName", fileName || "");
+        if (diagnostics) {
+          sessionStorage.setItem(
+            "sj_importedDiagnostics",
+            JSON.stringify(diagnostics),
+          );
+        } else {
+          sessionStorage.removeItem("sj_importedDiagnostics");
+        }
+      } catch {
+        // sessionStorage full or unavailable — data still works for this session
+      }
+      return processed;
+    },
+    [],
+  );
+
+  const importFile = useCallback(
+    async (file) => {
+      const {
+        data: parsed,
+        formatId,
+        formatName,
+        diagnostics,
+        bodyweightEntries,
+      } = await parseImportedFile(file, {
+        preferredUnit: readChosenUnitPreference(),
+      });
+      const processed = storeImportedPreview({
+        entries: parsed,
+        formatName,
+        formatId,
+        fileName: file?.name || null,
+        diagnostics,
+        bodyweightEntries,
+      });
+      return {
+        count: processed.length,
+        formatName,
+        formatId,
+        fileName: file?.name || null,
+        entries: processed,
+        diagnostics,
+        bodyweightEntries: bodyweightEntries ?? [],
+      };
+    },
+    [storeImportedPreview],
+  );
+
+  // Lifts an athlete typed in rather than a file: the same preview, so every
+  // page reads them as the athlete's own data and the banner offers to save
+  // them. Entries are parsedData rows; they are sorted oldest first here.
+  const loadImportedEntries = useCallback(
+    (entries, { formatId, formatName }) => {
+      const sorted = [...entries].sort((a, b) =>
+        a.date < b.date ? -1 : a.date > b.date ? 1 : 0,
+      );
+      return storeImportedPreview({ entries: sorted, formatName, formatId });
+    },
+    [storeImportedPreview],
+  );
 
   const clearImportedData = useCallback(() => {
     setImportedParsedData(null);
@@ -1105,6 +1146,7 @@ export const UserLiftingDataProvider = ({ children, demoAnchorDate }) => {
         dataSource,
         hasLinkedSheet,
         importFile,
+        loadImportedEntries,
         clearImportedData,
         sheetParsedData: parsedData,
         parsedDataReadAt,

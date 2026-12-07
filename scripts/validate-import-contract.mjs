@@ -355,7 +355,10 @@ assert.equal(
 );
 assert.deepEqual(
   [...formatIds].sort(),
-  IMPORT_SOURCES.map((source) => source.id).sort(),
+  // Typed-in sources (lifts entered from memory) have no file to parse.
+  IMPORT_SOURCES.filter((source) => !source.typedIn)
+    .map((source) => source.id)
+    .sort(),
   "import-sources.js and the dispatcher's format list name different formats",
 );
 for (const format of IMPORT_FORMATS) {

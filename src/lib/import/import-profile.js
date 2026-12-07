@@ -147,6 +147,7 @@ export function isRepeatImportDue(
 ) {
   if (!profile?.lastSourceId) return false;
   if (profile.lastSourceId === "strength-journeys") return false;
+  if (getImportSource({ formatId: profile.lastSourceId }).typedIn) return false;
   if (profile.lastSheetId && profile.lastSheetId !== sheetId) return false;
   if (
     latestSheetDate &&

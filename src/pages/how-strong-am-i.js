@@ -653,7 +653,10 @@ function HowStrongAmIPageMain() {
       universe: activeUniverse,
     };
     const shareUrl = buildShareUrl("/how-strong-am-i", shareQuery);
-    const text = `I'm stronger than ${percentile}% of ${activeUniverse.toLowerCase()} — Strength Journeys: How Strong Am I? ${shareUrl}`;
+    // Reads like a message to a training partner: the result, the lifts
+    // behind it, then the link that opens this exact result for them.
+    const unit = unitTypeFor(isMetric);
+    const text = `I'm stronger than ${percentile}% ${getUniverseOfLabel(activeUniverse).toLowerCase()}. Squat ${liftWeights.squat} ${unit}, bench ${liftWeights.bench} ${unit}, deadlift ${liftWeights.deadlift} ${unit}. How strong are you? ${shareUrl}`;
 
     navigator.clipboard
       .writeText(text)

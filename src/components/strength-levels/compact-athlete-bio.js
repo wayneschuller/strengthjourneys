@@ -3,8 +3,9 @@
  *
  * Open, it is one tight block of three inputs (sex, age, bodyweight) in place
  * of the full sliders, so the standards slider stays in view. Closed, it is a
- * single line with an Edit link. The page closes it a few seconds after the
- * athlete stops changing values, or at once on Done; see onDone.
+ * single line with an Edit link. It closes at once on Done, or by itself once
+ * the athlete has entered both age and bodyweight and moved on from the inputs;
+ * never while one is still in use, so a pause between fields does not count.
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -16,8 +17,8 @@ import { cn } from "@/lib/utils";
 // The same bounds the nav's bio menu uses.
 const AGE_RANGE = [13, 100];
 const BODYWEIGHT_RANGE = { kg: [40, 180], lb: [90, 400] };
-// How long after the last change the details tidy themselves away.
-const AUTO_CLOSE_MS = 3500;
+// How long after the athlete leaves the filled-in details they tidy away.
+const AUTO_CLOSE_MS = 2500;
 
 function inRange(value, [min, max]) {
   return Number.isFinite(value) && value >= min && value <= max;
@@ -87,19 +88,36 @@ export function CompactAthleteBio({ onDone, className }) {
   const [ageDraft, setAgeDraft] = useState(null);
   const [weightDraft, setWeightDraft] = useState(null);
 
-  // Close a few seconds after the athlete's last change, never before one.
+  // Auto-close needs both numbers entered (sex may well be right already) and
+  // focus gone from this block. Typing age and pausing before bodyweight, or
+  // tapping from one input to the next, never closes it.
+  const blockRef = useRef(null);
   const timerRef = useRef(null);
-  const noteChange = () => {
+  const enteredRef = useRef({ age: false, bodyWeight: false });
+  const armAutoClose = () => {
     clearTimeout(timerRef.current);
+    const { age: hasAge, bodyWeight: hasWeight } = enteredRef.current;
+    if (!hasAge || !hasWeight) return;
+    if (blockRef.current?.contains(document.activeElement)) return;
     timerRef.current = setTimeout(() => onDone?.(), AUTO_CLOSE_MS);
+  };
+  const noteChange = (field) => {
+    if (field) enteredRef.current[field] = true;
+    armAutoClose();
   };
   useEffect(() => () => clearTimeout(timerRef.current), []);
 
   return (
     <div
+      ref={blockRef}
       className={cn("flex flex-wrap items-end gap-x-4 gap-y-3", className)}
-      // Typing or tapping inside holds the timer off until they pause again.
+      // Back inside holds it open; leaving the block is what starts the wait.
       onFocusCapture={() => clearTimeout(timerRef.current)}
+      onBlurCapture={(event) => {
+        if (blockRef.current?.contains(event.relatedTarget)) return;
+        // Focus has not moved on yet during blur; check once it has.
+        setTimeout(armAutoClose, 0);
+      }}
     >
       <div className="space-y-1">
         <span className="text-muted-foreground block text-xs">Sex</span>
@@ -128,7 +146,7 @@ export function CompactAthleteBio({ onDone, className }) {
             const value = parseInt(event.target.value, 10);
             if (inRange(value, AGE_RANGE)) {
               setAge(value);
-              noteChange();
+              noteChange("age");
             }
           }}
           onBlur={() => setAgeDraft(null)}
@@ -149,7 +167,7 @@ export function CompactAthleteBio({ onDone, className }) {
               const value = Math.round(Number(event.target.value));
               if (inRange(value, BODYWEIGHT_RANGE[unit])) {
                 setBodyWeight(value);
-                noteChange();
+                noteChange("bodyWeight");
               }
             }}
             onBlur={() => setWeightDraft(null)}

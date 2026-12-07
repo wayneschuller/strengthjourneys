@@ -245,7 +245,12 @@ function StrengthStandardsLiftPageMain({ page, relatedArticles }) {
 
   // Details open for a visitor who has not given them, closed to one line
   // once they have. The athlete can reopen them with Edit.
+  // Set once on arrival, like the order above: reading bioDataIsDefault live
+  // would fold the details the moment the first number was typed.
   const [bioOpenChoice, setBioOpenChoice] = useState(null);
+  if (bioOpenChoice === null && bioDataIsInitialized) {
+    setBioOpenChoice(bioDataIsDefault);
+  }
   const bioOpen = bioOpenChoice ?? bioDataIsDefault;
 
   return (

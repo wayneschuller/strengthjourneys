@@ -353,6 +353,7 @@ function HowStrongAmIPageMain() {
   // True once the log has given us real PRs to compare against, which is what
   // every "from your log" affordance on this page keys off.
   const usingUserData = prWeightsKg !== null;
+  const typedInLifts = importedFormatId === QUICK_ENTRY_FORMAT_ID;
 
   // Auto-populate the sliders from those PRs, unless the URL already said otherwise
   const hasAutoPopulatedRef = useRef(false);
@@ -745,8 +746,11 @@ function HowStrongAmIPageMain() {
                 queryHydrated={queryHydrated}
                 hasArrivalLiftQuery={hasArrivalLiftQuery}
                 arrivalLifts={arrivalLifts}
-                prWeights={prWeightsDisplay}
-                recent90d={recent90dDisplay}
+                // Lifts typed in from memory are the slider values themselves,
+                // so a PR or 90-day notch would only mark where the thumb sits.
+                // Notches need a real log: a signed-in sheet or an imported file.
+                prWeights={typedInLifts ? null : prWeightsDisplay}
+                recent90d={typedInLifts ? null : recent90dDisplay}
                 results={results}
                 activeUniverse={activeUniverse}
                 chartPercentiles={chartPercentiles}
@@ -756,7 +760,7 @@ function HowStrongAmIPageMain() {
                   authStatus === "unauthenticated" && dataSource !== "restoring"
                 }
                 historySlot={
-                  importedFormatId === QUICK_ENTRY_FORMAT_ID ? (
+                  typedInLifts ? (
                     <QuickLiftsSavePrompt cta="how_strong_lifts_saved" />
                   ) : isOwnData(dataSource) && userStoryData ? (
                     <StrengthStorySummary

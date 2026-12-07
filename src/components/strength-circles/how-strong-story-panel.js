@@ -12,9 +12,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
-import { Copy, RotateCcw, Save, Sparkles, Upload } from "lucide-react";
+import { Copy, RotateCcw, Sparkles, Upload } from "lucide-react";
 
 import { LiftArtwork } from "@/components/lift-artwork";
+import { GoogleLogo } from "@/components/onboarding/google-sign-in";
 import { QUICK_ENTRY_FORMAT_ID } from "@/components/onboarding/quick-lifts-entry";
 import { CompactAthleteBio } from "@/components/strength-levels/compact-athlete-bio";
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
@@ -460,7 +461,7 @@ export function HowStrongStoryPanel({
           <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
             {hasSetALift ? (
               <Button size="sm" className="gap-2" onClick={handleSaveLifts}>
-                <Save className="h-3.5 w-3.5" />
+                <GoogleLogo size={14} />
                 Save these lifts
               </Button>
             ) : (

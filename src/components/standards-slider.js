@@ -7,6 +7,7 @@ import {
   STRENGTH_LEVEL_EMOJI,
 } from "@/hooks/use-athlete-biodata";
 import { useUserLiftingData, isOwnData } from "@/hooks/use-userlift-data";
+import { cn } from "@/lib/utils";
 import { getDisplayWeight } from "@/lib/processing-utils";
 import { estimateE1RM, estimateEntryE1RM } from "@/lib/estimate-e1rm";
 import { getReadableDateString } from "@/lib/date-utils";
@@ -51,6 +52,8 @@ export function StandardsSlider({
   standards,
   hideRating = false,
   ratingRightSlot = null,
+  // A taller bar and larger figures, for a page where the slider is the point.
+  prominent = false,
 }) {
   const containerRef = useRef(null);
   const {
@@ -642,7 +645,12 @@ export function StandardsSlider({
                   ? "Active"
                   : level}
               </div>
-              <div className="font-bold md:text-lg lg:text-xl">
+              <div
+                className={cn(
+                  "font-bold md:text-lg lg:text-xl",
+                  prominent && "text-base",
+                )}
+              >
                 {liftTypeStandards[level]}
                 {unitType}
               </div>
@@ -653,7 +661,12 @@ export function StandardsSlider({
       </div>
       <div className="relative mb-7 w-full">
         {/* Slider bar background */}
-        <div className="relative h-2 w-full rounded-full bg-gradient-to-r from-yellow-500 via-green-300 to-green-800" />
+        <div
+          className={cn(
+            "relative w-full rounded-full bg-gradient-to-r from-yellow-500 via-green-300 to-green-800",
+            prominent ? "h-4 md:h-3" : "h-2",
+          )}
+        />
         {/* Lifetime 1RM and E1RM notches */}
         <TooltipProvider>
           {notchClusters.map((cluster) => {
@@ -755,7 +768,14 @@ export function StandardsSlider({
         </TooltipProvider>
       </div>
       {!hideRating && isOwnData(dataSource) && strengthRating && (
-        <div className="text-muted-foreground mt-2 flex items-center justify-between gap-4 text-sm font-medium">
+        <div
+          className={cn(
+            "mt-2 flex items-center justify-between gap-4 font-medium",
+            prominent
+              ? "text-foreground text-base"
+              : "text-muted-foreground text-sm",
+          )}
+        >
           <span>
             My lifetime {liftType} level:{" "}
             {strengthRating === "Elite" && userMax > eliteMax ? (

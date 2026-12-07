@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, useCallback, useState } from "react";
 import Head from "next/head";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
@@ -12,7 +12,11 @@ import {
 } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 
-import { AthleteBioSliderSettings } from "@/components/athlete-bio-quick-settings";
+import {
+  AthleteBioSummary,
+  CompactAthleteBio,
+} from "@/components/strength-levels/compact-athlete-bio";
+import { QuickLiftsReport } from "@/components/strength-levels/quick-lifts-report";
 import { RelatedArticles } from "@/components/articles/article-cards";
 import {
   QUICK_ENTRY_FORMAT_ID,
@@ -53,6 +57,7 @@ import { useUserLiftingData, isOwnData } from "@/hooks/use-userlift-data";
 import { GOOGLE_SHEETS_ICON_URL } from "@/lib/sheet/google-sheets-icon";
 import { openSheetSetupDialog } from "@/lib/sheet/open-sheet-setup";
 import { getRelatedArticles } from "@/lib/articles";
+import { cn } from "@/lib/utils";
 import {
   STRENGTH_STANDARDS_HUB_URL,
   STRENGTH_STANDARDS_PAGES,
@@ -198,12 +203,50 @@ export default function StrengthStandardsLiftPage({ page, relatedArticles }) {
 }
 
 function StrengthStandardsLiftPageMain({ page, relatedArticles }) {
-  const { standards, isMetric } = useAthleteBio();
+  const { standards, isMetric, bioDataIsDefault, bioDataIsInitialized } =
+    useAthleteBio();
+  const { dataSource } = useUserLiftingData();
   const { getColor } = useLiftColors();
   const prefersReducedMotion = useReducedMotion();
   // The per-lift reading of the standards lives in the lift registry.
   const interpretation = page.interpretation;
   const liftColor = getColor(page.liftType);
+  const exampleTable = interpretation?.exampleTable;
+
+  // A first-time visitor came to ask "what is a good deadlift?", so they get
+  // the answer table first and the personal tools below it. Once they have
+  // given their details or ranked a lift, the tools move to the top. Decided
+  // once on arrival and changed only by promoteStandards, never mid-drag, so
+  // the page does not reorder under a finger.
+  const [answerFirstChoice, setAnswerFirstChoice] = useState(null);
+  const arrivalKnown =
+    bioDataIsInitialized &&
+    dataSource !== "loading" &&
+    dataSource !== "restoring";
+  if (answerFirstChoice === null && arrivalKnown) {
+    setAnswerFirstChoice(
+      bioDataIsDefault && !isOwnData(dataSource) && Boolean(exampleTable),
+    );
+  }
+  // Strangers are most visitors, so the server renders their order.
+  const answerFirst = answerFirstChoice ?? Boolean(exampleTable);
+
+  const promoteStandards = useCallback(() => {
+    setAnswerFirstChoice(false);
+    requestAnimationFrame(() => {
+      const reduce = window.matchMedia?.(
+        "(prefers-reduced-motion: reduce)",
+      )?.matches;
+      document
+        .getElementById("strength-standards")
+        ?.scrollIntoView({ behavior: reduce ? "auto" : "smooth" });
+    });
+  }, []);
+
+  // Details open for a visitor who has not given them, closed to one line
+  // once they have. The athlete can reopen them with Edit.
+  const [bioOpenChoice, setBioOpenChoice] = useState(null);
+  const bioOpen = bioOpenChoice ?? bioDataIsDefault;
 
   return (
     <PageContainer>
@@ -213,7 +256,7 @@ function StrengthStandardsLiftPageMain({ page, relatedArticles }) {
         </PageHeaderHeading>
         <PageHeaderDescription>
           <p>{page.intro}</p>
-          <p className="mt-3">{page.supportingCopy}</p>
+          <p className="mt-3 hidden md:block">{page.supportingCopy}</p>
         </PageHeaderDescription>
         <PageHeaderRight>
           <div className="hidden items-center justify-end md:flex">
@@ -236,32 +279,70 @@ function StrengthStandardsLiftPageMain({ page, relatedArticles }) {
       </PageHeader>
 
       <div className="grid gap-6">
+        {answerFirst && exampleTable && (
+          <section className="rounded-lg border p-4 md:p-5">
+            <h2
+              className="border-l-4 pl-3 text-xl font-semibold md:text-2xl"
+              style={{ borderColor: liftColor }}
+            >
+              {interpretation.title}
+            </h2>
+            <p className="text-muted-foreground mt-2 text-sm">
+              {interpretation.body[0]}
+            </p>
+            <ExampleStandardsTable
+              table={exampleTable}
+              className="mt-4"
+              toolHint="Enter your details below to see your own level."
+            />
+          </section>
+        )}
+
         <Card
           id="strength-standards"
           style={{ borderTopColor: liftColor, borderTopWidth: "3px" }}
         >
-          <CardHeader>
+          <CardHeader className="pb-3">
             <CardTitle>Where Does Your {page.commonName} Land?</CardTitle>
-            <CardDescription>
-              Drag the sliders to match your profile. Your strength level
-              updates instantly.
-            </CardDescription>
+            {bioOpen && (
+              <CardDescription>
+                Your age, sex and bodyweight set the standards. Your strength
+                level updates instantly.
+              </CardDescription>
+            )}
           </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <AthleteBioSliderSettings />
+          <CardContent className="flex flex-col gap-5">
+            {bioOpen ? (
+              <CompactAthleteBio
+                onDone={() => {
+                  setBioOpenChoice(false);
+                  promoteStandards();
+                }}
+              />
+            ) : (
+              <AthleteBioSummary onEdit={() => setBioOpenChoice(true)} />
+            )}
             <StandardsSlider
               liftType={page.liftType}
               standards={standards}
               isMetric={isMetric}
+              prominent
               ratingRightSlot={
                 <Link
                   prefetch={false}
                   href={page.calculatorUrl}
-                  className="hover:text-foreground whitespace-nowrap"
+                  className="hover:text-foreground text-muted-foreground text-sm whitespace-nowrap"
                 >
                   {page.commonName} 1RM Calculator →
                 </Link>
               }
+            />
+            <StrengthLevelsDataCta
+              page={page}
+              onRanked={() => {
+                setBioOpenChoice(false);
+                promoteStandards();
+              }}
             />
             <div className="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-sm">
               <Link
@@ -282,7 +363,6 @@ function StrengthStandardsLiftPageMain({ page, relatedArticles }) {
                 {page.commonName} Progress Guide
               </Link>
             </div>
-            <StrengthLevelsDataCta page={page} />
           </CardContent>
         </Card>
 
@@ -318,76 +398,12 @@ function StrengthStandardsLiftPageMain({ page, relatedArticles }) {
                 </ul>
               </div>
 
-              {interpretation.exampleTable && (
-                <div className="mt-5 overflow-x-auto rounded-lg border">
-                  <table className="w-full text-sm">
-                    <caption className="sr-only">
-                      {interpretation.exampleTable.caption}
-                    </caption>
-                    <thead>
-                      <tr className="bg-muted/40 text-foreground/70 border-b text-left text-xs font-semibold tracking-wide uppercase">
-                        <th className="px-3 py-2">Bodyweight</th>
-                        <th className="px-3 py-2">Active</th>
-                        <th className="px-3 py-2">Beginner</th>
-                        <th className="px-3 py-2">Inter.</th>
-                        <th className="px-3 py-2">Advanced</th>
-                        <th className="px-3 py-2">Elite</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {interpretation.exampleTable.rows.map((row) => (
-                        <tr key={row.bwKg} className="border-b last:border-0">
-                          <td className="px-3 py-2 font-medium">
-                            <span>{row.bwLb} lb</span>
-                            <span className="text-muted-foreground ml-1">
-                              / {row.bwKg} kg
-                            </span>
-                          </td>
-                          <td className="text-muted-foreground px-3 py-2">
-                            {row.active[1]} lb
-                            <span className="block text-xs sm:inline sm:text-sm">
-                              <span className="hidden sm:inline"> / </span>
-                              {row.active[0]} kg
-                            </span>
-                          </td>
-                          <td className="text-muted-foreground px-3 py-2">
-                            {row.beginner[1]} lb
-                            <span className="block text-xs sm:inline sm:text-sm">
-                              <span className="hidden sm:inline"> / </span>
-                              {row.beginner[0]} kg
-                            </span>
-                          </td>
-                          <td className="text-muted-foreground px-3 py-2">
-                            {row.intermediate[1]} lb
-                            <span className="block text-xs sm:inline sm:text-sm">
-                              <span className="hidden sm:inline"> / </span>
-                              {row.intermediate[0]} kg
-                            </span>
-                          </td>
-                          <td className="text-muted-foreground px-3 py-2">
-                            {row.advanced[1]} lb
-                            <span className="block text-xs sm:inline sm:text-sm">
-                              <span className="hidden sm:inline"> / </span>
-                              {row.advanced[0]} kg
-                            </span>
-                          </td>
-                          <td className="text-muted-foreground px-3 py-2">
-                            {row.elite[1]} lb
-                            <span className="block text-xs sm:inline sm:text-sm">
-                              <span className="hidden sm:inline"> / </span>
-                              {row.elite[0]} kg
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                  <p className="text-muted-foreground px-3 py-2 text-xs">
-                    {interpretation.exampleTable.caption}. Values in lb / kg.
-                    Use the interactive tool above for personalised results by
-                    age, sex, and bodyweight.
-                  </p>
-                </div>
+              {interpretation.exampleTable && !answerFirst && (
+                <ExampleStandardsTable
+                  table={interpretation.exampleTable}
+                  className="mt-5"
+                  toolHint="Use the interactive tool above for personalised results by age, sex, and bodyweight."
+                />
               )}
 
               <div
@@ -514,37 +530,100 @@ function StrengthStandardsLiftPageMain({ page, relatedArticles }) {
   );
 }
 
+// "What is a good lift" at a glance: the standards at a few bodyweights.
+function ExampleStandardsTable({ table, toolHint, className }) {
+  return (
+    <div className={cn("overflow-x-auto rounded-lg border", className)}>
+      <table className="w-full text-sm">
+        <caption className="sr-only">{table.caption}</caption>
+        <thead>
+          <tr className="bg-muted/40 text-foreground/70 border-b text-left text-xs font-semibold tracking-wide uppercase">
+            <th className="px-3 py-2">Bodyweight</th>
+            <th className="px-3 py-2">Active</th>
+            <th className="px-3 py-2">Beginner</th>
+            <th className="px-3 py-2">Inter.</th>
+            <th className="px-3 py-2">Advanced</th>
+            <th className="px-3 py-2">Elite</th>
+          </tr>
+        </thead>
+        <tbody>
+          {table.rows.map((row) => (
+            <tr key={row.bwKg} className="border-b last:border-0">
+              <td className="px-3 py-2 font-medium">
+                <span>{row.bwLb} lb</span>
+                <span className="text-muted-foreground ml-1">
+                  / {row.bwKg} kg
+                </span>
+              </td>
+              <td className="text-muted-foreground px-3 py-2">
+                {row.active[1]} lb
+                <span className="block text-xs sm:inline sm:text-sm">
+                  <span className="hidden sm:inline"> / </span>
+                  {row.active[0]} kg
+                </span>
+              </td>
+              <td className="text-muted-foreground px-3 py-2">
+                {row.beginner[1]} lb
+                <span className="block text-xs sm:inline sm:text-sm">
+                  <span className="hidden sm:inline"> / </span>
+                  {row.beginner[0]} kg
+                </span>
+              </td>
+              <td className="text-muted-foreground px-3 py-2">
+                {row.intermediate[1]} lb
+                <span className="block text-xs sm:inline sm:text-sm">
+                  <span className="hidden sm:inline"> / </span>
+                  {row.intermediate[0]} kg
+                </span>
+              </td>
+              <td className="text-muted-foreground px-3 py-2">
+                {row.advanced[1]} lb
+                <span className="block text-xs sm:inline sm:text-sm">
+                  <span className="hidden sm:inline"> / </span>
+                  {row.advanced[0]} kg
+                </span>
+              </td>
+              <td className="text-muted-foreground px-3 py-2">
+                {row.elite[1]} lb
+                <span className="block text-xs sm:inline sm:text-sm">
+                  <span className="hidden sm:inline"> / </span>
+                  {row.elite[0]} kg
+                </span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="text-muted-foreground px-3 py-2 text-xs">
+        {table.caption}. Values in lb / kg.
+        {toolHint}
+      </p>
+    </div>
+  );
+}
+
 // A visitor ranks their own lifts here before any sign-in: they type their
 // best from memory, see it on the slider above, and are then offered to keep
 // it. Signing in first, to see a ranking, lost most visitors at Google's Drive
 // checkbox (KV, Aug-Nov 2026: 5 of 15 finished setting up from this page).
-function StrengthLevelsDataCta({ page }) {
+function StrengthLevelsDataCta({ page, onRanked }) {
   const { status: authStatus } = useSession();
   const { dataSource, importedFormatId } = useUserLiftingData();
 
   if (dataSource === "restoring") return null;
   if (isOwnData(dataSource)) {
     return importedFormatId === QUICK_ENTRY_FORMAT_ID ? (
-      <QuickLiftsSavePrompt />
+      <>
+        <QuickLiftsReport liftType={page.liftType} />
+        <QuickLiftsSavePrompt />
+      </>
     ) : null;
   }
 
   // Strangers are most of this page's visitors, so the form is also what the
   // server renders while the session is still loading.
   if (authStatus !== "authenticated") {
-    return (
-      <QuickLiftsEntry
-        liftType={page.liftType}
-        onRanked={() => {
-          const reduce = window.matchMedia?.(
-            "(prefers-reduced-motion: reduce)",
-          )?.matches;
-          document
-            .getElementById("strength-standards")
-            ?.scrollIntoView({ behavior: reduce ? "auto" : "smooth" });
-        }}
-      />
-    );
+    return <QuickLiftsEntry liftType={page.liftType} onRanked={onRanked} />;
   }
 
   return (

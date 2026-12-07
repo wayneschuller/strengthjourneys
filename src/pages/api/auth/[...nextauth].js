@@ -15,6 +15,8 @@ import { kv } from "@/lib/kv";
 import { shouldSendFounderNotification } from "@/lib/founder/founder-notifications";
 import { isLeaderboardAdminEmail } from "@/lib/playlists/playlist-security";
 import { mergeUserRecord, readUserRecord } from "@/lib/user-kv-keys";
+import { linkPreviewToSignIn } from "@/lib/preview-funnel-store";
+import { isPreviewVisitorId } from "@/lib/preview-funnel";
 import { devLog } from "@/lib/processing-utils";
 import { describeDaysAgo } from "@/lib/date-utils";
 
@@ -91,6 +93,9 @@ function parseSignInSourceCookie(rawValue) {
       page: normalizeSourcePath(parsed?.page),
       callbackUrl: normalizeSourcePath(parsed?.callbackUrl, "/"),
       source: normalizeSourceSlug(parsed?.source, "direct"),
+      previewId: isPreviewVisitorId(parsed?.previewId)
+        ? parsed.previewId
+        : null,
     };
   } catch {
     let legacyValue = "untagged";
@@ -359,6 +364,9 @@ const PROMPT_MESSAGES = {
       meta.firstSignInSource
         ? `Came from campaign: ${meta.firstSignInSource}`
         : null,
+      meta.previewStartedAt
+        ? `Saw their own data first: ${meta.previewSource || "preview"} on ${meta.previewPage || "an unknown page"}, ${daysAgo(meta.previewStartedAt)}`
+        : null,
       meta.lastSignInPage ? `Last sign-in page: ${meta.lastSignInPage}` : null,
       meta.lastSignInCta ? `Last sign-in CTA: ${meta.lastSignInCta}` : null,
       meta.connectedAt
@@ -616,6 +624,9 @@ async function getSignInSupportMeta(email) {
       lastSignInPage: record?.lastSignInPage || null,
       lastSignInCta: record?.lastSignInCta || null,
       firstSignInSource: record?.firstSignInSource || null,
+      previewStartedAt: record?.previewStartedAt || null,
+      previewSource: record?.previewSource || null,
+      previewPage: record?.previewPage || null,
     };
   } catch (error) {
     return {
@@ -636,6 +647,18 @@ async function persistSignInSupportMeta(email, grantedScopeMeta, signInSource) {
   // is eligible, so older users cannot receive a retroactive founder email even
   // when their record lacks newer sign-in or activation fields.
   const looksNew = Object.keys(existingRecord).length === 0;
+
+  // The pre-sign-in funnel: if this athlete saw their own data before signing
+  // in, keep when and where that began (see lib/preview-funnel-store.js). The
+  // first preview only; never a history of them.
+  let preview = null;
+  if (signInSource?.previewId && !existingRecord.previewStartedAt) {
+    try {
+      preview = await linkPreviewToSignIn(signInSource.previewId);
+    } catch (error) {
+      console.error("Preview funnel link failed:", error);
+    }
+  }
 
   await mergeUserRecord(writeKey, (base) => {
     // `base` is whatever is in KV right now, which may include delayed-email
@@ -675,6 +698,10 @@ async function persistSignInSupportMeta(email, grantedScopeMeta, signInSource) {
     if (signInSource?.source && signInSource.source !== "direct") {
       authored.firstSignInSource =
         base.firstSignInSource || signInSource.source;
+    }
+
+    if (preview && !base.previewStartedAt) {
+      Object.assign(authored, preview);
     }
 
     if (grantedScopeMeta.grantedScopesKnown) {

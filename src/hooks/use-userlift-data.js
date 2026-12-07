@@ -9,6 +9,7 @@ import {
   useRef,
 } from "react";
 import { useSession } from "next-auth/react";
+import { notePreviewStarted } from "@/lib/preview-funnel";
 import useSWR from "swr";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import {
@@ -329,6 +330,8 @@ export const UserLiftingDataProvider = ({ children, demoAnchorDate }) => {
   // retry, and a read with the same rows is not parsed again at all.
   const lastParseRef = useRef({ source: null, ok: false });
 
+  const { data: session, status: authStatus } = useSession();
+
   // -- Imported file data (view-only, persisted in sessionStorage) ------------
   // Initialize as null (matches server) and hydrate after mount via layout effect
   // to avoid hydration mismatch — sessionStorage is client-only.
@@ -418,9 +421,14 @@ export const UserLiftingDataProvider = ({ children, demoAnchorDate }) => {
       } catch {
         // sessionStorage full or unavailable — data still works for this session
       }
+      // The start of the pre-sign-in funnel: a stranger now sees their own
+      // data. Signed-in athletes merging a file are not part of it.
+      if (authStatus === "unauthenticated") {
+        notePreviewStarted({ source: formatId });
+      }
       return processed;
     },
-    [],
+    [authStatus],
   );
 
   const importFile = useCallback(
@@ -488,8 +496,6 @@ export const UserLiftingDataProvider = ({ children, demoAnchorDate }) => {
   }, []);
 
   const isImportedData = !!importedParsedData;
-
-  const { data: session, status: authStatus } = useSession();
 
   const [importProfile, setImportProfile] = useLocalStorage(
     LOCAL_STORAGE_KEYS.IMPORT_PROFILE,

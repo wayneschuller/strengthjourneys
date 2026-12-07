@@ -10,6 +10,7 @@ import {
   getStoredUtmSource,
 } from "@/lib/analytics/analytics";
 import { cn } from "@/lib/utils";
+import { readPreviewVisitorId } from "@/lib/preview-funnel";
 import { isReturningLifter } from "@/lib/sign-in-dialog-gate";
 
 // Lazy-load the education dialog. First-time lifters are the only ones who
@@ -93,6 +94,8 @@ export function tagSignInSource(cta, callbackUrl = "/") {
     page: getCurrentPathname(),
     callbackUrl,
     source: getStoredUtmSource(),
+    // Only set for a visitor who saw their own data before signing in.
+    previewId: readPreviewVisitorId(),
   };
   document.cookie = `sj_signin_source=${encodeURIComponent(
     JSON.stringify(source),

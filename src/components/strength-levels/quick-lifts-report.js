@@ -246,9 +246,9 @@ export function QuickLiftsReport({ liftType, className }) {
         <div className={cn("space-y-2", main && "border-t pt-3")}>
           {others.map((lift) => (
             <div key={lift.liftType} className="space-y-1">
-              <div className="flex items-baseline justify-between gap-3 text-sm">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
                 <span className="font-medium">{lift.liftType}</span>
-                <span className="whitespace-nowrap">
+                <span>
                   {headlineFor(lift, unit)} · {lift.e1rm} {unit}
                 </span>
               </div>

@@ -278,9 +278,9 @@ function StrengthStandardsLiftPageMain({ page, relatedArticles }) {
         </PageHeaderRight>
       </PageHeader>
 
-      <div className="grid gap-6">
+      <div className="grid grid-cols-1 gap-6">
         {answerFirst && exampleTable && (
-          <section className="rounded-lg border p-4 md:p-5">
+          <section className="min-w-0 rounded-lg border p-4 md:p-5">
             <h2
               className="border-l-4 pl-3 text-xl font-semibold md:text-2xl"
               style={{ borderColor: liftColor }}

@@ -9,20 +9,20 @@
  * ever formats and echoes back display values.
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
-import { Copy, RotateCcw, Sparkles, Upload } from "lucide-react";
+import { Copy, RotateCcw, Save, Sparkles, Upload } from "lucide-react";
 
 import { LiftArtwork } from "@/components/lift-artwork";
-import { GoogleSignInButton } from "@/components/onboarding/google-sign-in";
+import { QUICK_ENTRY_FORMAT_ID } from "@/components/onboarding/quick-lifts-entry";
+import { CompactAthleteBio } from "@/components/strength-levels/compact-athlete-bio";
+import { useUserLiftingData } from "@/hooks/use-userlift-data";
+import { getLocalYmdDaysAgo } from "@/lib/date-utils";
 import { getUniverseOfLabel } from "@/components/strength-circles/strength-circles-chart";
-import { UnitChooser } from "@/components/unit-type-chooser";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
-import { Switch } from "@/components/ui/switch";
 import {
   getStrengthRatingForE1RM,
   STRENGTH_LEVEL_EMOJI,
@@ -80,11 +80,8 @@ export function HowStrongStoryPanel({
 }) {
   const {
     age,
-    setAge,
     sex,
-    setSex,
     bodyWeight,
-    setBodyWeight,
     isMetric,
     bioDataIsDefault,
     bioDataIsInitialized,
@@ -95,21 +92,14 @@ export function HowStrongStoryPanel({
   // someone we know nothing about, so without a log to read from each lift waits
   // until its own slider has been set — or until a shared URL already named it.
   const [movedLifts, setMovedLifts] = useState({});
-  const [touchedBio, setTouchedBio] = useState({
-    age: false,
-    bodyWeight: false,
-  });
-  const [allowBioHint, setAllowBioHint] = useState(false);
-  const bioHintDecidedRef = useRef(false);
-
-  // Decide once bio has hydrated from localStorage. A saved profile means they
-  // already know those sliders exist; changing age later must not also silence
-  // bodyweight.
-  useEffect(() => {
-    if (bioHintDecidedRef.current || !bioDataIsInitialized) return;
-    bioHintDecidedRef.current = true;
-    setAllowBioHint(bioDataIsDefault);
-  }, [bioDataIsDefault, bioDataIsInitialized]);
+  // Details open on arrival for a visitor who has not given them, folded to
+  // the story sentence once they have. Decided once, never mid-typing; see
+  // CompactAthleteBio for when it folds itself.
+  const [bioOpenChoice, setBioOpenChoice] = useState(null);
+  if (bioOpenChoice === null && bioDataIsInitialized) {
+    setBioOpenChoice(bioDataIsDefault);
+  }
+  const bioOpen = bioOpenChoice ?? bioDataIsDefault;
 
   // No log, no arrival URL, no saved bio: invite play. Wait until the URL has
   // been read so a shared link cannot flash a pulse then snatch it away.
@@ -120,8 +110,6 @@ export function HowStrongStoryPanel({
     !usingUserData &&
     !hasArrivalLiftQuery &&
     !prefersReducedMotion;
-  const hintAge = invitePlay && allowBioHint && !touchedBio.age;
-  const hintBodyWeight = invitePlay && allowBioHint && !touchedBio.bodyWeight;
   const hintBench = invitePlay && !movedLifts.bench;
 
   const unit = isMetric ? "kg" : "lb";
@@ -144,6 +132,33 @@ export function HowStrongStoryPanel({
       ({ key }) =>
         recent90d[key] != null && liftWeights[key] !== recent90d[key],
     );
+
+  // The sliders become a typed-in preview, the same as lifts entered from
+  // memory on a strength standards page: the page reads them as the athlete's
+  // own data and offers one sign-in, with Drive, to keep them.
+  const { loadImportedEntries, importedFormatId } = useUserLiftingData();
+  const fromTypedLifts = importedFormatId === QUICK_ENTRY_FORMAT_ID;
+  // The starting numbers are an example, not the athlete's, so there is
+  // nothing of theirs to save until a lift has been set or a link named one.
+  const hasSetALift =
+    Object.keys(movedLifts).length > 0 || Boolean(hasArrivalLiftQuery);
+  const handleSaveLifts = () => {
+    const date = getLocalYmdDaysAgo(0);
+    loadImportedEntries(
+      STORY_LIFTS.map(({ key, label }) => ({
+        date,
+        liftType: label,
+        reps: 1,
+        weight: liftWeights[key],
+        unitType: unit,
+        notes: "Estimated max entered on How Strong Am I",
+      })),
+      {
+        formatId: QUICK_ENTRY_FORMAT_ID,
+        formatName: "Lifts entered from memory",
+      },
+    );
+  };
 
   const total = liftWeights.squat + liftWeights.bench + liftWeights.deadlift;
   // Same number the rings show: mean of the three lifts, not the SBD-total
@@ -190,13 +205,13 @@ export function HowStrongStoryPanel({
           {usingUserData && !hasMovedFromPR && !hasMovedFrom90d && (
             <Badge variant="outline" className="gap-1 font-normal">
               <Sparkles className="h-3 w-3" />
-              From your log
+              {fromTypedLifts ? "Your entered lifts" : "From your log"}
             </Badge>
           )}
         </div>
       </div>
 
-      <div className="flex flex-col gap-2 sm:gap-3">
+      <div className="flex flex-col gap-3">
         <p className="text-lg leading-snug sm:text-xl sm:leading-relaxed">
           I am a <StoryValue>{age}</StoryValue> year-old{" "}
           <StoryValue>{sex}</StoryValue> weighing{" "}
@@ -205,84 +220,25 @@ export function HowStrongStoryPanel({
             {unit}
           </StoryValue>
           .
-        </p>
-
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-6">
-          <div className="flex items-center gap-3 sm:contents">
-            <div className="flex min-w-0 flex-1 items-center gap-2">
-              <Label
-                htmlFor="story-age-slider"
-                className="text-muted-foreground w-12 shrink-0 text-xs font-normal"
+          {!bioOpen && (
+            <>
+              {" "}
+              <button
+                type="button"
+                onClick={() => setBioOpenChoice(true)}
+                className="text-primary align-baseline text-sm underline underline-offset-2"
               >
-                Age
-              </Label>
-              <Slider
-                id="story-age-slider"
-                className={cn("min-w-0 flex-1", hintAge && "slider-thumb-hint")}
-                min={13}
-                max={100}
-                step={1}
-                value={[age]}
-                tooltip={age}
-                onValueChange={([value]) => {
-                  setTouchedBio((previous) =>
-                    previous.age ? previous : { ...previous, age: true },
-                  );
-                  setAge(value);
-                }}
-                aria-label="Age"
-              />
-            </div>
-
-            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-              <span className="text-muted-foreground text-sm font-semibold">
-                M
-              </span>
-              <Switch
-                aria-label="Sex"
-                checked={sex === "female"}
-                onCheckedChange={(checked) =>
-                  setSex(checked ? "female" : "male")
-                }
-                className="data-[state=checked]:bg-pink-500 data-[state=unchecked]:bg-blue-500"
-              />
-              <span className="text-muted-foreground text-sm font-semibold">
-                F
-              </span>
-            </div>
-          </div>
-
-          <div className="flex min-w-0 flex-1 items-center gap-2">
-            <Label
-              htmlFor="story-bodyweight-slider"
-              className="text-muted-foreground w-12 shrink-0 text-xs font-normal"
-            >
-              Weight
-            </Label>
-            <Slider
-              id="story-bodyweight-slider"
-              className={cn(
-                "min-w-0 flex-1",
-                hintBodyWeight && "slider-thumb-hint slider-thumb-hint-delay-1",
-              )}
-              min={isMetric ? 40 : 90}
-              max={isMetric ? 180 : 400}
-              step={1}
-              value={[bodyWeight]}
-              tooltip={`${bodyWeight} ${unit}`}
-              onValueChange={([value]) => {
-                setTouchedBio((previous) =>
-                  previous.bodyWeight
-                    ? previous
-                    : { ...previous, bodyWeight: true },
-                );
-                setBodyWeight(value);
-              }}
-              aria-label="Bodyweight"
-            />
-            <UnitChooser isMetric={isMetric} onSwitchChange={onUnitChange} />
-          </div>
-        </div>
+                Edit
+              </button>
+            </>
+          )}
+        </p>
+        {bioOpen && (
+          <CompactAthleteBio
+            onUnitChange={onUnitChange}
+            onDone={() => setBioOpenChoice(false)}
+          />
+        )}
       </div>
 
       <div className="flex flex-col gap-3 sm:gap-4">
@@ -494,27 +450,30 @@ export function HowStrongStoryPanel({
 
       {showImportTeaser && !historySlot && (
         <div className="rounded-xl border p-4">
-          <p className="text-base font-semibold">Make this real</p>
+          <p className="text-base font-semibold">Keep These Lifts</p>
           <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
-            These numbers are a guess until your training log fills them. Import
-            a Hevy, Strong, or spreadsheet export to auto-fill your real PRs and
-            watch how your percentile has moved.
+            Save your squat, bench and deadlift to your own free training log, a
+            Google Sheet you own, and watch your percentile move as you get
+            stronger. Got a Hevy, Strong or spreadsheet export? Import it to
+            fill in your real PRs.
           </p>
           <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Button asChild size="sm" className="gap-2">
+            {hasSetALift ? (
+              <Button size="sm" className="gap-2" onClick={handleSaveLifts}>
+                <Save className="h-3.5 w-3.5" />
+                Save these lifts
+              </Button>
+            ) : (
+              <p className="text-muted-foreground text-sm">
+                Set your lifts above to save them.
+              </p>
+            )}
+            <Button asChild size="sm" variant="outline" className="gap-2">
               <Link href="/import" prefetch={false}>
                 <Upload className="h-3.5 w-3.5" />
                 Import a file
               </Link>
             </Button>
-            <GoogleSignInButton
-              cta="how_strong_am_i"
-              iconSize={16}
-              size="sm"
-              variant="outline"
-            >
-              Sign in with Google
-            </GoogleSignInButton>
           </div>
         </div>
       )}

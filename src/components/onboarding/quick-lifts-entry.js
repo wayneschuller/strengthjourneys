@@ -235,7 +235,10 @@ export function QuickLiftsEntry({ liftType, onRanked }) {
  * the moment to offer keeping them. A signed-out athlete signs in once, with
  * Drive; a signed-in one without a sheet saves through the preview banner.
  */
-export function QuickLiftsSavePrompt({ className }) {
+export function QuickLiftsSavePrompt({
+  className,
+  cta = "quick_lifts_ranked",
+}) {
   const { status: authStatus } = useSession();
   const { parsedData, clearImportedData } = useUserLiftingData();
   const count = parsedData?.length || 0;
@@ -262,7 +265,7 @@ export function QuickLiftsSavePrompt({ className }) {
       <div className="flex flex-wrap items-center gap-3">
         {authStatus === "unauthenticated" && (
           <GoogleSignInButton
-            cta="quick_lifts_ranked"
+            cta={cta}
             className="flex items-center gap-2"
             iconSize={16}
           >

@@ -344,6 +344,7 @@ const SIGN_IN_SOURCE_LABELS = {
   getting_started_card: "the Getting Started card",
   hero: "the home page hero",
   how_strong_am_i: "the How Strong Am I page",
+  how_strong_lifts_saved: "the How Strong Am I save-these-lifts prompt",
   import_overview: "the import walkthrough",
   lift_page_card: "a Big Four lift card",
   log_lift_gallery: "the log's lift gallery",

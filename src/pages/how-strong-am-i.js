@@ -32,11 +32,18 @@ import {
   PageHeaderRight,
 } from "@/components/page-header";
 import { HowStrongStoryPanel } from "@/components/strength-circles/how-strong-story-panel";
-import { StrengthCirclesChart } from "@/components/strength-circles/strength-circles-chart";
+import {
+  StrengthCirclesChart,
+  getUniverseOfLabel,
+} from "@/components/strength-circles/strength-circles-chart";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useAthleteBio } from "@/hooks/use-athlete-biodata";
 import { useUserLiftingData, isOwnData } from "@/hooks/use-userlift-data";
+import {
+  QUICK_ENTRY_FORMAT_ID,
+  QuickLiftsSavePrompt,
+} from "@/components/onboarding/quick-lifts-entry";
 import { useToast } from "@/hooks/use-toast";
 import { getRelatedArticles } from "@/lib/articles";
 import { findBestE1RM } from "@/lib/processing-utils";
@@ -250,6 +257,7 @@ function HowStrongAmIPageMain() {
     topLiftsByTypeAndRepsLast12Months,
     parsedData,
     dataSource,
+    importedFormatId,
   } = useUserLiftingData();
 
   // The lifter's chosen e1RM formula. Every number on this page that comes
@@ -271,6 +279,7 @@ function HowStrongAmIPageMain() {
     useState("General Population");
   const [hoveredUniverse, setHoveredUniverse] = useState(null);
   const hasExplicitQueryRef = useRef(false);
+  const chartRef = useRef(null);
   const queryHydratedRef = useRef(false);
   const previousBioSignatureRef = useRef(null);
   const [arrivalLifts, setArrivalLifts] = useState({});
@@ -698,7 +707,7 @@ function HowStrongAmIPageMain() {
         <CardContent className="px-3 pt-0 pb-4 sm:p-6 sm:pt-5">
           <div className="flex flex-col items-center gap-3 lg:flex-row lg:items-start lg:gap-10">
             <div className="flex w-full max-w-md flex-col items-center gap-4 lg:order-1 lg:max-w-none lg:flex-1">
-              <div className="w-full max-w-xl xl:max-w-2xl">
+              <div ref={chartRef} className="w-full max-w-xl xl:max-w-2xl">
                 <StrengthCirclesChart
                   percentiles={chartPercentiles}
                   activeUniverse={activeUniverse}
@@ -744,7 +753,9 @@ function HowStrongAmIPageMain() {
                   authStatus === "unauthenticated" && dataSource !== "restoring"
                 }
                 historySlot={
-                  isOwnData(dataSource) && userStoryData ? (
+                  importedFormatId === QUICK_ENTRY_FORMAT_ID ? (
+                    <QuickLiftsSavePrompt cta="how_strong_lifts_saved" />
+                  ) : isOwnData(dataSource) && userStoryData ? (
                     <StrengthStorySummary
                       storyData={userStoryData}
                       chartPercentiles={chartPercentiles}
@@ -761,6 +772,13 @@ function HowStrongAmIPageMain() {
         </CardContent>
       </Card>
 
+      <MobileResultBar
+        watchRef={chartRef}
+        show={Boolean(results?.hasAllThree)}
+        percentile={chartPercentiles?.[activeUniverse]}
+        universe={activeUniverse}
+      />
+
       <section className="mx-auto mt-10 w-full max-w-6xl">
         <ExplainerSection />
         <FAQSection />
@@ -774,6 +792,50 @@ function HowStrongAmIPageMain() {
 
       <NextToolsSection />
     </PageContainer>
+  );
+}
+
+/**
+ * On a phone the circles sit above the lift sliders, so dragging a slider
+ * scrolls the answer out of view. While the chart is off screen, this pill
+ * keeps the result in sight and updates live; a tap goes back to the chart.
+ */
+function MobileResultBar({ watchRef, show, percentile, universe }) {
+  const [chartVisible, setChartVisible] = useState(true);
+  useEffect(() => {
+    const element = watchRef.current;
+    if (!element || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setChartVisible(entry.isIntersecting),
+      { threshold: 0.15 },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [watchRef]);
+
+  if (!show || chartVisible || percentile == null) return null;
+
+  return (
+    <button
+      type="button"
+      onClick={() =>
+        watchRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "center",
+        })
+      }
+      className="bg-background/95 fixed inset-x-3 z-40 flex min-h-11 items-center justify-between gap-3 rounded-full border px-4 py-2 text-sm shadow-lg backdrop-blur lg:hidden"
+      style={{ bottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}
+      aria-label={`Stronger than ${percentile}% ${getUniverseOfLabel(universe)}. Show the chart.`}
+    >
+      <span>
+        Stronger than{" "}
+        <strong className="text-base tabular-nums">{percentile}%</strong>
+      </span>
+      <span className="text-muted-foreground min-w-0 truncate text-xs">
+        {getUniverseOfLabel(universe)}
+      </span>
+    </button>
   );
 }
 

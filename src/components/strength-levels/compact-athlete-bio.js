@@ -70,7 +70,7 @@ export function AthleteBioSummary({ onEdit, className }) {
   );
 }
 
-export function CompactAthleteBio({ onDone, className }) {
+export function CompactAthleteBio({ onDone, onUnitChange, className }) {
   const {
     age,
     setAge,
@@ -178,7 +178,9 @@ export function CompactAthleteBio({ onDone, className }) {
             label="Unit"
             value={unit}
             onChange={(value) => {
-              if (value !== unit) toggleIsMetric(value === "kg");
+              // A page whose own numbers depend on the unit passes its handler.
+              if (value !== unit)
+                (onUnitChange ?? toggleIsMetric)(value === "kg");
               noteChange();
             }}
             options={[

@@ -169,7 +169,15 @@ export default function StrengthStandardsLiftPage({ page, relatedArticles }) {
             squat         14 / 8,330 / 0.2% / 8.5
             deadlift      17 / 9,398 / 0.2% / 9.2
             strict-press  25 / 4,911 / 0.5% / 7.5
-          Review ~2026-12-01 against the 31 days before this change ships. */}
+          Review ~2026-12-01 against the 31 days before this change ships.
+          Verdict 2026-12-08: it worked. 28 days to 2026-12-06 vs the 28 before:
+            bench-press   200 / 50,172 / 0.4% / 7.7   (was 27, pos 11.6)
+            squat         130 / 36,718 / 0.4% / 6.7   (was 21, pos 8.1)
+            deadlift      195 / 59,249 / 0.3% / 6.8   (was 23, pos 8.6)
+            strict-press   51 /  6,150 / 0.8% / 6.4   (was 17, pos 7.7)
+          That is the site's best 28 days ever (2,018 clicks). The gain is
+          rank, not CTR. Keep these titles and the age/bodyweight calculator
+          they promise; re-pull GSC before changing either. */}
       <NextSeo
         title={page.seoTitle}
         description={page.description}

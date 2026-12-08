@@ -1059,7 +1059,7 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
                 })}
               >
                 {!liftsAreTheirs
-                  ? "Set your three lifts to see how close you are."
+                  ? "Move the sliders to your lifts to see how close you are."
                   : inClub
                     ? `You\u2019re in the 1000lb Club! You\u2019re ${pastLbs} lb (${toKgF(pastLbs)} kg) past 1000.`
                     : `You\u2019re ${awayLbs} lb (${toKgF(awayLbs)} kg) away from the 1000lb Club.`}

@@ -1691,7 +1691,11 @@ function PlateMilestonesMain({ relatedArticles }) {
           {/* Combined summary */}
           <div
             ref={summaryRef}
-            className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 rounded-lg border px-3 py-2 text-center"
+            className={cn(
+              "mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 px-3 py-2 text-center",
+              // A box around the hint reads as a button; only the result gets one.
+              liftsAreTheirs && "rounded-lg border",
+            )}
           >
             {liftsAreTheirs ? (
               <>
@@ -1718,9 +1722,9 @@ function PlateMilestonesMain({ relatedArticles }) {
                 </span>
               </>
             ) : (
-              <span className="text-muted-foreground text-sm font-medium">
-                Set your lifts to see your plate milestones.
-              </span>
+              <p className="text-muted-foreground text-sm">
+                Move the sliders to your lifts.
+              </p>
             )}
             {hasMovedFromActual && (
               <Button

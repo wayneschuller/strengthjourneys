@@ -892,6 +892,9 @@ function AILiftingAssistantCard({
       userProvidedMetadata: context,
       hasLiftingLog: Boolean(hasLiftingLog),
       model: selectedModelId,
+      // The lifter's local date, the same one the lifting summary uses, so
+      // the coach never sees two different todays.
+      today: format(new Date(), "yyyy-MM-dd"),
     };
   }, [buildCoachContext, hasLiftingLog, selectedModelId]);
 

@@ -25,8 +25,9 @@ const SUGGESTION_INSTRUCTIONS = [
   `Each question must be under ${MAX_SUGGESTION_TEXT_CHARS} characters.`,
   "Each question must be from the user's point of view, addressed to the AI coach.",
   "Do not ask the user for information. Do not write questions the coach would ask the user.",
-  'Good: "Estimate my e1RM from 112.5x3".',
-  'Bad: "How did 112.5x3 feel?".',
+  "Write sets as reps@weight with the unit, like 3@112.5kg or 3x5@225lb, never weight×reps.",
+  'Good: "Estimate my e1RM from 3@112.5kg".',
+  'Bad: "How did 3@112.5kg feel?".',
   "Prefer concrete next-step questions tied to the latest answer.",
   "Do not include medical diagnosis prompts.",
 ].join(" ");

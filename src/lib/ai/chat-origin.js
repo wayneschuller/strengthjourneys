@@ -15,7 +15,10 @@ const VERCEL_PREVIEW_HOST =
   /^strengthjourneys-[a-z0-9-]+-wayneschullers-projects\.vercel\.app$/;
 
 export function isAllowedOrigin(origin) {
-  if (!origin) return true;
+  // Browsers send Origin on every POST, fetch and sendBeacon alike, so only a
+  // script leaves it out. Letting those through also let a script skip the
+  // anonymous chat cookie limit by never keeping the cookie.
+  if (!origin) return false;
 
   try {
     const { host, hostname } = new URL(origin);

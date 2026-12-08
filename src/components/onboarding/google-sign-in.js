@@ -10,7 +10,7 @@ import {
   getStoredUtmSource,
 } from "@/lib/analytics/analytics";
 import { cn } from "@/lib/utils";
-import { readPreviewVisitorId } from "@/lib/preview-funnel";
+import { notePreviewStep, readPreviewVisitorId } from "@/lib/preview-funnel";
 import { isReturningLifter } from "@/lib/sign-in-dialog-gate";
 
 // Lazy-load the education dialog. First-time lifters are the only ones who
@@ -108,6 +108,7 @@ function useDirectSignIn({ cta, callbackUrl = "/" }) {
   return () => {
     gaTrackSignInClick(router.pathname, cta);
     tagSignInSource(cta, callbackUrl);
+    notePreviewStep({ step: "google", cta });
     signIn("google", { callbackUrl });
   };
 }
@@ -126,6 +127,7 @@ function useMaybeEducateSignIn({ cta, callbackUrl, skipEducation }) {
 
   const trigger = () => {
     if (shouldEducate) {
+      notePreviewStep({ step: "save", cta });
       setDialogOpen(true);
       return;
     }

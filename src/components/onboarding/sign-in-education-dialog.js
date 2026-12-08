@@ -35,6 +35,7 @@ import {
   gaTrackSignInPrimerContinued,
 } from "@/lib/analytics/analytics";
 import { markReturningLifter } from "@/lib/sign-in-dialog-gate";
+import { notePreviewStep } from "@/lib/preview-funnel";
 
 const GOOGLE_PERMISSIONS_URL = "https://myaccount.google.com/permissions";
 
@@ -100,6 +101,7 @@ export function SignInEducationDialog({
     gaTrackSignInPrimerContinued(router.pathname, cta);
     gaTrackSignInClick(router.pathname, cta);
     tagSignInSource(cta, callbackUrl);
+    notePreviewStep({ step: "google", cta });
     signIn("google", { callbackUrl });
   };
 

@@ -654,7 +654,9 @@ async function persistSignInSupportMeta(email, grantedScopeMeta, signInSource) {
   let preview = null;
   if (signInSource?.previewId && !existingRecord.previewStartedAt) {
     try {
-      preview = await linkPreviewToSignIn(signInSource.previewId);
+      preview = await linkPreviewToSignIn(signInSource.previewId, {
+        driveGranted: grantedScopeMeta?.hasRequiredDriveScope ?? null,
+      });
     } catch (error) {
       console.error("Preview funnel link failed:", error);
     }

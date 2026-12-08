@@ -6,7 +6,16 @@
  *   firstSource, lastSource                 which app: "wodify", "hevy", ...,
  *                                           "quick-entry" or "own-spreadsheet"
  *   firstPage                               the path the first preview began on
+ *   firstSaveAt, saves, firstSaveCta        clicks toward sign-in (a click that
+ *                                           opened the Drive primer, or one that
+ *                                           went straight to Google)
+ *   firstGoogleAt, googleTrips              times they left for Google's consent
  *   signedInAt                              set when the id arrives at sign-in
+ *   driveGrantedAtSignIn                    whether that sign-in granted Drive
+ *
+ * So: saved but never went to Google = the primer lost them; went to Google
+ * but never signed in = Google's screen lost them (cancel or tab closed look
+ * the same); signed in without Drive = the checkbox lost them.
  *
  * No email, lifts or file names. The link to a person lives only on their own
  * `sj:user` record (previewStartedAt and friends), written at sign-in. Records
@@ -56,6 +65,7 @@ export async function recordPreviewStart({ id, source, page }) {
   await kv.set(
     key,
     {
+      ...current,
       firstStartedAt: current.firstStartedAt || now,
       lastStartedAt: now,
       starts: (Number(current.starts) || 0) + 1,
@@ -69,11 +79,57 @@ export async function recordPreviewStart({ id, source, page }) {
   return true;
 }
 
+// A sign-in button's cta tag, such as "quick_lifts_ranked".
+function cleanCta(value) {
+  const cta = String(value || "");
+  return /^[a-z0-9_]{1,40}$/i.test(cta) ? cta : "untagged";
+}
+
+const PREVIEW_STEPS = new Set(["save", "google"]);
+
+export function isPreviewStep(value) {
+  return PREVIEW_STEPS.has(value);
+}
+
 /**
- * Marks the preview as signed in and returns what the athlete's own record
+ * Records a step toward sign-in on a preview that already started. "google"
+ * also counts as a save, because a button can skip the primer and go straight
+ * to Google. Ignores ids with no preview behind them.
+ * @returns {Promise<boolean>} false when the request was not valid.
+ */
+export async function recordPreviewStep({ id, event, cta }) {
+  if (!isPreviewVisitorId(id) || !isPreviewStep(event)) return false;
+  const key = previewKey(id);
+  const current = await kv.get(key);
+  if (!current?.firstStartedAt) return true;
+  const now = new Date().toISOString();
+  const next = {
+    ...current,
+    firstSaveAt: current.firstSaveAt || now,
+    saves: (Number(current.saves) || 0) + 1,
+    firstSaveCta: current.firstSaveCta || cleanCta(cta),
+  };
+  // Opening the primer and then pressing Continue is one save, not two.
+  if (
+    event === "google" &&
+    Number(current.saves) > (Number(current.googleTrips) || 0)
+  ) {
+    next.saves = current.saves;
+  }
+  if (event === "google") {
+    next.firstGoogleAt = current.firstGoogleAt || now;
+    next.googleTrips = (Number(current.googleTrips) || 0) + 1;
+  }
+  await kv.set(key, next, { ex: RECORD_TTL_SECONDS });
+  return true;
+}
+
+/**
+ * Marks the preview as signed in (keeping whether Drive was granted on that
+ * first sign-in) and returns what the athlete's own record
  * should keep about it, or null when there is no such preview.
  */
-export async function linkPreviewToSignIn(id) {
+export async function linkPreviewToSignIn(id, { driveGranted = null } = {}) {
   if (!isPreviewVisitorId(id)) return null;
   const key = previewKey(id);
   const record = await kv.get(key);
@@ -81,7 +137,12 @@ export async function linkPreviewToSignIn(id) {
   if (!record.signedInAt) {
     await kv.set(
       key,
-      { ...record, signedInAt: new Date().toISOString() },
+      {
+        ...record,
+        signedInAt: new Date().toISOString(),
+        driveGrantedAtSignIn:
+          typeof driveGranted === "boolean" ? driveGranted : null,
+      },
       { ex: RECORD_TTL_SECONDS },
     );
   }

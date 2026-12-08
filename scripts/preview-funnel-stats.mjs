@@ -115,8 +115,28 @@ console.log(`  by first page: ${tally(previews, (p) => p.firstPage)}`);
 console.log(
   `  started more than one preview: ${previews.filter((p) => p.starts > 1).length}`,
 );
+// Steps toward sign-in, tracked from 2026-12-09: a save click, the trip to
+// Google's consent screen, and whether the sign-in that followed granted Drive.
+const saved = previews.filter((p) => p.firstSaveAt);
+const toGoogle = previews.filter((p) => p.firstGoogleAt);
+console.log(`Clicked save (tracked from 2026-12-09): ${saved.length}`);
+if (saved.length) {
+  console.log(`  by button: ${tally(saved, (p) => p.firstSaveCta)}`);
+  console.log(
+    `  closed the Drive primer without going on: ${saved.filter((p) => !p.firstGoogleAt).length}`,
+  );
+}
+console.log(`Went to Google's consent screen: ${toGoogle.length}`);
+if (toGoogle.length) {
+  console.log(
+    `  came back without signing in: ${toGoogle.filter((p) => !p.signedInAt).length}`,
+  );
+}
 console.log(
   `Signed in from a preview: ${signedIn.length} (${pct(signedIn.length, previews.length)})`,
+);
+console.log(
+  `  Drive granted on that sign-in: ${signedIn.filter((p) => p.driveGrantedAtSignIn === true).length}, missed: ${signedIn.filter((p) => p.driveGrantedAtSignIn === false).length}, unknown: ${signedIn.filter((p) => typeof p.driveGrantedAtSignIn !== "boolean").length}`,
 );
 console.log(
   `  time in preview before sign-in: ${summarise(signedIn.map((p) => hours(p.firstStartedAt, p.signedInAt)))}`,

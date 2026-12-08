@@ -1,6 +1,10 @@
 import { kv } from "@/lib/kv";
 import { getRequestClientIp } from "@/lib/playlists/playlist-security";
-import { recordPreviewStart } from "@/lib/preview-funnel-store";
+import {
+  isPreviewStep,
+  recordPreviewStart,
+  recordPreviewStep,
+} from "@/lib/preview-funnel-store";
 
 // A real visitor starts a handful of previews at most; this stops a script
 // from filling KV with fake ones.
@@ -30,7 +34,7 @@ export default async function handler(req, res) {
   if (
     !body ||
     typeof body !== "object" ||
-    body.event !== "started" ||
+    (body.event !== "started" && !isPreviewStep(body.event)) ||
     JSON.stringify(body).length > MAX_BODY_BYTES
   ) {
     return res.status(400).end();
@@ -38,7 +42,8 @@ export default async function handler(req, res) {
 
   try {
     if (await isThrottled(req)) return res.status(429).end();
-    await recordPreviewStart(body);
+    if (body.event === "started") await recordPreviewStart(body);
+    else await recordPreviewStep(body);
   } catch (error) {
     console.error("Preview funnel event failed:", error);
   }

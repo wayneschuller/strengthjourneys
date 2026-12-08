@@ -2,11 +2,12 @@
  * The funnel week by week, to see whether more search traffic turns into more
  * athletes. One row per week (Monday start, UTC):
  *
- *   visitor-days  ->  previews started  ->  sign-ins  ->  set up  ->  came back
+ *   visitor-days  ->  previews started  ->  clicked save  ->  sign-ins  ->  set up
+ *   ->  came back
  *
  * plus active readers (anyone whose sheet was read that week). Visitor-days
- * come from Vercel Web Analytics through the CLI, which keeps 30 days (asking for 31 is refused on Hobby), so
- * older weeks show "-". The visitorId hash resets daily, so a week's figure is
+ * come from Vercel Web Analytics through the CLI, which keeps 30 days (asking
+ * for 31 is refused on Hobby), so older weeks show "-". The visitorId hash resets daily, so a week's figure is
  * the sum of daily uniques, not distinct people.
  *
  * Prints counts only, never addresses. Uses the read-only KV token. Excludes
@@ -89,6 +90,7 @@ const row = Object.fromEntries(
       visitors: null,
       days: 0,
       previews: 0,
+      saved: 0,
       previewSignIns: 0,
       signIns: 0,
       setUp: 0,
@@ -145,6 +147,7 @@ for (const p of previews) {
   const r = p.firstStartedAt && row[weekOf(p.firstStartedAt)];
   if (!r) continue;
   r.previews++;
+  if (p.firstSaveAt) r.saved++;
   if (p.signedInAt) r.previewSignIns++;
 }
 
@@ -163,13 +166,13 @@ for (const u of users) {
 const pad = (value, width) => String(value).padStart(width);
 const perThousand = (n, d) => (d ? ((n / d) * 1000).toFixed(1) : "-");
 console.log(
-  "week of      visitor-days  previews  (signed in)  sign-ins  per 1k  set up  came back  readers",
+  "week of      visitor-days  previews  saved  (signed in)  sign-ins  per 1k  set up  came back  readers",
 );
 for (const w of weeks) {
   const r = row[w];
   const partial = r.visitors !== null && r.days < 7 ? `*` : " ";
   console.log(
-    `${w}  ${pad(r.visitors ?? "-", 11)}${partial}  ${pad(r.previews, 8)}  ${pad(r.previewSignIns, 11)}  ${pad(r.signIns, 8)}  ${pad(perThousand(r.signIns, r.days === 7 ? r.visitors : 0), 6)}  ${pad(r.setUp, 6)}  ${pad(r.returned, 9)}  ${pad(r.readers.size, 7)}`,
+    `${w}  ${pad(r.visitors ?? "-", 11)}${partial}  ${pad(r.previews, 8)}  ${pad(r.saved, 5)}  ${pad(r.previewSignIns, 11)}  ${pad(r.signIns, 8)}  ${pad(perThousand(r.signIns, r.days === 7 ? r.visitors : 0), 6)}  ${pad(r.setUp, 6)}  ${pad(r.returned, 9)}  ${pad(r.readers.size, 7)}`,
   );
 }
 console.log(

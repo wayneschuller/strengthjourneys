@@ -4,7 +4,8 @@
  * half: an anonymous preview id, and one small note when a preview starts.
  *
  * What leaves the browser: a random id, the source (an import format id such
- * as "hevy" or "quick-entry") and the page path. Never lifts, file names or
+ * as "hevy" or "quick-entry"), the page path, and, on the way to sign-in, the
+ * step reached and the button's short cta tag. Never lifts, file names or
  * anything about the person. At sign-in the id rides in the sign-in source
  * cookie, so the athlete's record can say when their preview began and the
  * funnel can be read end to end. See lib/preview-funnel-store.js.
@@ -56,6 +57,24 @@ export function notePreviewStarted({ source }) {
       source: source || "unknown",
       page: window.location.pathname,
     }),
+    keepalive: true,
+  }).catch(() => {});
+}
+
+/**
+ * Fire and forget: a visitor who previewed is heading for sign-in. "save" is a
+ * click that opened the Drive primer; "google" is leaving for Google's consent
+ * screen (which also counts as a save). Only for a browser that has already
+ * started a preview: never creates an id.
+ */
+export function notePreviewStep({ step, cta }) {
+  if (typeof window === "undefined") return;
+  const id = readPreviewVisitorId();
+  if (!id) return;
+  fetch("/api/preview-event", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id, event: step, cta: cta || "untagged" }),
     keepalive: true,
   }).catch(() => {});
 }

@@ -71,7 +71,15 @@ import { gaTrackShareCopy } from "@/lib/analytics/analytics";
 import { openSheetSetupDialog } from "@/lib/sheet/open-sheet-setup";
 import { PENDING_SHEET_ACTIONS } from "@/lib/sheet/pending-sheet-action";
 import { ShareCopyButton } from "@/components/share-copy-button";
-import { GoogleSignInButton } from "@/components/onboarding/google-sign-in";
+import {
+  GoogleLogo,
+  GoogleSignInButton,
+} from "@/components/onboarding/google-sign-in";
+import {
+  QUICK_ENTRY_FORMAT_ID,
+  QuickLiftsSavePrompt,
+} from "@/components/onboarding/quick-lifts-entry";
+import { MobileResultPill } from "@/components/mobile-result-pill";
 import { useTransientSuccess } from "@/hooks/use-transient-success";
 import { ThousandDonut } from "@/components/thousand-club-donut";
 import { getWeakestLiftHint } from "@/lib/thousand-club";
@@ -199,6 +207,8 @@ export async function getStaticProps() {
  * @param {Object} props
  * @param {Array} props.relatedArticles - Articles related to the 1000lb Club topic.
  */
+const DEFAULT_LIFTS_LB = { squat: 275, bench: 205, deadlift: 315 };
+
 export default function ThousandPoundClubCalculator({ relatedArticles }) {
   // OG Meta Tags
   const canonicalURL =
@@ -400,8 +410,18 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
   const { isSuccess: isCopied, triggerSuccess: triggerCopied } =
     useTransientSuccess();
   const prefersReducedMotion = useReducedMotion();
-  const { topLiftsByTypeAndReps, parsedData, dataSource, hasLinkedSheet } =
-    useUserLiftingData();
+  const {
+    topLiftsByTypeAndReps,
+    parsedData,
+    dataSource,
+    hasLinkedSheet,
+    importedFormatId,
+    loadImportedEntries,
+  } = useUserLiftingData();
+  const { status: authStatus } = useSession();
+  // Lifts typed in from memory fill the sliders, but they are the slider
+  // values themselves: PR notches, log sources and resets need a real log.
+  const typedInLifts = importedFormatId === QUICK_ENTRY_FORMAT_ID;
   const storedFormula = useReadLocalStorage(LOCAL_STORAGE_KEYS.FORMULA, {
     initializeWithValue: false,
   });
@@ -410,7 +430,7 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
   const [squat, setSquat, , , squatIsInitialized] =
     useStateFromQueryOrLocalStorage(
       LOCAL_STORAGE_KEYS.THOUSAND_SQUAT,
-      275,
+      DEFAULT_LIFTS_LB.squat,
       false,
       null,
       (value) => Number.isFinite(value) && value >= 0 && value <= 700,
@@ -419,7 +439,7 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
   const [bench, setBench, , , benchIsInitialized] =
     useStateFromQueryOrLocalStorage(
       LOCAL_STORAGE_KEYS.THOUSAND_BENCH,
-      205,
+      DEFAULT_LIFTS_LB.bench,
       false,
       null,
       (value) => Number.isFinite(value) && value >= 0 && value <= 700,
@@ -428,7 +448,7 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
   const [deadlift, setDeadlift, , , deadliftIsInitialized] =
     useStateFromQueryOrLocalStorage(
       LOCAL_STORAGE_KEYS.THOUSAND_DEADLIFT,
-      315,
+      DEFAULT_LIFTS_LB.deadlift,
       false,
       null,
       (value) => Number.isFinite(value) && value >= 0 && value <= 700,
@@ -572,8 +592,9 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
     if (recent90dLb.deadlift != null) setDeadlift(recent90dLb.deadlift);
   };
 
+  const showLogMarkers = usingUserData && !typedInLifts;
   const hasMovedFromPR =
-    usingUserData &&
+    showLogMarkers &&
     prWeightsLbRef.current &&
     ((prWeightsLbRef.current.squat != null &&
       squat !== prWeightsLbRef.current.squat) ||
@@ -583,14 +604,14 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
         deadlift !== prWeightsLbRef.current.deadlift));
 
   const hasMovedFrom90d =
-    usingUserData &&
+    showLogMarkers &&
     recent90dLb &&
     ((recent90dLb.squat != null && squat !== recent90dLb.squat) ||
       (recent90dLb.bench != null && bench !== recent90dLb.bench) ||
       (recent90dLb.deadlift != null && deadlift !== recent90dLb.deadlift));
 
   const visibleE1rmSources = useMemo(() => {
-    if (!usingUserData) return null;
+    if (!showLogMarkers) return null;
 
     const valuesByKey = { squat, bench, deadlift };
     const sources = {};
@@ -614,7 +635,7 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
 
     return sources;
   }, [
-    usingUserData,
+    showLogMarkers,
     squat,
     bench,
     deadlift,
@@ -668,6 +689,51 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
   });
 
   const toKgF = (n) => (Number(n) * KG_PER_LB).toFixed(1);
+
+  // The starting 275/205/315 is an example, not the athlete. Only give a
+  // verdict once the numbers are theirs: moved, saved here before, named in
+  // a shared link, or read from their own data.
+  const queryNamesLifts =
+    router.isReady &&
+    ["squat", "bench", "deadlift"].some(
+      (key) =>
+        parseQueryNumber(router.query[key], { min: 0, max: 700 }) !== null,
+    );
+  const liftsAreTheirs =
+    usingUserData ||
+    hasInteracted ||
+    queryNamesLifts ||
+    (squatIsInitialized &&
+      benchIsInitialized &&
+      deadliftIsInitialized &&
+      !(
+        squat === DEFAULT_LIFTS_LB.squat &&
+        bench === DEFAULT_LIFTS_LB.bench &&
+        deadlift === DEFAULT_LIFTS_LB.deadlift
+      ));
+  const verdictRef = useRef(null);
+
+  const handleSaveLifts = () => {
+    const date = getLocalYmdDaysAgo(0);
+    loadImportedEntries(
+      [
+        ["Back Squat", squat],
+        ["Bench Press", bench],
+        ["Deadlift", deadlift],
+      ].map(([liftType, weight]) => ({
+        date,
+        liftType,
+        reps: 1,
+        weight,
+        unitType: "lb",
+        notes: "Estimated max entered on the 1000lb Club Calculator",
+      })),
+      {
+        formatId: QUICK_ENTRY_FORMAT_ID,
+        formatName: "Lifts entered from memory",
+      },
+    );
+  };
   const awayLbs = Math.max(0, 1000 - total);
   const pastLbs = Math.max(0, total - 1000);
   const liftRotationByKey = { squat: -4, bench: 3, deadlift: -3 };
@@ -685,8 +751,8 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
     (liftKey, setter) =>
     ([v]) => {
       setHasInteracted(true);
-      const prVal = prWeightsLbRef.current?.[liftKey];
-      const r90Val = recent90dLb?.[liftKey];
+      const prVal = typedInLifts ? null : prWeightsLbRef.current?.[liftKey];
+      const r90Val = typedInLifts ? null : recent90dLb?.[liftKey];
       // Snap to whichever marker is closest within 1 step
       if (prVal != null && Math.abs(v - prVal) <= 5) {
         setter(prVal);
@@ -758,14 +824,14 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
     const lines = [
       inClub
         ? "I'm in the 1000 lb club!"
-        : `I'm at ${percent}% of the 1000 lb club — ${awayLbs} lbs to go!`,
+        : `I'm at ${percent}% of the 1000 lb club, ${awayLbs} lb to go!`,
       "",
-      `Back Squat: ${squat} lbs (${toKgF(squat)} kg)`,
-      `Bench Press: ${bench} lbs (${toKgF(bench)} kg)`,
-      `Deadlift: ${deadlift} lbs (${toKgF(deadlift)} kg)`,
+      `Back Squat: ${squat} lb (${toKgF(squat)} kg)`,
+      `Bench Press: ${bench} lb (${toKgF(bench)} kg)`,
+      `Deadlift: ${deadlift} lb (${toKgF(deadlift)} kg)`,
       "",
-      `Total: ${total} lbs (${toKgF(total)} kg)`,
-      inClub ? `— ${pastLbs} lbs past 1000!` : "",
+      `Total: ${total} lb (${toKgF(total)} kg)`,
+      inClub ? `${pastLbs} lb past 1000!` : "",
       "",
       "Strength Journeys",
       url,
@@ -786,7 +852,7 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
         <PageHeaderHeading icon={Anvil}>
           1000lb Club Calculator
         </PageHeaderHeading>
-        <PageHeaderDescription>
+        <PageHeaderDescription className="hidden md:block">
           Add your squat, bench press, and deadlift to see whether your total
           reaches the 1000lb Club milestone.
         </PageHeaderDescription>
@@ -894,12 +960,14 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
                       >
                         {liftType}
                       </Link>
-                      : {value} lbs ({toKgF(value)} kg)
+                      : {value} lb ({toKgF(value)} kg)
                     </div>
                     <SliderWithMarkers
                       value={value}
-                      prVal={prWeightsLbRef.current?.[key]}
-                      r90Val={recent90dLb?.[key]}
+                      prVal={
+                        showLogMarkers ? prWeightsLbRef.current?.[key] : null
+                      }
+                      r90Val={showLogMarkers ? recent90dLb?.[key] : null}
                       onValueChange={handleLiftValueChange(key, set)}
                       onValueCommit={handleLiftValueCommit}
                       className={
@@ -954,7 +1022,10 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
                 }}
               >
                 <span className="text-3xl font-bold tabular-nums">
-                  Total: {total} lbs ({toKgF(total)} kg)
+                  Total: {total} lb
+                  <span className="text-muted-foreground ml-2 text-base font-medium">
+                    {toKgF(total)} kg
+                  </span>
                 </span>
                 {hasMovedFromPR && (
                   <Button
@@ -981,15 +1052,18 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
               </motion.div>
 
               <div
+                ref={verdictRef}
                 className={cn("text-xl font-semibold", {
-                  "text-green-600": inClub,
-                  "text-muted-foreground": !inClub,
+                  "text-green-600": inClub && liftsAreTheirs,
+                  "text-muted-foreground": !inClub || !liftsAreTheirs,
                 })}
               >
-                {inClub
-                  ? `You\u2019re in the 1000lb Club! You\u2019re ${pastLbs} lbs (${toKgF(pastLbs)} kg) past 1000.`
-                  : `You\u2019re ${awayLbs} lbs (${toKgF(awayLbs)} kg) away from the 1000lb Club.`}
-                {!inClub && biggestOpportunity && (
+                {!liftsAreTheirs
+                  ? "Set your three lifts to see how close you are."
+                  : inClub
+                    ? `You\u2019re in the 1000lb Club! You\u2019re ${pastLbs} lb (${toKgF(pastLbs)} kg) past 1000.`
+                    : `You\u2019re ${awayLbs} lb (${toKgF(awayLbs)} kg) away from the 1000lb Club.`}
+                {liftsAreTheirs && !inClub && biggestOpportunity && (
                   <span className="text-foreground/90">
                     {" "}
                     Biggest opportunity: Add ~{biggestOpportunity.gapLbs} lb to
@@ -997,6 +1071,31 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
                   </span>
                 )}
               </div>
+
+              {typedInLifts ? (
+                <QuickLiftsSavePrompt cta="1000lb_lifts_saved" />
+              ) : (
+                authStatus === "unauthenticated" &&
+                liftsAreTheirs &&
+                !usingUserData && (
+                  <div className="rounded-xl border p-4">
+                    <p className="text-base font-semibold">Keep These Lifts</p>
+                    <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
+                      Save your squat, bench and deadlift to your own free
+                      training log, a Google Sheet you own, and watch your total
+                      climb as you train.
+                    </p>
+                    <Button
+                      size="sm"
+                      className="mt-3 gap-2"
+                      onClick={handleSaveLifts}
+                    >
+                      <GoogleLogo size={14} />
+                      Save these lifts
+                    </Button>
+                  </div>
+                )
+              )}
             </div>
             <div className="xl:self-center">
               <ThousandDonut
@@ -1074,6 +1173,24 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
           </p>
         </CardFooter>
       </Card>
+
+      <MobileResultPill
+        watchRef={verdictRef}
+        show={liftsAreTheirs}
+        ariaLabel={`Total ${total} lb. ${inClub ? "In the 1000lb Club" : `${awayLbs} lb to go`}. Show the result.`}
+      >
+        <span>
+          Total <strong className="text-base tabular-nums">{total} lb</strong>
+        </span>
+        <span
+          className={cn(
+            "min-w-0 truncate text-xs",
+            inClub ? "font-semibold text-green-600" : "text-muted-foreground",
+          )}
+        >
+          {inClub ? "In the club" : `${awayLbs} lb to go`}
+        </span>
+      </MobileResultPill>
 
       {totalTimeline ? (
         <TotalTimelineChart
@@ -1375,11 +1492,8 @@ function TotalTimelineChart({ data, target, showSavePrompt = false }) {
         <CardDescription>
           Rolling 90-day best E1RM total (squat + bench + deadlift).
           {everCrossed && latestAbove && " You\u2019re in the club."}
-          {everCrossed &&
-            !latestAbove &&
-            " You\u2019ve crossed the line before \u2014 get back there."}
-          {!everCrossed &&
-            ` ${target - data[data.length - 1].total} lbs to go.`}
+          {everCrossed && !latestAbove && " You\u2019ve crossed 1000 before."}
+          {!everCrossed && ` ${target - data[data.length - 1].total} lb to go.`}
         </CardDescription>
       </CardHeader>
       <CardContent>

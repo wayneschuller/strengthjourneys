@@ -40,6 +40,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useAthleteBio } from "@/hooks/use-athlete-biodata";
 import { useUserLiftingData, isOwnData } from "@/hooks/use-userlift-data";
+import { MobileResultPill } from "@/components/mobile-result-pill";
 import {
   QUICK_ENTRY_FORMAT_ID,
   QuickLiftsSavePrompt,
@@ -647,6 +648,8 @@ function HowStrongAmIPageMain() {
     e1rmFormula,
   ]);
 
+  const pillPercentile = chartPercentiles?.[activeUniverse];
+
   const handleShare = () => {
     const percentile = chartPercentiles[activeUniverse];
     const shareQuery = {
@@ -779,12 +782,19 @@ function HowStrongAmIPageMain() {
         </CardContent>
       </Card>
 
-      <MobileResultBar
+      <MobileResultPill
         watchRef={chartRef}
-        show={Boolean(results?.hasAllThree)}
-        percentile={chartPercentiles?.[activeUniverse]}
-        universe={activeUniverse}
-      />
+        show={Boolean(results?.hasAllThree) && pillPercentile != null}
+        ariaLabel={`Stronger than ${pillPercentile}% ${getUniverseOfLabel(activeUniverse)}. Show the chart.`}
+      >
+        <span>
+          Stronger than{" "}
+          <strong className="text-base tabular-nums">{pillPercentile}%</strong>
+        </span>
+        <span className="text-muted-foreground min-w-0 truncate text-xs">
+          {getUniverseOfLabel(activeUniverse)}
+        </span>
+      </MobileResultPill>
 
       <section className="mx-auto mt-10 w-full max-w-6xl">
         <ExplainerSection />
@@ -799,50 +809,6 @@ function HowStrongAmIPageMain() {
 
       <NextToolsSection />
     </PageContainer>
-  );
-}
-
-/**
- * On a phone the circles sit above the lift sliders, so dragging a slider
- * scrolls the answer out of view. While the chart is off screen, this pill
- * keeps the result in sight and updates live; a tap goes back to the chart.
- */
-function MobileResultBar({ watchRef, show, percentile, universe }) {
-  const [chartVisible, setChartVisible] = useState(true);
-  useEffect(() => {
-    const element = watchRef.current;
-    if (!element || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      ([entry]) => setChartVisible(entry.isIntersecting),
-      { threshold: 0.15 },
-    );
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [watchRef]);
-
-  if (!show || chartVisible || percentile == null) return null;
-
-  return (
-    <button
-      type="button"
-      onClick={() =>
-        watchRef.current?.scrollIntoView({
-          behavior: "smooth",
-          block: "center",
-        })
-      }
-      className="bg-background/95 fixed inset-x-3 z-40 flex min-h-11 items-center justify-between gap-3 rounded-full border px-4 py-2 text-sm shadow-lg backdrop-blur lg:hidden"
-      style={{ bottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}
-      aria-label={`Stronger than ${percentile}% ${getUniverseOfLabel(universe)}. Show the chart.`}
-    >
-      <span>
-        Stronger than{" "}
-        <strong className="text-base tabular-nums">{percentile}%</strong>
-      </span>
-      <span className="text-muted-foreground min-w-0 truncate text-xs">
-        {getUniverseOfLabel(universe)}
-      </span>
-    </button>
   );
 }
 

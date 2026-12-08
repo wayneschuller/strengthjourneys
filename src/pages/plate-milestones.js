@@ -73,7 +73,14 @@ import { getRelatedArticles } from "@/lib/articles";
 import { gaTrackShareCopy } from "@/lib/analytics/analytics";
 import { ShareCopyButton } from "@/components/share-copy-button";
 import { useTransientSuccess } from "@/hooks/use-transient-success";
+import { useSession } from "next-auth/react";
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
+import { GoogleLogo } from "@/components/onboarding/google-sign-in";
+import {
+  QUICK_ENTRY_FORMAT_ID,
+  QuickLiftsSavePrompt,
+} from "@/components/onboarding/quick-lifts-entry";
+import { MobileResultPill } from "@/components/mobile-result-pill";
 import { useAthleteBio } from "@/hooks/use-athlete-biodata";
 import { findBestE1RM } from "@/lib/processing-utils";
 import { estimateE1RM } from "@/lib/estimate-e1rm";
@@ -805,8 +812,19 @@ function PlateMilestonesMain({ relatedArticles }) {
   const { toast } = useToast();
   const { isSuccess: isCopied, triggerSuccess: triggerCopied } =
     useTransientSuccess();
-  const { topLiftsByTypeAndReps, parsedData, dataSource } =
-    useUserLiftingData();
+  const {
+    topLiftsByTypeAndReps,
+    parsedData,
+    dataSource,
+    importedFormatId,
+    loadImportedEntries,
+  } = useUserLiftingData();
+  const { status: authStatus } = useSession();
+  // Lifts typed in from memory are the slider values themselves. Every log
+  // feature here (notches, first-crossed dates, status lines, the actual vs
+  // E1RM toggle, resets) keys off prWeightsLb, so typed lifts count as no log:
+  // otherwise a lift typed today would announce it crossed a plate today.
+  const typedInLifts = importedFormatId === QUICK_ENTRY_FORMAT_ID;
   const { isMetric } = useAthleteBio();
   const storedFormula = useReadLocalStorage(LOCAL_STORAGE_KEYS.FORMULA, {
     initializeWithValue: false,
@@ -926,7 +944,8 @@ function PlateMilestonesMain({ relatedArticles }) {
 
   // PR weights from user data (converted to lb)
   const prWeightsLb = useMemo(() => {
-    if (!topLiftsByTypeAndReps || dataSource === "demo") return null;
+    if (!topLiftsByTypeAndReps || dataSource === "demo" || typedInLifts)
+      return null;
 
     const nextPrWeights = {};
     for (const milestone of MILESTONES) {
@@ -944,8 +963,52 @@ function PlateMilestonesMain({ relatedArticles }) {
     return Object.values(nextPrWeights).some((value) => value != null)
       ? nextPrWeights
       : null;
-  }, [e1rmFormula, dataSource, topLiftsByTypeAndReps]);
+  }, [e1rmFormula, dataSource, topLiftsByTypeAndReps, typedInLifts]);
   const usingUserData = Boolean(prWeightsLb);
+
+  // The starting 95/155/225/275 is an example, not the athlete. Count and
+  // celebrate only once the numbers are theirs: moved, kept from an earlier
+  // visit, named in a shared link, typed in, or read from their own data.
+  const queryNamesLifts =
+    router.isReady &&
+    MILESTONES.some(
+      (milestone) =>
+        parseQueryNumber(router.query[milestone.key], {
+          min: 0,
+          max: milestone.maxLb,
+        }) !== null,
+    );
+  const liftsAreTheirs =
+    usingUserData ||
+    typedInLifts ||
+    hasInteracted ||
+    queryNamesLifts ||
+    (pressIsInitialized &&
+      benchIsInitialized &&
+      squatIsInitialized &&
+      deadliftIsInitialized &&
+      MILESTONES.some(
+        (milestone) => values[milestone.key] !== milestone.defaultValue,
+      ));
+  const summaryRef = useRef(null);
+
+  const handleSaveLifts = () => {
+    const date = getLocalYmdDaysAgo(0);
+    loadImportedEntries(
+      MILESTONES.map((milestone) => ({
+        date,
+        liftType: milestone.liftType,
+        reps: 1,
+        weight: values[milestone.key],
+        unitType: "lb",
+        notes: "Best lift entered on Plate Milestones",
+      })),
+      {
+        formatId: QUICK_ENTRY_FORMAT_ID,
+        formatName: "Lifts entered from memory",
+      },
+    );
+  };
 
   // Auto-populate effect is defined further down once `actualBestByLift` is in
   // scope (prefers actual bar load over PR-E1RM so the slider lands on
@@ -1198,6 +1261,14 @@ function PlateMilestonesMain({ relatedArticles }) {
       isMetric,
     ),
   );
+
+  const classicMilestonesAchieved = MILESTONES.filter((m) =>
+    meetsPlateTarget(
+      effectiveAchievementValue(m.key),
+      m.targetPlates,
+      isMetric,
+    ),
+  ).length;
 
   const totalTiersAchieved = useMemo(() => {
     let count = 0;
@@ -1531,7 +1602,7 @@ function PlateMilestonesMain({ relatedArticles }) {
     <PageContainer>
       <PageHeader>
         <PageHeaderHeading icon={Disc}>Plate Milestones</PageHeaderHeading>
-        <PageHeaderDescription>
+        <PageHeaderDescription className="hidden md:block">
           How many plates can you lift? Track your progress toward the classic{" "}
           <strong>1/2/3/4 plate club</strong>. Plates, wheels, 45s, blues.
           Whatever you call them, plates get dates.
@@ -1618,26 +1689,39 @@ function PlateMilestonesMain({ relatedArticles }) {
           </div>
 
           {/* Combined summary */}
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 rounded-lg border px-3 py-2 text-center">
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-muted-foreground text-xs">Plate Tiers</span>
-              <span className="text-xl font-bold tabular-nums">
-                {totalTiersAchieved}
-                <span className="text-muted-foreground text-sm font-normal">
-                  /{totalTiersPossible}
+          <div
+            ref={summaryRef}
+            className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 rounded-lg border px-3 py-2 text-center"
+          >
+            {liftsAreTheirs ? (
+              <>
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-muted-foreground text-xs">
+                    Plate Tiers
+                  </span>
+                  <span className="text-xl font-bold tabular-nums">
+                    {totalTiersAchieved}
+                    <span className="text-muted-foreground text-sm font-normal">
+                      /{totalTiersPossible}
+                    </span>
+                  </span>
+                </div>
+                <span
+                  className={cn("text-xs font-semibold", {
+                    "text-green-600": classicClubAchieved,
+                    "text-muted-foreground": !classicClubAchieved,
+                  })}
+                >
+                  {classicClubAchieved
+                    ? "1/2/3/4 Plate Club achieved!"
+                    : `${classicMilestonesAchieved} of 4 classic milestones achieved`}
                 </span>
+              </>
+            ) : (
+              <span className="text-muted-foreground text-sm font-medium">
+                Set your lifts to see your plate milestones.
               </span>
-            </div>
-            <span
-              className={cn("text-xs font-semibold", {
-                "text-green-600": classicClubAchieved,
-                "text-muted-foreground": !classicClubAchieved,
-              })}
-            >
-              {classicClubAchieved
-                ? "1/2/3/4 Plate Club achieved!"
-                : `${MILESTONES.filter((m) => meetsPlateTarget(effectiveAchievementValue(m.key), m.targetPlates, isMetric)).length} of 4 classic milestones achieved`}
-            </span>
+            )}
             {hasMovedFromActual && (
               <Button
                 variant="ghost"
@@ -1695,7 +1779,34 @@ function PlateMilestonesMain({ relatedArticles }) {
             </div>
           </div>
         </CardContent>
-        {classicClubAchieved && (
+        {(typedInLifts ||
+          (authStatus === "unauthenticated" &&
+            liftsAreTheirs &&
+            !usingUserData)) && (
+          <div className="px-6 pb-6">
+            {typedInLifts ? (
+              <QuickLiftsSavePrompt cta="plate_milestones_lifts_saved" />
+            ) : (
+              <div className="rounded-xl border p-4">
+                <p className="text-base font-semibold">Keep These Lifts</p>
+                <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
+                  Save your press, bench, squat and deadlift to your own free
+                  training log, a Google Sheet you own, and see the date each
+                  new plate goes on the bar.
+                </p>
+                <Button
+                  size="sm"
+                  className="mt-3 gap-2"
+                  onClick={handleSaveLifts}
+                >
+                  <GoogleLogo size={14} />
+                  Save these lifts
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+        {classicClubAchieved && liftsAreTheirs && (
           <CardFooter className="flex flex-col gap-2 text-sm">
             <p>
               You have conquered the 1/2/3/4 Plate Club. Ready for the next
@@ -1712,6 +1823,31 @@ function PlateMilestonesMain({ relatedArticles }) {
           </CardFooter>
         )}
       </Card>
+
+      <MobileResultPill
+        watchRef={summaryRef}
+        show={liftsAreTheirs}
+        ariaLabel={`${totalTiersAchieved} of ${totalTiersPossible} plate tiers. Show the summary.`}
+      >
+        <span>
+          Plate tiers{" "}
+          <strong className="text-base tabular-nums">
+            {totalTiersAchieved}/{totalTiersPossible}
+          </strong>
+        </span>
+        <span
+          className={cn(
+            "min-w-0 truncate text-xs",
+            classicClubAchieved
+              ? "font-semibold text-green-600"
+              : "text-muted-foreground",
+          )}
+        >
+          {classicClubAchieved
+            ? "Plate Club!"
+            : `${classicMilestonesAchieved} of 4 classic`}
+        </span>
+      </MobileResultPill>
 
       {/* Charts section: real sparklines when data exists, mockup + import CTA otherwise */}
       {liftTimelines ? (
@@ -2007,7 +2143,7 @@ function MilestoneRow({
             <LiftArtworkImage
               src={getLiftArtwork(liftType)}
               alt={`${liftType} illustration`}
-              className="h-20 w-20 object-contain md:h-24 md:w-24"
+              className="h-16 w-16 object-contain sm:h-20 sm:w-20 md:h-24 md:w-24"
             />
           </Link>
 
@@ -2145,7 +2281,10 @@ function PlateSlot({ progress }) {
   }, [isFull, prefersReducedMotion, animate, scope]);
 
   return (
-    <div ref={scope} className="relative h-16 w-16 md:h-[4.5rem] md:w-[4.5rem]">
+    <div
+      ref={scope}
+      className="relative h-11 w-11 sm:h-16 sm:w-16 md:h-[4.5rem] md:w-[4.5rem]"
+    >
       {!isFull && (
         <div className="border-muted-foreground/30 absolute inset-[3%] rounded-full border-2 border-dashed" />
       )}

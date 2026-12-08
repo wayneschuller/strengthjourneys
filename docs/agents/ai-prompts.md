@@ -64,6 +64,25 @@ Run `node scripts/ai-prompt-editions.mjs backup` for fresh numbers, then read
 the folder: `diff editions/2026-07-10.txt editions/2026-07-10b.txt` compares two
 editions. Timer logs: `journalctl --user -u sj-prompt-backup`.
 
+## Checking a change before it goes live
+
+Thumbs votes are too few to judge an edition by, so test a draft with the
+eval before activating it:
+
+```
+node scripts/ai-prompt-eval.mjs --prompt <file|edition-id> [--model <id,id>] [--only <case,case>]
+```
+
+It runs the cases in `~/hacking/strengthjourneys-private/prompts/evals/cases.json`
+through exactly what `/api/chat` sends (instructions from
+`src/lib/ai/chat-instructions.js`, lifting contexts built from real sheet
+exports by the app's pipeline). It prints pass or fail per case and writes
+each answer to a report beside the cases. Each case can expect patterns to be
+present or absent; every case is also checked for YYYY-MM-DD dates,
+weight×reps sets and answers cut off by the token cap. Run the live edition
+and the draft and read the two reports side by side. Answers vary, so run a
+case several times before trusting a pass. About $0.01 a run on Haiku.
+
 ## Opening suggestions
 
 The chips on the blank chat page live in `src/lib/ai/opening-suggestions.js`.

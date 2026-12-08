@@ -270,6 +270,8 @@ function buildAboutSection({
   ]);
 }
 
+// lib/ai/chat-instructions.js reads the age from this line to guard minors,
+// so keep it opening "Age <n>,".
 function buildProfileSection(bio, unit) {
   return section("profile", [
     `Age ${bio.age}, ${bio.sex}, bodyweight ${bio.bodyWeight}${unit}, height ${bio.heightCm}cm.`,

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useSession } from "next-auth/react";
 import { useUserLiftingData, isOwnData } from "@/hooks/use-userlift-data";
 import { StoryOfTheDay } from "@/components/home-dashboard/story-of-the-day-line";
@@ -23,6 +23,13 @@ import {
   getSheetScopedStorageKey,
 } from "@/lib/localStorage-keys";
 import { getDashboardStage } from "@/lib/home-dashboard/dashboard-stage";
+
+// The headline cards' anchors, linked from AI coach answers.
+const DASHBOARD_CARD_IDS = new Set([
+  "the-week-in-iron",
+  "the-month-in-iron",
+  "the-long-game",
+]);
 
 // Short, subtle quips that incorporate the user's first name.
 // {name} is replaced at render time.
@@ -233,6 +240,20 @@ export function HomeDashboard() {
     sessionCount,
   ]);
 
+  // The AI coach links straight to a card (/#the-long-game), but the cards
+  // only render once the data arrives, long after the browser looked for the
+  // anchor. Scroll to it then, once per page visit.
+  const scrolledToCardRef = useRef(false);
+  useEffect(() => {
+    if (!hasDataLoaded || scrolledToCardRef.current) return;
+    const hash = window.location.hash.replace(/^#/, "");
+    if (!DASHBOARD_CARD_IDS.has(hash)) return;
+    const card = document.getElementById(hash);
+    if (!card) return;
+    scrolledToCardRef.current = true;
+    card.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [hasDataLoaded]);
+
   // No story until there is history worth telling: through setup, the first
   // week and the first month a new lifter's attention belongs on the cards and
   // the log, and every story would be thin ("3 weeks of lifting", every set a
@@ -318,21 +339,28 @@ export function HomeDashboard() {
                 with it: the Long Game holds grades, streak bars and heatmaps, so it gets
                 the most room (the full row at two columns, the widest column at three).
                 Together they make the app experience feel badass and motivating, like chapters in an ongoing strength story. */}
-            <TheWeekInIronCard
-              dashboardStage={dashboardStage}
-              dataMaturityStage={dataMaturityStage}
-              sessionCount={sessionCount}
-            />
-            <TheMonthInIronCard
-              dashboardStage={dashboardStage}
-              dataMaturityStage={dataMaturityStage}
-              sessionCount={sessionCount}
-            />
-            <TheLongGameCard
-              dashboardStage={dashboardStage}
-              dataMaturityStage={dataMaturityStage}
-              sessionCount={sessionCount}
-            />
+            {/* Each card sits in an anchor the AI coach can link to. */}
+            <div id="the-week-in-iron" className="h-full scroll-mt-24">
+              <TheWeekInIronCard
+                dashboardStage={dashboardStage}
+                dataMaturityStage={dataMaturityStage}
+                sessionCount={sessionCount}
+              />
+            </div>
+            <div id="the-month-in-iron" className="h-full scroll-mt-24">
+              <TheMonthInIronCard
+                dashboardStage={dashboardStage}
+                dataMaturityStage={dataMaturityStage}
+                sessionCount={sessionCount}
+              />
+            </div>
+            <div id="the-long-game" className="h-full scroll-mt-24">
+              <TheLongGameCard
+                dashboardStage={dashboardStage}
+                dataMaturityStage={dataMaturityStage}
+                sessionCount={sessionCount}
+              />
+            </div>
           </section>
         </>
       )}

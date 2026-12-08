@@ -241,11 +241,20 @@ function linkifyTextNode(node, links, remaining, isWholeLabel) {
  */
 function excludeAlreadyLinked(node, remaining) {
   if (node.type === "link" && typeof node.url === "string") {
-    remaining.delete(node.url);
+    remaining.delete(toGuideHref(node.url));
   }
 
   if (!Array.isArray(node.children)) return;
   for (const child of node.children) excludeAlreadyLinked(child, remaining);
+}
+
+// The coach writes full URLs, often to a section of a guide
+// (https://www.strengthjourneys.xyz/progress-guide/squat#progress-chart);
+// either way it is that lift's link, so compare paths alone.
+function toGuideHref(url) {
+  return url
+    .replace(/^https?:\/\/(?:www\.)?strengthjourneys\.xyz/, "")
+    .replace(/[?#].*$/, "");
 }
 
 function walk(node, links, remaining, linkify = linkifyTextNode) {

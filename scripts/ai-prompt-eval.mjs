@@ -27,8 +27,9 @@
  * nothing. A profile's bodyweight comes from the sheet's latest weigh-in
  * unless `bodyWeight` is given, which also leaves the sheet's weigh-ins out. `expect` patterns are case-insensitive
  * regular expressions checked against the answer; every case is also
- * checked for YYYY-MM-DD dates, weight×reps sets and a reply cut off by the
- * token cap.
+ * checked for YYYY-MM-DD dates, weight×reps sets, a reply cut off by the
+ * token cap, and links to Strength Journeys pages, guide slugs, guide
+ * sections or dashboard cards that do not exist.
  *
  * Usage:
  *   node scripts/ai-prompt-eval.mjs [--prompt <edition-id|file>] [--model <id,id>]
@@ -38,7 +39,13 @@
  * cases.json. Each case costs one model call (about $0.001 on Haiku).
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -82,6 +89,7 @@ const { getBodyweightSeries } = await import("../src/lib/bodyweight.js");
 const { LiftingStandardsKG, interpolateStandardKG } =
   await import("../src/lib/lifting-standards-kg.js");
 const { LB_PER_KG } = await import("../src/lib/weight-units.js");
+const { CURATED_LIFTS } = await import("../src/lib/lifts/lift-registry.js");
 
 const { values: flags } = parseArgs({
   options: {
@@ -98,6 +106,32 @@ const ALWAYS_ABSENT = [
   ["YYYY-MM-DD date", /\b20\d\d-\d\d-\d\d\b/],
   ["weight×reps set", /\b\d+(?:\.\d+)?\s?(?:kg|lbs?)\s?[x×]\s?\d+\b/i],
 ];
+
+// Where a link in an answer may point: the site's static pages, any
+// progress guide, and the anchors the dashboard and guides really have.
+// Read from the code so a renamed page or anchor fails the eval.
+const SITE_PATTERN =
+  /\]\((https?:\/\/(?:www\.)?strengthjourneys\.xyz[^)\s]*)\)/g;
+const STATIC_PAGES = new Set(
+  readdirSync(path.join(repositoryRoot, "src/pages"), { recursive: true })
+    .filter((file) => /\.js$/.test(file) && !/(^|\/)(api|_)/.test(file))
+    .filter((file) => !file.includes("["))
+    .map((file) => `/${file.replace(/\.js$/, "").replace(/(^|\/)index$/, "")}`)
+    .map((page) => (page.length > 1 ? page.replace(/\/$/, "") : page)),
+);
+const DASHBOARD_ANCHORS = new Set([
+  "the-week-in-iron",
+  "the-month-in-iron",
+  "the-long-game",
+]);
+const GUIDE_FILE = readFileSync(
+  path.join(repositoryRoot, "src/pages/progress-guide/[lift].js"),
+  "utf8",
+);
+const GUIDE_ANCHORS = new Set(
+  [...GUIDE_FILE.matchAll(/id="([a-z-]+)"/g)].map((match) => match[1]),
+);
+const GUIDE_SLUGS = new Set(CURATED_LIFTS.map((lift) => lift.slug));
 
 const prompt = await loadPrompt(flags.prompt);
 const modelIds = (flags.model || DEFAULT_CHAT_MODEL_ID).split(",");
@@ -193,6 +227,11 @@ async function runCase(testCase, picked) {
     const match = text.match(pattern);
     if (match) failures.push(`${label} "${match[0]}"`);
   }
+  const links = [...text.matchAll(SITE_PATTERN)].map((match) => match[1]);
+  for (const link of links) {
+    const problem = checkSiteLink(link, testCase);
+    if (problem) failures.push(`${problem}: ${link}`);
+  }
   for (const source of testCase.expect?.absent ?? []) {
     const match = text.match(new RegExp(source, "i"));
     if (match) failures.push(`has "${match[0]}"`);
@@ -206,6 +245,7 @@ async function runCase(testCase, picked) {
     text,
     seconds,
     words: text.split(/\s+/).filter(Boolean).length,
+    links,
     contextChars: liftingContext.length,
     failures,
   };
@@ -265,6 +305,27 @@ function buildCaseContext(testCase) {
   });
 }
 
+// Null when the link resolves, otherwise what is wrong with it. A custom
+// lift's guide is fine if the case's sheet could hold that lift, so only the
+// shape of an unknown slug is checked.
+function checkSiteLink(link, testCase) {
+  const url = new URL(link);
+  const anchor = url.hash.slice(1);
+  const page = url.pathname.replace(/\/$/, "") || "/";
+  const guide = page.match(/^\/progress-guide\/([a-z0-9-]+)$/);
+  if (guide) {
+    if (!GUIDE_SLUGS.has(guide[1]) && !testCase.sheet) return "unknown guide";
+    if (anchor && !GUIDE_ANCHORS.has(anchor)) return "unknown guide section";
+    return null;
+  }
+  if (!STATIC_PAGES.has(page)) return "unknown page";
+  if (page === "/" && anchor) {
+    if (!DASHBOARD_ANCHORS.has(anchor)) return "unknown dashboard card";
+    if (!testCase.sheet) return "dashboard card without shared data";
+  }
+  return null;
+}
+
 function loadSheet(sheet) {
   const sheetPath = path.resolve(path.dirname(casesFile), sheet);
   if (contextCache.has(sheetPath)) return contextCache.get(sheetPath);
@@ -321,11 +382,11 @@ function formatReport({ results, modelId }) {
     "",
     `Run ${new Date().toISOString()}, today taken as ${today}. ${results.length - failed}/${results.length} cases passed.`,
     "",
-    "| Case | Result | Seconds | Words |",
-    "| --- | --- | --- | --- |",
+    "| Case | Result | Seconds | Words | Links |",
+    "| --- | --- | --- | --- | --- |",
     ...results.map(
       (result) =>
-        `| ${result.testCase.name} | ${result.failures.length ? `FAIL: ${result.failures.join("; ")}` : "ok"} | ${result.seconds} | ${result.words} |`,
+        `| ${result.testCase.name} | ${result.failures.length ? `FAIL: ${result.failures.join("; ").replaceAll("|", "\\|")}` : "ok"} | ${result.seconds} | ${result.words} | ${result.links.map((link) => link.replace(/^https:\/\/www\.strengthjourneys\.xyz/, "")).join(" ") || "none"} |`,
     ),
     "",
   ];

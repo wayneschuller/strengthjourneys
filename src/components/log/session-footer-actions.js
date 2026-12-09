@@ -114,7 +114,7 @@ export function SessionFooterActions({
       onClick={onCoachReview}
     >
       <Sparkles />
-      <span>SJ AI Coach</span>
+      <span>{isToday ? "Review today" : "Review this session"}</span>
     </Button>
   ) : aiReviewLink ? (
     <Button

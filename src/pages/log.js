@@ -837,7 +837,7 @@ export default function LogSessionPage({
     (liftType) => {
       const planLift = coachPlanByLift.get(liftType);
       const planFact = planLift
-        ? `\n\nToday's plan from the coach for this lift: work up to ${formatNextUpSet(planLift.nextTopSet, planLift.unit)}${planLift.coachReason ? ` (${planLift.coachReason})` : ""}.`
+        ? `\n\nEarlier today the AI suggested this lift might work up to ${formatNextUpSet(planLift.nextTopSet, planLift.unit)}${planLift.coachReason ? ` (${planLift.coachReason})` : ""}. It is only a suggestion; the lifter's own sets come first.`
         : "";
       const { context: liftContext, hasSets } = buildLiftCoachContext({
         liftType,

@@ -24,7 +24,9 @@ export function LiveCoachLine({ line, onDismiss, planLift = null }) {
         aria-hidden
       />
       <span className="flex-1">
-        <span className="font-medium">AI suggestion: work up to {target}.</span>
+        <span className="font-medium">
+          AI suggestion: maybe work up to {target} today?
+        </span>
         {planLift.coachReason && (
           <span className="text-muted-foreground"> {planLift.coachReason}</span>
         )}

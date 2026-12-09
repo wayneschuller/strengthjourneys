@@ -61,7 +61,11 @@ import { buildSessionCopyText } from "@/components/log/session-copy-text";
 import { EmptySessionState } from "@/components/log/empty-session-state";
 import { useNextLiftPlan } from "@/components/log/big-four-next-up";
 import { formatNextUpSet } from "@/components/log/big-four-next-up-utils";
-import { checkCoachGoal, getHeaviestByLift } from "@/lib/ai/coach-plan";
+import {
+  checkCoachGoal,
+  checkCoachNextSet,
+  getHeaviestByLift,
+} from "@/lib/ai/coach-plan";
 import {
   AppBanner,
   AppBannerContent,
@@ -843,6 +847,11 @@ export default function LogSessionPage({
       checkCoachGoal(liftType, goal, { heaviestByLift, isMetric }),
     [heaviestByLift, isMetric],
   );
+  const checkLiftNextSet = useCallback(
+    (liftType, set) =>
+      checkCoachNextSet(liftType, set, { heaviestByLift, isMetric }),
+    [heaviestByLift, isMetric],
+  );
   // One goal per lift today: the morning suggestion's when it chose the
   // lift, otherwise the one the first live line set (storedGoal). Without
   // either, the next line is asked to set one.
@@ -899,6 +908,7 @@ export default function LogSessionPage({
     signatures: liftSignatures,
     buildContext: buildLiftCoachRequest,
     checkGoal: checkLiftGoal,
+    checkNextSet: checkLiftNextSet,
   });
   const coachPanel =
     showCoach && coachReview.state !== "idle" ? (
@@ -1136,6 +1146,7 @@ export default function LogSessionPage({
                               <LiftBlock
                                 liftType={liftType}
                                 sets={sets}
+                                aiNextSet={liveCoach.nextSets[liftType] ?? null}
                                 coachGoal={
                                   <CoachGoalLine
                                     goal={

@@ -14,8 +14,10 @@
  *   liftingContext  the training summary before today, optional
  *   today           the lifter's local date, YYYY-MM-DD
  *   wantGoal        the lift has no goal today yet: also suggest one
- * Answer: { text, goal } — text "" when the coach has nothing worth saying;
- *   goal { reps, weight, reason } or null, only when asked for.
+ * Answer: { text, nextSet, goal } — text "" when the coach has nothing worth
+ *   saying; nextSet { reps, weight } is the set the line suggests next (the
+ *   page offers it as a tile), or null; goal { reps, weight, reason } or
+ *   null, only when asked for.
  */
 
 import { Output, generateText } from "ai";
@@ -46,11 +48,21 @@ const MAX_LINE_TOKENS = 400;
 const DAILY_LINE_CAP = 1000;
 const QUIET = /^[\s\-–—.]*$/;
 
-// When the lift has no goal for today yet, the line comes with one.
-const LINE_WITH_GOAL_SCHEMA = z.object({
+// Every line has the same shape, so every call shares one prompt cache: the
+// line, the next set it suggests, and a goal only when the lift has none.
+const LINE_SCHEMA = z.object({
   line: z
     .string()
     .describe("The line about the sets so far, or a single hyphen."),
+  nextSet: z
+    .object({
+      reps: z.number().describe("Reps."),
+      weight: z.number().describe("Weight, in the lifter's unit."),
+    })
+    .nullable()
+    .describe(
+      "The very next set your line suggests they log, exactly as the line says it; the first one if the line names several. Null if the line suggests no set or they are done.",
+    ),
   goal: z
     .object({
       reps: z.number().describe("Reps in the top set to work up to today."),
@@ -59,7 +71,7 @@ const LINE_WITH_GOAL_SCHEMA = z.object({
     })
     .nullable()
     .describe(
-      "A tentative goal for this lift today: the top set to work up to. Null if their history gives nothing to go on.",
+      "Only when asked to suggest a goal: a tentative top set to work up to today. Otherwise null.",
     ),
 });
 const MAX_LINE_CHARS = 360;
@@ -154,9 +166,7 @@ export default async function handler(req, res) {
         instructions,
         messages,
         maxOutputTokens: wantGoal ? MAX_LINE_TOKENS * 2 : MAX_LINE_TOKENS,
-        ...(wantGoal && {
-          output: Output.object({ schema: LINE_WITH_GOAL_SCHEMA }),
-        }),
+        output: Output.object({ schema: LINE_SCHEMA }),
         providerOptions: picked.providerOptions,
         reasoning: picked.reasoning,
       });
@@ -166,14 +176,14 @@ export default async function handler(req, res) {
         model: picked.id,
         usage: result.totalUsage ?? result.usage,
       });
-      if (wantGoal) {
-        const { line, goal } = result.output ?? {};
-        return res.status(200).json({
-          text: tidyLine(line),
-          goal: goal ?? null,
-        });
-      }
-      return res.status(200).json({ text: tidyLine(result.text) });
+      const { line, nextSet, goal } = result.output ?? {};
+      const text = tidyLine(line);
+      return res.status(200).json({
+        text,
+        // A set offered with no line to explain it would be a mystery tile.
+        nextSet: text ? (nextSet ?? null) : null,
+        goal: wantGoal ? (goal ?? null) : null,
+      });
     } catch (error) {
       console.error(
         `Log coach line model ${picked.id} failed:`,

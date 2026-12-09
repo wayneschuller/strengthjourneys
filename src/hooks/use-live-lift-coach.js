@@ -16,6 +16,10 @@
  * the first line asks for one, and it is kept with the lift's lines. Every
  * later line is told the goal, so the lines coach toward it.
  *
+ * A line also names the next set it suggests. The page offers that as one of
+ * the add-set tiles, only while the sets on screen are the ones it was made
+ * for, and holds the tile's place while a new one is on its way.
+ *
  * @param {Object} args
  * @param {boolean} args.enabled The coach is on and this is today's session.
  * @param {string} args.sessionDate
@@ -25,7 +29,12 @@
  * @param {(liftType: string, goal: Object) => Object|null} [args.checkGoal]
  *   Turns a goal from the server into { nextTopSet, coachReason, unit }, or
  *   null when it doesn't hold up.
- * @returns {{ lines: Record<string, { text: string, loading: boolean }>, goals: Record<string, Object>, dismiss: (liftType: string) => void }}
+ * @param {(liftType: string, set: Object) => Object|null} [args.checkNextSet]
+ *   Turns a suggested next set into { reps, weight }, or null.
+ * @returns {{ lines: Record<string, { text: string, loading: boolean }>,
+ *   goals: Record<string, Object>,
+ *   nextSets: Record<string, { set: Object|null, pending: boolean }>,
+ *   dismiss: (liftType: string) => void }}
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -61,6 +70,7 @@ export function useLiveLiftCoach({
   signatures,
   buildContext,
   checkGoal,
+  checkNextSet,
 }) {
   // liftType -> { sig, text, dismissed } as stored, plus loading in memory.
   const [lines, setLines] = useState({});
@@ -70,9 +80,11 @@ export function useLiveLiftCoach({
   const abortsRef = useRef({});
   const buildContextRef = useRef(buildContext);
   const checkGoalRef = useRef(checkGoal);
+  const checkNextSetRef = useRef(checkNextSet);
   useEffect(() => {
     buildContextRef.current = buildContext;
     checkGoalRef.current = checkGoal;
+    checkNextSetRef.current = checkNextSet;
   });
 
   // A new day (or the coach switching on): start from that day's store.
@@ -115,7 +127,11 @@ export function useLiveLiftCoach({
           signal: controller.signal,
         });
         if (!response.ok) return;
-        const { text, goal } = await response.json();
+        const { text, goal, nextSet } = await response.json();
+        const checkedNext =
+          nextSet && checkNextSetRef.current
+            ? checkNextSetRef.current(liftType, nextSet)
+            : null;
         const checked =
           goal && checkGoalRef.current
             ? checkGoalRef.current(liftType, goal)
@@ -127,6 +143,7 @@ export function useLiveLiftCoach({
             [liftType]: {
               sig,
               text: text ?? "",
+              nextSet: checkedNext,
               goal: checked ?? prev[liftType]?.goal ?? null,
             },
           };
@@ -196,6 +213,7 @@ export function useLiveLiftCoach({
   // all day, even for a dismissed lift.
   const visible = {};
   const goals = {};
+  const nextSets = {};
   if (enabled) {
     for (const [liftType, line] of Object.entries(lines)) {
       if (line?.goal) goals[liftType] = line.goal;
@@ -205,6 +223,10 @@ export function useLiveLiftCoach({
       if (line?.dismissed) continue;
       const isLoading = Boolean(loading[liftType]);
       const text = line && line.sig === sig ? line.text : "";
+      // A next set only for exactly these sets; a new one on its way holds
+      // the tile's place.
+      const set = line && line.sig === sig ? (line.nextSet ?? null) : null;
+      if (set || isLoading) nextSets[liftType] = { set, pending: isLoading };
       // An older line stays, faded, only while a new one is on its way.
       const shown = text || (isLoading ? (line?.text ?? "") : "");
       if (shown || isLoading) {
@@ -212,5 +234,5 @@ export function useLiveLiftCoach({
       }
     }
   }
-  return { lines: visible, goals, dismiss };
+  return { lines: visible, goals, nextSets, dismiss };
 }

@@ -18,6 +18,7 @@ import {
   PlayCircle,
   Plus,
   Repeat,
+  Sparkles,
 } from "lucide-react";
 import {
   Command,
@@ -358,10 +359,27 @@ function SmartAddButtonGrid({
         </p>
         <div className={`grid grid-cols-2 gap-2 ${desktopGridClass}`}>
           {visibleButtons.map((s, i) => {
-            const { Icon, className: iconClassName } = getSuggestionIcon(
-              s,
-              lastRealSet,
-            );
+            // The AI's next set on its way: its place is held so no tile
+            // moves when it lands.
+            if (s.pending) {
+              return (
+                <div
+                  key={i}
+                  aria-hidden="true"
+                  className={`${tileClass} border-border/60 min-h-[7.5rem] flex-col items-center justify-center gap-1.5 border-dashed px-2 py-3 text-center ${
+                    leadSpansRow && i === 0 ? "col-span-2 sm:col-span-1" : ""
+                  }`}
+                >
+                  <Sparkles className="text-primary/60 size-4 animate-pulse" />
+                  <span className="text-muted-foreground/70 text-[10px] tracking-wider uppercase">
+                    AI suggestion
+                  </span>
+                </div>
+              );
+            }
+            const { Icon, className: iconClassName } = s.ai
+              ? { Icon: Sparkles, className: "text-primary" }
+              : getSuggestionIcon(s, lastRealSet);
 
             return (
               <button

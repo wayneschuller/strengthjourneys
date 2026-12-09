@@ -24,6 +24,7 @@ import {
 import { buzzForCelebration } from "@/lib/haptics";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import { estimateE1RM } from "@/lib/estimate-e1rm";
+import { convertWeight } from "@/lib/weight-units";
 import { getDisplayWeight } from "@/lib/processing-utils";
 import {
   getLiftSessionHistory,
@@ -84,6 +85,9 @@ export function LiftBlock({
   // The SJ AI Coach's live line, drawn under the sets (see LiveCoachLine).
   coachLine = null,
   coachGoal = null,
+  // The live AI line's next set, offered as one of the add-set tiles:
+  // { set: { reps, weight } | null, pending }, or null when it is off.
+  aiNextSet = null,
 }) {
   const { dataSource } = useUserLiftingData();
   const { age, bodyWeight, sex, standards, bodyweightSeries } = useAthleteBio();
@@ -245,7 +249,7 @@ export function LiftBlock({
     storedBarType,
   });
 
-  const inSessionCoachState = useMemo(
+  const rulesCoachState = useMemo(
     () =>
       getLiftBlockCoachingState({
         dashboardStage,
@@ -277,6 +281,14 @@ export function LiftBlock({
       topLiftsByTypeAndReps,
       topLiftsByTypeAndRepsLast12Months,
     ],
+  );
+  const inSessionCoachState = useMemo(
+    () =>
+      withAiNextSetTile(rulesCoachState, aiNextSet, {
+        isMetric,
+        fallbackUnitType: customSetUnitType,
+      }),
+    [rulesCoachState, aiNextSet, isMetric, customSetUnitType],
   );
 
   // Anonymous suggestion telemetry: what we offered, and what the athlete
@@ -832,6 +844,68 @@ export function LiftBlock({
       )}
     </div>
   );
+}
+
+/**
+ * The add-set tiles with the live AI line's next set among them. A rules
+ * tile for the same set is marked as the AI's; otherwise the AI's set takes
+ * the last of the four places. While a new line is on its way the last place
+ * is held by a quiet placeholder, so no tile moves under a thumb. Every tile
+ * keeps equal weight: the AI's is marked, never ranked.
+ */
+function withAiNextSetTile(state, aiNextSet, { isMetric, fallbackUnitType }) {
+  const buttons = state?.buttons;
+  if (!aiNextSet || !buttons?.length || state.mode === "history") return state;
+  const unitType = buttons[0]?.unitType ?? fallbackUnitType;
+  const lastPlace = buttons.length >= 4 ? 3 : buttons.length;
+  const keep = buttons.slice(0, lastPlace);
+  if (!aiNextSet.set) {
+    if (!aiNextSet.pending) return state;
+    return {
+      ...state,
+      buttons: [...keep, { kind: "ai-pending", pending: true, unitType }],
+    };
+  }
+  const increment = unitType === "kg" ? 2.5 : 5;
+  const weight =
+    Math.round(
+      convertWeight(aiNextSet.set.weight, isMetric ? "kg" : "lb", unitType) /
+        increment,
+    ) * increment;
+  const { reps } = aiNextSet.set;
+  const match = buttons.findIndex(
+    (button) => button.reps === reps && button.weight === weight,
+  );
+  if (match !== -1) {
+    return {
+      ...state,
+      buttons: buttons.map((button, index) =>
+        index === match
+          ? {
+              ...button,
+              kind: `ai-${button.kind ?? "rule"}`,
+              ai: true,
+              sublabel: "AI suggestion",
+            }
+          : button,
+      ),
+    };
+  }
+  return {
+    ...state,
+    buttons: [
+      ...keep,
+      {
+        kind: "ai-next",
+        ai: true,
+        label: `${reps}@${weight}${unitType}`,
+        sublabel: "AI suggestion",
+        reps,
+        weight,
+        unitType,
+      },
+    ],
+  };
 }
 
 // One line of context for a PR badge's tooltip. A #1 names the record it just

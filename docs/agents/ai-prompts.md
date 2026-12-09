@@ -176,6 +176,13 @@ lift's lines in `SJ_LogCoachLines`). Every later line is told the goal. A lift
 never logged before gets no goal. A lift the coach hasn't spoken about today
 is asked about on first sight; one it has (a reload) is not.
 
+Every live line is structured (`line`, `nextSet`, `goal`), one shape so all
+calls share the prompt cache. `nextSet` (checked by `checkCoachNextSet`)
+becomes one of the add-set tiles via `withAiNextSetTile` in lift-block.js:
+it marks a matching rules tile or takes the fourth place, with a placeholder
+holding that place while a line is on its way. Tiles keep equal weight;
+telemetry records the AI tile as kind `ai-next` (or `ai-<rule kind>`).
+
 Today's plan (`/api/log-coach/plan`, prompt key `plan`) replaces the rules
 plan from `useNextLiftPlan` on /log and the dashboard's week card, through
 `useCoachPlan`. It asks once a day (cached in `SJ_LogCoachPlan`, shared by

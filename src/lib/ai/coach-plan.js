@@ -166,6 +166,23 @@ export function checkCoachGoal(liftType, goal, { heaviestByLift, isMetric }) {
 }
 
 /**
+ * The next set a live line suggests, checked like a goal: whole reps from 1
+ * to 20, a weight on the plates, no more than 5% past the heaviest weight
+ * ever lifted on the lift (today's sets included).
+ *
+ * @param {string} liftType
+ * @param {{ reps: number, weight: number }} set
+ * @param {Object} limits
+ * @param {Record<string, number>} limits.heaviestByLift From getHeaviestByLift.
+ * @param {boolean} limits.isMetric
+ * @returns {{ reps: number, weight: number }|null}
+ */
+export function checkCoachNextSet(liftType, set, { heaviestByLift, isMetric }) {
+  const goal = checkCoachGoal(liftType, set, { heaviestByLift, isMetric });
+  return goal ? goal.nextTopSet : null;
+}
+
+/**
  * The rules plan with the coach's order, targets and reasons laid over it.
  * Lifts the coach leaves out keep their rules suggestion and follow its
  * lifts, so all four can still be started. Null when nothing it said holds.

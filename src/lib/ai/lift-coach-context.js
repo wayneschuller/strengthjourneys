@@ -11,6 +11,7 @@
 import { getDisplayWeight } from "@/lib/processing-utils";
 import { formatSetText, isMissedSet } from "@/lib/missed-sets";
 import { splitCoachReview } from "@/lib/session-notes";
+import { describeDaysAgo, getDaysBetweenYmd } from "@/lib/date-utils";
 
 const RECENT_SESSIONS = 6;
 const RECORD_REPS = [1, 2, 3, 4, 5, 6, 8, 10];
@@ -101,7 +102,7 @@ export function buildLiftCoachContext({
     lines.push("Recent sessions of this lift, newest first:");
     for (const date of recentDates) {
       lines.push(
-        `  ${humanDate(date)}: ${describeSets(byDate.get(date), isMetric)}`,
+        `  ${humanDate(date)} (${ago(date, sessionDate)}): ${describeSets(byDate.get(date), isMetric)}`,
       );
     }
   } else {
@@ -138,6 +139,7 @@ export function buildLiftCoachContext({
       today,
       lastSession: recentDates[0] ? byDate.get(recentDates[0]) : null,
       lastSessionDate: recentDates[0] ?? null,
+      sessionDate,
       everBest: (reps) => best(topLiftsByTypeAndReps, reps),
       yearBest: (reps) => best(topLiftsByTypeAndRepsLast12Months, reps),
       isMetric,
@@ -147,13 +149,26 @@ export function buildLiftCoachContext({
   return { context: lines.join("\n"), hasSets: today.length > 0 };
 }
 
+// Always with the year: "Dec 2" alone reads as last week to a model, even
+// when it was six years ago.
 const HUMAN_DATE = new Intl.DateTimeFormat("en-US", {
   month: "short",
   day: "numeric",
+  year: "numeric",
   timeZone: "UTC",
 });
 function humanDate(ymd) {
   return HUMAN_DATE.format(new Date(`${ymd}T00:00:00Z`));
+}
+
+// How long before today a date was, in plain words, so a model never has to
+// work out the gap itself.
+function ago(ymd, todayYmd) {
+  const days = getDaysBetweenYmd(ymd, todayYmd);
+  if (!Number.isFinite(days)) return "";
+  if (days < 60) return describeDaysAgo(days);
+  if (days < 730) return `about ${Math.round(days / 30.4)} months ago`;
+  return `about ${Math.round(days / 365.25)} years ago`;
 }
 
 function heaviest(sets) {
@@ -170,6 +185,7 @@ function describeJustLogged({
   today,
   lastSession,
   lastSessionDate,
+  sessionDate,
   everBest,
   yearBest,
   isMetric,
@@ -229,7 +245,7 @@ function describeJustLogged({
           ? "heavier than"
           : "lighter than";
     facts.push(
-      `Heaviest set so far today, ${setText(todayTop, isMetric)}, is ${relation} the heaviest last session (${humanDate(lastSessionDate)}), ${setText(lastTop, isMetric)}.`,
+      `Heaviest set so far today, ${setText(todayTop, isMetric)}, is ${relation} the heaviest last session (${humanDate(lastSessionDate)}, ${ago(lastSessionDate, sessionDate)}), ${setText(lastTop, isMetric)}.`,
     );
   }
   const workSets = lastSession

@@ -125,8 +125,8 @@ A second, separate prompt drives the coach's session review on /log. It lives
 in KV at `sj:ai:log-coach:prompt` (one key, not editions, while it is tried on
 one account) and is set with:
 
-    node scripts/log-coach-prompt.mjs set review|lift <prompt-file> "<note>"
-    node scripts/log-coach-prompt.mjs show review|lift
+    node scripts/log-coach-prompt.mjs set review|reviewPast|lift <prompt-file> "<note>"
+    node scripts/log-coach-prompt.mjs show review|reviewPast|lift
 
 `lift` is the live line under each lift on today's session
 (`sj:ai:log-coach:lift-prompt`, `/api/log-coach/lift`, Sonnet, own daily cap;
@@ -152,8 +152,10 @@ pricing (`src/lib/ai/log-coach-usage.js`):
 Reviewing an older session, the browser builds the training summary as it
 stood on that date (nothing after it; records and the 12-month window end
 there) and sends `pastSessionDate`, which the prompt gets as a "Session
-timing: past session" fact. What to write for a past session is the KV
-prompt's business.
+timing: past session" fact. A past session is reviewed with its own KV
+prompt (`reviewPast`, falling back to `review`): one prompt serving both kept
+leaking advice into reviews that should only look back. A meet day is stated
+in the review request from the app's meet detection.
 
 A saved review goes at the end of the day's session note after a
 `Coach review:` line (`withCoachReview` in `src/lib/session-notes.js`). The AI

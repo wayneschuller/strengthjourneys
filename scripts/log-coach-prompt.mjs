@@ -5,10 +5,11 @@
  * whatever KV the local .env names, which is production; live within a minute.
  *
  * Usage:
- *   node scripts/log-coach-prompt.mjs set review|lift <prompt-file> "<note>"
- *   node scripts/log-coach-prompt.mjs show review|lift
+ *   node scripts/log-coach-prompt.mjs set review|reviewPast|lift <prompt-file> "<note>"
+ *   node scripts/log-coach-prompt.mjs show review|reviewPast|lift
  *
- * review: the session review. lift: the live line under each lift.
+ * review: today's session review. reviewPast: the review of an older session.
+ * lift: the live line under each lift.
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -50,7 +51,7 @@ if (command === "set" && key && file) {
   else console.log(`${stored.updatedAt} ${stored.note}\n\n${stored.text}`);
 } else {
   console.error(
-    'Usage: node scripts/log-coach-prompt.mjs set review|lift <prompt-file> "<note>" | show review|lift',
+    'Usage: node scripts/log-coach-prompt.mjs set review|reviewPast|lift <prompt-file> "<note>" | show review|reviewPast|lift',
   );
   process.exit(1);
 }

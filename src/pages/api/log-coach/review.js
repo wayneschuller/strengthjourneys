@@ -98,7 +98,10 @@ export default async function handler(req, res) {
     return res.status(503).json({ error: "Quota service unavailable" });
   }
 
-  const stored = await getLogCoachPrompt("review");
+  // An older session has its own prompt, falling back to today's.
+  const stored =
+    (pastDate ? await getLogCoachPrompt("reviewPast") : null) ??
+    (await getLogCoachPrompt("review"));
   const { instructions, messages } = buildLogCoachPrompt({
     promptText: stored?.text || LOG_COACH_BASELINE_PROMPTS.review,
     today: lifterToday,

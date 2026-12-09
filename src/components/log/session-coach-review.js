@@ -2,8 +2,11 @@
  * The SJ AI Coach's review of the day's session on /log, for accounts with
  * the logCoach entitlement (see src/lib/user-entitlements.js). The button
  * that asks for it sits in the session footer; this panel opens under that
- * row and is loaded by log.js only once a review is asked for, so nobody
- * else downloads it or its markdown renderer.
+ * row and is loaded by log.js only once a review is asked for.
+ *
+ * The review is plain text (it is saved into a sheet cell), so it shows as
+ * plain paragraphs: through a Markdown renderer, a set like 1@112.5kg reads
+ * as an email address and turns into a link.
  *
  * "Save to session note" puts the review at the end of the day's note after
  * the coach's heading line (see withCoachReview in src/lib/session-notes.js),
@@ -13,7 +16,6 @@
 import { Loader2, NotebookPen, RotateCcw, Sparkles, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { MessageResponse } from "@/components/ai-elements/message";
 
 /**
  * @param {Object} props
@@ -56,9 +58,17 @@ export function CoachReviewPanel({
       {state === "error" ? (
         <p className="text-muted-foreground text-sm">{error}</p>
       ) : text ? (
-        <MessageResponse className="text-[0.95rem] leading-relaxed">
-          {text}
-        </MessageResponse>
+        <div className="space-y-3 text-[0.95rem] leading-relaxed">
+          {text
+            .split(/\n\s*\n/)
+            .map((paragraph) => paragraph.trim())
+            .filter(Boolean)
+            .map((paragraph, index) => (
+              <p key={index} className="whitespace-pre-line">
+                {paragraph}
+              </p>
+            ))}
+        </div>
       ) : (
         <p className="text-muted-foreground flex items-center gap-2 text-sm">
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden />

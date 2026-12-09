@@ -93,8 +93,7 @@ const BIG_FOUR = BIG_FOUR_LIFTS.map(({ liftType, slug }) => ({
   slug: `progress-guide/${slug}`,
 }));
 
-// Loaded only when the SJ AI Coach is asked for a review, and with it the
-// chat's markdown renderer, so the log stays as light as it was.
+// Loaded only when the SJ AI Coach is asked for a review.
 const CoachReviewPanel = dynamic(
   () =>
     import("@/components/log/session-coach-review").then(
@@ -539,13 +538,14 @@ export default function LogSessionPage({
       isMetric,
     });
     if (sessionSummaries.length === 0) return null;
-    const request = buildLogSessionReviewPrompt({
+    const meet = meetDays?.get(sessionDate);
+    const request = `${buildLogSessionReviewPrompt({
       sessionDate,
       sessionSummaries,
       tonnageSummaries:
         buildLogSessionTonnagePromptSummaries(perLiftTonnageStats),
       sessionNotes: savedSessionNoteTexts,
-    });
+    })}${meet ? `\n\nThis session is a meet${meet.name ? `: ${meet.name}` : ""}.` : ""}`;
     // An old session is reviewed as it stood that day: no later training,
     // and the server is told it is in the past.
     const isPastSession = sessionDate < todayIso;
@@ -556,6 +556,7 @@ export default function LogSessionPage({
     };
   }, [
     buildCoachSummary,
+    meetDays,
     todayIso,
     isMetric,
     perLiftTonnageStats,

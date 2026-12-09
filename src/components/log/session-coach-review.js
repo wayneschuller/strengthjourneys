@@ -7,17 +7,10 @@
  *
  * "Save to session note" puts the review at the end of the day's note after
  * the coach's heading line (see withCoachReview in src/lib/session-notes.js),
- * replacing any earlier review. The lifter can edit it there like any note.
+ * replacing any earlier review, and closes this panel: the note card right
+ * under it now shows the same words. The lifter can edit them there.
  */
-import { useState } from "react";
-import {
-  Check,
-  Loader2,
-  NotebookPen,
-  RotateCcw,
-  Sparkles,
-  X,
-} from "lucide-react";
+import { Loader2, NotebookPen, RotateCcw, Sparkles, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { MessageResponse } from "@/components/ai-elements/message";
@@ -36,8 +29,6 @@ export function CoachReviewPanel({
   hasSavedReview,
 }) {
   const { state, text, error, ask, close } = review;
-  const [savedText, setSavedText] = useState(null);
-  const saved = savedText !== null && savedText === text;
 
   return (
     <section
@@ -77,29 +68,22 @@ export function CoachReviewPanel({
 
       {(state === "done" || state === "error") && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          {state === "done" &&
-            canSave &&
-            (saved ? (
-              <span className="text-muted-foreground flex items-center gap-1.5 text-sm">
-                <Check className="h-4 w-4" aria-hidden />
-                Saved to the session note
-              </span>
-            ) : (
-              <Button
-                type="button"
-                size="sm"
-                className="gap-2"
-                onClick={() => {
-                  onSaveToNote(text.trim());
-                  setSavedText(text);
-                }}
-              >
-                <NotebookPen className="h-4 w-4" aria-hidden />
-                {hasSavedReview
-                  ? "Replace the review in the note"
-                  : "Save to session note"}
-              </Button>
-            ))}
+          {state === "done" && canSave && (
+            <Button
+              type="button"
+              size="sm"
+              className="gap-2"
+              onClick={() => {
+                onSaveToNote(text.trim());
+                close();
+              }}
+            >
+              <NotebookPen className="h-4 w-4" aria-hidden />
+              {hasSavedReview
+                ? "Replace the review in the note"
+                : "Save to session note"}
+            </Button>
+          )}
           <Button
             type="button"
             variant="ghost"

@@ -17,7 +17,7 @@
 import { useMemo } from "react";
 import Link from "next/link";
 import { useReadLocalStorage } from "usehooks-ts";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight, Check, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LiftArtwork } from "@/components/lift-artwork";
 import { useLiftColors } from "@/hooks/use-lift-colors";
@@ -296,10 +296,17 @@ function CoachPlanCompact({ plan, onStart, getHref, disabled }) {
                   </span>
                 )}
               </span>
-              <ArrowRight
-                aria-hidden="true"
-                className="text-muted-foreground group-hover:text-foreground size-4 shrink-0 transition-colors"
-              />
+              {lift.doneToday ? (
+                <span className="text-primary flex shrink-0 items-center gap-1 text-xs font-medium">
+                  <Check className="size-4" aria-hidden="true" />
+                  Logged
+                </span>
+              ) : (
+                <ArrowRight
+                  aria-hidden="true"
+                  className="text-muted-foreground group-hover:text-foreground size-4 shrink-0 transition-colors"
+                />
+              )}
             </NextUpAction>
           </li>
         ))}

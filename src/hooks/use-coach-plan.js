@@ -7,7 +7,8 @@
  * Asks only when the coach is on, the plan is for today, the rules plan is a
  * pattern plan (a new lifter keeps the novice workout) and nothing is logged
  * yet today. Until the answer comes, or if it fails or nothing in it holds
- * up, the rules plan shows unchanged.
+ * up, the rules plan shows unchanged. Once asked, the plan stays for the day,
+ * with each lift already logged today marked doneToday.
  *
  * @param {Object} args
  * @param {Object|null} args.rulesPlan From getNextLiftPlan.
@@ -93,17 +94,21 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
   const summaryInputs = useCoachLiftingSummaryInputs({ today });
   const [coach, setCoach] = useState(null);
 
-  const { trainedToday, lastSessionDate } = useMemo(() => {
-    let trained = false;
+  const { trainedToday, liftsDoneToday, lastSessionDate } = useMemo(() => {
+    const done = new Set();
     let last = null;
     for (const entry of parsedData ?? []) {
       if (!entry?.date || NOT_TRAINING.has(entry.liftType)) continue;
-      if (entry.date === today) trained = true;
+      if (entry.date === today) done.add(entry.liftType);
       else if (entry.date < today && (!last || entry.date > last)) {
         last = entry.date;
       }
     }
-    return { trainedToday: trained, lastSessionDate: last };
+    return {
+      trainedToday: done.size > 0,
+      liftsDoneToday: done,
+      lastSessionDate: last,
+    };
   }, [parsedData, today]);
 
   const eligible =
@@ -149,15 +154,22 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
   );
 
   return useMemo(() => {
-    // Once today is trained the plan has done its job.
-    if (!eligible || trainedToday || coach?.date !== today) return rulesPlan;
-    return (
-      mergeCoachPlan(rulesPlan, coach.plan, { heaviestByLift, isMetric }) ??
-      rulesPlan
-    );
+    // The plan stays all day; lifts already logged today are marked done.
+    if (!eligible || coach?.date !== today) return rulesPlan;
+    const merged = mergeCoachPlan(rulesPlan, coach.plan, {
+      heaviestByLift,
+      isMetric,
+    });
+    if (!merged) return rulesPlan;
+    return {
+      ...merged,
+      lifts: merged.lifts.map((lift) =>
+        liftsDoneToday.has(lift.liftType) ? { ...lift, doneToday: true } : lift,
+      ),
+    };
   }, [
     eligible,
-    trainedToday,
+    liftsDoneToday,
     coach,
     today,
     rulesPlan,

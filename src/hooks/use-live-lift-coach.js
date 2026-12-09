@@ -4,17 +4,28 @@
  * of that lift (they often fix the reps straight after adding one). A newer
  * change cancels a line still on its way. Only the lift that changed asks.
  *
- * Opening the log asks nothing: a lift shows the line it had for exactly
- * these sets, kept in localStorage for the day, or none until its next set.
- * A dismissed lift stays quiet for the rest of the day. Offline or failing,
- * a line just doesn't come; the next set tries again.
+ * Opening the log asks nothing for a lift the coach already spoke about
+ * today: it shows the line it had for exactly these sets, kept in
+ * localStorage for the day, or none until its next set. A lift the coach has
+ * not seen today (just started, often from the dashboard) is asked about
+ * straight away. A dismissed lift stays quiet for the rest of the day.
+ * Offline or failing, a line just doesn't come; the next set tries again.
+ *
+ * Each lift also has a goal for the day: the top set to work up to. The page
+ * passes one from today's AI suggestion when that chose the lift; otherwise
+ * the first line asks for one, and it is kept with the lift's lines. Every
+ * later line is told the goal, so the lines coach toward it.
  *
  * @param {Object} args
  * @param {boolean} args.enabled The coach is on and this is today's session.
  * @param {string} args.sessionDate
  * @param {Record<string, string>} args.signatures liftType -> getLiftSetsSignature.
- * @param {(liftType: string) => { context: string, liftingContext?: string } | null} args.buildContext
- * @returns {{ lines: Record<string, { text: string, loading: boolean }>, dismiss: (liftType: string) => void }}
+ * @param {(liftType: string, storedGoal: Object|null) => { context: string, liftingContext?: string, wantGoal?: boolean } | null} args.buildContext
+ *   storedGoal is the goal an earlier line set for this lift today, if any.
+ * @param {(liftType: string, goal: Object) => Object|null} [args.checkGoal]
+ *   Turns a goal from the server into { nextTopSet, coachReason, unit }, or
+ *   null when it doesn't hold up.
+ * @returns {{ lines: Record<string, { text: string, loading: boolean }>, goals: Record<string, Object>, dismiss: (liftType: string) => void }}
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -49,6 +60,7 @@ export function useLiveLiftCoach({
   sessionDate,
   signatures,
   buildContext,
+  checkGoal,
 }) {
   // liftType -> { sig, text, dismissed } as stored, plus loading in memory.
   const [lines, setLines] = useState({});
@@ -57,8 +69,10 @@ export function useLiveLiftCoach({
   const timersRef = useRef({});
   const abortsRef = useRef({});
   const buildContextRef = useRef(buildContext);
+  const checkGoalRef = useRef(checkGoal);
   useEffect(() => {
     buildContextRef.current = buildContext;
+    checkGoalRef.current = checkGoal;
   });
 
   // A new day (or the coach switching on): start from that day's store.
@@ -80,7 +94,8 @@ export function useLiveLiftCoach({
 
   const ask = useCallback(
     async (liftType, sig) => {
-      const payload = buildContextRef.current(liftType);
+      const storedGoal = readStore(sessionDate)[liftType]?.goal ?? null;
+      const payload = buildContextRef.current(liftType, storedGoal);
       if (!payload) {
         setLoading((prev) => ({ ...prev, [liftType]: false }));
         return;
@@ -100,10 +115,21 @@ export function useLiveLiftCoach({
           signal: controller.signal,
         });
         if (!response.ok) return;
-        const { text } = await response.json();
+        const { text, goal } = await response.json();
+        const checked =
+          goal && checkGoalRef.current
+            ? checkGoalRef.current(liftType, goal)
+            : null;
         setLines((prev) => {
           if (prev[liftType]?.dismissed) return prev;
-          const next = { ...prev, [liftType]: { sig, text: text ?? "" } };
+          const next = {
+            ...prev,
+            [liftType]: {
+              sig,
+              text: text ?? "",
+              goal: checked ?? prev[liftType]?.goal ?? null,
+            },
+          };
           writeStore(sessionDate, next);
           return next;
         });
@@ -123,12 +149,16 @@ export function useLiveLiftCoach({
   useEffect(() => {
     if (!enabled) return;
     const current = JSON.parse(signatureKey);
+    // Read the day's store directly: state may not hold it yet this render.
+    const stored = readStore(sessionDate);
     for (const [liftType, sig] of Object.entries(current)) {
       const seen = seenRef.current[liftType];
       seenRef.current[liftType] = sig;
-      // First sight of a lift this visit, or nothing changed: no call.
-      if (seen === undefined || seen === sig || !sig) continue;
-      if (lines[liftType]?.dismissed) continue;
+      if (!sig || seen === sig) continue;
+      // First sight this visit of a lift the coach already spoke about
+      // today (a reload): no call. One it hasn't seen today is asked about.
+      if (seen === undefined && stored[liftType]) continue;
+      if (stored[liftType]?.dismissed) continue;
       clearTimeout(timersRef.current[liftType]);
       // Pending from now: the old line fades until the new one lands.
       // eslint-disable-next-line react-hooks/set-state-in-effect -- marks a request the sets just scheduled
@@ -138,9 +168,7 @@ export function useLiveLiftCoach({
         ask(liftType, sig);
       }, SETTLE_MS);
     }
-    // `lines` is read for dismissals only; it must not re-arm timers.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, signatureKey, ask]);
+  }, [enabled, signatureKey, ask, sessionDate]);
 
   const dismiss = useCallback(
     (liftType) => {
@@ -150,7 +178,12 @@ export function useLiveLiftCoach({
       setLines((prev) => {
         const next = {
           ...prev,
-          [liftType]: { sig: "", text: "", dismissed: true },
+          [liftType]: {
+            sig: "",
+            text: "",
+            dismissed: true,
+            goal: prev[liftType]?.goal ?? null,
+          },
         };
         writeStore(sessionDate, next);
         return next;
@@ -159,9 +192,14 @@ export function useLiveLiftCoach({
     [sessionDate],
   );
 
-  // Only a line made for exactly the sets on screen is shown.
+  // Only a line made for exactly the sets on screen is shown. A goal stays
+  // all day, even for a dismissed lift.
   const visible = {};
+  const goals = {};
   if (enabled) {
+    for (const [liftType, line] of Object.entries(lines)) {
+      if (line?.goal) goals[liftType] = line.goal;
+    }
     for (const [liftType, sig] of Object.entries(signatures ?? {})) {
       const line = lines[liftType];
       if (line?.dismissed) continue;
@@ -174,5 +212,5 @@ export function useLiveLiftCoach({
       }
     }
   }
-  return { lines: visible, dismiss };
+  return { lines: visible, goals, dismiss };
 }

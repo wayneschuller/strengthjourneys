@@ -169,6 +169,13 @@ with a one-hour Anthropic cache breakpoint. Replayed Dec 10 2026: 8.5k of
 instructions or summary that changes per set (a time of day, today's rows)
 breaks the cache; usage counts cache reads and writes to show it.
 
+Each lift on today's log has one goal (a top set to work up to): the daily
+suggestion's when it chose the lift, otherwise the first live line sets one
+(`wantGoal`, structured output, checked by `checkCoachGoal` and kept with the
+lift's lines in `SJ_LogCoachLines`). Every later line is told the goal. A lift
+never logged before gets no goal. A lift the coach hasn't spoken about today
+is asked about on first sight; one it has (a reload) is not.
+
 Today's plan (`/api/log-coach/plan`, prompt key `plan`) replaces the rules
 plan from `useNextLiftPlan` on /log and the dashboard's week card, through
 `useCoachPlan`. It asks once a day (cached in `SJ_LogCoachPlan`, shared by

@@ -61,6 +61,7 @@ import { buildSessionCopyText } from "@/components/log/session-copy-text";
 import { EmptySessionState } from "@/components/log/empty-session-state";
 import { useNextLiftPlan } from "@/components/log/big-four-next-up";
 import { formatNextUpSet } from "@/components/log/big-four-next-up-utils";
+import { checkCoachGoal, getHeaviestByLift } from "@/lib/ai/coach-plan";
 import {
   AppBanner,
   AppBannerContent,
@@ -833,11 +834,23 @@ export default function LogSessionPage({
     rulesPlan: nextLiftPlan,
     enabled: hasLogCoach && hasLinkedSheet && isToday,
   });
+  const heaviestByLift = useMemo(
+    () => getHeaviestByLift(parsedData, isMetric),
+    [parsedData, isMetric],
+  );
+  const checkLiftGoal = useCallback(
+    (liftType, goal) =>
+      checkCoachGoal(liftType, goal, { heaviestByLift, isMetric }),
+    [heaviestByLift, isMetric],
+  );
+  // One goal per lift today: the morning suggestion's when it chose the
+  // lift, otherwise the one the first live line set (storedGoal). Without
+  // either, the next line is asked to set one.
   const buildLiftCoachRequest = useCallback(
-    (liftType) => {
-      const planLift = coachPlanByLift.get(liftType);
-      const planFact = planLift
-        ? `\n\nEarlier today the AI suggested this lift might work up to ${formatNextUpSet(planLift.nextTopSet, planLift.unit)}${planLift.coachReason ? ` (${planLift.coachReason})` : ""}. It is only a suggestion; the lifter's own sets come first.`
+    (liftType, storedGoal = null) => {
+      const goal = coachPlanByLift.get(liftType) ?? storedGoal;
+      const planFact = goal
+        ? `\n\nToday's AI suggestion for this lift: work up to ${formatNextUpSet(goal.nextTopSet, goal.unit)}${goal.coachReason ? ` (${goal.coachReason})` : ""}. It is only a suggestion; the lifter's own sets come first.`
         : "";
       const { context: liftContext, hasSets } = buildLiftCoachContext({
         liftType,
@@ -862,12 +875,15 @@ export default function LogSessionPage({
             liftingContext: buildCoachLiftingSummary(coachSummaryInputs, null, {
               beforeToday: true,
             }),
+            // Only a lift with some history can be given a weight to aim for.
+            wantGoal: !goal && Boolean(heaviestByLift[liftType]),
           }
         : null;
     },
     [
       coachSummaryInputs,
       coachPlanByLift,
+      heaviestByLift,
       isMetric,
       parsedData,
       savedNoteText,
@@ -882,6 +898,7 @@ export default function LogSessionPage({
     sessionDate,
     signatures: liftSignatures,
     buildContext: buildLiftCoachRequest,
+    checkGoal: checkLiftGoal,
   });
   const coachPanel =
     showCoach && coachReview.state !== "idle" ? (
@@ -1122,7 +1139,10 @@ export default function LogSessionPage({
                                 coachLine={
                                   <LiveCoachLine
                                     line={liveCoach.lines[liftType]}
-                                    planLift={coachPlanByLift.get(liftType)}
+                                    planLift={
+                                      coachPlanByLift.get(liftType) ??
+                                      liveCoach.goals[liftType]
+                                    }
                                     onDismiss={() =>
                                       liveCoach.dismiss(liftType)
                                     }

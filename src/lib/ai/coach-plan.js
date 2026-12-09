@@ -139,6 +139,33 @@ function tidyText(value, max) {
 }
 
 /**
+ * One goal from the coach for one lift, checked: whole reps from 1 to 20, a
+ * weight on the plates, and no more than 5% past the heaviest weight ever
+ * lifted on it. A lift never done before gets no weight to aim for.
+ *
+ * @param {string} liftType
+ * @param {{ reps: number, weight: number, reason?: string }} goal
+ * @param {Object} limits
+ * @param {Record<string, number>} limits.heaviestByLift From getHeaviestByLift.
+ * @param {boolean} limits.isMetric
+ * @returns {{ nextTopSet: { reps: number, weight: number },
+ *   coachReason: string|null, unit: string }|null}
+ */
+export function checkCoachGoal(liftType, goal, { heaviestByLift, isMetric }) {
+  const increment = isMetric ? 2.5 : 5;
+  const reps = Math.round(Number(goal?.reps));
+  const weight = Math.round(Number(goal?.weight) / increment) * increment;
+  const heaviest = heaviestByLift?.[liftType];
+  if (!(reps >= 1 && reps <= 20) || !(weight > 0)) return null;
+  if (!heaviest || weight > heaviest * MAX_OVER_HEAVIEST) return null;
+  return {
+    nextTopSet: { reps, weight },
+    coachReason: tidyText(goal.reason, MAX_PLAN_REASON_CHARS) || null,
+    unit: isMetric ? "kg" : "lb",
+  };
+}
+
+/**
  * The rules plan with the coach's order, targets and reasons laid over it.
  * Lifts the coach leaves out keep their rules suggestion and follow its
  * lifts, so all four can still be started. Null when nothing it said holds.
@@ -155,7 +182,6 @@ export function mergeCoachPlan(rulesPlan, coach, { heaviestByLift, isMetric }) {
   if (rulesPlan?.mode !== "pattern" || !Array.isArray(coach?.lifts)) {
     return null;
   }
-  const increment = isMetric ? 2.5 : 5;
   const byType = new Map(rulesPlan.lifts.map((lift) => [lift.liftType, lift]));
   const picked = [];
   for (const suggestion of coach.lifts.slice(0, MAX_PLAN_LIFTS)) {
@@ -163,18 +189,12 @@ export function mergeCoachPlan(rulesPlan, coach, { heaviestByLift, isMetric }) {
     if (!rules || picked.some((lift) => lift.liftType === rules.liftType)) {
       continue;
     }
-    const reps = Math.round(Number(suggestion.reps));
-    const weight =
-      Math.round(Number(suggestion.weight) / increment) * increment;
-    const heaviest = heaviestByLift?.[rules.liftType];
-    if (!(reps >= 1 && reps <= 20) || !(weight > 0)) continue;
-    if (!heaviest || weight > heaviest * MAX_OVER_HEAVIEST) continue;
-    picked.push({
-      ...rules,
-      isDue: true,
-      nextTopSet: { reps, weight },
-      coachReason: tidyText(suggestion.reason, MAX_PLAN_REASON_CHARS) || null,
+    const goal = checkCoachGoal(rules.liftType, suggestion, {
+      heaviestByLift,
+      isMetric,
     });
+    if (!goal) continue;
+    picked.push({ ...rules, isDue: true, ...goal });
   }
   if (!picked.length) return null;
   const rest = rulesPlan.lifts

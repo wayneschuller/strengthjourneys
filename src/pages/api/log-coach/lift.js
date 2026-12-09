@@ -7,15 +7,19 @@
  * their own generous daily cap, so they never use up the chat allowance, and
  * their tokens are counted (lib/ai/log-coach-usage.js) for pricing later.
  *
- * Body: { context, liftingContext, today }
+ * Body: { context, liftingContext, today, wantGoal }
  *   context         this lift's sets today, its recent sessions, records and
- *                   the app's comparisons (lib/ai/lift-coach-context.js)
- *   liftingContext  the whole training summary the review reads, optional
+ *                   the app's comparisons (lib/ai/lift-coach-context.js),
+ *                   plus today's goal for the lift when it has one
+ *   liftingContext  the training summary before today, optional
  *   today           the lifter's local date, YYYY-MM-DD
- * Answer: { text } — "" when the coach has nothing worth saying.
+ *   wantGoal        the lift has no goal today yet: also suggest one
+ * Answer: { text, goal } — text "" when the coach has nothing worth saying;
+ *   goal { reps, weight, reason } or null, only when asked for.
  */
 
-import { generateText } from "ai";
+import { Output, generateText } from "ai";
+import { z } from "zod";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/pages/api/auth/[...nextauth]";
 import { isAllowedOrigin } from "@/lib/ai/chat-origin";
@@ -41,6 +45,23 @@ const MAX_LINE_TOKENS = 400;
 // Generous while the coach is tried; a runaway loop still stops here.
 const DAILY_LINE_CAP = 1000;
 const QUIET = /^[\s\-–—.]*$/;
+
+// When the lift has no goal for today yet, the line comes with one.
+const LINE_WITH_GOAL_SCHEMA = z.object({
+  line: z
+    .string()
+    .describe("The line about the sets so far, or a single hyphen."),
+  goal: z
+    .object({
+      reps: z.number().describe("Reps in the top set to work up to today."),
+      weight: z.number().describe("Its weight, in the lifter's unit."),
+      reason: z.string().describe("One short sentence: why this target."),
+    })
+    .nullable()
+    .describe(
+      "A tentative goal for this lift today: the top set to work up to. Null if their history gives nothing to go on.",
+    ),
+});
 const MAX_LINE_CHARS = 360;
 
 // A line or two is the contract: the answer is joined onto one line, and a
@@ -84,7 +105,7 @@ export default async function handler(req, res) {
     return res.status(403).json({ error: "Not available on this account." });
   }
 
-  const { context, liftingContext, today } = req.body ?? {};
+  const { context, liftingContext, today, wantGoal } = req.body ?? {};
   if (
     typeof context !== "string" ||
     !context.trim() ||
@@ -115,7 +136,9 @@ export default async function handler(req, res) {
     promptText: stored?.text || LOG_COACH_BASELINE_PROMPTS.lift,
     today: readLifterToday(today),
     liftingContext: summary,
-    request: context,
+    request: wantGoal
+      ? `${context}\n\nThis lift has no goal for today yet. Along with the line, suggest one: the top set to work up to today.`
+      : context,
     // The page sends the summary without today's sets, the same for every
     // set of a session, so after the first line it is read from the cache.
     cacheLiftingContext: true,
@@ -130,7 +153,10 @@ export default async function handler(req, res) {
         model: picked.model,
         instructions,
         messages,
-        maxOutputTokens: MAX_LINE_TOKENS,
+        maxOutputTokens: wantGoal ? MAX_LINE_TOKENS * 2 : MAX_LINE_TOKENS,
+        ...(wantGoal && {
+          output: Output.object({ schema: LINE_WITH_GOAL_SCHEMA }),
+        }),
         providerOptions: picked.providerOptions,
         reasoning: picked.reasoning,
       });
@@ -140,6 +166,13 @@ export default async function handler(req, res) {
         model: picked.id,
         usage: result.totalUsage ?? result.usage,
       });
+      if (wantGoal) {
+        const { line, goal } = result.output ?? {};
+        return res.status(200).json({
+          text: tidyLine(line),
+          goal: goal ?? null,
+        });
+      }
       return res.status(200).json({ text: tidyLine(result.text) });
     } catch (error) {
       console.error(

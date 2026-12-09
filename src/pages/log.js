@@ -18,6 +18,12 @@ import {
 import dynamic from "next/dynamic";
 import { useLogCoachAccess } from "@/hooks/use-log-coach-access";
 import { useCoachReview } from "@/hooks/use-coach-review";
+import { useLiveLiftCoach } from "@/hooks/use-live-lift-coach";
+import { LiveCoachLine } from "@/components/log/live-coach-line";
+import {
+  buildLiftCoachContext,
+  getLiftSetsSignature,
+} from "@/lib/ai/lift-coach-context";
 import { buildLiftingContext } from "@/lib/ai/lifting-context";
 import {
   groupSessionNotesByDate,
@@ -869,6 +875,52 @@ export default function LogSessionPage({
   });
   const showCoach =
     hasLogCoach && hasLinkedSheet && Boolean(aiSessionReviewLink);
+
+  // The live line under each lift: today only, since it coaches a session in
+  // progress.
+  const liftSignatures = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(sessionLiftsWithPending).map(([liftType, sets]) => [
+          liftType,
+          getLiftSetsSignature(sets),
+        ]),
+      ),
+    [sessionLiftsWithPending],
+  );
+  const buildLiftCoachRequest = useCallback(
+    (liftType) => {
+      const { context, hasSets } = buildLiftCoachContext({
+        liftType,
+        sessionDate,
+        todaySets: sessionLiftsWithPending[liftType] ?? [],
+        otherLiftsToday: Object.keys(sessionLiftsWithPending).filter(
+          (other) => other !== liftType,
+        ),
+        sessionNote: savedNoteText,
+        parsedData,
+        topLiftsByTypeAndReps,
+        topLiftsByTypeAndRepsLast12Months,
+        isMetric,
+      });
+      return hasSets ? context : null;
+    },
+    [
+      isMetric,
+      parsedData,
+      savedNoteText,
+      sessionDate,
+      sessionLiftsWithPending,
+      topLiftsByTypeAndReps,
+      topLiftsByTypeAndRepsLast12Months,
+    ],
+  );
+  const liveCoach = useLiveLiftCoach({
+    enabled: hasLogCoach && hasLinkedSheet && isToday,
+    sessionDate,
+    signatures: liftSignatures,
+    buildContext: buildLiftCoachRequest,
+  });
   const coachPanel =
     showCoach && coachReview.state !== "idle" ? (
       <CoachReviewPanel
@@ -1105,6 +1157,14 @@ export default function LogSessionPage({
                               <LiftBlock
                                 liftType={liftType}
                                 sets={sets}
+                                coachLine={
+                                  <LiveCoachLine
+                                    line={liveCoach.lines[liftType]}
+                                    onDismiss={() =>
+                                      liveCoach.dismiss(liftType)
+                                    }
+                                  />
+                                }
                                 parsedData={parsedData}
                                 sessionDate={sessionDate}
                                 isMetric={isMetric}

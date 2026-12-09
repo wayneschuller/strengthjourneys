@@ -1,12 +1,14 @@
 /**
- * Sets the /log coach's instructions in KV (src/lib/ai/log-coach-prompt.js)
- * and keeps a dated copy of each version in Wayne's private prompts folder,
- * never in this public repo. Talks to whatever KV the local .env names, which
- * is production; live within a minute.
+ * Sets the SJ AI Coach's instructions for /log in KV
+ * (src/lib/ai/log-coach-prompt.js) and keeps a dated copy of each version in
+ * Wayne's private prompts folder, never in this public repo. Talks to
+ * whatever KV the local .env names, which is production; live within a minute.
  *
  * Usage:
- *   node scripts/log-coach-prompt.mjs set <prompt-file> "<note>"
- *   node scripts/log-coach-prompt.mjs show
+ *   node scripts/log-coach-prompt.mjs set review|lift <prompt-file> "<note>"
+ *   node scripts/log-coach-prompt.mjs show review|lift
+ *
+ * review: the session review. lift: the live line under each lift.
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -22,32 +24,33 @@ const BACKUP_DIR = path.join(
 
 process.loadEnvFile(path.join(repositoryRoot, ".env"));
 const { kv } = await import("../src/lib/kv.js");
-const { LOG_COACH_PROMPT_KEY, setLogCoachPrompt } =
+const { LOG_COACH_PROMPT_KEYS, setLogCoachPrompt } =
   await import("../src/lib/ai/log-coach-prompt.js");
 
-const [command, file, note = ""] = process.argv.slice(2);
+const [command, kind, file, note = ""] = process.argv.slice(2);
+const key = LOG_COACH_PROMPT_KEYS[kind];
 
-if (command === "set" && file) {
+if (command === "set" && key && file) {
   const text = readFileSync(file, "utf8");
-  const saved = await setLogCoachPrompt({ text, note });
+  const saved = await setLogCoachPrompt(kind, { text, note });
   if (!existsSync(BACKUP_DIR)) mkdirSync(BACKUP_DIR, { recursive: true });
-  const stamp = saved.updatedAt.replace(/[:.]/g, "-");
+  const stamp = `${kind}-${saved.updatedAt.replace(/[:.]/g, "-")}`;
   writeFileSync(path.join(BACKUP_DIR, `${stamp}.txt`), text);
   writeFileSync(
     path.join(BACKUP_DIR, `${stamp}.json`),
-    JSON.stringify({ note, updatedAt: saved.updatedAt }, null, 2),
+    JSON.stringify({ kind, note, updatedAt: saved.updatedAt }, null, 2),
   );
   console.log(
-    `Set the log coach prompt (${text.length} chars), ${saved.updatedAt}`,
+    `Set the log coach ${kind} prompt (${text.length} chars), ${saved.updatedAt}`,
   );
   console.log(`Copy kept in ${BACKUP_DIR}`);
-} else if (command === "show") {
-  const stored = await kv.get(LOG_COACH_PROMPT_KEY);
-  if (!stored) console.log("No log coach prompt set; the baseline answers.");
+} else if (command === "show" && key) {
+  const stored = await kv.get(key);
+  if (!stored) console.log(`No ${kind} prompt set; the baseline answers.`);
   else console.log(`${stored.updatedAt} ${stored.note}\n\n${stored.text}`);
 } else {
   console.error(
-    'Usage: node scripts/log-coach-prompt.mjs set <prompt-file> "<note>" | show',
+    'Usage: node scripts/log-coach-prompt.mjs set review|lift <prompt-file> "<note>" | show review|lift',
   );
   process.exit(1);
 }

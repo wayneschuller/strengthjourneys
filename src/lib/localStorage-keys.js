@@ -141,6 +141,8 @@ export const LOCAL_STORAGE_KEYS = {
   // AI assistant
   USER_LIFTING_METADATA: "userLiftingMetadata-selected-options",
   SHARE_BIO_DETAILS_AI: "SJ_ShareBioDetailsAI",
+  // The SJ AI Coach's live line per lift on /log, for one day: { date, lines }.
+  LOG_COACH_LINES: "SJ_LogCoachLines",
   // Catalog ID from lib/ai/chat-model-catalog.js; the server re-validates it.
   AI_CHAT_MODEL: "SJ_AIChatModel",
   // The adaptive opening chips this browser showed lately, so a returning

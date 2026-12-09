@@ -125,8 +125,15 @@ A second, separate prompt drives the coach's session review on /log. It lives
 in KV at `sj:ai:log-coach:prompt` (one key, not editions, while it is tried on
 one account) and is set with:
 
-    node scripts/log-coach-prompt.mjs set <prompt-file> "<note>"
-    node scripts/log-coach-prompt.mjs show
+    node scripts/log-coach-prompt.mjs set review|lift <prompt-file> "<note>"
+    node scripts/log-coach-prompt.mjs show review|lift
+
+`lift` is the live line under each lift on today's session
+(`sj:ai:log-coach:lift-prompt`, `/api/log-coach/lift`, Haiku, own daily cap).
+Its context (`src/lib/ai/lift-coach-context.js`) states the comparisons
+itself, what the set just logged beats or ties and how today's top set sits
+against last session's, because the model misjudges which weight is heavier
+often enough to matter mid-session. Keep comparisons in that code, not the prompt.
 
 Each version is copied to `strengthjourneys-private/prompts/log-coach/`. The
 code holds only a one-line baseline for when KV has nothing.

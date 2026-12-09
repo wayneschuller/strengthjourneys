@@ -22,7 +22,7 @@ import {
 import { MAX_CHAT_METADATA_CHARS } from "@/lib/ai/chat-metadata-limit";
 import { getChatModel, getFallbackChatModel } from "@/lib/ai/models";
 import {
-  LOG_COACH_BASELINE_PROMPT,
+  LOG_COACH_BASELINE_PROMPTS,
   getLogCoachPrompt,
 } from "@/lib/ai/log-coach-prompt";
 import {
@@ -88,9 +88,9 @@ export default async function handler(req, res) {
       .json({ error: "That's today's AI allowance. Try again tomorrow." });
   }
 
-  const stored = await getLogCoachPrompt();
+  const stored = await getLogCoachPrompt("review");
   const { instructions, messages } = buildLogCoachPrompt({
-    promptText: stored?.text || LOG_COACH_BASELINE_PROMPT,
+    promptText: stored?.text || LOG_COACH_BASELINE_PROMPTS.review,
     today: readLifterToday(today),
     liftingContext: liftingContext ?? "",
     request,

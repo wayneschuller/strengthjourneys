@@ -81,6 +81,8 @@ export function LiftBlock({
   usedSessionUrls,
   onSessionUrlAccepted,
   onSessionUrlReleased,
+  // The SJ AI Coach's live line, drawn under the sets (see LiveCoachLine).
+  coachLine = null,
 }) {
   const { dataSource } = useUserLiftingData();
   const { age, bodyWeight, sex, standards, bodyweightSeries } = useAthleteBio();
@@ -774,6 +776,7 @@ export function LiftBlock({
           />
         )}
       </div>
+      {coachLine}
       {canShowStrength && bestE1rmValue > 0 && (
         <div className="mx-4 mt-3 md:mx-5">
           <StrengthBar

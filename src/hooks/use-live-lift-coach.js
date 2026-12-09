@@ -1,6 +1,6 @@
 /**
  * The SJ AI Coach's live line for each lift on /log: one sentence about the
- * sets so far, asked about four seconds after the lifter logs or edits a set
+ * sets so far, asked about three seconds after the lifter logs or edits a set
  * of that lift (they often fix the reps straight after adding one). A newer
  * change cancels a line still on its way. Only the lift that changed asks.
  *
@@ -13,14 +13,14 @@
  * @param {boolean} args.enabled The coach is on and this is today's session.
  * @param {string} args.sessionDate
  * @param {Record<string, string>} args.signatures liftType -> getLiftSetsSignature.
- * @param {(liftType: string) => string | null} args.buildContext
+ * @param {(liftType: string) => { context: string, liftingContext?: string } | null} args.buildContext
  * @returns {{ lines: Record<string, { text: string, loading: boolean }>, dismiss: (liftType: string) => void }}
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 
-const SETTLE_MS = 4000;
+const SETTLE_MS = 3000;
 
 function readStore(date) {
   try {
@@ -80,8 +80,8 @@ export function useLiveLiftCoach({
 
   const ask = useCallback(
     async (liftType, sig) => {
-      const context = buildContextRef.current(liftType);
-      if (!context) {
+      const payload = buildContextRef.current(liftType);
+      if (!payload) {
         setLoading((prev) => ({ ...prev, [liftType]: false }));
         return;
       }
@@ -94,7 +94,7 @@ export function useLiveLiftCoach({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            context,
+            ...payload,
             today: new Intl.DateTimeFormat("en-CA").format(new Date()),
           }),
           signal: controller.signal,

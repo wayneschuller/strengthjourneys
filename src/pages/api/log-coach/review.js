@@ -2,8 +2,9 @@
  * POST: the /log coach's review of one session, streamed as plain text.
  *
  * Only for a signed-in lifter whose account has the logCoach entitlement
- * (see lib/user-entitlements.js), checked here on every request. Each review
- * counts as one message of the lifter's daily AI chat allowance.
+ * (see lib/user-entitlements.js), checked here on every request. Reviews have
+ * their own generous daily cap, apart from the chat allowance, and their
+ * tokens are counted (lib/ai/log-coach-usage.js) for pricing later.
  *
  * Body: { liftingContext, request, today }
  *   liftingContext  their training summary, built in the browser like the chat's
@@ -25,15 +26,14 @@ import {
   LOG_COACH_BASELINE_PROMPTS,
   getLogCoachPrompt,
 } from "@/lib/ai/log-coach-prompt";
-import {
-  appendAiChatQuotaHeaders,
-  resolveAiChatQuota,
-} from "@/lib/ai/chat-quota";
+import { getUtcDateKey, incrementUsage } from "@/lib/ai/chat-quota";
+import { recordLogCoachUsage } from "@/lib/ai/log-coach-usage";
 import { ENTITLEMENTS, hasUserEntitlement } from "@/lib/user-entitlements";
 
-// A review is a few short paragraphs; this leaves room without letting a
-// runaway answer cost much.
-const MAX_REVIEW_TOKENS = 1200;
+// Room for a full review; the prompt sets the length.
+const MAX_REVIEW_TOKENS = 2500;
+// Generous while the coach is tried; a runaway loop still stops here.
+const DAILY_REVIEW_CAP = 100;
 const MAX_REQUEST_CHARS = 6000;
 const REVIEW_MODEL_ID = "claude-sonnet-5.5";
 
@@ -75,17 +75,18 @@ export default async function handler(req, res) {
   const model = getChatModel(REVIEW_MODEL_ID, { isSignedIn: true });
   if (!model) return res.status(500).json({ error: "No AI API key is set" });
 
-  let quota;
   try {
-    quota = await resolveAiChatQuota({ req, res, session, increment: true });
+    const used = await incrementUsage(
+      `sj:ai:log-coach:reviews:${email.trim().toLowerCase()}:${getUtcDateKey()}`,
+      2 * 24 * 60 * 60,
+    );
+    if (used > DAILY_REVIEW_CAP) {
+      return res
+        .status(429)
+        .json({ error: "That's today's reviews. Try again tomorrow." });
+    }
   } catch {
     return res.status(503).json({ error: "Quota service unavailable" });
-  }
-  appendAiChatQuotaHeaders(res, quota);
-  if (quota.blocked) {
-    return res
-      .status(429)
-      .json({ error: "That's today's AI allowance. Try again tomorrow." });
   }
 
   const stored = await getLogCoachPrompt("review");
@@ -127,6 +128,7 @@ export default async function handler(req, res) {
   for (const picked of [model, fallback]) {
     if (!picked || (picked !== model && picked.id === model.id)) continue;
     let failed = false;
+    let usage = null;
     for await (const part of streamFrom(picked)) {
       if (part.type === "text-delta") {
         const text = part.text ?? part.delta ?? "";
@@ -134,10 +136,20 @@ export default async function handler(req, res) {
           res.write(text);
           wrote = true;
         }
+      } else if (part.type === "finish") {
+        usage = part.totalUsage ?? part.usage ?? null;
       } else if (part.type === "error") {
         failed = true;
         break;
       }
+    }
+    if (wrote) {
+      await recordLogCoachUsage({
+        email,
+        feature: "review",
+        model: picked.id,
+        usage,
+      });
     }
     if (wrote || !failed) break;
   }

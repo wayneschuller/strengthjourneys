@@ -129,7 +129,8 @@ one account) and is set with:
     node scripts/log-coach-prompt.mjs show review|lift
 
 `lift` is the live line under each lift on today's session
-(`sj:ai:log-coach:lift-prompt`, `/api/log-coach/lift`, Haiku, own daily cap).
+(`sj:ai:log-coach:lift-prompt`, `/api/log-coach/lift`, Sonnet, own daily cap;
+it reads the same full training summary as the review).
 Its context (`src/lib/ai/lift-coach-context.js`) states the comparisons
 itself, what the set just logged beats or ties and how today's top set sits
 against last session's, because the model misjudges which weight is heavier
@@ -142,6 +143,11 @@ Only accounts with the `logCoach` entitlement see it or can call
 `/api/log-coach/review`; see `src/lib/user-entitlements.js`. Switch it per account:
 
     node scripts/user-entitlements.mjs grant|revoke|show <email> logCoach
+
+Both features count calls and tokens per account, feature and model, for
+pricing (`src/lib/ai/log-coach-usage.js`):
+
+    node scripts/log-coach-usage.mjs <email> [YYYY-MM ...]
 
 A saved review goes at the end of the day's session note after a
 `Coach review:` line (`withCoachReview` in `src/lib/session-notes.js`). The AI

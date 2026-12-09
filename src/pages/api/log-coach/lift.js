@@ -4,12 +4,14 @@
  *
  * Only for a signed-in lifter whose account has the logCoach entitlement
  * (see lib/user-entitlements.js), checked here on every request. Lines have
- * their own daily cap, so they never use up the chat allowance.
+ * their own generous daily cap, so they never use up the chat allowance, and
+ * their tokens are counted (lib/ai/log-coach-usage.js) for pricing later.
  *
- * Body: { context, today }
- *   context  this lift's sets today, its recent sessions and records
- *            (built by lib/ai/lift-coach-context.js in the browser)
- *   today    the lifter's local date, YYYY-MM-DD
+ * Body: { context, liftingContext, today }
+ *   context         this lift's sets today, its recent sessions, records and
+ *                   the app's comparisons (lib/ai/lift-coach-context.js)
+ *   liftingContext  the whole training summary the review reads, optional
+ *   today           the lifter's local date, YYYY-MM-DD
  * Answer: { text } — "" when the coach has nothing worth saying.
  */
 
@@ -27,27 +29,36 @@ import {
   getLogCoachPrompt,
 } from "@/lib/ai/log-coach-prompt";
 import { getUtcDateKey, incrementUsage } from "@/lib/ai/chat-quota";
+import { MAX_CHAT_METADATA_CHARS } from "@/lib/ai/chat-metadata-limit";
+import { recordLogCoachUsage } from "@/lib/ai/log-coach-usage";
 import { ENTITLEMENTS, hasUserEntitlement } from "@/lib/user-entitlements";
 
-const LINE_MODEL_ID = "claude-haiku-5.5";
+// Sonnet over Haiku: about a second either way for a line, and it reads a
+// lifter's pattern far better (timed Dec 9 2026).
+const LINE_MODEL_ID = "claude-sonnet-5.5";
 const MAX_CONTEXT_CHARS = 5000;
-const MAX_LINE_TOKENS = 120;
-// About eight sessions of thirty sets; a runaway loop stops here.
-const DAILY_LINE_CAP = 250;
+const MAX_LINE_TOKENS = 400;
+// Generous while the coach is tried; a runaway loop still stops here.
+const DAILY_LINE_CAP = 1000;
 const QUIET = /^[\s\-–—.]*$/;
-const MAX_LINE_CHARS = 180;
+const MAX_LINE_CHARS = 360;
 
-// One sentence is the contract; a model that runs on keeps its first line,
-// and its first sentence when that line is still long.
+// A line or two is the contract: the answer is joined onto one line, and a
+// very long one is cut back to whole sentences that fit.
 function tidyLine(raw) {
   let text = String(raw ?? "")
     .trim()
-    .split(/\n+/)[0]
+    .replace(/\s*\n+\s*/g, " ")
     .trim();
   text = text.replace(/^the facts (say|show)( that)?,?\s*/i, "");
   if (text.length > MAX_LINE_CHARS) {
-    const first = text.match(/^.+?[.!?](?=\s|$)/);
-    if (first) text = first[0];
+    const sentences = text.match(/[^.!?]+[.!?]+(?=\s|$)/g) ?? [text];
+    let kept = "";
+    for (const sentence of sentences) {
+      if ((kept + sentence).length > MAX_LINE_CHARS && kept) break;
+      kept += sentence;
+    }
+    text = kept.trim();
   }
   if (!text || QUIET.test(text)) return "";
   return text.charAt(0).toUpperCase() + text.slice(1);
@@ -73,7 +84,7 @@ export default async function handler(req, res) {
     return res.status(403).json({ error: "Not available on this account." });
   }
 
-  const { context, today } = req.body ?? {};
+  const { context, liftingContext, today } = req.body ?? {};
   if (
     typeof context !== "string" ||
     !context.trim() ||
@@ -81,6 +92,11 @@ export default async function handler(req, res) {
   ) {
     return res.status(400).json({ error: "Nothing to read." });
   }
+  const summary =
+    typeof liftingContext === "string" &&
+    liftingContext.length <= MAX_CHAT_METADATA_CHARS
+      ? liftingContext
+      : "";
 
   try {
     const used = await incrementUsage(
@@ -98,7 +114,7 @@ export default async function handler(req, res) {
   const { instructions, messages } = buildLogCoachPrompt({
     promptText: stored?.text || LOG_COACH_BASELINE_PROMPTS.lift,
     today: readLifterToday(today),
-    liftingContext: "",
+    liftingContext: summary,
     request: context,
   });
 
@@ -114,6 +130,12 @@ export default async function handler(req, res) {
         maxOutputTokens: MAX_LINE_TOKENS,
         providerOptions: picked.providerOptions,
         reasoning: picked.reasoning,
+      });
+      await recordLogCoachUsage({
+        email,
+        feature: "lift",
+        model: picked.id,
+        usage: result.totalUsage ?? result.usage,
       });
       return res.status(200).json({ text: tidyLine(result.text) });
     } catch (error) {

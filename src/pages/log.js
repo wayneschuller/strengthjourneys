@@ -457,6 +457,60 @@ export default function LogSessionPage({
     useReadLocalStorage(LOCAL_STORAGE_KEYS.FORMULA, {
       initializeWithValue: false,
     }) ?? "Brzycki";
+  // The whole training summary the coach reads, as the AI chat builds it.
+  const buildCoachSummary = useCallback(
+    () =>
+      buildLiftingContext({
+        parsedData,
+        liftTypes,
+        topLiftsByTypeAndReps,
+        topLiftsByTypeAndRepsLast12Months,
+        sessionTonnageLookup,
+        meetDays,
+        options: {
+          all: true,
+          records: true,
+          trainingLoad: true,
+          frequency: true,
+          consistency: true,
+          sessionData: true,
+        },
+        bio: shareBioWithAi
+          ? {
+              age,
+              sex,
+              bodyWeight,
+              heightCm: athleteHeightCm ?? 170,
+              bodyweightSeries,
+            }
+          : null,
+        isMetric,
+        standards,
+        e1rmFormula,
+        sessionNotesByDate: groupSessionNotesByDate(
+          getSheetSessionNotes(parsedData),
+        ),
+        today: todayIso,
+      }),
+    [
+      age,
+      athleteHeightCm,
+      bodyWeight,
+      bodyweightSeries,
+      e1rmFormula,
+      isMetric,
+      liftTypes,
+      meetDays,
+      parsedData,
+      sessionTonnageLookup,
+      sex,
+      shareBioWithAi,
+      standards,
+      todayIso,
+      topLiftsByTypeAndReps,
+      topLiftsByTypeAndRepsLast12Months,
+    ],
+  );
   const buildCoachReviewRequest = useCallback(() => {
     const sessionSummaries = buildLogSessionPromptSummaries({
       sessionLiftsWithPending,
@@ -470,60 +524,14 @@ export default function LogSessionPage({
         buildLogSessionTonnagePromptSummaries(perLiftTonnageStats),
       sessionNotes: savedSessionNoteTexts,
     });
-    const liftingContext = buildLiftingContext({
-      parsedData,
-      liftTypes,
-      topLiftsByTypeAndReps,
-      topLiftsByTypeAndRepsLast12Months,
-      sessionTonnageLookup,
-      meetDays,
-      options: {
-        all: true,
-        records: true,
-        trainingLoad: true,
-        frequency: true,
-        consistency: true,
-        sessionData: true,
-      },
-      bio: shareBioWithAi
-        ? {
-            age,
-            sex,
-            bodyWeight,
-            heightCm: athleteHeightCm ?? 170,
-            bodyweightSeries,
-          }
-        : null,
-      isMetric,
-      standards,
-      e1rmFormula,
-      sessionNotesByDate: groupSessionNotesByDate(
-        getSheetSessionNotes(parsedData),
-      ),
-      today: todayIso,
-    });
-    return { liftingContext, request };
+    return { liftingContext: buildCoachSummary(), request };
   }, [
-    age,
-    athleteHeightCm,
-    bodyWeight,
-    bodyweightSeries,
-    e1rmFormula,
+    buildCoachSummary,
     isMetric,
-    liftTypes,
-    meetDays,
-    parsedData,
     perLiftTonnageStats,
     savedSessionNoteTexts,
     sessionDate,
     sessionLiftsWithPending,
-    sessionTonnageLookup,
-    sex,
-    shareBioWithAi,
-    standards,
-    todayIso,
-    topLiftsByTypeAndReps,
-    topLiftsByTypeAndRepsLast12Months,
   ]);
   const savedNoteText = savedSessionNoteTexts
     .map((text) => String(text ?? "").trim())
@@ -903,9 +911,10 @@ export default function LogSessionPage({
         topLiftsByTypeAndRepsLast12Months,
         isMetric,
       });
-      return hasSets ? context : null;
+      return hasSets ? { context, liftingContext: buildCoachSummary() } : null;
     },
     [
+      buildCoachSummary,
       isMetric,
       parsedData,
       savedNoteText,

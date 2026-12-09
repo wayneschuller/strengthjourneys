@@ -52,9 +52,12 @@ export function EmptySessionState({
             label="Or pick another lift"
             onAddLift={onAddLift}
             chips={addLiftChips}
-            excludeLiftTypes={nextLiftPlan.lifts.map(
-              ({ liftType }) => liftType,
-            )}
+            // Only the lifts on cards: with the AI's session that is its
+            // two or three, so every other lift is here to pick.
+            excludeLiftTypes={(nextLiftPlan.source === "coach"
+              ? nextLiftPlan.lifts.slice(0, nextLiftPlan.coachLiftCount)
+              : nextLiftPlan.lifts
+            ).map(({ liftType }) => liftType)}
             sessionDate={sessionDate}
             isToday={isToday}
             disabled={isAddBlocked}

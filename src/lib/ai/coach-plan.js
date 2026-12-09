@@ -218,8 +218,9 @@ export function mergeCoachPlan(rulesPlan, coach, { heaviestByLift, isMetric }) {
   if (!picked.length) return null;
   const rest = rulesPlan.lifts
     .filter((lift) => !picked.some((p) => p.liftType === lift.liftType))
-    // The coach left these out, so the rules target ("Go for 1@192.5kg?")
-    // would argue with its note: they keep last time only.
+    // The coach left these out. They are not shown as cards (the AI's
+    // session is its lifts only), and carry no rules target that could
+    // argue with its note if they are.
     .map((lift) => ({
       ...lift,
       isDue: false,

@@ -10,6 +10,11 @@
  * is four equal cards with the most due one quietly marked, since the choice
  * is always the athlete's. `compact` is a two-up list for tighter cards.
  *
+ * An AI suggestion for today (accounts with the /log AI coach) is different:
+ * the AI writes the session, so only its two or three lifts are cards, in its
+ * order, each with its target and reason. The choice stays the athlete's
+ * through the lift gallery under the cards, which then holds every other lift.
+ *
  * The plan comes from useNextLiftPlan. Pass `onStart` to start the lift in
  * place, or `getHref` to link to it from elsewhere.
  */
@@ -76,13 +81,17 @@ export function BigFourNextUp({
 }) {
   const { getColor } = useLiftColors();
   const isNovice = plan?.mode === "novice";
+  const isCoach = plan?.source === "coach";
+  // The AI writes the session: only its lifts are cards. Everything else
+  // stays one tap away in the lift gallery below.
   const lifts = isNovice
     ? plan.lifts
-    : (plan?.lifts ?? []).filter(
-        ({ liftType }) => !excludeLiftTypes.includes(liftType),
-      );
+    : isCoach
+      ? plan.lifts.slice(0, plan.coachLiftCount)
+      : (plan?.lifts ?? []).filter(
+          ({ liftType }) => !excludeLiftTypes.includes(liftType),
+        );
   if (!lifts.length) return null;
-  const isCoach = plan.source === "coach";
 
   if (variant === "compact" && isCoach) {
     return (
@@ -210,10 +219,7 @@ export function BigFourNextUp({
                   {getTargetLine(lift)}
                 </span>
                 <span className="text-muted-foreground block text-xs leading-snug tabular-nums">
-                  {lift.coachReason ??
-                    (lift.coachLeftOut
-                      ? "Not in today's AI suggestion. Yours to start if you like."
-                      : getContextLine(lift))}
+                  {lift.coachReason ?? getContextLine(lift)}
                 </span>
               </span>
               <ArrowRight

@@ -161,7 +161,13 @@ export function BigFourNextUp({
       className="w-full space-y-3"
     >
       {isCoach ? (
-        <CoachPlanHeading note={plan.coachNote} />
+        <>
+          <CoachPlanHeading note={plan.coachNote} />
+          {/* Offers, not orders: the session is still the athlete's. */}
+          <h3 className="pt-1 text-base font-semibold">
+            A few lifts you might try
+          </h3>
+        </>
       ) : (
         <div className="space-y-0.5">
           <h2 id="big-four-next-up-heading" className="text-base font-semibold">
@@ -216,7 +222,7 @@ export function BigFourNextUp({
                   )}
                 </span>
                 <span className="block text-sm font-medium tabular-nums">
-                  {getTargetLine(lift)}
+                  {getTargetLine(lift, { tentative: isCoach })}
                 </span>
                 <span className="text-muted-foreground block text-xs leading-snug tabular-nums">
                   {lift.coachReason ?? getContextLine(lift)}
@@ -391,7 +397,7 @@ function NoviceWorkout({ plan, onStart, getHref, disabled }) {
                       {lift.liftType}
                     </span>
                     <span className="block text-sm font-semibold tabular-nums">
-                      {getTargetLine(lift)}
+                      {getTargetLine(lift, { tentative: true })}
                     </span>
                     <span className="text-muted-foreground block text-xs tabular-nums">
                       {getNoviceContextLine(lift)}
@@ -495,9 +501,11 @@ function LiftColorEdge({ wide = false }) {
   );
 }
 
-function getTargetLine(lift) {
+// `tentative` for the AI's suggestion, which offers a target rather than
+// setting one.
+function getTargetLine(lift, { tentative = false } = {}) {
   const next = formatNextUpSet(lift.nextTopSet, lift.unit);
-  if (next) return `Go for ${next}?`;
+  if (next) return tentative ? `Maybe up to ${next}?` : `Go for ${next}?`;
   if (lift.firstTimeTarget) {
     const { sets, reps, weight } = lift.firstTimeTarget;
     return weight

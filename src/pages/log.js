@@ -26,6 +26,11 @@ import {
 } from "@/lib/ai/lift-coach-context";
 import { buildLiftingContext } from "@/lib/ai/lifting-context";
 import {
+  calculateLiftTypes,
+  processSessionTonnageLookup,
+  processTopLiftsByTypeAndReps,
+} from "@/lib/processing-utils";
+import {
   groupSessionNotesByDate,
   splitCoachReview,
   withCoachReview,
@@ -458,15 +463,31 @@ export default function LogSessionPage({
       initializeWithValue: false,
     }) ?? "Brzycki";
   // The whole training summary the coach reads, as the AI chat builds it.
+  // Given an old session's date, it is built as it stood that day: nothing
+  // after it, records and the 12-month window to that date.
   const buildCoachSummary = useCallback(
-    () =>
-      buildLiftingContext({
-        parsedData,
-        liftTypes,
-        topLiftsByTypeAndReps,
-        topLiftsByTypeAndRepsLast12Months,
-        sessionTonnageLookup,
-        meetDays,
+    (asOf = null) => {
+      const data = asOf
+        ? (parsedData ?? []).filter((entry) => entry.date <= asOf)
+        : parsedData;
+      const types = asOf ? calculateLiftTypes(data) : liftTypes;
+      const tops = asOf
+        ? processTopLiftsByTypeAndReps(data, types, `${asOf}T12:00:00`)
+        : { topLiftsByTypeAndReps, topLiftsByTypeAndRepsLast12Months };
+      return buildLiftingContext({
+        parsedData: data,
+        liftTypes: types,
+        topLiftsByTypeAndReps: tops.topLiftsByTypeAndReps,
+        topLiftsByTypeAndRepsLast12Months:
+          tops.topLiftsByTypeAndRepsLast12Months,
+        sessionTonnageLookup: asOf
+          ? processSessionTonnageLookup(data)
+          : sessionTonnageLookup,
+        meetDays: asOf
+          ? new Map(
+              [...(meetDays ?? new Map())].filter(([date]) => date <= asOf),
+            )
+          : meetDays,
         options: {
           all: true,
           records: true,
@@ -481,17 +502,18 @@ export default function LogSessionPage({
               sex,
               bodyWeight,
               heightCm: athleteHeightCm ?? 170,
-              bodyweightSeries,
+              bodyweightSeries: asOf
+                ? bodyweightSeries?.filter((weighIn) => weighIn.date <= asOf)
+                : bodyweightSeries,
             }
           : null,
         isMetric,
         standards,
         e1rmFormula,
-        sessionNotesByDate: groupSessionNotesByDate(
-          getSheetSessionNotes(parsedData),
-        ),
-        today: todayIso,
-      }),
+        sessionNotesByDate: groupSessionNotesByDate(getSheetSessionNotes(data)),
+        today: asOf ?? todayIso,
+      });
+    },
     [
       age,
       athleteHeightCm,
@@ -524,9 +546,17 @@ export default function LogSessionPage({
         buildLogSessionTonnagePromptSummaries(perLiftTonnageStats),
       sessionNotes: savedSessionNoteTexts,
     });
-    return { liftingContext: buildCoachSummary(), request };
+    // An old session is reviewed as it stood that day: no later training,
+    // and the server is told it is in the past.
+    const isPastSession = sessionDate < todayIso;
+    return {
+      liftingContext: buildCoachSummary(isPastSession ? sessionDate : null),
+      request,
+      pastSessionDate: isPastSession ? sessionDate : null,
+    };
   }, [
     buildCoachSummary,
+    todayIso,
     isMetric,
     perLiftTonnageStats,
     savedSessionNoteTexts,
@@ -911,7 +941,9 @@ export default function LogSessionPage({
         topLiftsByTypeAndRepsLast12Months,
         isMetric,
       });
-      return hasSets ? { context, liftingContext: buildCoachSummary() } : null;
+      return hasSets
+        ? { context, liftingContext: buildCoachSummary(null) }
+        : null;
     },
     [
       buildCoachSummary,

@@ -6,10 +6,12 @@
  * their own generous daily cap, apart from the chat allowance, and their
  * tokens are counted (lib/ai/log-coach-usage.js) for pricing later.
  *
- * Body: { liftingContext, request, today }
+ * Body: { liftingContext, request, today, pastSessionDate }
  *   liftingContext  their training summary, built in the browser like the chat's
  *   request         the session to review: its sets, tonnage and notes
  *   today           the lifter's local date, YYYY-MM-DD
+ *   pastSessionDate an older session's date, YYYY-MM-DD, when they look back
+ *                   at one; the summary then stops at that date
  */
 
 import { streamText } from "ai";
@@ -56,7 +58,14 @@ export default async function handler(req, res) {
     return res.status(403).json({ error: "Not available on this account." });
   }
 
-  const { liftingContext, request, today } = req.body ?? {};
+  const { liftingContext, request, today, pastSessionDate } = req.body ?? {};
+  const lifterToday = readLifterToday(today);
+  const pastDate =
+    typeof pastSessionDate === "string" &&
+    /^\d{4}-\d{2}-\d{2}$/.test(pastSessionDate) &&
+    pastSessionDate < (lifterToday ?? new Date().toISOString().slice(0, 10))
+      ? pastSessionDate
+      : null;
   if (
     typeof request !== "string" ||
     !request.trim() ||
@@ -92,7 +101,8 @@ export default async function handler(req, res) {
   const stored = await getLogCoachPrompt("review");
   const { instructions, messages } = buildLogCoachPrompt({
     promptText: stored?.text || LOG_COACH_BASELINE_PROMPTS.review,
-    today: readLifterToday(today),
+    today: lifterToday,
+    pastSessionDate: pastDate,
     liftingContext: liftingContext ?? "",
     request,
     // No name: the review is saved into the lifter's own note, where opening

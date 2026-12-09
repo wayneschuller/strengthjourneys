@@ -261,6 +261,7 @@ function toUTCDate(dateStr) {
  *
  * @param {Array} parsedData - Chronologically sorted lift entries from parseData
  * @param {Array} liftTypes - List of { liftType } from calculateLiftTypes
+ * @param {Date|string} [referenceDate] - End of the 12-month window; defaults to now
  * @returns {{ topLiftsByTypeAndReps: Object, topLiftsByTypeAndRepsLast12Months: Object }}
  *
  * **topLiftsByTypeAndReps / topLiftsByTypeAndRepsLast12Months format:**
@@ -274,7 +275,11 @@ function toUTCDate(dateStr) {
  * - `topLiftsByTypeAndReps["Bench Press"][2][0]` → heaviest 3RM
  * - `topLiftsByTypeAndReps["Back Squat"][4][17]` → 18th-best 5RM
  */
-export function processTopLiftsByTypeAndReps(parsedData, liftTypes) {
+export function processTopLiftsByTypeAndReps(
+  parsedData,
+  liftTypes,
+  referenceDate = new Date(),
+) {
   const startTime = performance.now();
   const topLiftsByTypeAndReps = {};
   const topLiftsByTypeAndRepsLast12Months = {};
@@ -283,7 +288,9 @@ export function processTopLiftsByTypeAndReps(parsedData, liftTypes) {
     return { topLiftsByTypeAndReps, topLiftsByTypeAndRepsLast12Months };
   }
 
-  const now = new Date();
+  // The 12-month window ends at referenceDate: today, or the day of an old
+  // session the AI coach reviews as it stood then.
+  const now = new Date(referenceDate);
   const last12Months = new Date(now.setFullYear(now.getFullYear() - 1));
   const last12MonthsStr = format(last12Months, "yyyy-MM-dd"); // Local date, not UTC
 

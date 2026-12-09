@@ -149,6 +149,12 @@ pricing (`src/lib/ai/log-coach-usage.js`):
 
     node scripts/log-coach-usage.mjs <email> [YYYY-MM ...]
 
+Reviewing an older session, the browser builds the training summary as it
+stood on that date (nothing after it; records and the 12-month window end
+there) and sends `pastSessionDate`, which the prompt gets as a "Session
+timing: past session" fact. What to write for a past session is the KV
+prompt's business.
+
 A saved review goes at the end of the day's session note after a
 `Coach review:` line (`withCoachReview` in `src/lib/session-notes.js`). The AI
 context labels that part as the coach's, never as the lifter's words.

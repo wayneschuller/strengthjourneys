@@ -118,6 +118,8 @@ export function buildChatPrompt({
  * @param {string} args.liftingContext Their training summary, built in the browser.
  * @param {string} args.request What to do with this session, with its sets and notes.
  * @param {string} [args.userName]
+ * @param {string | null} [args.pastSessionDate] Set when the lifter is looking
+ *   back at an earlier session: the summary stops at that date.
  */
 export function buildLogCoachPrompt({
   promptText,
@@ -125,12 +127,22 @@ export function buildLogCoachPrompt({
   liftingContext,
   request,
   userName,
+  pastSessionDate = null,
 }) {
   const hasLiftingContext = liftingContext?.length > 10;
   const instructions = [
     { role: "system", content: promptText },
-    { role: "system", content: buildTemporalContextPrompt(today) },
+    {
+      role: "system",
+      content: buildTemporalContextPrompt(pastSessionDate ?? today),
+    },
   ];
+  if (pastSessionDate) {
+    instructions.push({
+      role: "system",
+      content: `Session timing: past session. The lifter is looking back at their session of ${pastSessionDate}${today ? ` from ${today}` : ""}. Their training summary stops at ${pastSessionDate}, so nothing after it is known here.`,
+    });
+  }
   if (hasLiftingContext) {
     instructions.push({ role: "system", content: LIFTING_CONTEXT_RULES });
   }

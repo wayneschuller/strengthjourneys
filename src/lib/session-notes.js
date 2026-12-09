@@ -64,12 +64,15 @@ export function groupSessionNotesByDate(entries) {
  *
  *   Felt strong, squats moved well.
  *
- *   Coach review:
+ *   SJ AI Coach review:
  *   Best squat volume in a month...
+ *
+ * The first reviews of Dec 9 2026 were headed "Coach review:", so both read.
  */
-export const COACH_REVIEW_HEADING = "Coach review:";
+export const COACH_REVIEW_HEADING = "SJ AI Coach review:";
 
-const COACH_REVIEW_SPLIT = /(?:^|\n)[ \t]*Coach review:[ \t]*(?:\n|$)/i;
+const COACH_REVIEW_SPLIT =
+  /(?:^|\n)[ \t]*(?:SJ AI )?Coach review:[ \t]*(?:\n|$)/i;
 
 /**
  * Splits a note into the lifter's own words and a saved coach review, so the

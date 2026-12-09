@@ -2,6 +2,10 @@
  * The row of actions that closes out a log session: ask the AI coach about it,
  * head back to the dashboard, copy the session as text, or delete the day.
  *
+ * An account with the SJ AI Coach (see src/lib/user-entitlements.js) gets the
+ * coach's button in place of the link to the chat, so there is one AI action,
+ * and its review opens straight under this row (coachPanel).
+ *
  * The main actions are tall and share the row. Copy and delete sit on a
  * quieter line underneath, each only as wide as its label, copy at the start
  * and delete at the far end so the two never crowd each other. Delete is red
@@ -24,6 +28,7 @@ import {
   Copy,
   LayoutDashboard,
   Loader2,
+  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
@@ -52,6 +57,8 @@ export function SessionFooterActions({
   showConfirm,
   sessionCopyText,
   embedded = false,
+  onCoachReview = null,
+  coachPanel = null,
 }) {
   const { toast } = useToast();
   const canDelete = !previewMode;
@@ -83,7 +90,7 @@ export function SessionFooterActions({
       copiedTimerRef.current = setTimeout(() => setJustCopied(false), 1800);
       toast({
         title: "Session copied",
-        description: "Paste it into any AI chat to talk it through.",
+        description: "Paste it anywhere: a message, a note, or a chat.",
       });
     } catch {
       toast({
@@ -94,7 +101,22 @@ export function SessionFooterActions({
     }
   };
 
-  const review = aiReviewLink ? (
+  const hasMainAction = Boolean(onCoachReview || aiReviewLink);
+  const mainActionClass = cn(
+    logFatActionClass,
+    !embedded && "sm:flex-1",
+    embedded && "sm:col-start-2 sm:row-start-1",
+  );
+  const review = onCoachReview ? (
+    <Button
+      variant="outline"
+      className={mainActionClass}
+      onClick={onCoachReview}
+    >
+      <Sparkles />
+      <span>SJ AI Coach</span>
+    </Button>
+  ) : aiReviewLink ? (
     <Button
       asChild
       variant="outline"
@@ -122,7 +144,7 @@ export function SessionFooterActions({
         logFatActionClass,
         !embedded && "sm:flex-1",
         embedded &&
-          (aiReviewLink
+          (hasMainAction
             ? "sm:col-start-3 sm:row-start-1"
             : "sm:col-start-2 sm:row-start-1"),
       )}
@@ -242,6 +264,7 @@ export function SessionFooterActions({
       <>
         {review}
         {dashboard}
+        {coachPanel && <div className="sm:col-span-full">{coachPanel}</div>}
         {secondaryRow}
         {confirm}
       </>
@@ -254,6 +277,7 @@ export function SessionFooterActions({
         {review}
         {dashboard}
       </div>
+      {coachPanel}
       {secondaryRow}
       {confirm}
     </div>

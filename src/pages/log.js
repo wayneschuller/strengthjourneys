@@ -17,6 +17,7 @@ import {
 } from "usehooks-ts";
 import dynamic from "next/dynamic";
 import { useLogCoachAccess } from "@/hooks/use-log-coach-access";
+import { useCoachReview } from "@/hooks/use-coach-review";
 import { buildLiftingContext } from "@/lib/ai/lifting-context";
 import {
   groupSessionNotesByDate,
@@ -81,12 +82,12 @@ const BIG_FOUR = BIG_FOUR_LIFTS.map(({ liftType, slug }) => ({
   slug: `progress-guide/${slug}`,
 }));
 
-// Only accounts with the /log coach load it, and with it the chat's markdown
-// renderer, so the log stays as light as it was for everyone else.
-const SessionCoachReview = dynamic(
+// Loaded only when the SJ AI Coach is asked for a review, and with it the
+// chat's markdown renderer, so the log stays as light as it was.
+const CoachReviewPanel = dynamic(
   () =>
     import("@/components/log/session-coach-review").then(
-      (mod) => mod.SessionCoachReview,
+      (mod) => mod.CoachReviewPanel,
     ),
   { ssr: false },
 );
@@ -852,11 +853,16 @@ export default function LogSessionPage({
     />
   );
 
-  const coachReviewBlock =
-    hasLogCoach && hasLinkedSheet && aiSessionReviewLink ? (
-      <SessionCoachReview
-        key={sessionDate}
-        buildRequest={buildCoachReviewRequest}
+  const coachReview = useCoachReview({
+    buildRequest: buildCoachReviewRequest,
+    resetKey: sessionDate,
+  });
+  const showCoach =
+    hasLogCoach && hasLinkedSheet && Boolean(aiSessionReviewLink);
+  const coachPanel =
+    showCoach && coachReview.state !== "idle" ? (
+      <CoachReviewPanel
+        review={coachReview}
         canSave={canWriteSessionNotes && !isWriteBlocked}
         onSaveToNote={saveCoachReviewToNote}
         hasSavedReview={hasSavedCoachReview}
@@ -903,6 +909,8 @@ export default function LogSessionPage({
       showConfirm={showDeleteConfirm}
       sessionCopyText={sessionCopyText}
       embedded={collapseAddLiftGallery}
+      onCoachReview={showCoach ? coachReview.ask : null}
+      coachPanel={coachPanel}
     />
   );
 
@@ -1155,9 +1163,6 @@ export default function LogSessionPage({
                       everything else; a past day's notes lead it instead
                       (see sessionNotesOnTop). A day with no lifts can still
                       hold one. */}
-                  {!showSessionBootstrap && !isLoading && coachReviewBlock && (
-                    <div className="mt-5">{coachReviewBlock}</div>
-                  )}
                   {!showSessionBootstrap &&
                     !isLoading &&
                     !sessionNotesOnTop && (

@@ -10,31 +10,19 @@ import { useRouter } from "next/router";
 import { NextSeo } from "next-seo";
 import { useSession } from "next-auth/react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import {
-  useIsClient,
-  useIsomorphicLayoutEffect,
-  useReadLocalStorage,
-} from "usehooks-ts";
+import { useIsClient, useIsomorphicLayoutEffect } from "usehooks-ts";
 import dynamic from "next/dynamic";
 import { useLogCoachAccess } from "@/hooks/use-log-coach-access";
 import { useCoachReview } from "@/hooks/use-coach-review";
 import { useLiveLiftCoach } from "@/hooks/use-live-lift-coach";
+import { useCoachLiftingSummaryInputs } from "@/hooks/use-coach-lifting-summary";
+import { buildCoachLiftingSummary } from "@/lib/ai/coach-lifting-summary";
 import { LiveCoachLine } from "@/components/log/live-coach-line";
 import {
   buildLiftCoachContext,
   getLiftSetsSignature,
 } from "@/lib/ai/lift-coach-context";
-import { buildLiftingContext } from "@/lib/ai/lifting-context";
-import {
-  calculateLiftTypes,
-  processSessionTonnageLookup,
-  processTopLiftsByTypeAndReps,
-} from "@/lib/processing-utils";
-import {
-  groupSessionNotesByDate,
-  splitCoachReview,
-  withCoachReview,
-} from "@/lib/session-notes";
+import { splitCoachReview, withCoachReview } from "@/lib/session-notes";
 
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { useAthleteBio } from "@/hooks/use-athlete-biodata";
@@ -76,10 +64,7 @@ import {
   AppBannerContent,
   AppBannerMessage,
 } from "@/components/ui/app-banner";
-import {
-  getSheetSessionNotes,
-  getSheetWriteColumns,
-} from "@/lib/import/parsers/strength-journeys-parser";
+import { getSheetWriteColumns } from "@/lib/import/parsers/strength-journeys-parser";
 import { LogDateNav } from "@/components/log/log-date-nav";
 import { WeighInStrip } from "@/components/log/weigh-in-strip";
 import { SessionNotes } from "@/components/log/session-notes";
@@ -228,15 +213,7 @@ export default function LogSessionPage({
     parsedDataReadAt,
     sheetLayout,
   } = useUserLiftingData();
-  const {
-    isMetric,
-    sex,
-    toggleIsMetric,
-    bodyweightSeries,
-    age,
-    bodyWeight,
-    standards,
-  } = useAthleteBio();
+  const { isMetric, sex, toggleIsMetric, bodyweightSeries } = useAthleteBio();
   const { toast } = useToast();
   const persistedSheetInfo = useMemo(() => {
     if (!isClient) return null;
@@ -449,88 +426,10 @@ export default function LogSessionPage({
   // src/lib/user-entitlements.js). It reads the same training summary the AI
   // chat builds, all of it, and the bio only if the lifter shares it there.
   const hasLogCoach = useLogCoachAccess();
-  const shareBioWithAi = useReadLocalStorage(
-    LOCAL_STORAGE_KEYS.SHARE_BIO_DETAILS_AI,
-    { initializeWithValue: false },
-  );
-  const athleteHeightCm = useReadLocalStorage(
-    LOCAL_STORAGE_KEYS.ATHLETE_HEIGHT,
-    { initializeWithValue: false },
-  );
-  const e1rmFormula =
-    useReadLocalStorage(LOCAL_STORAGE_KEYS.FORMULA, {
-      initializeWithValue: false,
-    }) ?? "Brzycki";
-  // The whole training summary the coach reads, as the AI chat builds it.
-  // Given an old session's date, it is built as it stood that day: nothing
-  // after it, records and the 12-month window to that date.
+  const coachSummaryInputs = useCoachLiftingSummaryInputs({ today: todayIso });
   const buildCoachSummary = useCallback(
-    (asOf = null) => {
-      const data = asOf
-        ? (parsedData ?? []).filter((entry) => entry.date <= asOf)
-        : parsedData;
-      const types = asOf ? calculateLiftTypes(data) : liftTypes;
-      const tops = asOf
-        ? processTopLiftsByTypeAndReps(data, types, `${asOf}T12:00:00`)
-        : { topLiftsByTypeAndReps, topLiftsByTypeAndRepsLast12Months };
-      return buildLiftingContext({
-        parsedData: data,
-        liftTypes: types,
-        topLiftsByTypeAndReps: tops.topLiftsByTypeAndReps,
-        topLiftsByTypeAndRepsLast12Months:
-          tops.topLiftsByTypeAndRepsLast12Months,
-        sessionTonnageLookup: asOf
-          ? processSessionTonnageLookup(data)
-          : sessionTonnageLookup,
-        meetDays: asOf
-          ? new Map(
-              [...(meetDays ?? new Map())].filter(([date]) => date <= asOf),
-            )
-          : meetDays,
-        options: {
-          all: true,
-          records: true,
-          trainingLoad: true,
-          frequency: true,
-          consistency: true,
-          sessionData: true,
-        },
-        bio: shareBioWithAi
-          ? {
-              age,
-              sex,
-              bodyWeight,
-              heightCm: athleteHeightCm ?? 170,
-              bodyweightSeries: asOf
-                ? bodyweightSeries?.filter((weighIn) => weighIn.date <= asOf)
-                : bodyweightSeries,
-            }
-          : null,
-        isMetric,
-        standards,
-        e1rmFormula,
-        sessionNotesByDate: groupSessionNotesByDate(getSheetSessionNotes(data)),
-        today: asOf ?? todayIso,
-      });
-    },
-    [
-      age,
-      athleteHeightCm,
-      bodyWeight,
-      bodyweightSeries,
-      e1rmFormula,
-      isMetric,
-      liftTypes,
-      meetDays,
-      parsedData,
-      sessionTonnageLookup,
-      sex,
-      shareBioWithAi,
-      standards,
-      todayIso,
-      topLiftsByTypeAndReps,
-      topLiftsByTypeAndRepsLast12Months,
-    ],
+    (asOf = null) => buildCoachLiftingSummary(coachSummaryInputs, asOf),
+    [coachSummaryInputs],
   );
   const buildCoachReviewRequest = useCallback(() => {
     const sessionSummaries = buildLogSessionPromptSummaries({

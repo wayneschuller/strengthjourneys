@@ -157,6 +157,16 @@ prompt (`reviewPast`, falling back to `review`): one prompt serving both kept
 leaking advice into reviews that should only look back. A meet day is stated
 in the review request from the app's meet detection.
 
+Today's plan (`/api/log-coach/plan`, prompt key `plan`) replaces the rules
+plan from `useNextLiftPlan` on /log and the dashboard's week card, through
+`useCoachPlan`. It asks once a day (cached in `SJ_LogCoachPlan`, shared by
+both surfaces), only before anything is logged that day, and only for a
+pattern plan. The answer is structured (`Output.object`); `mergeCoachPlan`
+in `src/lib/ai/coach-plan.js` drops any lift the rules plan doesn't offer
+and any target over 105% of the heaviest weight ever lifted on that lift,
+and the rules plan shows when nothing survives. The summary builder is
+loaded on demand so the dashboard doesn't ship it to everyone.
+
 A saved review goes at the end of the day's session note after a
 `Coach review:` line (`withCoachReview` in `src/lib/session-notes.js`). The AI
 context labels that part as the coach's, never as the lifter's words.

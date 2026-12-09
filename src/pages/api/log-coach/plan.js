@@ -1,0 +1,149 @@
+/**
+ * POST: today's plan from the SJ AI Coach, for /log and the home dashboard.
+ * Which big four lifts to train, in order, the top set to work up to, and a
+ * short reason each (see lib/ai/coach-plan.js, which merges it over the
+ * rules plan and drops anything that doesn't hold up).
+ *
+ * Only for a signed-in lifter whose account has the logCoach entitlement
+ * (see lib/user-entitlements.js), checked here on every request. The client
+ * asks once a day and keeps the answer; the cap here only stops a loop.
+ *
+ * Body: { request, liftingContext, today }
+ *   request         the plain facts from buildCoachPlanRequest
+ *   liftingContext  the whole training summary the review reads
+ *   today           the lifter's local date, YYYY-MM-DD
+ * Answer: { plan: { note, lifts: [{ liftType, reps, weight, reason }] } }
+ */
+
+import { Output, generateText } from "ai";
+import { z } from "zod";
+import { getServerSession } from "next-auth/next";
+import { authOptions } from "@/pages/api/auth/[...nextauth]";
+import { isAllowedOrigin } from "@/lib/ai/chat-origin";
+import {
+  buildLogCoachPrompt,
+  readLifterToday,
+} from "@/lib/ai/chat-instructions";
+import { getChatModel, getFallbackChatModel } from "@/lib/ai/models";
+import {
+  LOG_COACH_BASELINE_PROMPTS,
+  getLogCoachPrompt,
+} from "@/lib/ai/log-coach-prompt";
+import { getUtcDateKey, incrementUsage } from "@/lib/ai/chat-quota";
+import { MAX_CHAT_METADATA_CHARS } from "@/lib/ai/chat-metadata-limit";
+import { recordLogCoachUsage } from "@/lib/ai/log-coach-usage";
+import { MAX_PLAN_LIFTS } from "@/lib/ai/coach-plan";
+import { ENTITLEMENTS, hasUserEntitlement } from "@/lib/user-entitlements";
+
+const PLAN_MODEL_ID = "claude-sonnet-5.5";
+const MAX_REQUEST_CHARS = 4000;
+const MAX_PLAN_TOKENS = 3000;
+// One plan a day is the design; this only stops a runaway client.
+const DAILY_PLAN_CAP = 30;
+
+// The answer's shape. Kept loose on lengths: the merge trims, and a schema
+// failure would cost the whole plan.
+const PLAN_SCHEMA = z.object({
+  note: z
+    .string()
+    .describe("One or two sentences about today's session as a whole."),
+  lifts: z
+    .array(
+      z.object({
+        liftType: z
+          .string()
+          .describe("Exactly as named in the list of lifts the app can start."),
+        reps: z.number().describe("Reps in the top set."),
+        weight: z.number().describe("Top set weight, in the lifter's unit."),
+        reason: z.string().describe("One short sentence: why this target."),
+      }),
+    )
+    .min(1)
+    .max(MAX_PLAN_LIFTS)
+    .describe("Today's lifts, in the order to train them."),
+});
+
+export default async function handler(req, res) {
+  if (req.method !== "POST") {
+    res.setHeader("Allow", ["POST"]);
+    return res.status(405).json({ error: "Method Not Allowed" });
+  }
+  if (
+    process.env.NODE_ENV === "production" &&
+    !isAllowedOrigin(req.headers.origin)
+  ) {
+    return res.status(403).json({ error: "Forbidden" });
+  }
+  res.setHeader("Cache-Control", "private, no-store");
+
+  const session = await getServerSession(req, res, authOptions);
+  const email = session?.user?.email?.trim().toLowerCase();
+  if (!email) return res.status(401).json({ error: "Sign in first." });
+  if (!(await hasUserEntitlement(email, ENTITLEMENTS.LOG_COACH))) {
+    return res.status(403).json({ error: "Not available on this account." });
+  }
+
+  const { request, liftingContext, today } = req.body ?? {};
+  if (
+    typeof request !== "string" ||
+    !request.trim() ||
+    request.length > MAX_REQUEST_CHARS
+  ) {
+    return res.status(400).json({ error: "Nothing to plan from." });
+  }
+  const summary =
+    typeof liftingContext === "string" &&
+    liftingContext.length <= MAX_CHAT_METADATA_CHARS
+      ? liftingContext
+      : "";
+
+  try {
+    const used = await incrementUsage(
+      `sj:ai:log-coach:plans:${email}:${getUtcDateKey()}`,
+      2 * 24 * 60 * 60,
+    );
+    if (used > DAILY_PLAN_CAP) {
+      return res.status(429).json({ error: "That's today's plans." });
+    }
+  } catch {
+    return res.status(503).json({ error: "Quota service unavailable" });
+  }
+
+  const stored = await getLogCoachPrompt("plan");
+  const { instructions, messages } = buildLogCoachPrompt({
+    promptText: stored?.text || LOG_COACH_BASELINE_PROMPTS.plan,
+    today: readLifterToday(today),
+    liftingContext: summary,
+    request,
+  });
+
+  const model = getChatModel(PLAN_MODEL_ID, { isSignedIn: true });
+  const fallback = getFallbackChatModel({ isSignedIn: true });
+  for (const picked of [model, fallback]) {
+    if (!picked || (picked !== model && picked.id === model?.id)) continue;
+    try {
+      const result = await generateText({
+        model: picked.model,
+        instructions,
+        messages,
+        output: Output.object({ schema: PLAN_SCHEMA }),
+        maxOutputTokens: MAX_PLAN_TOKENS,
+        providerOptions: picked.providerOptions,
+        reasoning: picked.reasoning,
+      });
+      await recordLogCoachUsage({
+        email,
+        feature: "plan",
+        model: picked.id,
+        usage: result.totalUsage ?? result.usage,
+      });
+      return res.status(200).json({ plan: result.output });
+    } catch (error) {
+      console.error(
+        `Log coach plan model ${picked.id} failed:`,
+        error?.message ?? error,
+      );
+    }
+  }
+  return res.status(502).json({ error: "The coach couldn't plan just now." });
+}

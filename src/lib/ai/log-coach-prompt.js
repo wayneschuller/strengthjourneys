@@ -6,6 +6,7 @@
  *   sj:ai:log-coach:prompt              the review of today's session
  *   sj:ai:log-coach:review-past-prompt  the review of an older session
  *   sj:ai:log-coach:lift-prompt         the live line per lift
+ *   sj:ai:log-coach:plan-prompt         today's plan (lib/ai/coach-plan.js)
  *
  * Each value is { text, note, updatedAt }. An older session gets its own
  * prompt because one prompt serving both kept leaking advice into reviews
@@ -22,6 +23,7 @@ export const LOG_COACH_PROMPT_KEYS = {
   review: "sj:ai:log-coach:prompt",
   reviewPast: "sj:ai:log-coach:review-past-prompt",
   lift: "sj:ai:log-coach:lift-prompt",
+  plan: "sj:ai:log-coach:plan-prompt",
 };
 
 // Answer only when KV has no prompt: plain, and enough to be useful.
@@ -30,6 +32,7 @@ export const LOG_COACH_BASELINE_PROMPTS = {
     "You are a strength coach reviewing one training session with the lifter who did it. Use only the numbers and notes you are given. Keep it short and specific.",
   reviewPast:
     "You are a strength coach looking back at one of the lifter's earlier sessions with them. Say what it meant, using only the numbers and notes you are given. Keep it short.",
+  plan: "You are a strength coach planning the lifter's session for today from their training history. Pick the lifts, in order, with a top set for each that fits their recent work, and say briefly why.",
   lift: "You are a strength coach watching one lift in progress. In one short sentence, using only the numbers given, say something useful about the sets so far. Reply with a single hyphen if there is nothing worth saying.",
 };
 
@@ -37,7 +40,7 @@ const CACHE_TTL_MS = 60_000;
 const cache = {};
 
 /**
- * @param {"review" | "reviewPast" | "lift"} kind
+ * @param {"review" | "reviewPast" | "lift" | "plan"} kind
  * @returns {Promise<{ text: string, updatedAt: string | null } | null>}
  */
 export async function getLogCoachPrompt(kind = "review") {
@@ -60,7 +63,7 @@ export async function getLogCoachPrompt(kind = "review") {
 }
 
 /**
- * @param {"review" | "reviewPast" | "lift"} kind
+ * @param {"review" | "reviewPast" | "lift" | "plan"} kind
  * @param {{ text: string, note?: string }} prompt
  */
 export async function setLogCoachPrompt(kind, { text, note = "" }) {

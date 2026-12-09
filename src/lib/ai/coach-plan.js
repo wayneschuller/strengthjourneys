@@ -1,0 +1,190 @@
+/**
+ * Today's plan from the SJ AI Coach: which of the big four to train, in what
+ * order, the top set to work up to, and one short reason each. Shown in place
+ * of the rules plan (useNextLiftPlan) on /log and the home dashboard, for
+ * accounts with the logCoach entitlement.
+ *
+ * The rules plan always comes first and stays the fallback. The coach only
+ * reorders it and changes targets: a lift it names that the rules plan does
+ * not offer, or a weight far past anything the lifter has done, is dropped,
+ * and if nothing it says survives the rules plan shows unchanged.
+ *
+ * Shared by the client (request facts, merge) and /api/log-coach/plan
+ * (the answer's shape). The coaching itself lives in the KV prompt.
+ */
+
+import { convertWeight } from "@/lib/weight-units";
+import { getDaysBetweenYmd, parseYmdUtc } from "@/lib/date-utils";
+
+const WEEKDAYS = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+];
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+export const MAX_PLAN_LIFTS = 4;
+export const MAX_PLAN_REASON_CHARS = 200;
+export const MAX_PLAN_NOTE_CHARS = 240;
+// A target may beat the heaviest weight ever lifted on that lift by this
+// much and no more; past it the coach has misread something.
+const MAX_OVER_HEAVIEST = 1.05;
+
+function formatShortDate(ymd) {
+  const date = parseYmdUtc(ymd);
+  return `${MONTHS[date.getUTCMonth()]} ${date.getUTCDate()}`;
+}
+
+function formatSet(set, unit) {
+  return set ? `${set.reps}@${set.weight}${unit}` : null;
+}
+
+/**
+ * The plain facts the coach plans from, on top of the whole training summary:
+ * today's date and the lifts the app can start, each with what the rules
+ * plan would suggest.
+ *
+ * @param {Object} args
+ * @param {{ lifts: Array }} args.plan A pattern plan from getNextLiftPlan.
+ * @param {string} args.today YYYY-MM-DD, the lifter's local date.
+ * @param {boolean} args.isMetric
+ * @param {string|null} [args.lastSessionDate] The lifter's last training day.
+ * @returns {string}
+ */
+export function buildCoachPlanRequest({
+  plan,
+  today,
+  isMetric,
+  lastSessionDate = null,
+}) {
+  const unit = isMetric ? "kg" : "lb";
+  const weekday = WEEKDAYS[parseYmdUtc(today).getUTCDay()];
+  const lines = [
+    `Plan the lifter's session for today, ${weekday} ${formatShortDate(today)}.`,
+    `Weights in ${unit}.`,
+  ];
+  if (lastSessionDate) {
+    const days = getDaysBetweenYmd(lastSessionDate, today);
+    lines.push(
+      `Last training day: ${formatShortDate(lastSessionDate)} (${days === 1 ? "yesterday" : `${days} days ago`}).`,
+    );
+  }
+  lines.push("", "Lifts the app can start, with its rules-based suggestion:");
+  for (const lift of plan.lifts) {
+    const parts = [];
+    parts.push(
+      lift.lastDate
+        ? `last trained ${formatShortDate(lift.lastDate)} (${lift.daysSince} days ago)`
+        : "never trained",
+    );
+    const last = formatSet(lift.lastTopSet, unit);
+    if (last) parts.push(`last top set ${last}`);
+    const next = formatSet(lift.nextTopSet, unit);
+    if (next) parts.push(`rules suggest ${next}`);
+    if (lift.usualWeekday) parts.push(`usually on ${lift.usualWeekday}s`);
+    if (lift.companionOf) parts.push(`usually after ${lift.companionOf}`);
+    if (lift.cadenceDays)
+      parts.push(`trained about every ${lift.cadenceDays} days`);
+    lines.push(`- ${lift.liftType}: ${parts.join(", ")}.`);
+  }
+  return lines.join("\n");
+}
+
+/**
+ * The heaviest weight each lift has ever been done with, in the display unit.
+ *
+ * @param {Array} parsedData
+ * @param {boolean} isMetric
+ * @returns {Record<string, number>}
+ */
+export function getHeaviestByLift(parsedData, isMetric) {
+  const unit = isMetric ? "kg" : "lb";
+  const heaviest = {};
+  for (const entry of parsedData ?? []) {
+    if (!entry?.liftType || !(entry.reps > 0) || !(entry.weight > 0)) continue;
+    const weight = convertWeight(entry.weight, entry.unitType ?? unit, unit);
+    if (!(weight > 0)) continue;
+    if (!(heaviest[entry.liftType] >= weight)) {
+      heaviest[entry.liftType] = weight;
+    }
+  }
+  return heaviest;
+}
+
+function tidyText(value, max) {
+  const text = String(value ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const end = cut.lastIndexOf(". ");
+  return end > max / 2 ? cut.slice(0, end + 1) : `${cut.trimEnd()}…`;
+}
+
+/**
+ * The rules plan with the coach's order, targets and reasons laid over it.
+ * Lifts the coach leaves out keep their rules suggestion and follow its
+ * lifts, so all four can still be started. Null when nothing it said holds.
+ *
+ * @param {Object} rulesPlan A pattern plan from getNextLiftPlan.
+ * @param {{ note?: string, lifts?: Array<{ liftType: string, reps: number,
+ *   weight: number, reason?: string }> }} coach The coach's answer.
+ * @param {Object} limits
+ * @param {Record<string, number>} limits.heaviestByLift From getHeaviestByLift.
+ * @param {boolean} limits.isMetric
+ * @returns {Object|null} A plan with source "coach", or null.
+ */
+export function mergeCoachPlan(rulesPlan, coach, { heaviestByLift, isMetric }) {
+  if (rulesPlan?.mode !== "pattern" || !Array.isArray(coach?.lifts)) {
+    return null;
+  }
+  const increment = isMetric ? 2.5 : 5;
+  const byType = new Map(rulesPlan.lifts.map((lift) => [lift.liftType, lift]));
+  const picked = [];
+  for (const suggestion of coach.lifts.slice(0, MAX_PLAN_LIFTS)) {
+    const rules = byType.get(suggestion?.liftType);
+    if (!rules || picked.some((lift) => lift.liftType === rules.liftType)) {
+      continue;
+    }
+    const reps = Math.round(Number(suggestion.reps));
+    const weight =
+      Math.round(Number(suggestion.weight) / increment) * increment;
+    const heaviest = heaviestByLift?.[rules.liftType];
+    if (!(reps >= 1 && reps <= 20) || !(weight > 0)) continue;
+    if (!heaviest || weight > heaviest * MAX_OVER_HEAVIEST) continue;
+    picked.push({
+      ...rules,
+      isDue: true,
+      nextTopSet: { reps, weight },
+      coachReason: tidyText(suggestion.reason, MAX_PLAN_REASON_CHARS) || null,
+    });
+  }
+  if (!picked.length) return null;
+  const rest = rulesPlan.lifts
+    .filter((lift) => !picked.some((p) => p.liftType === lift.liftType))
+    .map((lift) => ({ ...lift, isDue: false }));
+  return {
+    ...rulesPlan,
+    source: "coach",
+    coachNote: tidyText(coach.note, MAX_PLAN_NOTE_CHARS) || null,
+    coachLiftCount: picked.length,
+    lifts: [...picked, ...rest],
+  };
+}

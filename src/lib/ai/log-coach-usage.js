@@ -22,7 +22,7 @@ export function logCoachUsageKey(email, month) {
  *
  * @param {Object} args
  * @param {string} args.email
- * @param {"review" | "lift"} args.feature
+ * @param {"review" | "lift" | "plan"} args.feature
  * @param {string} args.model Catalog ID of the model that answered.
  * @param {{ inputTokens?: number, outputTokens?: number } | undefined} args.usage
  */

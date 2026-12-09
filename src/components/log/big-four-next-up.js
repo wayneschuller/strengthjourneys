@@ -17,7 +17,7 @@
 import { useMemo } from "react";
 import Link from "next/link";
 import { useReadLocalStorage } from "usehooks-ts";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LiftArtwork } from "@/components/lift-artwork";
 import { useLiftColors } from "@/hooks/use-lift-colors";
@@ -25,6 +25,7 @@ import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { useAthleteBio } from "@/hooks/use-athlete-biodata";
 import { getDefaultBarbellWeight } from "@/lib/barbell-defaults";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
+import { useCoachPlan } from "@/hooks/use-coach-plan";
 import {
   formatNextUpSet,
   getNextLiftPlan,
@@ -34,6 +35,9 @@ import {
  * The next-lift plan for a date, with the athlete's own context gathered in:
  * units, bar, and the bodyweight standards behind first-time targets.
  * `dashboardStage` (from getDashboardStage) decides novice or pattern.
+ *
+ * For an account with the SJ AI Coach, today's pattern plan is the coach's
+ * (see useCoachPlan), with the rules plan until it comes and as its fallback.
  */
 export function useNextLiftPlan({ referenceDate, dashboardStage }) {
   const { parsedData } = useUserLiftingData();
@@ -45,7 +49,7 @@ export function useNextLiftPlan({ referenceDate, dashboardStage }) {
     }) ?? null;
   const barWeight = getDefaultBarbellWeight({ isMetric, sex, storedBarType });
 
-  return useMemo(
+  const rulesPlan = useMemo(
     () =>
       getNextLiftPlan({
         parsedData,
@@ -57,6 +61,7 @@ export function useNextLiftPlan({ referenceDate, dashboardStage }) {
       }),
     [parsedData, referenceDate, isMetric, dashboardStage, standards, barWeight],
   );
+  return useCoachPlan({ rulesPlan, referenceDate });
 }
 
 export function BigFourNextUp({
@@ -77,6 +82,18 @@ export function BigFourNextUp({
         ({ liftType }) => !excludeLiftTypes.includes(liftType),
       );
   if (!lifts.length) return null;
+  const isCoach = plan.source === "coach";
+
+  if (variant === "compact" && isCoach) {
+    return (
+      <CoachPlanCompact
+        plan={plan}
+        onStart={onStart}
+        getHref={getHref}
+        disabled={disabled}
+      />
+    );
+  }
 
   if (variant === "compact") {
     return (
@@ -134,20 +151,28 @@ export function BigFourNextUp({
       aria-labelledby="big-four-next-up-heading"
       className="w-full space-y-3"
     >
-      <div className="space-y-0.5">
-        <h2 id="big-four-next-up-heading" className="text-base font-semibold">
-          Pick your lift
-        </h2>
-        <p className="text-muted-foreground text-sm">
-          Suggested from your training pattern over the last two months.
-        </p>
-      </div>
+      {isCoach ? (
+        <CoachPlanHeading note={plan.coachNote} />
+      ) : (
+        <div className="space-y-0.5">
+          <h2 id="big-four-next-up-heading" className="text-base font-semibold">
+            Pick your lift
+          </h2>
+          <p className="text-muted-foreground text-sm">
+            Suggested from your training pattern over the last two months.
+          </p>
+        </div>
+      )}
 
       {/* Four equal cards, so the choice stays the athlete's. The suggestion
           earns a ring in its lift colour and a small label, nothing louder. */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {lifts.map((lift, index) => {
-          const isSuggested = index === 0 && lift.isDue;
+          // The coach's plan rings every lift in it, in its order; the
+          // rules plan rings the one it thinks is due.
+          const isSuggested = isCoach
+            ? index < plan.coachLiftCount
+            : index === 0 && lift.isDue;
           return (
             <NextUpAction
               key={lift.liftType}
@@ -175,7 +200,7 @@ export function BigFourNextUp({
                   <span className="text-base leading-tight font-semibold">
                     {lift.liftType}
                   </span>
-                  {isSuggested && (
+                  {isSuggested && !isCoach && (
                     <span className="text-muted-foreground rounded-full border px-2 py-px text-[11px] leading-4 font-medium">
                       Suggested
                     </span>
@@ -185,7 +210,7 @@ export function BigFourNextUp({
                   {getTargetLine(lift)}
                 </span>
                 <span className="text-muted-foreground block text-xs leading-snug tabular-nums">
-                  {getContextLine(lift)}
+                  {lift.coachReason ?? getContextLine(lift)}
                 </span>
               </span>
               <ArrowRight
@@ -201,6 +226,87 @@ export function BigFourNextUp({
 }
 
 // ─── Supporting pieces ─────────────────────────────────────────────────────
+
+/**
+ * The heading over the SJ AI Coach's plan: whose plan it is, then the
+ * coach's note on the session as a whole.
+ */
+function CoachPlanHeading({ note }) {
+  return (
+    <div className="space-y-1">
+      <h2
+        id="big-four-next-up-heading"
+        className="flex items-center gap-2 text-base font-semibold"
+      >
+        <Sparkles className="text-primary h-4 w-4 shrink-0" aria-hidden />
+        Today&apos;s Plan from the SJ AI Coach
+      </h2>
+      {note && (
+        <p className="text-muted-foreground text-sm leading-relaxed">{note}</p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The coach's plan in a tighter card (the home dashboard): only the lifts it
+ * chose, in its order, each with the target and its reason. Shown whatever
+ * was trained earlier in the week, since the coach already weighed that.
+ */
+function CoachPlanCompact({ plan, onStart, getHref, disabled }) {
+  const { getColor } = useLiftColors();
+  const lifts = plan.lifts.slice(0, plan.coachLiftCount);
+  return (
+    <section
+      aria-labelledby="big-four-next-up-heading"
+      className="w-full space-y-3"
+    >
+      <CoachPlanHeading note={plan.coachNote} />
+      <ol className="space-y-2">
+        {lifts.map((lift) => (
+          <li key={lift.liftType}>
+            <NextUpAction
+              lift={lift}
+              onStart={onStart}
+              getHref={getHref}
+              disabled={disabled}
+              aria-label={getActionLabel(lift)}
+              className="group border-border bg-card hover:bg-muted/40 relative flex items-center gap-3 overflow-hidden rounded-xl border py-3 pr-3 pl-4 text-left transition-colors hover:border-[color:color-mix(in_srgb,var(--lift-color)_55%,transparent)] disabled:pointer-events-none disabled:opacity-50"
+              style={{ "--lift-color": getColor(lift.liftType) }}
+            >
+              <LiftColorEdge />
+              <LiftArtwork
+                liftType={lift.liftType}
+                size="sm"
+                animate={false}
+                className="shrink-0"
+              />
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-baseline gap-x-2">
+                  <span className="text-sm leading-tight font-medium">
+                    {lift.liftType}
+                  </span>
+                  <span className="text-sm font-semibold tabular-nums">
+                    {formatNextUpSet(lift.nextTopSet, lift.unit)}
+                  </span>
+                </span>
+                {lift.coachReason && (
+                  <span className="text-muted-foreground mt-0.5 block text-xs leading-snug">
+                    {lift.coachReason}
+                  </span>
+                )}
+              </span>
+              <ArrowRight
+                aria-hidden="true"
+                className="text-muted-foreground group-hover:text-foreground size-4 shrink-0 transition-colors"
+              />
+            </NextUpAction>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
 
 /**
  * A new athlete's next Starting Strength workout: its three lifts in order,

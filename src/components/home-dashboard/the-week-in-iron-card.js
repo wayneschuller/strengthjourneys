@@ -1390,7 +1390,15 @@ function StartLiftPrompt({
       )}
       {/* A lifter with no sessions yet still needs to learn which lift is
           which, so the described starter tiles stay until the first log. */}
-      {showStarterButtons && hasNextUp && !showLiftCoaching ? (
+      {/* The SJ AI Coach's plan for today shows whatever the week holds:
+          it has already weighed what was trained. */}
+      {nextLiftPlan?.source === "coach" && !showLiftCoaching ? (
+        <BigFourNextUp
+          variant="compact"
+          plan={nextLiftPlan}
+          getHref={getStartLiftHref}
+        />
+      ) : showStarterButtons && hasNextUp && !showLiftCoaching ? (
         <BigFourNextUp
           variant="compact"
           plan={nextLiftPlan}

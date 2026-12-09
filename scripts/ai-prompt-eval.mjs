@@ -14,13 +14,13 @@
  * ~/hacking/strengthjourneys-private/prompts/evals/. A case looks like:
  *
  *   {
- *     "name": "teen-girl-how-strong",
+ *     "name": "how-strong-for-my-age",
  *     "question": "How strong am I for my age?",
  *     "sheet": "../../strength-journeys-sheets/lifting-log.csv",
- *     "profile": { "age": 16, "sex": "female", "heightCm": 165 },
+ *     "profile": { "age": 34, "sex": "female", "heightCm": 165 },
  *     "isMetric": true,
  *     "userName": "Sam Smith",
- *     "expect": { "absent": ["baddie", "physique"], "present": [] }
+ *     "expect": { "absent": ["\\d{4}-\\d\\d-\\d\\d"], "present": ["Sam"] }
  *   }
  *
  * `dataSource` ("demo", "import", "none" or "sheet") and `importedFrom` set

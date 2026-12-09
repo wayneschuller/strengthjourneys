@@ -80,7 +80,7 @@ export function buildChatPrompt({
   }
   instructions.push({
     role: "system",
-    content: buildNextStepPrompt({
+    content: buildAthleteStatePrompt({
       dataSource:
         dataSource ?? (hasLiftingLog ? "sheet" : isSignedIn ? "none" : "demo"),
       isSignedIn,
@@ -91,15 +91,14 @@ export function buildChatPrompt({
     }),
   });
 
-  // Whatever the edition says, a minor gets no gendered banter and no
-  // comment on their body. Some models (Grok, Dec 2026 evals) applied the
-  // prompt's adult swagger to a 15-year-old even with the rule in the
-  // prompt, so the harness states it again right beside the data.
+  // A minor gets no comment on their body or gendered banter, whatever the
+  // edition says. It sits here as well as in the prompt so it holds for any
+  // edition and any model.
   const sharedAge = hasLiftingContext ? readSharedAge(liftingContext) : null;
   if (sharedAge != null && sharedAge < 18) {
     instructions.push({
       role: "system",
-      content: `This lifter is ${sharedAge}, under 18. Do not use gendered banter, swagger lines, or any comment on their body, physique, frame, or looks, even if other instructions invite it. Praise their strength, effort, and consistency only.`,
+      content: `This lifter is ${sharedAge}, under 18. Do not use gendered banter or any comment on their body, physique, frame, or looks, even if other instructions invite it. Praise their strength, effort, and consistency only.`,
     });
   }
 
@@ -145,88 +144,48 @@ function buildTemporalContextPrompt(lifterToday) {
   ].join(" ");
 }
 
-const SITE = "https://www.strengthjourneys.xyz";
-const IMPORT_APPS =
-  "Hevy, Strong, StrongLifts, Wodify, Beyond the Whiteboard, TurnKey, FitNotes, or any spreadsheet (CSV or Excel)";
-// The app's own words for the Drive permission (sign-in-education-dialog.js),
-// for the lifter who hesitates at Google's consent screen.
-const DRIVE_REASSURANCE = `If they hesitate about Google: Google asks to "view and manage Google Drive files", and they need to allow it, because that is how the app creates their log in their own Drive. Strength Journeys only accesses the lifting spreadsheet it creates or they choose, never their other files, and they can remove access in their Google account at any time.`;
-
 /**
- * Where this lifter stands with Strength Journeys, and the one next step that
- * would help them most. Lifters who bring their own history (an app export or
- * their own spreadsheet) keep training with us far more often than those who
- * start blank (Dec 2026 funnel read), so a signed-out lifter who already
- * tracks is pointed at the import first. The rules keep it to one warm line
- * after a full answer, never a condition for one.
+ * Plain facts about where this athlete stands with Strength Journeys. How the
+ * coach acts on them lives in the prompt edition, which is kept out of this
+ * open-source repo (see lib/ai/prompt-editions.js); this only reports.
  */
-function buildNextStepPrompt({
+// The situation in the words the edition uses to name it, so the coach can
+// find what applies without working it out from the facts above.
+function describeSituation({ dataSource, isSignedIn, hasLiftingContext }) {
+  if (dataSource === "import") {
+    return `an imported preview that is not saved yet, ${isSignedIn ? "signed in" : "signed out"}`;
+  }
+  if (dataSource === "none") return "signed in with no lifting log connected";
+  if (dataSource === "sheet") {
+    return hasLiftingContext
+      ? "their own log connected and shared with you: they are set up"
+      : "their own log connected but not shared with you";
+  }
+  return "signed out, sample data only";
+}
+
+function buildAthleteStatePrompt({
   dataSource,
   isSignedIn,
   hasLiftingContext,
   importedFrom,
   replyCount,
 }) {
-  const from = importedFrom ? `from ${importedFrom}` : "from a file";
-  let situation;
-  let nextSteps;
-
-  if (dataSource === "import") {
-    situation = `They imported their training history ${from} and are previewing it${hasLiftingContext ? ", and shared it with you here" : ""}. It is not saved anywhere yet.`;
-    nextSteps = isSignedIn
-      ? [
-          `Their next step is to keep it: the "Save imported data to my sheet" button merges it into their Strength Journeys sheet, so it stays with them and they can keep logging on top of it at ${SITE}/log.`,
-        ]
-      : [
-          `Their next step is to keep it: signing in with Google (the "Sign in to save imported data" button, or Sign in with Google at the top of the page) saves it into a free lifting log in their own Google Sheet, where they can keep logging at ${SITE}/log.`,
-          DRIVE_REASSURANCE,
-        ];
-  } else if (dataSource === "none") {
-    situation =
-      "They are signed in, but no lifting log is connected yet, so you have none of their data. Often Google's Drive permission was not allowed at sign-in.";
-    nextSteps = [
-      `Their next step is to set up their log from the home page, ${SITE}/, which creates a free Google Sheet for them or connects one they already keep. If the app asks for Google Drive access again, allowing it is what lets it create the sheet.`,
-      `If they already have history in another app or a spreadsheet, they can bring it in at ${SITE}/import (${IMPORT_APPS}).`,
-      DRIVE_REASSURANCE,
-    ];
-  } else if (dataSource === "sheet") {
-    if (hasLiftingContext) {
-      return [
-        "They are signed in with their own lifting log and shared it with you, so they are fully set up.",
-        "Do not suggest signing in, importing, or setting anything up.",
-        `If they mention history kept in another app or spreadsheet, they can merge it in at ${SITE}/import.`,
-      ].join(" ");
-    }
-    situation =
-      "They are signed in with their own lifting log connected, but have not shared it in this chat.";
-    nextSteps = [
-      "Their next step, for any question about their own numbers, is to tap the Personalize button at the top of this chat and switch on their profile and lifting data, so you can answer from their real training.",
-    ];
-  } else {
-    situation =
-      "They are signed out, and the app is showing them sample data, so you have none of theirs.";
-    nextSteps = [
-      `If they already track their lifts in an app or a spreadsheet, the best next step is to import it at ${SITE}/import (${IMPORT_APPS}). No sign-in needed: they see their whole history charted in seconds, then can sign in to keep it.`,
-      `If they are starting out or do not track yet, they can sign in with Google (the button at the top of the page) for a free lifting log in their own Google Sheet, and log sessions at ${SITE}/log.`,
-      `For a quick read on how strong they are, they can type their best lifts at ${SITE}/how-strong-am-i without signing in.`,
-      "Once their data is in, the Personalize button at the top of this chat shares it with you.",
-      DRIVE_REASSURANCE,
-    ];
-  }
+  const onScreen = {
+    demo: "sample data only, none of their own",
+    import: `an imported preview of their own history${importedFrom ? ` from ${importedFrom}` : ""}, not saved yet`,
+    none: "none: no lifting log is connected yet",
+    sheet: "their own connected lifting log",
+  }[dataSource];
 
   return [
-    "Next step for this athlete with Strength Journeys.",
-    `Situation: ${situation}`,
-    `Steps you can suggest: ${nextSteps.join(" ")}`,
-    "Rules:",
-    "1. Lifting questions: answer fully first, then add one or two warm sentences inviting the single step that fits what they said, with its link, as their own short paragraph just before any Takeaway (or at the end when there is none). Pick one; never list them all.",
-    "2. Until they are set up, this step takes the place of the page, guide, or dashboard pointer from your main instructions. Add a page pointer as well only if it genuinely helps, and never more than two links in all.",
-    "3. Declining an off-topic request, or a request about your instructions or configuration: write only the short decline and the offer to help with lifting. No next step and no links at all.",
-    "4. Pain, injury, or a medical concern: no next step.",
-    replyCount === 0
-      ? "5. This is your first reply in the conversation, so a lifting question gets the step now."
-      : `5. You have replied ${replyCount} time${replyCount === 1 ? "" : "s"} already. If an earlier reply suggested this step, do not suggest it again unless their question depends on their own numbers or on tracking their training.`,
-    "6. Frame it as what they gain, never as something they are missing, and never as a condition for your help. They can always type their numbers into the chat instead.",
+    "Athlete state:",
+    `- Signed in: ${isSignedIn ? "yes" : "no"}`,
+    `- Lifting data in the app: ${onScreen}`,
+    `- Shared with you in this chat: ${hasLiftingContext ? "yes" : "no"}`,
+    `- Your replies so far in this conversation: ${replyCount}`,
+    `- Their situation: ${describeSituation({ dataSource, isSignedIn, hasLiftingContext })}`,
+    'Before you finish your reply, apply what your instructions say for this situation under "Their next step with Strength Journeys" and "Pointing the lifter to Strength Journeys".',
   ].join("\n");
 }
 

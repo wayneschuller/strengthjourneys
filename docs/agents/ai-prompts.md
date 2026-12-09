@@ -118,3 +118,24 @@ node scripts/ai-opening-suggestions.mjs [months]
 
 prints each audience's prompts, best pick rate first, with each lift beneath
 its template. A wide `±` means the sampler is still finding out.
+
+## The /log coach (gated)
+
+A second, separate prompt drives the coach's session review on /log. It lives
+in KV at `sj:ai:log-coach:prompt` (one key, not editions, while it is tried on
+one account) and is set with:
+
+    node scripts/log-coach-prompt.mjs set <prompt-file> "<note>"
+    node scripts/log-coach-prompt.mjs show
+
+Each version is copied to `strengthjourneys-private/prompts/log-coach/`. The
+code holds only a one-line baseline for when KV has nothing.
+
+Only accounts with the `logCoach` entitlement see it or can call
+`/api/log-coach/review`; see `src/lib/user-entitlements.js`. Switch it per account:
+
+    node scripts/user-entitlements.mjs grant|revoke|show <email> logCoach
+
+A saved review goes at the end of the day's session note after a
+`Coach review:` line (`withCoachReview` in `src/lib/session-notes.js`). The AI
+context labels that part as the coach's, never as the lifter's words.

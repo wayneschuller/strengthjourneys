@@ -57,3 +57,45 @@ export function groupSessionNotesByDate(entries) {
   }
   return byDate;
 }
+
+/**
+ * The /log coach's review, when the lifter saves it, goes at the end of the
+ * day's note after this line, so the sheet stays one readable note per day:
+ *
+ *   Felt strong, squats moved well.
+ *
+ *   Coach review:
+ *   Best squat volume in a month...
+ */
+export const COACH_REVIEW_HEADING = "Coach review:";
+
+const COACH_REVIEW_SPLIT = /(?:^|\n)[ \t]*Coach review:[ \t]*(?:\n|$)/i;
+
+/**
+ * Splits a note into the lifter's own words and a saved coach review, so the
+ * AI never quotes its own earlier review back as the lifter's.
+ *
+ * @param {string} text
+ * @returns {{ lifter: string, coach: string }}
+ */
+export function splitCoachReview(text) {
+  const value = String(text ?? "");
+  const match = COACH_REVIEW_SPLIT.exec(value);
+  if (!match) return { lifter: value.trim(), coach: "" };
+  return {
+    lifter: value.slice(0, match.index).trim(),
+    coach: value.slice(match.index + match[0].length).trim(),
+  };
+}
+
+/**
+ * The note with this review at its end, replacing any review saved before.
+ *
+ * @param {string} noteText The day's note as it stands ("" for none).
+ * @param {string} review
+ */
+export function withCoachReview(noteText, review) {
+  const { lifter } = splitCoachReview(noteText);
+  const body = `${COACH_REVIEW_HEADING}\n${String(review).trim()}`;
+  return lifter ? `${lifter}\n\n${body}` : body;
+}

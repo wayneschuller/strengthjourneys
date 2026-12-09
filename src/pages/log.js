@@ -10,7 +10,19 @@ import { useRouter } from "next/router";
 import { NextSeo } from "next-seo";
 import { useSession } from "next-auth/react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useIsClient, useIsomorphicLayoutEffect } from "usehooks-ts";
+import {
+  useIsClient,
+  useIsomorphicLayoutEffect,
+  useReadLocalStorage,
+} from "usehooks-ts";
+import dynamic from "next/dynamic";
+import { useLogCoachAccess } from "@/hooks/use-log-coach-access";
+import { buildLiftingContext } from "@/lib/ai/lifting-context";
+import {
+  groupSessionNotesByDate,
+  splitCoachReview,
+  withCoachReview,
+} from "@/lib/session-notes";
 
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { useAthleteBio } from "@/hooks/use-athlete-biodata";
@@ -52,7 +64,10 @@ import {
   AppBannerContent,
   AppBannerMessage,
 } from "@/components/ui/app-banner";
-import { getSheetWriteColumns } from "@/lib/import/parsers/strength-journeys-parser";
+import {
+  getSheetSessionNotes,
+  getSheetWriteColumns,
+} from "@/lib/import/parsers/strength-journeys-parser";
 import { LogDateNav } from "@/components/log/log-date-nav";
 import { WeighInStrip } from "@/components/log/weigh-in-strip";
 import { SessionNotes } from "@/components/log/session-notes";
@@ -65,6 +80,16 @@ const BIG_FOUR = BIG_FOUR_LIFTS.map(({ liftType, slug }) => ({
   icon: getLiftArtwork(liftType),
   slug: `progress-guide/${slug}`,
 }));
+
+// Only accounts with the /log coach load it, and with it the chat's markdown
+// renderer, so the log stays as light as it was for everyone else.
+const SessionCoachReview = dynamic(
+  () =>
+    import("@/components/log/session-coach-review").then(
+      (mod) => mod.SessionCoachReview,
+    ),
+  { ssr: false },
+);
 
 // Coached lifts beyond the big four follow them into the add-lift chips.
 const DEFAULT_ADD_LIFT_CHIPS = COACHED_LIFTS.filter(
@@ -183,6 +208,7 @@ export default function LogSessionPage({
     isError,
     fetchFailed,
     rawRows,
+    liftTypes,
     topLiftsByTypeAndReps,
     topLiftsByTypeAndRepsLast12Months,
     sessionTonnageLookup,
@@ -191,7 +217,15 @@ export default function LogSessionPage({
     parsedDataReadAt,
     sheetLayout,
   } = useUserLiftingData();
-  const { isMetric, sex, toggleIsMetric, bodyweightSeries } = useAthleteBio();
+  const {
+    isMetric,
+    sex,
+    toggleIsMetric,
+    bodyweightSeries,
+    age,
+    bodyWeight,
+    standards,
+  } = useAthleteBio();
   const { toast } = useToast();
   const persistedSheetInfo = useMemo(() => {
     if (!isClient) return null;
@@ -400,6 +434,100 @@ export default function LogSessionPage({
     sessionLiftsWithPending,
     savedSessionNoteTexts,
   ]);
+  // The /log coach, for accounts that have it switched on (see
+  // src/lib/user-entitlements.js). It reads the same training summary the AI
+  // chat builds, all of it, and the bio only if the lifter shares it there.
+  const hasLogCoach = useLogCoachAccess();
+  const shareBioWithAi = useReadLocalStorage(
+    LOCAL_STORAGE_KEYS.SHARE_BIO_DETAILS_AI,
+    { initializeWithValue: false },
+  );
+  const athleteHeightCm = useReadLocalStorage(
+    LOCAL_STORAGE_KEYS.ATHLETE_HEIGHT,
+    { initializeWithValue: false },
+  );
+  const e1rmFormula =
+    useReadLocalStorage(LOCAL_STORAGE_KEYS.FORMULA, {
+      initializeWithValue: false,
+    }) ?? "Brzycki";
+  const buildCoachReviewRequest = useCallback(() => {
+    const sessionSummaries = buildLogSessionPromptSummaries({
+      sessionLiftsWithPending,
+      isMetric,
+    });
+    if (sessionSummaries.length === 0) return null;
+    const request = buildLogSessionReviewPrompt({
+      sessionDate,
+      sessionSummaries,
+      tonnageSummaries:
+        buildLogSessionTonnagePromptSummaries(perLiftTonnageStats),
+      sessionNotes: savedSessionNoteTexts,
+    });
+    const liftingContext = buildLiftingContext({
+      parsedData,
+      liftTypes,
+      topLiftsByTypeAndReps,
+      topLiftsByTypeAndRepsLast12Months,
+      sessionTonnageLookup,
+      meetDays,
+      options: {
+        all: true,
+        records: true,
+        trainingLoad: true,
+        frequency: true,
+        consistency: true,
+        sessionData: true,
+      },
+      bio: shareBioWithAi
+        ? {
+            age,
+            sex,
+            bodyWeight,
+            heightCm: athleteHeightCm ?? 170,
+            bodyweightSeries,
+          }
+        : null,
+      isMetric,
+      standards,
+      e1rmFormula,
+      sessionNotesByDate: groupSessionNotesByDate(
+        getSheetSessionNotes(parsedData),
+      ),
+      today: todayIso,
+    });
+    return { liftingContext, request };
+  }, [
+    age,
+    athleteHeightCm,
+    bodyWeight,
+    bodyweightSeries,
+    e1rmFormula,
+    isMetric,
+    liftTypes,
+    meetDays,
+    parsedData,
+    perLiftTonnageStats,
+    savedSessionNoteTexts,
+    sessionDate,
+    sessionLiftsWithPending,
+    sessionTonnageLookup,
+    sex,
+    shareBioWithAi,
+    standards,
+    todayIso,
+    topLiftsByTypeAndReps,
+    topLiftsByTypeAndRepsLast12Months,
+  ]);
+  const savedNoteText = savedSessionNoteTexts
+    .map((text) => String(text ?? "").trim())
+    .filter(Boolean)
+    .join("\n");
+  const hasSavedCoachReview = Boolean(splitCoachReview(savedNoteText).coach);
+  const saveCoachReviewToNote = useCallback(
+    (review) => saveSessionNote(withCoachReview(savedNoteText, review)),
+    [saveSessionNote, savedNoteText],
+  );
+
   const sessionCopyText = useMemo(
     () =>
       buildSessionCopyText({
@@ -724,6 +852,17 @@ export default function LogSessionPage({
     />
   );
 
+  const coachReviewBlock =
+    hasLogCoach && hasLinkedSheet && aiSessionReviewLink ? (
+      <SessionCoachReview
+        key={sessionDate}
+        buildRequest={buildCoachReviewRequest}
+        canSave={canWriteSessionNotes && !isWriteBlocked}
+        onSaveToNote={saveCoachReviewToNote}
+        hasSavedReview={hasSavedCoachReview}
+      />
+    ) : null;
+
   // Heads the read-only lift gallery that preview visitors browse.
   const previewLogCta = <PreviewLogCta dataSource={dataSource} />;
 
@@ -1016,6 +1155,9 @@ export default function LogSessionPage({
                       everything else; a past day's notes lead it instead
                       (see sessionNotesOnTop). A day with no lifts can still
                       hold one. */}
+                  {!showSessionBootstrap && !isLoading && coachReviewBlock && (
+                    <div className="mt-5">{coachReviewBlock}</div>
+                  )}
                   {!showSessionBootstrap &&
                     !isLoading &&
                     !sessionNotesOnTop && (

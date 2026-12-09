@@ -7,6 +7,7 @@
 
 import { getDisplayWeight } from "@/lib/processing-utils";
 import { formatSetText, isMissedSet } from "@/lib/missed-sets";
+import { splitCoachReview } from "@/lib/session-notes";
 
 export const AI_ASSISTANT_PATH = "/ai-lifting-assistant";
 export const AI_ASSISTANT_PROMPT_STORAGE_PREFIX = "SJ_AI_ASSISTANT_PROMPT_";
@@ -94,12 +95,9 @@ export function buildLogSessionReviewPrompt({
       ? `\n\nVisible tonnage context:\n${tonnageSummaries.join("\n")}`
       : "";
   // The lifter's words about the whole day, after the numbers they explain.
+  // A saved coach review is left out: it is not the lifter's words.
   const noteLines = (Array.isArray(sessionNotes) ? sessionNotes : [])
-    .map((note) =>
-      String(note ?? "")
-        .replace(/\s+/g, " ")
-        .trim(),
-    )
+    .map((note) => splitCoachReview(note).lifter.replace(/\s+/g, " ").trim())
     .filter(Boolean)
     .slice(0, 4)
     .map(

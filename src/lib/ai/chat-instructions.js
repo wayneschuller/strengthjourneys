@@ -91,24 +91,8 @@ export function buildChatPrompt({
     }),
   });
 
-  // A minor gets no comment on their body or gendered banter, whatever the
-  // edition says. It sits here as well as in the prompt so it holds for any
-  // edition and any model.
-  const sharedAge = hasLiftingContext ? readSharedAge(liftingContext) : null;
-  if (sharedAge != null && sharedAge < 18) {
-    instructions.push({
-      role: "system",
-      content: `This lifter is ${sharedAge}, under 18. Do not use gendered banter or any comment on their body, physique, frame, or looks, even if other instructions invite it. Praise their strength, effort, and consistency only.`,
-    });
-  }
-
-  if (userName) {
-    const firstName = userName.split(" ")[0] || userName;
-    instructions.push({
-      role: "system",
-      content: `The user's name is: ${firstName}. `,
-    });
-  }
+  pushMinorGuard(instructions, hasLiftingContext ? liftingContext : null);
+  pushUserName(instructions, userName);
 
   return {
     instructions,
@@ -123,6 +107,69 @@ export function buildChatPrompt({
 
 // The profile section of the lifting summary opens "Age 16, female, ..."
 // (buildProfileSection in lib/ai/lifting-context.js).
+/**
+ * The prompt for the /log coach's review of one session. Same date, context
+ * and under-18 handling as the chat, without the chat's onboarding facts: the
+ * coach on /log is only ever reached by a signed-in lifter with their own log.
+ *
+ * @param {Object} args
+ * @param {string} args.promptText The log coach's instructions (from KV).
+ * @param {string | null} args.today The lifter's local date, YYYY-MM-DD.
+ * @param {string} args.liftingContext Their training summary, built in the browser.
+ * @param {string} args.request What to do with this session, with its sets and notes.
+ * @param {string} [args.userName]
+ */
+export function buildLogCoachPrompt({
+  promptText,
+  today,
+  liftingContext,
+  request,
+  userName,
+}) {
+  const hasLiftingContext = liftingContext?.length > 10;
+  const instructions = [
+    { role: "system", content: promptText },
+    { role: "system", content: buildTemporalContextPrompt(today) },
+  ];
+  if (hasLiftingContext) {
+    instructions.push({ role: "system", content: LIFTING_CONTEXT_RULES });
+  }
+  pushMinorGuard(instructions, hasLiftingContext ? liftingContext : null);
+  pushUserName(instructions, userName);
+
+  return {
+    instructions,
+    messages: [
+      ...(hasLiftingContext
+        ? [{ role: "user", content: buildUserLiftingContext(liftingContext) }]
+        : []),
+      { role: "user", content: request },
+    ],
+  };
+}
+
+// A minor gets no comment on their body or gendered banter, whatever the
+// edition says. It sits here as well as in the prompt so it holds for any
+// edition and any model.
+function pushMinorGuard(instructions, liftingContext) {
+  const sharedAge = liftingContext ? readSharedAge(liftingContext) : null;
+  if (sharedAge != null && sharedAge < 18) {
+    instructions.push({
+      role: "system",
+      content: `This lifter is ${sharedAge}, under 18. Do not use gendered banter or any comment on their body, physique, frame, or looks, even if other instructions invite it. Praise their strength, effort, and consistency only.`,
+    });
+  }
+}
+
+function pushUserName(instructions, userName) {
+  if (!userName) return;
+  const firstName = userName.split(" ")[0] || userName;
+  instructions.push({
+    role: "system",
+    content: `The user's name is: ${firstName}. `,
+  });
+}
+
 const PROFILE_AGE_PATTERN = /^## profile\nAge (\d{1,3}),/m;
 
 function readSharedAge(liftingContext) {

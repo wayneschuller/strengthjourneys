@@ -23,6 +23,7 @@ import { getStrengthRatingForE1RM } from "@/lib/lifting-standards-kg";
 import { processConsistency } from "@/lib/consistency";
 import { MAX_CHAT_METADATA_CHARS } from "@/lib/ai/chat-metadata-limit";
 import { logTimingGroup } from "@/lib/processing-utils";
+import { splitCoachReview } from "@/lib/session-notes";
 import {
   LB_PER_KG,
   convertWeight as convertWeightExact,
@@ -47,6 +48,8 @@ const NOTES_PER_LIFT = 4;
 // of them: a lifter's longest closing note is a couple of sentences.
 const SESSION_NOTE_MAX_CHARS = 280;
 const SESSION_NOTES_PER_DAY = 4;
+// A saved coach review is longer than most notes; it gets a little more room.
+const COACH_REVIEW_MAX_CHARS = 400;
 const MAIN_LIFT_LIMIT = 6;
 const WEEKS_OF_SESSION_COUNTS = 12;
 const BIG_FOUR = ["Back Squat", "Bench Press", "Deadlift", "Strict Press"];
@@ -797,12 +800,25 @@ function formatSessionBlock(date, sessionEntries, lifts, mainLifts, ctx) {
   }
   // The lifter's words about the whole day: how it felt, how long it took,
   // what they changed and why. Often the best context the session has.
-  const sessionNotes = (ctx.sessionNotesByDate?.get(date) ?? [])
+  // A review the /log coach wrote, saved at the end of the note, is labelled
+  // as the coach's so it is never read back as the lifter's own words.
+  const dayNotes = (ctx.sessionNotesByDate?.get(date) ?? []).map(
+    splitCoachReview,
+  );
+  const sessionNotes = dayNotes
+    .map((note) => note.lifter)
+    .filter(Boolean)
     .slice(0, SESSION_NOTES_PER_DAY)
     .map((note) => clipNote(note.replace(/\s+/g, " "), SESSION_NOTE_MAX_CHARS));
   if (sessionNotes.length) {
     lines.push(
       `  Lifter's session notes: ${sessionNotes.map((note) => `"${note}"`).join("; ")}.`,
+    );
+  }
+  const coachReview = dayNotes.map((note) => note.coach).find(Boolean);
+  if (coachReview) {
+    lines.push(
+      `  AI coach review saved with this session (not the lifter's words): "${clipNote(coachReview.replace(/\s+/g, " "), COACH_REVIEW_MAX_CHARS)}".`,
     );
   }
   return lines.join("\n");

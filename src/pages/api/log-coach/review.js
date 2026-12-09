@@ -1,0 +1,145 @@
+/**
+ * POST: the /log coach's review of one session, streamed as plain text.
+ *
+ * Only for a signed-in lifter whose account has the logCoach entitlement
+ * (see lib/user-entitlements.js), checked here on every request. Each review
+ * counts as one message of the lifter's daily AI chat allowance.
+ *
+ * Body: { liftingContext, request, today }
+ *   liftingContext  their training summary, built in the browser like the chat's
+ *   request         the session to review: its sets, tonnage and notes
+ *   today           the lifter's local date, YYYY-MM-DD
+ */
+
+import { streamText } from "ai";
+import { getServerSession } from "next-auth/next";
+import { authOptions } from "@/pages/api/auth/[...nextauth]";
+import { isAllowedOrigin } from "@/lib/ai/chat-origin";
+import {
+  buildLogCoachPrompt,
+  readLifterToday,
+} from "@/lib/ai/chat-instructions";
+import { MAX_CHAT_METADATA_CHARS } from "@/lib/ai/chat-metadata-limit";
+import { getChatModel, getFallbackChatModel } from "@/lib/ai/models";
+import {
+  LOG_COACH_BASELINE_PROMPT,
+  getLogCoachPrompt,
+} from "@/lib/ai/log-coach-prompt";
+import {
+  appendAiChatQuotaHeaders,
+  resolveAiChatQuota,
+} from "@/lib/ai/chat-quota";
+import { ENTITLEMENTS, hasUserEntitlement } from "@/lib/user-entitlements";
+
+// A review is a few short paragraphs; this leaves room without letting a
+// runaway answer cost much.
+const MAX_REVIEW_TOKENS = 1200;
+const MAX_REQUEST_CHARS = 6000;
+const REVIEW_MODEL_ID = "claude-sonnet-5.5";
+
+export default async function handler(req, res) {
+  if (req.method !== "POST") {
+    res.setHeader("Allow", ["POST"]);
+    return res.status(405).json({ error: "Method Not Allowed" });
+  }
+  if (
+    process.env.NODE_ENV === "production" &&
+    !isAllowedOrigin(req.headers.origin)
+  ) {
+    return res.status(403).json({ error: "Forbidden" });
+  }
+
+  const session = await getServerSession(req, res, authOptions);
+  const email = session?.user?.email;
+  if (!email) return res.status(401).json({ error: "Sign in first." });
+  if (!(await hasUserEntitlement(email, ENTITLEMENTS.LOG_COACH))) {
+    return res.status(403).json({ error: "Not available on this account." });
+  }
+
+  const { liftingContext, request, today } = req.body ?? {};
+  if (
+    typeof request !== "string" ||
+    !request.trim() ||
+    request.length > MAX_REQUEST_CHARS
+  ) {
+    return res.status(400).json({ error: "Nothing to review." });
+  }
+  if (
+    liftingContext != null &&
+    (typeof liftingContext !== "string" ||
+      liftingContext.length > MAX_CHAT_METADATA_CHARS)
+  ) {
+    return res.status(400).json({ error: "Training summary too long." });
+  }
+
+  const model = getChatModel(REVIEW_MODEL_ID, { isSignedIn: true });
+  if (!model) return res.status(500).json({ error: "No AI API key is set" });
+
+  let quota;
+  try {
+    quota = await resolveAiChatQuota({ req, res, session, increment: true });
+  } catch {
+    return res.status(503).json({ error: "Quota service unavailable" });
+  }
+  appendAiChatQuotaHeaders(res, quota);
+  if (quota.blocked) {
+    return res
+      .status(429)
+      .json({ error: "That's today's AI allowance. Try again tomorrow." });
+  }
+
+  const stored = await getLogCoachPrompt();
+  const { instructions, messages } = buildLogCoachPrompt({
+    promptText: stored?.text || LOG_COACH_BASELINE_PROMPT,
+    today: readLifterToday(today),
+    liftingContext: liftingContext ?? "",
+    request,
+    // No name: the review is saved into the lifter's own note, where opening
+    // with their name reads oddly.
+  });
+
+  const streamFrom = (picked) =>
+    streamText({
+      model: picked.model,
+      instructions,
+      messages,
+      maxOutputTokens: MAX_REVIEW_TOKENS,
+      providerOptions: picked.providerOptions,
+      reasoning: picked.reasoning,
+      onError: ({ error }) => {
+        console.error(
+          `Log coach model ${picked.id} failed:`,
+          error?.message ?? error,
+        );
+      },
+    }).fullStream;
+
+  res.status(200);
+  res.setHeader("Content-Type", "text/plain; charset=utf-8");
+  // no-transform: next dev would otherwise gzip the stream into one chunk.
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  res.setHeader("X-Log-Coach-Prompt", stored?.updatedAt ?? "baseline");
+
+  // A model that fails before writing a word hands over to the fallback, as
+  // in the chat; one that fails midway just ends the review where it got to.
+  const fallback = getFallbackChatModel({ isSignedIn: true });
+  let wrote = false;
+  for (const picked of [model, fallback]) {
+    if (!picked || (picked !== model && picked.id === model.id)) continue;
+    let failed = false;
+    for await (const part of streamFrom(picked)) {
+      if (part.type === "text-delta") {
+        const text = part.text ?? part.delta ?? "";
+        if (text) {
+          res.write(text);
+          wrote = true;
+        }
+      } else if (part.type === "error") {
+        failed = true;
+        break;
+      }
+    }
+    if (wrote || !failed) break;
+  }
+  res.end();
+}

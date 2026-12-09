@@ -22,6 +22,7 @@ import { NotebookPen, Pencil, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { logFatActionClass } from "@/components/log/session-footer-actions";
 
 /**
  * @param {Object} props
@@ -31,8 +32,16 @@ import { cn } from "@/lib/utils";
  *   sheet with no Notes column to keep it in.
  * @param {boolean} props.isToday
  * @param {Function} props.onSave (text) => void; empty text deletes the note.
+ * @param {boolean} [props.asAction] Sits among the session's footer actions,
+ *   so an empty note is one of their tall outline buttons, not a quiet line.
  */
-export function SessionNotes({ notes, canWrite, isToday, onSave }) {
+export function SessionNotes({
+  notes,
+  canWrite,
+  isToday,
+  onSave,
+  asAction = false,
+}) {
   const [editing, setEditing] = useState(false);
 
   const text = notes
@@ -73,13 +82,19 @@ export function SessionNotes({ notes, canWrite, isToday, onSave }) {
         ) : (
           <Button
             type="button"
-            variant="ghost"
-            size="sm"
-            className="text-muted-foreground h-9 gap-2"
+            variant={asAction ? "outline" : "ghost"}
+            size={asAction ? "default" : "sm"}
+            className={
+              asAction ? logFatActionClass : "text-muted-foreground h-9 gap-2"
+            }
             onClick={() => setEditing(true)}
           >
             <NotebookPen className="h-4 w-4" aria-hidden />
-            Add a note about this session
+            {asAction
+              ? isToday
+                ? "Add a note about today"
+                : "Add a note"
+              : "Add a note about this session"}
           </Button>
         )}
       </section>

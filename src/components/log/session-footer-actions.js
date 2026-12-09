@@ -59,13 +59,14 @@ export function SessionFooterActions({
   embedded = false,
   onCoachReview = null,
   coachPanel = null,
+  notes = null,
 }) {
   const { toast } = useToast();
   const canDelete = !previewMode;
   const reviewLabel = isToday
     ? "Review today with AI"
     : "Review this session with AI";
-  const copyLabel = isToday ? "Copy today's session" : "Copy this session";
+  const copyLabel = isToday ? "Copy today" : "Copy session";
   const prefersReducedMotion = useReducedMotion();
   // A copy that landed: the icon spins into a tick and the button gives a
   // small bounce, then settles back. The toast alone sat in a corner, away
@@ -102,10 +103,15 @@ export function SessionFooterActions({
   };
 
   const hasMainAction = Boolean(onCoachReview || aiReviewLink);
+  // Phones stack everything in reading order: the review, its answer, the
+  // day's note, then the way back to the dashboard. From sm up the review and
+  // the dashboard share the first row (beside "Add a lift" when embedded),
+  // and the answer and the note span the rows under it.
   const mainActionClass = cn(
     logFatActionClass,
-    !embedded && "sm:flex-1",
-    embedded && "sm:col-start-2 sm:row-start-1",
+    embedded
+      ? "sm:col-start-2 sm:row-start-1"
+      : "sm:col-start-1 sm:row-start-1",
   );
   const review = onCoachReview ? (
     <Button
@@ -117,15 +123,7 @@ export function SessionFooterActions({
       <span>{isToday ? "Review today" : "Review this session"}</span>
     </Button>
   ) : aiReviewLink ? (
-    <Button
-      asChild
-      variant="outline"
-      className={cn(
-        logFatActionClass,
-        !embedded && "sm:flex-1",
-        embedded && "sm:col-start-2 sm:row-start-1",
-      )}
-    >
+    <Button asChild variant="outline" className={mainActionClass}>
       <Link
         href={aiReviewLink.href}
         onClick={() => stashAiAssistantPrompt(aiReviewLink)}
@@ -142,11 +140,14 @@ export function SessionFooterActions({
       variant="outline"
       className={cn(
         logFatActionClass,
-        !embedded && "sm:flex-1",
-        embedded &&
-          (hasMainAction
-            ? "sm:col-start-3 sm:row-start-1"
-            : "sm:col-start-2 sm:row-start-1"),
+        "sm:row-start-1",
+        embedded
+          ? hasMainAction
+            ? "sm:col-start-3"
+            : "sm:col-start-2"
+          : hasMainAction
+            ? "sm:col-start-2"
+            : "sm:col-span-full",
       )}
     >
       <Link href="/">
@@ -163,7 +164,7 @@ export function SessionFooterActions({
     <div ref={bounceScope}>
       <Button
         variant="outline"
-        className="h-12 gap-2 rounded-xl px-5"
+        className="h-12 w-full gap-2 rounded-xl px-4 sm:w-auto sm:px-5"
         onClick={handleCopy}
       >
         <AnimatePresence mode="wait" initial={false}>
@@ -197,22 +198,19 @@ export function SessionFooterActions({
     canDelete && !showConfirm ? (
       <Button
         variant="outline"
-        className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive ml-auto h-12 gap-2 rounded-xl px-5"
+        className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive col-start-2 h-12 w-full gap-2 rounded-xl px-4 sm:ml-auto sm:w-auto sm:px-5"
         onClick={onRequestConfirm}
       >
         <Trash2 />
-        <span>Delete this session</span>
+        <span>Delete session</span>
       </Button>
     ) : null;
 
   const secondaryRow =
     copyButton || deleteButton ? (
-      <div
-        className={cn(
-          "flex flex-wrap items-center gap-3",
-          embedded && "sm:col-span-full",
-        )}
-      >
+      // Two equal halves on a phone, copy left and delete right; from sm up
+      // each hugs its label at either end of the row.
+      <div className="grid grid-cols-2 items-center gap-3 sm:flex">
         {copyButton}
         {deleteButton}
       </div>
@@ -223,7 +221,6 @@ export function SessionFooterActions({
       <div
         className={cn(
           "border-destructive/30 bg-destructive/5 flex flex-wrap items-center justify-center gap-3 rounded-xl border px-4 py-3",
-          embedded && "sm:col-span-full",
         )}
       >
         <p className="text-muted-foreground text-sm">
@@ -259,27 +256,32 @@ export function SessionFooterActions({
       </div>
     ) : null;
 
-  if (embedded) {
-    return (
-      <>
-        {review}
-        {dashboard}
-        {coachPanel && <div className="sm:col-span-full">{coachPanel}</div>}
-        {secondaryRow}
-        {confirm}
-      </>
-    );
-  }
-
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-col gap-3 sm:flex-row">
-        {review}
-        {dashboard}
+  // From sm up, each full-width piece takes the next row that has
+  // something in it, so a missing piece leaves no empty gap.
+  const fullRows = [coachPanel, notes, secondaryRow, confirm];
+  const rowOf = (index) => 2 + fullRows.slice(0, index).filter(Boolean).length;
+  const fullRow = (node, index) =>
+    node ? (
+      <div
+        className="sm:col-span-full sm:[grid-row-start:var(--sj-row)]"
+        style={{ "--sj-row": rowOf(index) }}
+      >
+        {node}
       </div>
-      {coachPanel}
-      {secondaryRow}
-      {confirm}
-    </div>
+    ) : null;
+
+  const items = (
+    <>
+      {review}
+      {fullRow(coachPanel, 0)}
+      {fullRow(notes, 1)}
+      {dashboard}
+      {fullRow(secondaryRow, 2)}
+      {fullRow(confirm, 3)}
+    </>
   );
+
+  if (embedded) return items;
+
+  return <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{items}</div>;
 }

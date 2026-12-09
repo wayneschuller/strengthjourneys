@@ -843,15 +843,25 @@ export default function LogSessionPage({
     />
   );
 
-  const sessionNotesBlock = (
+  const canWriteNote = canWriteSessionNotes && !previewMode && !isWriteBlocked;
+  // SessionNotes draws nothing without a note it could show or write.
+  const hasVisibleNote =
+    canWriteNote ||
+    sessionNotes.some((note) => String(note.notes ?? "").trim());
+  const renderSessionNotes = (asAction) => (
     <SessionNotes
       key={sessionDate}
       notes={sessionNotes}
-      canWrite={canWriteSessionNotes && !previewMode && !isWriteBlocked}
+      canWrite={canWriteNote}
       isToday={isToday}
       onSave={saveSessionNote}
+      asAction={asAction}
     />
   );
+  const sessionNotesBlock = renderSessionNotes(false);
+  // A day with lifts keeps its note among the footer actions, under the
+  // review; a past day's note leads the session instead (sessionNotesOnTop).
+  const notesInFooter = hasSession && !sessionNotesOnTop;
 
   const coachReview = useCoachReview({
     buildRequest: buildCoachReviewRequest,
@@ -911,6 +921,7 @@ export default function LogSessionPage({
       embedded={collapseAddLiftGallery}
       onCoachReview={showCoach ? coachReview.ask : null}
       coachPanel={coachPanel}
+      notes={notesInFooter && hasVisibleNote ? renderSessionNotes(true) : null}
     />
   );
 
@@ -1159,13 +1170,14 @@ export default function LogSessionPage({
                     </div>
                   )}
 
-                  {/* Notes about the whole day close today's session, under
-                      everything else; a past day's notes lead it instead
-                      (see sessionNotesOnTop). A day with no lifts can still
-                      hold one. */}
+                  {/* A day with lifts keeps its note among the footer actions
+                      (notesInFooter); a past day's note leads the session
+                      (sessionNotesOnTop). A day with no lifts can still hold
+                      one, and it sits here. */}
                   {!showSessionBootstrap &&
                     !isLoading &&
-                    !sessionNotesOnTop && (
+                    !sessionNotesOnTop &&
+                    !notesInFooter && (
                       <div className="mt-5">{sessionNotesBlock}</div>
                     )}
                 </div>

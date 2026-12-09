@@ -32,6 +32,9 @@ import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 // Rows that are not training: a day with only these is still untrained.
 const NOT_TRAINING = new Set(["Session Note", "Bodyweight"]);
 
+// Fired when a plan is stored, so a lift block already on screen picks it up.
+const PLAN_STORED_EVENT = "sj-coach-plan-stored";
+
 // date -> the request on its way, shared by every mounted surface.
 const inflight = new Map();
 
@@ -55,6 +58,7 @@ function writeStored(date, plan) {
   } catch {
     // A full or blocked storage only costs another request on reload.
   }
+  window.dispatchEvent(new Event(PLAN_STORED_EVENT));
 }
 
 // The summary builder is loaded only when a plan is asked for, so the home
@@ -160,4 +164,49 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
     heaviestByLift,
     isMetric,
   ]);
+}
+
+/**
+ * Today's coach plan for each lift it chose, for the lift blocks on /log, so
+ * the target and reason stay in sight once the lift is started (the plan
+ * cards only show before anything is logged). Never asks for a plan: it
+ * reads the one stored today, checked against the rules plan the same way.
+ *
+ * @param {Object} args
+ * @param {Object|null} args.rulesPlan Today's plan from useNextLiftPlan.
+ * @param {boolean} args.enabled The coach is on and this is today's log.
+ * @returns {Map<string, { nextTopSet: { reps: number, weight: number },
+ *   coachReason: string|null, unit: string }>}
+ */
+export function useTodaysCoachPlanByLift({ rulesPlan, enabled }) {
+  const { parsedData } = useUserLiftingData();
+  const { isMetric } = useAthleteBio();
+  const today = formatDateToYmdLocal(new Date());
+  const [stored, setStored] = useState(null);
+
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const read = () => setStored({ date: today, plan: readStored(today) });
+    read();
+    window.addEventListener(PLAN_STORED_EVENT, read);
+    return () => window.removeEventListener(PLAN_STORED_EVENT, read);
+  }, [enabled, today]);
+
+  const heaviestByLift = useMemo(
+    () => getHeaviestByLift(parsedData, isMetric),
+    [parsedData, isMetric],
+  );
+
+  return useMemo(() => {
+    const byLift = new Map();
+    if (!enabled || stored?.date !== today || !stored.plan) return byLift;
+    const merged = mergeCoachPlan(rulesPlan, stored.plan, {
+      heaviestByLift,
+      isMetric,
+    });
+    for (const lift of merged?.lifts.slice(0, merged.coachLiftCount) ?? []) {
+      byLift.set(lift.liftType, lift);
+    }
+    return byLift;
+  }, [enabled, stored, today, rulesPlan, heaviestByLift, isMetric]);
 }

@@ -15,6 +15,7 @@ import dynamic from "next/dynamic";
 import { useLogCoachAccess } from "@/hooks/use-log-coach-access";
 import { useCoachReview } from "@/hooks/use-coach-review";
 import { useLiveLiftCoach } from "@/hooks/use-live-lift-coach";
+import { useTodaysCoachPlanByLift } from "@/hooks/use-coach-plan";
 import { useCoachLiftingSummaryInputs } from "@/hooks/use-coach-lifting-summary";
 import { buildCoachLiftingSummary } from "@/lib/ai/coach-lifting-summary";
 import { LiveCoachLine } from "@/components/log/live-coach-line";
@@ -59,6 +60,7 @@ import { SessionFooterActions } from "@/components/log/session-footer-actions";
 import { buildSessionCopyText } from "@/components/log/session-copy-text";
 import { EmptySessionState } from "@/components/log/empty-session-state";
 import { useNextLiftPlan } from "@/components/log/big-four-next-up";
+import { formatNextUpSet } from "@/components/log/big-four-next-up-utils";
 import {
   AppBanner,
   AppBannerContent,
@@ -826,9 +828,18 @@ export default function LogSessionPage({
       ),
     [sessionLiftsWithPending],
   );
+  // Today's plan for each lift in it, kept on the lift once started.
+  const coachPlanByLift = useTodaysCoachPlanByLift({
+    rulesPlan: nextLiftPlan,
+    enabled: hasLogCoach && hasLinkedSheet && isToday,
+  });
   const buildLiftCoachRequest = useCallback(
     (liftType) => {
-      const { context, hasSets } = buildLiftCoachContext({
+      const planLift = coachPlanByLift.get(liftType);
+      const planFact = planLift
+        ? `\n\nToday's plan from the coach for this lift: work up to ${formatNextUpSet(planLift.nextTopSet, planLift.unit)}${planLift.coachReason ? ` (${planLift.coachReason})` : ""}.`
+        : "";
+      const { context: liftContext, hasSets } = buildLiftCoachContext({
         liftType,
         sessionDate,
         todaySets: sessionLiftsWithPending[liftType] ?? [],
@@ -841,12 +852,14 @@ export default function LogSessionPage({
         topLiftsByTypeAndRepsLast12Months,
         isMetric,
       });
+      const context = liftContext + planFact;
       return hasSets
         ? { context, liftingContext: buildCoachSummary(null) }
         : null;
     },
     [
       buildCoachSummary,
+      coachPlanByLift,
       isMetric,
       parsedData,
       savedNoteText,
@@ -1101,6 +1114,7 @@ export default function LogSessionPage({
                                 coachLine={
                                   <LiveCoachLine
                                     line={liveCoach.lines[liftType]}
+                                    planLift={coachPlanByLift.get(liftType)}
                                     onDismiss={() =>
                                       liveCoach.dismiss(liftType)
                                     }

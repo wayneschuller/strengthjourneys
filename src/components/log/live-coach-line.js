@@ -3,13 +3,46 @@
  * use-live-lift-coach.js): one sentence in small muted text, faded while a
  * fresh one is on its way, with a quiet close that silences this lift for
  * the day. It sits above the suggestion tiles and never marks one of them.
+ *
+ * When today's plan from the coach includes this lift, its target and reason
+ * sit above the live line for the whole session, so a lift started from the
+ * plan (on /log or the dashboard) keeps what it was started for.
  */
 import { Sparkles, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { formatNextUpSet } from "@/components/log/big-four-next-up-utils";
 
-export function LiveCoachLine({ line, onDismiss }) {
-  if (!line) return null;
+export function LiveCoachLine({ line, onDismiss, planLift = null }) {
+  const target = planLift
+    ? formatNextUpSet(planLift.nextTopSet, planLift.unit)
+    : null;
+  const planLine = target ? (
+    <p className="mx-4 mt-3 flex items-start gap-2 text-sm md:mx-5">
+      <Sparkles
+        className="text-primary mt-0.5 h-3.5 w-3.5 shrink-0"
+        aria-hidden
+      />
+      <span className="flex-1">
+        <span className="font-medium">
+          Today&apos;s plan: work up to {target}.
+        </span>
+        {planLift.coachReason && (
+          <span className="text-muted-foreground"> {planLift.coachReason}</span>
+        )}
+      </span>
+    </p>
+  ) : null;
+  if (!line) return planLine;
+  return (
+    <>
+      {planLine}
+      <LiveLine line={line} onDismiss={onDismiss} />
+    </>
+  );
+}
+
+function LiveLine({ line, onDismiss }) {
   const { text, loading } = line;
   if (!text) {
     return (

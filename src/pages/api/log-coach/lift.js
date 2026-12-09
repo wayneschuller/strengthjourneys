@@ -116,6 +116,9 @@ export default async function handler(req, res) {
     today: readLifterToday(today),
     liftingContext: summary,
     request: context,
+    // The page sends the summary without today's sets, the same for every
+    // set of a session, so after the first line it is read from the cache.
+    cacheLiftingContext: true,
   });
 
   const model = getChatModel(LINE_MODEL_ID, { isSignedIn: true });

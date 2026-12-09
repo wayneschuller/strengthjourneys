@@ -160,6 +160,15 @@ prompt (`reviewPast`, falling back to `review`): one prompt serving both kept
 leaking advice into reviews that should only look back. A meet day is stated
 in the review request from the app's meet detection.
 
+The live line is prompt-cached: the page sends its training summary without
+today's sets (`buildCoachLiftingSummary(inputs, null, { beforeToday: true })`),
+so instructions plus summary are byte-identical for every set of every lift
+that day, and `buildLogCoachPrompt({ cacheLiftingContext: true })` marks them
+with a one-hour Anthropic cache breakpoint. Replayed Dec 10 2026: 8.5k of
+9.5k input tokens read from cache from the second set on. Anything in the
+instructions or summary that changes per set (a time of day, today's rows)
+breaks the cache; usage counts cache reads and writes to show it.
+
 Today's plan (`/api/log-coach/plan`, prompt key `plan`) replaces the rules
 plan from `useNextLiftPlan` on /log and the dashboard's week card, through
 `useCoachPlan`. It asks once a day (cached in `SJ_LogCoachPlan`, shared by

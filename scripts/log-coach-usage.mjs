@@ -35,7 +35,13 @@ for (const month of months) {
   const rows = {};
   for (const [field, value] of Object.entries(hash)) {
     const [feature, model, kind] = field.split("|");
-    const row = (rows[`${feature} ${model}`] ??= { calls: 0, in: 0, out: 0 });
+    const row = (rows[`${feature} ${model}`] ??= {
+      calls: 0,
+      in: 0,
+      out: 0,
+      cacheRead: 0,
+      cacheWrite: 0,
+    });
     row[kind] = Number(value) || 0;
   }
   console.log(`\n${month}`);
@@ -44,5 +50,12 @@ for (const month of months) {
     console.log(
       `  ${name.padEnd(30)} ${String(row.calls).padStart(5)} calls  ${String(row.in).padStart(9)} in  ${String(row.out).padStart(7)} out  (~${Math.round(row.in / Math.max(row.calls, 1))} in per call)`,
     );
+    // "in" includes cached tokens: reads bill at about a tenth, one-hour
+    // writes at about double (counted from Dec 10 2026).
+    if (row.cacheRead || row.cacheWrite) {
+      console.log(
+        `  ${"".padEnd(30)}   of which cache read ${row.cacheRead}, cache write ${row.cacheWrite}`,
+      );
+    }
   }
 }

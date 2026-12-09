@@ -853,12 +853,20 @@ export default function LogSessionPage({
         isMetric,
       });
       const context = liftContext + planFact;
+      // The summary leaves today out, so it reads the same for every set and
+      // the server can serve it from the prompt cache; today's sets are in
+      // the lift's own facts.
       return hasSets
-        ? { context, liftingContext: buildCoachSummary(null) }
+        ? {
+            context,
+            liftingContext: buildCoachLiftingSummary(coachSummaryInputs, null, {
+              beforeToday: true,
+            }),
+          }
         : null;
     },
     [
-      buildCoachSummary,
+      coachSummaryInputs,
       coachPlanByLift,
       isMetric,
       parsedData,

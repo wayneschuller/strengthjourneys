@@ -21,6 +21,11 @@ import { groupSessionNotesByDate } from "@/lib/session-notes";
 /**
  * @param {Object} inputs From useCoachLiftingSummaryInputs.
  * @param {string|null} [asOf] YYYY-MM-DD to build the summary as of that day.
+ * @param {Object} [options]
+ * @param {boolean} [options.beforeToday] Leave out everything logged today,
+ *   so the summary stays word for word the same while today's session grows.
+ *   The live line uses it: it gets today's sets in its own facts, and an
+ *   unchanged summary is read from the model's prompt cache.
  * @returns {string}
  */
 export function buildCoachLiftingSummary(
@@ -43,24 +48,32 @@ export function buildCoachLiftingSummary(
     today,
   },
   asOf = null,
+  { beforeToday = false } = {},
 ) {
-  const data = asOf
-    ? (parsedData ?? []).filter((entry) => entry.date <= asOf)
+  // Which days count: up to asOf, before today, or everything.
+  const keep = asOf
+    ? (date) => date <= asOf
+    : beforeToday
+      ? (date) => date < today
+      : null;
+  const refDay = asOf ?? today;
+  const data = keep
+    ? (parsedData ?? []).filter((entry) => keep(entry.date))
     : parsedData;
-  const types = asOf ? calculateLiftTypes(data) : liftTypes;
-  const tops = asOf
-    ? processTopLiftsByTypeAndReps(data, types, `${asOf}T12:00:00`)
+  const types = keep ? calculateLiftTypes(data) : liftTypes;
+  const tops = keep
+    ? processTopLiftsByTypeAndReps(data, types, `${refDay}T12:00:00`)
     : { topLiftsByTypeAndReps, topLiftsByTypeAndRepsLast12Months };
   return buildLiftingContext({
     parsedData: data,
     liftTypes: types,
     topLiftsByTypeAndReps: tops.topLiftsByTypeAndReps,
     topLiftsByTypeAndRepsLast12Months: tops.topLiftsByTypeAndRepsLast12Months,
-    sessionTonnageLookup: asOf
+    sessionTonnageLookup: keep
       ? processSessionTonnageLookup(data)
       : sessionTonnageLookup,
-    meetDays: asOf
-      ? new Map([...(meetDays ?? new Map())].filter(([date]) => date <= asOf))
+    meetDays: keep
+      ? new Map([...(meetDays ?? new Map())].filter(([date]) => keep(date)))
       : meetDays,
     options: {
       all: true,
@@ -76,8 +89,8 @@ export function buildCoachLiftingSummary(
           sex,
           bodyWeight,
           heightCm: athleteHeightCm ?? 170,
-          bodyweightSeries: asOf
-            ? bodyweightSeries?.filter((weighIn) => weighIn.date <= asOf)
+          bodyweightSeries: keep
+            ? bodyweightSeries?.filter((weighIn) => keep(weighIn.date))
             : bodyweightSeries,
         }
       : null,

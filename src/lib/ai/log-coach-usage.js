@@ -34,6 +34,18 @@ export async function recordLogCoachUsage({ email, feature, model, usage }) {
       kv.hincrby(key, `${field}|calls`, 1),
       kv.hincrby(key, `${field}|in`, Math.round(usage?.inputTokens ?? 0)),
       kv.hincrby(key, `${field}|out`, Math.round(usage?.outputTokens ?? 0)),
+      // Of the input above, how much was read from or written to the prompt
+      // cache: reads cost about a tenth, a one-hour write about double.
+      kv.hincrby(
+        key,
+        `${field}|cacheRead`,
+        Math.round(usage?.inputTokenDetails?.cacheReadTokens ?? 0),
+      ),
+      kv.hincrby(
+        key,
+        `${field}|cacheWrite`,
+        Math.round(usage?.inputTokenDetails?.cacheWriteTokens ?? 0),
+      ),
       kv.expire(key, TTL_SECONDS),
     ]);
   } catch (error) {

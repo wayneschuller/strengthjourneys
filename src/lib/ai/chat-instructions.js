@@ -128,6 +128,7 @@ export function buildLogCoachPrompt({
   request,
   userName,
   pastSessionDate = null,
+  cacheLiftingContext = false,
 }) {
   const hasLiftingContext = liftingContext?.length > 10;
   const instructions = [
@@ -153,7 +154,21 @@ export function buildLogCoachPrompt({
     instructions,
     messages: [
       ...(hasLiftingContext
-        ? [{ role: "user", content: buildUserLiftingContext(liftingContext) }]
+        ? [
+            {
+              role: "user",
+              content: buildUserLiftingContext(liftingContext),
+              // Everything up to here (instructions and the summary) is
+              // cached for an hour when asked, so a feature that sends the
+              // same summary many times pays for it once. Only Anthropic
+              // models read this; others ignore it.
+              ...(cacheLiftingContext && {
+                providerOptions: {
+                  anthropic: { cacheControl: { type: "ephemeral", ttl: "1h" } },
+                },
+              }),
+            },
+          ]
         : []),
       { role: "user", content: request },
     ],

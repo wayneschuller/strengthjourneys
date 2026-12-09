@@ -90,6 +90,36 @@ for (const [kind, row] of [...kinds.entries()].sort(
   );
 }
 
+// The AI tile (from Dec 10 2026, accounts with the /log AI coach only): of
+// the sets added while one was on offer, how many were the AI's set, another
+// tile, or typed. Its kind is ai-next, or ai-<rule> when it marked a rules
+// tile offering the same set.
+const isAiKind = (kind) => typeof kind === "string" && kind.startsWith("ai-");
+const withAi = records.filter((record) =>
+  record.offered.some((button) => isAiKind(button.kind)),
+);
+if (withAi.length) {
+  const tookAi = withAi.filter(
+    (record) =>
+      record.event === "suggestion" &&
+      isAiKind(record.offered[record.picked]?.kind),
+  ).length;
+  const tookOther = withAi.filter(
+    (record) =>
+      record.event === "suggestion" &&
+      !isAiKind(record.offered[record.picked]?.kind),
+  ).length;
+  const typed = withAi.length - tookAi - tookOther;
+  console.log(
+    `\n== AI tile take-up (${withAi.length} sets with one on offer) ==`,
+  );
+  console.log(`  ${pct(tookAi, withAi.length).padStart(5)}  took the AI's set`);
+  console.log(
+    `  ${pct(tookOther, withAi.length).padStart(5)}  took another tile`,
+  );
+  console.log(`  ${pct(typed, withAi.length).padStart(5)}  typed their own`);
+}
+
 // Custom sets: how far from the nearest offer, in reps and in proportion of
 // the anchor. Small gaps mean a rule was close; big ones mean a rule is
 // missing.

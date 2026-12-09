@@ -131,6 +131,8 @@ export function getHeaviestByLift(parsedData, isMetric) {
 function tidyText(value, max) {
   const text = String(value ?? "")
     .replace(/\s+/g, " ")
+    // Stray JSON punctuation a model sometimes leaves on the end ("back.}").
+    .replace(/[\s{}\[\]"]+$/, "")
     .trim();
   if (text.length <= max) return text;
   const cut = text.slice(0, max);
@@ -216,7 +218,14 @@ export function mergeCoachPlan(rulesPlan, coach, { heaviestByLift, isMetric }) {
   if (!picked.length) return null;
   const rest = rulesPlan.lifts
     .filter((lift) => !picked.some((p) => p.liftType === lift.liftType))
-    .map((lift) => ({ ...lift, isDue: false }));
+    // The coach left these out, so the rules target ("Go for 1@192.5kg?")
+    // would argue with its note: they keep last time only.
+    .map((lift) => ({
+      ...lift,
+      isDue: false,
+      nextTopSet: null,
+      coachLeftOut: true,
+    }));
   return {
     ...rulesPlan,
     source: "coach",

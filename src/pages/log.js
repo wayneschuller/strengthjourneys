@@ -834,10 +834,11 @@ export default function LogSessionPage({
     [sessionLiftsWithPending],
   );
   // Today's plan for each lift in it, kept on the lift once started.
-  const coachPlanByLift = useTodaysCoachPlanByLift({
-    rulesPlan: nextLiftPlan,
-    enabled: hasLogCoach && hasLinkedSheet && isToday,
-  });
+  const { byLift: coachPlanByLift, note: coachPlanNote } =
+    useTodaysCoachPlanByLift({
+      rulesPlan: nextLiftPlan,
+      enabled: hasLogCoach && hasLinkedSheet && isToday,
+    });
   const heaviestByLift = useMemo(
     () => getHeaviestByLift(parsedData, isMetric),
     [parsedData, isMetric],
@@ -861,6 +862,11 @@ export default function LogSessionPage({
       const planFact = goal
         ? `\n\nToday's AI suggestion for this lift: work up to ${formatNextUpSet(goal.nextTopSet, goal.unit)}${goal.coachReason ? ` (${goal.coachReason})` : ""}. It is only a suggestion; the lifter's own sets come first.`
         : "";
+      // The day's note reaches every lift, so a lift the suggestion left out
+      // still gets a goal that fits the day it described.
+      const dayFact = coachPlanNote
+        ? `\n\nToday's AI suggestion for the whole session: ${coachPlanNote}`
+        : "";
       const { context: liftContext, hasSets } = buildLiftCoachContext({
         liftType,
         sessionDate,
@@ -874,7 +880,7 @@ export default function LogSessionPage({
         topLiftsByTypeAndRepsLast12Months,
         isMetric,
       });
-      const context = liftContext + planFact;
+      const context = liftContext + dayFact + planFact;
       // The summary leaves today out, so it reads the same for every set and
       // the server can serve it from the prompt cache; today's sets are in
       // the lift's own facts.
@@ -892,6 +898,7 @@ export default function LogSessionPage({
     [
       coachSummaryInputs,
       coachPlanByLift,
+      coachPlanNote,
       heaviestByLift,
       isMetric,
       parsedData,

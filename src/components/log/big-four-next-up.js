@@ -210,7 +210,10 @@ export function BigFourNextUp({
                   {getTargetLine(lift)}
                 </span>
                 <span className="text-muted-foreground block text-xs leading-snug tabular-nums">
-                  {lift.coachReason ?? getContextLine(lift)}
+                  {lift.coachReason ??
+                    (lift.coachLeftOut
+                      ? "Not in today's AI suggestion. Yours to start if you like."
+                      : getContextLine(lift))}
                 </span>
               </span>
               <ArrowRight

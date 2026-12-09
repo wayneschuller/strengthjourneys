@@ -187,8 +187,10 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
  * @param {Object} args
  * @param {Object|null} args.rulesPlan Today's plan from useNextLiftPlan.
  * @param {boolean} args.enabled The coach is on and this is today's log.
- * @returns {Map<string, { nextTopSet: { reps: number, weight: number },
- *   coachReason: string|null, unit: string }>}
+ * @returns {{ byLift: Map<string, { nextTopSet: { reps: number, weight: number },
+ *   coachReason: string|null, unit: string }>, note: string|null }} The
+ *   lifts it chose, and its note on the day as a whole (which a lift it left
+ *   out still hears, so its goal fits the day).
  */
 export function useTodaysCoachPlanByLift({ rulesPlan, enabled }) {
   const { parsedData } = useUserLiftingData();
@@ -211,7 +213,9 @@ export function useTodaysCoachPlanByLift({ rulesPlan, enabled }) {
 
   return useMemo(() => {
     const byLift = new Map();
-    if (!enabled || stored?.date !== today || !stored.plan) return byLift;
+    if (!enabled || stored?.date !== today || !stored.plan) {
+      return { byLift, note: null };
+    }
     const merged = mergeCoachPlan(rulesPlan, stored.plan, {
       heaviestByLift,
       isMetric,
@@ -219,6 +223,6 @@ export function useTodaysCoachPlanByLift({ rulesPlan, enabled }) {
     for (const lift of merged?.lifts.slice(0, merged.coachLiftCount) ?? []) {
       byLift.set(lift.liftType, lift);
     }
-    return byLift;
+    return { byLift, note: merged?.coachNote ?? null };
   }, [enabled, stored, today, rulesPlan, heaviestByLift, isMetric]);
 }

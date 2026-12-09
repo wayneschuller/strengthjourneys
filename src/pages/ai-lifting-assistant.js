@@ -244,6 +244,7 @@ function AILiftingAssistantMain({ relatedArticles, openingScores }) {
   const {
     parsedData,
     dataSource,
+    importedFormatName,
     liftTypes,
     topLiftsByTypeAndReps,
     topLiftsByTypeAndRepsLast12Months,
@@ -349,6 +350,8 @@ function AILiftingAssistantMain({ relatedArticles, openingScores }) {
         }
         hasSharedTrainingData={dataSource !== "demo" && hasSharedTrainingData}
         hasLiftingLog={isOwnData(dataSource)}
+        dataSource={dataSource}
+        importedFrom={dataSource === "import" ? importedFormatName : null}
         loggedLiftTypes={dataSource === "demo" ? undefined : liftTypes}
         loggedSessionDates={
           dataSource === "demo"
@@ -616,6 +619,9 @@ const CHAT_CONTEXT_STORAGE_KEY = "chat:/ai:context";
  * @param {boolean} props.hasSharedTrainingData - Whether the user has opted to share any lifting metadata.
  * @param {boolean} props.hasLiftingLog - Whether the lifter's own log is loaded (not demo data), so
  *   the coach knows whether to point them at Personalize or at connecting a log.
+ * @param {string} props.dataSource - "demo", "import", "none" or "sheet", so the coach can
+ *   suggest the lifter's next step with Strength Journeys (import, sign in, set up a sheet).
+ * @param {string|null} props.importedFrom - The app an imported preview came from, like "Hevy".
  * @param {React.ReactNode} props.personalizationControls - Compact dialog trigger rendered in the chat header.
  * @param {Object} props.suggestionContext - Small prompt-personalisation context derived from opted-in local data.
  * @param {() => string} props.buildCoachContext - Builds the opted-in lifting summary. Called
@@ -633,6 +639,8 @@ function AILiftingAssistantCard({
   hasSharedFullTrainingData,
   hasSharedTrainingData,
   hasLiftingLog,
+  dataSource,
+  importedFrom,
   personalizationControls,
   suggestionContext,
   buildCoachContext,
@@ -892,11 +900,19 @@ function AILiftingAssistantCard({
       userProvidedMetadata: context,
       hasLiftingLog: Boolean(hasLiftingLog),
       model: selectedModelId,
+      dataSource,
+      importedFrom,
       // The lifter's local date, the same one the lifting summary uses, so
       // the coach never sees two different todays.
       today: format(new Date(), "yyyy-MM-dd"),
     };
-  }, [buildCoachContext, hasLiftingLog, selectedModelId]);
+  }, [
+    buildCoachContext,
+    dataSource,
+    hasLiftingLog,
+    importedFrom,
+    selectedModelId,
+  ]);
 
   // Follow-up suggestions are fetched separately once an answer finishes, so a
   // slow suggestion model can never hold the main chat stream open.

@@ -31,6 +31,7 @@ import {
 } from "@/lib/ai/chat-instructions";
 
 const MAX_MESSAGES = 20;
+const DATA_SOURCES = new Set(["demo", "import", "none", "sheet"]);
 const MAX_MESSAGE_CHARS = 3000;
 const MAX_TOTAL_MESSAGE_CHARS = 12000;
 const ALLOWED_CLIENT_ROLES = new Set(["user", "assistant"]);
@@ -64,6 +65,8 @@ export default async function handler(req, res) {
     hasLiftingLog,
     requestedModel,
     today,
+    dataSource,
+    importedFrom,
   } = validation;
 
   // The lifter's pick from the model switcher; getChatModel only honours
@@ -114,6 +117,8 @@ export default async function handler(req, res) {
       today,
       liftingContext: userProvidedMetadata,
       hasLiftingLog,
+      dataSource,
+      importedFrom,
       isSignedIn: Boolean(session?.user),
       userName: session?.user?.name,
       messages: await convertToModelMessages(userMessages),
@@ -219,8 +224,15 @@ export default async function handler(req, res) {
 }
 
 function validateChatRequest(body) {
-  const { messages, userProvidedMetadata, hasLiftingLog, model, today } =
-    body || {};
+  const {
+    messages,
+    userProvidedMetadata,
+    hasLiftingLog,
+    model,
+    today,
+    dataSource,
+    importedFrom,
+  } = body || {};
 
   if (!Array.isArray(messages) || messages.length === 0) {
     devLog("WARNING: No messages received from client");
@@ -287,6 +299,14 @@ function validateChatRequest(body) {
     hasLiftingLog: hasLiftingLog === true,
     requestedModel: typeof model === "string" ? model : undefined,
     today: readLifterToday(today),
+    // Both only choose which next step the coach suggests, so anything
+    // unexpected is dropped rather than refused.
+    dataSource: DATA_SOURCES.has(dataSource) ? dataSource : null,
+    importedFrom:
+      typeof importedFrom === "string" &&
+      /^[\w .&+()'-]{1,40}$/.test(importedFrom)
+        ? importedFrom
+        : null,
   };
 }
 

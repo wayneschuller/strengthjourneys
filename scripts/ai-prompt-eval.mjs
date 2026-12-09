@@ -23,6 +23,12 @@
  *     "expect": { "absent": ["baddie", "physique"], "present": [] }
  *   }
  *
+ * `dataSource` ("demo", "import", "none" or "sheet") and `importedFrom` set
+ * where the lifter stands, as the page would send them; left out, a case
+ * with a userName is signed in with its sheet connected and one without is
+ * signed out (previewing an import when it has a sheet). `history` holds
+ * earlier turns as { role, content }, for checks on a later reply.
+ *
  * `sheet` is relative to the cases file; leave it out for a lifter who shared
  * nothing. A profile's bodyweight comes from the sheet's latest weigh-in
  * unless `bodyWeight` is given, which also leaves the sheet's weigh-ins out. `expect` patterns are case-insensitive
@@ -197,9 +203,24 @@ async function runCase(testCase, picked) {
     today,
     liftingContext,
     hasLiftingLog: Boolean(testCase.sheet),
+    // A signed-in case with a sheet has its log connected; a signed-out one
+    // with a sheet is previewing an import of it.
+    dataSource:
+      testCase.dataSource ??
+      (testCase.sheet
+        ? testCase.userName
+          ? "sheet"
+          : "import"
+        : testCase.userName
+          ? "sheet"
+          : "demo"),
+    importedFrom: testCase.importedFrom ?? null,
     isSignedIn: Boolean(testCase.userName),
     userName: testCase.userName,
-    messages: [{ role: "user", content: testCase.question }],
+    messages: [
+      ...(testCase.history ?? []),
+      { role: "user", content: testCase.question },
+    ],
   });
 
   const startTime = performance.now();

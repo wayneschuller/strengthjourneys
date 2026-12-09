@@ -63,7 +63,9 @@ import {
   MessageResponse,
   MessageAction,
   MessageActions,
+  MessageLink,
 } from "@/components/ai-elements/message";
+import { GoogleSignInButton } from "@/components/onboarding/google-sign-in";
 import {
   Source,
   Sources,
@@ -631,6 +633,60 @@ const CHAT_CONTEXT_STORAGE_KEY = "chat:/ai:context";
 // The coach's answers read in their own face (Source Serif 4, loaded in
 // _app.js) in every theme, a size up from the interface, with lining tabular
 // figures so weights line up in tables.
+// The coach writes a sign-in invitation as a link to this address, and the
+// answer shows the app's real Google sign-in button in its place: sign-in is
+// a client call (with the Drive primer for first-timers), not a page a plain
+// link could open. Copied out of the chat, the address just opens the coach.
+const COACH_SIGN_IN_PATH = "/ai-lifting-assistant#sign-in";
+const SIGN_IN_MENTION = /\bsign(?:ing)?[ -]in\b/i;
+
+function isCoachSignInHref(href) {
+  if (typeof href !== "string") return false;
+  return (
+    href.replace(/^https?:\/\/(?:www\.)?strengthjourneys\.xyz/, "") ===
+    COACH_SIGN_IN_PATH
+  );
+}
+
+function hasCoachSignInLink(text) {
+  return (
+    typeof text === "string" &&
+    /\]\((?:https?:\/\/(?:www\.)?strengthjourneys\.xyz)?\/ai-lifting-assistant#sign-in\)/.test(
+      text,
+    )
+  );
+}
+
+function CoachSignInButton({ className }) {
+  return (
+    <GoogleSignInButton
+      size="sm"
+      cta="ai_chat_answer"
+      callbackUrl="/ai-lifting-assistant"
+      className={className}
+    >
+      Sign in with Google
+    </GoogleSignInButton>
+  );
+}
+
+// A signed-in lifter has nothing to sign in to, so the link reads as text.
+function CoachAnswerLink({ href, children, ...props }) {
+  const { status } = useSession();
+  if (isCoachSignInHref(href)) {
+    if (status === "authenticated") return <>{children}</>;
+    return <CoachSignInButton className="mx-1 my-1 align-middle" />;
+  }
+  return (
+    <MessageLink href={href} {...props}>
+      {children}
+    </MessageLink>
+  );
+}
+
+// Stable across renders: MessageResponse only re-renders on new text.
+const COACH_ANSWER_COMPONENTS = { a: CoachAnswerLink };
+
 const COACH_ANSWER_CLASS =
   "font-coach text-base leading-relaxed lining-nums tabular-nums";
 
@@ -1459,6 +1515,9 @@ function AILiftingAssistantCard({
                                         ? "sj-chat-answer"
                                         : undefined
                                     }
+                                    {...(message.role === "assistant" && {
+                                      components: COACH_ANSWER_COMPONENTS,
+                                    })}
                                   >
                                     {part.text}
                                   </MessageResponse>
@@ -1480,6 +1539,9 @@ function AILiftingAssistantCard({
                                     ? "sj-chat-answer"
                                     : undefined
                                 }
+                                {...(message.role === "assistant" && {
+                                  components: COACH_ANSWER_COMPONENTS,
+                                })}
                               >
                                 {typeof message.content === "string"
                                   ? message.content
@@ -1487,6 +1549,16 @@ function AILiftingAssistantCard({
                               </MessageResponse>
                             ) : null}
                           </MessageContent>
+                          {/* Mentioned signing in without the button link:
+                              offer the button under the finished answer. */}
+                          {message.role === "assistant" &&
+                            !isSignedIn &&
+                            authStatus !== "loading" &&
+                            !(isLastMessage && status !== "ready") &&
+                            SIGN_IN_MENTION.test(textContent || "") &&
+                            !hasCoachSignInLink(textContent) && (
+                              <CoachSignInButton className="mt-1 self-start" />
+                            )}
                           {message.role === "assistant" &&
                             isLastMessage &&
                             textContent && (

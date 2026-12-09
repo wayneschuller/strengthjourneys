@@ -40,7 +40,7 @@ function resolveInternalHref(href) {
   }
 }
 
-function MessageLink({ href, children, className, ...props }) {
+export function MessageLink({ href, children, className, ...props }) {
   const internalHref = resolveInternalHref(href);
 
   if (internalHref) {

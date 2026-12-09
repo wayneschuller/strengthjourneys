@@ -8,7 +8,8 @@
  * today: it shows the line it had for exactly these sets, kept in
  * localStorage for the day, or none until its next set. A lift the coach has
  * not seen today (just started, often from the dashboard) is asked about
- * straight away. A dismissed lift stays quiet for the rest of the day.
+ * straight away. A lift's line can be hidden: it folds to a small row the
+ * lifter can open again, and new lines keep coming behind it.
  * Offline or failing, a line just doesn't come; the next set tries again.
  *
  * Each lift also has a goal for the day: the top set to work up to. The page
@@ -34,7 +35,7 @@
  * @returns {{ lines: Record<string, { text: string, loading: boolean }>,
  *   goals: Record<string, Object>,
  *   nextSets: Record<string, { set: Object|null, pending: boolean }>,
- *   dismiss: (liftType: string) => void }}
+ *   setHidden: (liftType: string, hidden: boolean) => void }}
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -137,7 +138,6 @@ export function useLiveLiftCoach({
             ? checkGoalRef.current(liftType, goal)
             : null;
         setLines((prev) => {
-          if (prev[liftType]?.dismissed) return prev;
           const next = {
             ...prev,
             [liftType]: {
@@ -145,6 +145,7 @@ export function useLiveLiftCoach({
               text: text ?? "",
               nextSet: checkedNext,
               goal: checked ?? prev[liftType]?.goal ?? null,
+              hidden: isHidden(prev[liftType]),
             },
           };
           writeStore(sessionDate, next);
@@ -175,10 +176,8 @@ export function useLiveLiftCoach({
       // First sight this visit of a lift the coach already spoke about
       // today (a reload): no call. One it hasn't seen today is asked about.
       if (seen === undefined && stored[liftType]) continue;
-      if (stored[liftType]?.dismissed) continue;
       clearTimeout(timersRef.current[liftType]);
       // Pending from now: the old line fades until the new one lands.
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- marks a request the sets just scheduled
       setLoading((prev) => ({ ...prev, [liftType]: true }));
       timersRef.current[liftType] = setTimeout(() => {
         delete timersRef.current[liftType];
@@ -187,21 +186,15 @@ export function useLiveLiftCoach({
     }
   }, [enabled, signatureKey, ask, sessionDate]);
 
-  const dismiss = useCallback(
-    (liftType) => {
-      clearTimeout(timersRef.current[liftType]);
-      abortsRef.current[liftType]?.abort();
-      setLoading((prev) => ({ ...prev, [liftType]: false }));
+  // Fold or unfold a lift's line. Lines keep coming either way.
+  const setHidden = useCallback(
+    (liftType, hidden) => {
       setLines((prev) => {
         const next = {
           ...prev,
-          [liftType]: {
-            sig: "",
-            text: "",
-            dismissed: true,
-            goal: prev[liftType]?.goal ?? null,
-          },
+          [liftType]: { sig: "", text: "", ...prev[liftType], hidden },
         };
+        delete next[liftType].dismissed;
         writeStore(sessionDate, next);
         return next;
       });
@@ -210,7 +203,7 @@ export function useLiveLiftCoach({
   );
 
   // Only a line made for exactly the sets on screen is shown. A goal stays
-  // all day, even for a dismissed lift.
+  // all day.
   const visible = {};
   const goals = {};
   const nextSets = {};
@@ -220,7 +213,6 @@ export function useLiveLiftCoach({
     }
     for (const [liftType, sig] of Object.entries(signatures ?? {})) {
       const line = lines[liftType];
-      if (line?.dismissed) continue;
       const isLoading = Boolean(loading[liftType]);
       const text = line && line.sig === sig ? line.text : "";
       // A next set only for exactly these sets; a new one on its way holds
@@ -230,9 +222,18 @@ export function useLiveLiftCoach({
       // An older line stays, faded, only while a new one is on its way.
       const shown = text || (isLoading ? (line?.text ?? "") : "");
       if (shown || isLoading) {
-        visible[liftType] = { text: shown, loading: isLoading };
+        visible[liftType] = {
+          text: shown,
+          loading: isLoading,
+          hidden: isHidden(line),
+        };
       }
     }
   }
-  return { lines: visible, goals, nextSets, dismiss };
+  return { lines: visible, goals, nextSets, setHidden };
+}
+
+// "dismissed" is the old word, from before a line could be opened again.
+function isHidden(line) {
+  return Boolean(line?.hidden || line?.dismissed);
 }

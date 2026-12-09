@@ -1,13 +1,13 @@
 /**
  * The SJ AI Coach's live line under a lift's sets on /log (see
  * use-live-lift-coach.js): one sentence in small muted text, faded while a
- * fresh one is on its way, with a quiet close that silences this lift for
- * the day. It sits above the suggestion tiles and never marks one of them.
+ * fresh one is on its way. It can be folded to a small "AI suggestion" row
+ * and opened again; new lines keep coming while it is folded. It sits above the suggestion tiles and never marks one of them.
  *
  * The lift's goal for the day (CoachGoalLine) sits at the top of the block,
  * apart from this line, which is told the goal and coaches toward it.
  */
-import { Sparkles, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Sparkles } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { formatNextUpSet } from "@/components/log/big-four-next-up-utils";
@@ -38,12 +38,32 @@ export function CoachGoalLine({ goal }) {
   );
 }
 
-export function LiveCoachLine({ line, onDismiss }) {
+export function LiveCoachLine({ line, onToggle }) {
   if (!line) return null;
-  return <LiveLine line={line} onDismiss={onDismiss} />;
+  if (line.hidden) {
+    return (
+      <button
+        type="button"
+        onClick={() => onToggle(false)}
+        aria-expanded={false}
+        className="text-muted-foreground hover:text-foreground mx-4 mt-3 flex items-center gap-1.5 rounded text-xs transition-colors md:mx-5"
+      >
+        <Sparkles
+          className={cn(
+            "h-3.5 w-3.5 shrink-0",
+            line.loading && "animate-pulse",
+          )}
+          aria-hidden
+        />
+        AI suggestion
+        <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+      </button>
+    );
+  }
+  return <LiveLine line={line} onToggle={onToggle} />;
 }
 
-function LiveLine({ line, onDismiss }) {
+function LiveLine({ line, onToggle }) {
   const { text, loading } = line;
   if (!text) {
     return (
@@ -74,11 +94,12 @@ function LiveLine({ line, onDismiss }) {
       </p>
       <button
         type="button"
-        onClick={onDismiss}
-        aria-label="Quiet the coach for this lift today"
+        onClick={() => onToggle(true)}
+        aria-expanded={true}
+        aria-label="Hide the AI suggestion"
         className="hover:text-foreground -m-1 shrink-0 rounded p-1 opacity-60 transition-opacity hover:opacity-100"
       >
-        <X className="h-3.5 w-3.5" aria-hidden />
+        <ChevronUp className="h-3.5 w-3.5" aria-hidden />
       </button>
     </div>
   );

@@ -1165,8 +1165,8 @@ export default function LogSessionPage({
                                 coachLine={
                                   <LiveCoachLine
                                     line={liveCoach.lines[liftType]}
-                                    onDismiss={() =>
-                                      liveCoach.dismiss(liftType)
+                                    onToggle={(hidden) =>
+                                      liveCoach.setHidden(liftType, hidden)
                                     }
                                   />
                                 }

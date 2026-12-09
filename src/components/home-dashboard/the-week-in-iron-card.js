@@ -1390,7 +1390,7 @@ function StartLiftPrompt({
       )}
       {/* A lifter with no sessions yet still needs to learn which lift is
           which, so the described starter tiles stay until the first log. */}
-      {/* The SJ AI Coach's plan for today shows whatever the week holds:
+      {/* Today's AI suggestion (the coach plan) shows whatever the week holds:
           it has already weighed what was trained. */}
       {nextLiftPlan?.source === "coach" && !showLiftCoaching ? (
         <BigFourNextUp

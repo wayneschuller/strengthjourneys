@@ -239,7 +239,7 @@ function CoachPlanHeading({ note }) {
         className="flex items-center gap-2 text-base font-semibold"
       >
         <Sparkles className="text-primary h-4 w-4 shrink-0" aria-hidden />
-        Today&apos;s Plan from the SJ AI Coach
+        AI Suggestion for Today
       </h2>
       {note && (
         <p className="text-muted-foreground text-sm leading-relaxed">{note}</p>

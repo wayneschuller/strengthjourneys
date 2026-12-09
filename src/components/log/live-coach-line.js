@@ -24,9 +24,7 @@ export function LiveCoachLine({ line, onDismiss, planLift = null }) {
         aria-hidden
       />
       <span className="flex-1">
-        <span className="font-medium">
-          Today&apos;s plan: work up to {target}.
-        </span>
+        <span className="font-medium">AI suggestion: work up to {target}.</span>
         {planLift.coachReason && (
           <span className="text-muted-foreground"> {planLift.coachReason}</span>
         )}
@@ -51,7 +49,7 @@ function LiveLine({ line, onDismiss }) {
         aria-live="polite"
       >
         <Sparkles className="h-3.5 w-3.5 shrink-0 animate-pulse" aria-hidden />
-        <span className="sr-only">SJ AI Coach is reading your sets</span>
+        <span className="sr-only">AI suggestion on its way</span>
       </p>
     );
   }
@@ -68,7 +66,7 @@ function LiveLine({ line, onDismiss }) {
         aria-hidden
       />
       <p className={cn("flex-1 transition-opacity", loading && "opacity-50")}>
-        <span className="sr-only">SJ AI Coach: </span>
+        <span className="sr-only">AI suggestion: </span>
         {text}
       </p>
       <button

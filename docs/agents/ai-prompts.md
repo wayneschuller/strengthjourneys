@@ -119,7 +119,10 @@ node scripts/ai-opening-suggestions.mjs [months]
 prints each audience's prompts, best pick rate first, with each lift beneath
 its template. A wide `±` means the sampler is still finding out.
 
-## The /log SJ AI Coach (gated)
+## The /log AI suggestions (gated)
+
+Shown to the lifter as "AI suggestion" (never "SJ AI Coach", renamed Dec 10
+2026); a review saved to a note is headed "AI suggestion:".
 
 A second, separate prompt drives the coach's session review on /log. It lives
 in KV at `sj:ai:log-coach:prompt` (one key, not editions, while it is tried on

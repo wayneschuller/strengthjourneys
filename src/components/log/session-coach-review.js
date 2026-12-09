@@ -34,14 +34,14 @@ export function CoachReviewPanel({
 
   return (
     <section
-      aria-label="SJ AI Coach review"
+      aria-label="AI suggestion"
       aria-busy={state === "loading"}
       className="border-border/60 bg-card rounded-xl border px-4 py-3.5 shadow-sm sm:px-5"
     >
       <div className="mb-2 flex items-center justify-between gap-2">
         <h2 className="text-primary flex items-center gap-2 text-sm font-medium">
           <Sparkles className="h-4 w-4 shrink-0" aria-hidden />
-          SJ AI Coach
+          AI suggestion
         </h2>
         <Button
           type="button"

@@ -4,21 +4,24 @@
  * fresh one is on its way, with a quiet close that silences this lift for
  * the day. It sits above the suggestion tiles and never marks one of them.
  *
- * When today's plan from the coach includes this lift, its target and reason
- * sit above the live line for the whole session, so a lift started from the
- * plan (on /log or the dashboard) keeps what it was started for.
+ * The lift's goal for the day (CoachGoalLine) sits at the top of the block,
+ * apart from this line, which is told the goal and coaches toward it.
  */
 import { Sparkles, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { formatNextUpSet } from "@/components/log/big-four-next-up-utils";
 
-export function LiveCoachLine({ line, onDismiss, planLift = null }) {
-  const target = planLift
-    ? formatNextUpSet(planLift.nextTopSet, planLift.unit)
-    : null;
-  const planLine = target ? (
-    <p className="mx-4 mt-3 flex items-start gap-2 text-sm md:mx-5">
+/**
+ * Today's AI goal for a lift, at the top of its block under the header: the
+ * top set to work up to, asked as a question, and its reason. It stays all
+ * session; the live line under the sets coaches toward it.
+ */
+export function CoachGoalLine({ goal }) {
+  const target = goal ? formatNextUpSet(goal.nextTopSet, goal.unit) : null;
+  if (!target) return null;
+  return (
+    <p className="bg-muted/50 mx-4 mt-3 flex items-start gap-2 rounded-lg px-3 py-2 text-sm md:mx-5">
       <Sparkles
         className="text-primary mt-0.5 h-3.5 w-3.5 shrink-0"
         aria-hidden
@@ -27,19 +30,17 @@ export function LiveCoachLine({ line, onDismiss, planLift = null }) {
         <span className="font-medium">
           AI suggestion: maybe work up to {target} today?
         </span>
-        {planLift.coachReason && (
-          <span className="text-muted-foreground"> {planLift.coachReason}</span>
+        {goal.coachReason && (
+          <span className="text-muted-foreground"> {goal.coachReason}</span>
         )}
       </span>
     </p>
-  ) : null;
-  if (!line) return planLine;
-  return (
-    <>
-      {planLine}
-      <LiveLine line={line} onDismiss={onDismiss} />
-    </>
   );
+}
+
+export function LiveCoachLine({ line, onDismiss }) {
+  if (!line) return null;
+  return <LiveLine line={line} onDismiss={onDismiss} />;
 }
 
 function LiveLine({ line, onDismiss }) {

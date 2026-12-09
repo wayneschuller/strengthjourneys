@@ -83,6 +83,7 @@ export function LiftBlock({
   onSessionUrlReleased,
   // The SJ AI Coach's live line, drawn under the sets (see LiveCoachLine).
   coachLine = null,
+  coachGoal = null,
 }) {
   const { dataSource } = useUserLiftingData();
   const { age, bodyWeight, sex, standards, bodyweightSeries } = useAthleteBio();
@@ -673,6 +674,8 @@ export function LiftBlock({
           </div>
         )}
       </div>
+
+      {coachGoal}
 
       <LiftTechniqueAssist
         techniqueAssist={inSessionCoachState?.journeyTechniqueAssist}

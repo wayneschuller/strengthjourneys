@@ -18,7 +18,7 @@ import { useLiveLiftCoach } from "@/hooks/use-live-lift-coach";
 import { useTodaysCoachPlanByLift } from "@/hooks/use-coach-plan";
 import { useCoachLiftingSummaryInputs } from "@/hooks/use-coach-lifting-summary";
 import { buildCoachLiftingSummary } from "@/lib/ai/coach-lifting-summary";
-import { LiveCoachLine } from "@/components/log/live-coach-line";
+import { CoachGoalLine, LiveCoachLine } from "@/components/log/live-coach-line";
 import {
   buildLiftCoachContext,
   getLiftSetsSignature,
@@ -1136,13 +1136,17 @@ export default function LogSessionPage({
                               <LiftBlock
                                 liftType={liftType}
                                 sets={sets}
-                                coachLine={
-                                  <LiveCoachLine
-                                    line={liveCoach.lines[liftType]}
-                                    planLift={
+                                coachGoal={
+                                  <CoachGoalLine
+                                    goal={
                                       coachPlanByLift.get(liftType) ??
                                       liveCoach.goals[liftType]
                                     }
+                                  />
+                                }
+                                coachLine={
+                                  <LiveCoachLine
+                                    line={liveCoach.lines[liftType]}
                                     onDismiss={() =>
                                       liveCoach.dismiss(liftType)
                                     }

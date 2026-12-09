@@ -51,11 +51,13 @@ export function LiveCoachLine({ line, onToggle }) {
         <Sparkles
           className={cn(
             "h-3.5 w-3.5 shrink-0",
-            line.loading && "animate-pulse",
+            line.loading && "ai-thinking-icon",
           )}
           aria-hidden
         />
-        AI suggestion
+        <span className={cn(line.loading && "ai-thinking-text")}>
+          AI suggestion
+        </span>
         <ChevronDown className="h-3.5 w-3.5" aria-hidden />
       </button>
     );
@@ -71,8 +73,11 @@ function LiveLine({ line, onToggle }) {
         className="text-muted-foreground mx-4 mt-3 flex items-center gap-2 text-sm md:mx-5"
         aria-live="polite"
       >
-        <Sparkles className="h-3.5 w-3.5 shrink-0 animate-pulse" aria-hidden />
-        <span className="sr-only">AI suggestion on its way</span>
+        <Sparkles
+          className="ai-thinking-icon h-3.5 w-3.5 shrink-0"
+          aria-hidden
+        />
+        <span className="ai-thinking-text">Thinking about your next set…</span>
       </p>
     );
   }
@@ -84,11 +89,11 @@ function LiveLine({ line, onToggle }) {
       <Sparkles
         className={cn(
           "mt-0.5 h-3.5 w-3.5 shrink-0",
-          loading && "animate-pulse",
+          loading && "ai-thinking-icon",
         )}
         aria-hidden
       />
-      <p className={cn("flex-1 transition-opacity", loading && "opacity-50")}>
+      <p className={cn("flex-1", loading && "ai-thinking-text")}>
         <span className="sr-only">AI suggestion: </span>
         {text}
       </p>

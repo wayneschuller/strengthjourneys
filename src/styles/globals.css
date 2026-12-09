@@ -2679,3 +2679,57 @@ html:not([data-restoring]) [data-returning-visit] {
   --lift-kit: hsl(0 100% 65%);
   --lift-plate: hsl(210 100% 60%);
 }
+
+/*
+ * The /log AI comment while a new one is on its way: a soft light sweeping
+ * through the text, and a slow turn on its sparkle. Still under reduced
+ * motion, where the text just dims.
+ */
+@keyframes ai-thinking-sweep {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+@keyframes ai-thinking-turn {
+  0%,
+  100% {
+    transform: rotate(0deg) scale(1);
+    opacity: 0.6;
+  }
+  50% {
+    transform: rotate(90deg) scale(1.15);
+    opacity: 1;
+  }
+}
+.ai-thinking-text {
+  background-image: linear-gradient(
+    90deg,
+    var(--muted-foreground) 0%,
+    var(--muted-foreground) 35%,
+    var(--foreground) 50%,
+    var(--muted-foreground) 65%,
+    var(--muted-foreground) 100%
+  );
+  background-size: 200% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+  animation: ai-thinking-sweep 1.6s linear infinite;
+}
+.ai-thinking-icon {
+  animation: ai-thinking-turn 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-thinking-text {
+    animation: none;
+    background-image: none;
+    color: inherit;
+    opacity: 0.5;
+  }
+  .ai-thinking-icon {
+    animation: none;
+  }
+}

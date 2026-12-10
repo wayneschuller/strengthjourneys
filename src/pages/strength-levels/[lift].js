@@ -22,6 +22,7 @@ import {
   QUICK_ENTRY_FORMAT_ID,
   QuickLiftsEntry,
   QuickLiftsSavePrompt,
+  QuickLiftsSaveStrip,
 } from "@/components/onboarding/quick-lifts-entry";
 import { QuickLinkCard } from "@/components/quick-link-card";
 import {
@@ -627,6 +628,7 @@ function StrengthLevelsDataCta({ page, onRanked }) {
   if (isOwnData(dataSource)) {
     return importedFormatId === QUICK_ENTRY_FORMAT_ID ? (
       <>
+        <QuickLiftsSaveStrip />
         <QuickLiftsReport liftType={page.liftType} />
         <QuickLiftsSavePrompt />
       </>

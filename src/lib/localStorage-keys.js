@@ -73,6 +73,11 @@ export const LOCAL_STORAGE_KEYS = {
   // Prevents the data-driven auto-init from overriding an intentional choice.
   UNIT_PREFERENCE_SET: "SJ_unitPreferenceSet",
 
+  // Best lifts a signed-out visitor typed in on a strength standards page
+  // ({ values, when }), kept on this device so a return visit opens with them
+  // filled in. Never sent anywhere until the athlete signs in and saves.
+  QUICK_LIFTS_DRAFT: "SJ_quickLiftsDraft",
+
   // Google Sheet / data source
   SHEET_INFO: "SJ_sheetInfo",
   // The lifter closed sheet setup without a sheet, so it stops opening itself.

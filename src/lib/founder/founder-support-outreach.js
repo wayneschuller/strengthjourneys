@@ -352,6 +352,7 @@ const SIGN_IN_SOURCE_LABELS = {
   nav_avatar: "the nav avatar menu",
   preview_banner: "the preview banner",
   quick_lifts_ranked: "the ranked-from-memory save prompt",
+  quick_lifts_ranked_top: "the save line under a ranked-from-memory result",
   sentence: "a Long Game prompt",
   sheet_scope_repair: "the Drive scope repair panel",
   sign_in_invite: "the sign-in invite card",

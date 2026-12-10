@@ -7,18 +7,22 @@
  * athlete's own data, and saving them uses the same path as an imported file:
  * sign in once, with Drive, when there is something worth keeping.
  *
- * The lifts stay in this browser tab (sessionStorage) until saved. Nothing is
- * sent anywhere until the athlete signs in and chooses to save.
+ * What they typed is also kept on this device (localStorage), so a visitor who
+ * comes back days later finds their lifts already filled in and one tap from a
+ * ranking. Nothing is sent anywhere until the athlete signs in and chooses to
+ * save.
  */
 
 import { useState } from "react";
 import { useSession } from "next-auth/react";
+import { useLocalStorage } from "usehooks-ts";
 import { GoogleSignInButton } from "@/components/onboarding/google-sign-in";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAthleteBio } from "@/hooks/use-athlete-biodata";
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { getLocalYmdDaysAgo } from "@/lib/date-utils";
+import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import { openSheetSetupDialog } from "@/lib/sheet/open-sheet-setup";
 import { PENDING_SHEET_ACTIONS } from "@/lib/sheet/pending-sheet-action";
 import { cn } from "@/lib/utils";
@@ -26,7 +30,7 @@ import { cn } from "@/lib/utils";
 export const QUICK_ENTRY_FORMAT_ID = "quick-entry";
 const QUICK_ENTRY_FORMAT_NAME = "Lifts entered from memory";
 const QUICK_ENTRY_NOTE = "Best entered from memory";
-const DRAFT_KEY = "sj_quickLiftsDraft";
+const WELCOME_BACK_AFTER_MS = 60 * 60 * 1000;
 
 const BIG_LIFTS = ["Back Squat", "Bench Press", "Deadlift", "Strict Press"];
 
@@ -38,20 +42,16 @@ const WHEN_OPTIONS = [
   { id: "older", label: "Longer ago", daysAgo: 730 },
 ];
 
-function readDraft() {
-  try {
-    return JSON.parse(sessionStorage.getItem(DRAFT_KEY) || "null");
-  } catch {
-    return null;
+/** Form values for each lift: the remembered draft, or blank with 1 rep. */
+function valuesFromDraft(lifts, draft) {
+  const values = {};
+  for (const lift of lifts) {
+    values[lift] = {
+      weight: draft?.values?.[lift]?.weight ?? "",
+      reps: draft?.values?.[lift]?.reps ?? "1",
+    };
   }
-}
-
-function writeDraft(draft) {
-  try {
-    sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
-  } catch {
-    // The form still works without a remembered draft.
-  }
+  return values;
 }
 
 function parseWeight(value) {
@@ -74,30 +74,42 @@ export function QuickLiftsEntry({ liftType, onRanked }) {
   const unitType = isMetric ? "kg" : "lb";
 
   const lifts = [liftType, ...BIG_LIFTS.filter((lift) => lift !== liftType)];
-  const [draft] = useState(() => readDraft());
-  const [values, setValues] = useState(() => {
-    const initial = {};
-    for (const lift of lifts) {
-      initial[lift] = {
-        weight: draft?.values?.[lift]?.weight ?? "",
-        reps: draft?.values?.[lift]?.reps ?? "1",
-      };
-    }
-    return initial;
-  });
-  const [when, setWhen] = useState(draft?.when || "month");
-  const [showMore, setShowMore] = useState(
-    () => !!lifts.slice(1).some((lift) => draft?.values?.[lift]?.weight),
+  // The last lifts typed on this device. Read after mount (the server renders
+  // the empty form), and shown until the visitor changes something.
+  const [storedDraft, setDraft] = useLocalStorage(
+    LOCAL_STORAGE_KEYS.QUICK_LIFTS_DRAFT,
+    null,
+    { initializeWithValue: false },
   );
+  // Weights are stored as typed, so a draft in the other unit is not offered.
+  const draft =
+    storedDraft && (storedDraft.unitType ?? unitType) === unitType
+      ? storedDraft
+      : null;
+  const [editedValues, setEditedValues] = useState(null);
+  const [editedWhen, setEditedWhen] = useState(null);
+  const [showMoreChoice, setShowMoreChoice] = useState(null);
   const [error, setError] = useState(null);
+  const [openedAt] = useState(() => Date.now());
+
+  const values = editedValues ?? valuesFromDraft(lifts, draft);
+  const when = editedWhen ?? draft?.when ?? "month";
+  const showMore =
+    showMoreChoice ??
+    lifts.slice(1).some((lift) => draft?.values?.[lift]?.weight);
+  // "Welcome back" only on a later visit, not after "Edit my lifts" today.
+  const welcomeBack =
+    !editedValues &&
+    openedAt - (draft?.savedAt ?? 0) > WELCOME_BACK_AFTER_MS &&
+    lifts.some((lift) => draft?.values?.[lift]?.weight);
 
   const visibleLifts = showMore ? lifts : [liftType];
 
   const setField = (lift, field, value) => {
-    setValues((current) => ({
-      ...current,
-      [lift]: { ...current[lift], [field]: value },
-    }));
+    setEditedValues({
+      ...values,
+      [lift]: { ...values[lift], [field]: value },
+    });
     setError(null);
   };
 
@@ -131,7 +143,7 @@ export function QuickLiftsEntry({ liftType, onRanked }) {
       return;
     }
 
-    writeDraft({ values, when });
+    setDraft({ values, when, unitType, savedAt: Date.now() });
     loadImportedEntries(entries, {
       formatId: QUICK_ENTRY_FORMAT_ID,
       formatName: QUICK_ENTRY_FORMAT_NAME,
@@ -149,8 +161,9 @@ export function QuickLiftsEntry({ liftType, onRanked }) {
           See Your Actual Lifts Ranked
         </h3>
         <p className="text-muted-foreground text-sm">
-          Enter your best from memory and see where you stand. No sign-in
-          needed.
+          {welcomeBack
+            ? "Welcome back. Your lifts from last time are filled in. Update them or rank them again."
+            : "Enter your best from memory and see where you stand. No sign-in needed."}
         </p>
       </div>
 
@@ -190,7 +203,7 @@ export function QuickLiftsEntry({ liftType, onRanked }) {
       {!showMore && (
         <button
           type="button"
-          onClick={() => setShowMore(true)}
+          onClick={() => setShowMoreChoice(true)}
           className="text-primary text-sm underline underline-offset-2"
         >
           Add your other big lifts
@@ -209,7 +222,7 @@ export function QuickLiftsEntry({ liftType, onRanked }) {
               size="sm"
               variant={when === option.id ? "default" : "outline"}
               aria-pressed={when === option.id}
-              onClick={() => setWhen(option.id)}
+              onClick={() => setEditedWhen(option.id)}
             >
               {option.label}
             </Button>
@@ -291,6 +304,45 @@ export function QuickLiftsSavePrompt({
           Edit my lifts
         </button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * One line, straight under a fresh ranking: the full report below runs long on
+ * a phone, and the Save prompt after it was out of sight (Dec 2026: about 90
+ * strangers ranked their lifts on the standards pages in four days and none
+ * pressed Save). Signed-out visitors only; it carries its own cta tag so the
+ * funnel can tell it apart from the prompt under the report.
+ */
+export function QuickLiftsSaveStrip({
+  className,
+  cta = "quick_lifts_ranked_top",
+}) {
+  const { status: authStatus } = useSession();
+  if (authStatus !== "unauthenticated") return null;
+
+  return (
+    <div
+      className={cn(
+        "border-primary/20 bg-primary/5 flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between",
+        className,
+      )}
+    >
+      <p className="text-sm">
+        <span className="font-semibold">Keep these lifts.</span>{" "}
+        <span className="text-muted-foreground">
+          Save them to your own free training log and watch your level climb.
+        </span>
+      </p>
+      <GoogleSignInButton
+        cta={cta}
+        size="sm"
+        className="flex shrink-0 items-center gap-2"
+        iconSize={14}
+      >
+        Save My Lifts
+      </GoogleSignInButton>
     </div>
   );
 }

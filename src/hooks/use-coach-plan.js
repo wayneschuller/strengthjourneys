@@ -135,6 +135,7 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
         today,
         isMetric,
         lastSessionDate,
+        parsedData,
       }),
       liftingContext: buildCoachLiftingSummary(summaryInputs),
       today,

@@ -73,6 +73,7 @@ export function buildCoachPlanRequest({
   today,
   isMetric,
   lastSessionDate = null,
+  parsedData = null,
 }) {
   const unit = isMetric ? "kg" : "lb";
   const weekday = WEEKDAYS[parseYmdUtc(today).getUTCDay()];
@@ -104,7 +105,41 @@ export function buildCoachPlanRequest({
       parts.push(`trained about every ${lift.cadenceDays} days`);
     lines.push(`- ${lift.liftType}: ${parts.join(", ")}.`);
   }
+  const perSession = describeLiftsPerSession(
+    parsedData,
+    today,
+    plan.lifts.map(({ liftType }) => liftType),
+  );
+  if (perSession) lines.push("", perSession);
   return lines.join("\n");
+}
+
+/**
+ * How many of the given lifts the lifter does in one session, counted over
+ * the last six months: "1 of them in 44 sessions, 2 in 17, 3 or more in 0".
+ * A plain fact, so a suggestion can be the size of a session they really do.
+ *
+ * @param {Array|null} parsedData
+ * @param {string} today YYYY-MM-DD.
+ * @param {string[]} liftTypes
+ * @returns {string|null}
+ */
+export function describeLiftsPerSession(parsedData, today, liftTypes) {
+  if (!parsedData?.length || !liftTypes?.length) return null;
+  const wanted = new Set(liftTypes);
+  const byDate = new Map();
+  for (const entry of parsedData) {
+    if (!wanted.has(entry?.liftType) || !(entry.reps > 0)) continue;
+    if (!entry.date || entry.date >= today) continue;
+    const days = getDaysBetweenYmd(entry.date, today);
+    if (!(days <= 182)) continue;
+    if (!byDate.has(entry.date)) byDate.set(entry.date, new Set());
+    byDate.get(entry.date).add(entry.liftType);
+  }
+  if (byDate.size < 4) return null;
+  const counts = [0, 0, 0];
+  for (const lifts of byDate.values()) counts[Math.min(lifts.size, 3) - 1] += 1;
+  return `Of these lifts, how many they did per session over the last six months: 1 in ${counts[0]} sessions, 2 in ${counts[1]}, 3 or more in ${counts[2]}.`;
 }
 
 /**
@@ -130,6 +165,8 @@ export function getHeaviestByLift(parsedData, isMetric) {
 
 function tidyText(value, max) {
   const text = String(value ?? "")
+    // Invisible characters a model sometimes leaves behind.
+    .replace(/[\u200b-\u200d\ufeff]/g, "")
     .replace(/\s+/g, " ")
     // Stray JSON punctuation a model sometimes leaves on the end ("back.}").
     .replace(/[\s{}\[\]"]+$/, "")

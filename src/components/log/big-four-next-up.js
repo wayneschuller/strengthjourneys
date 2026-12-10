@@ -165,7 +165,9 @@ export function BigFourNextUp({
           <CoachPlanHeading note={plan.coachNote} />
           {/* Offers, not orders: the session is still the athlete's. */}
           <h3 className="pt-1 text-base font-semibold">
-            A few lifts you might try
+            {lifts.length === 1
+              ? "A lift you might try"
+              : "A few lifts you might try"}
           </h3>
         </>
       ) : (
@@ -277,6 +279,11 @@ function CoachPlanCompact({ plan, onStart, getHref, disabled }) {
       className="w-full space-y-3"
     >
       <CoachPlanHeading note={plan.coachNote} />
+      <h3 className="text-sm font-semibold">
+        {lifts.length === 1
+          ? "A lift you might try"
+          : "A few lifts you might try"}
+      </h3>
       <ol className="space-y-2">
         {lifts.map((lift) => (
           <li key={lift.liftType}>
@@ -302,7 +309,7 @@ function CoachPlanCompact({ plan, onStart, getHref, disabled }) {
                     {lift.liftType}
                   </span>
                   <span className="text-sm font-semibold tabular-nums">
-                    {formatNextUpSet(lift.nextTopSet, lift.unit)}
+                    {getTargetLine(lift, { tentative: true })}
                   </span>
                 </span>
                 {lift.coachReason && (

@@ -735,7 +735,7 @@ export function SetRow({
       {/* Mobile: badges + ranking on a second row. Delete lives in the
           phone edit panel, a tap on the set away. */}
       {!phoneEditField && (hasBadges || hasRankingBadges || set._pending) && (
-        <div className="mt-1 flex items-center gap-2 md:hidden">
+        <div className="mt-1 flex flex-wrap items-center gap-2 md:hidden">
           {strengthBadge && (
             <TooltipProvider delayDuration={0}>
               <Tooltip>
@@ -753,29 +753,25 @@ export function SetRow({
               </Tooltip>
             </TooltipProvider>
           )}
-          {hasRankingBadges && (
-            <span className="inline-flex flex-col items-start gap-1">
-              {rankingBadges.map((badge) => (
-                <PrRankBadge
-                  key={`${badge.scope}-${badge.message}`}
-                  badge={badge}
-                  liftType={set.liftType}
-                  animationKey={`mobile-rank-${getSetIdentityKey(set)}-${badge.message}`}
-                  className={cn(metaBadgeClassName, "max-w-[11rem]")}
-                />
-              ))}
-            </span>
-          )}
+          {hasRankingBadges &&
+            rankingBadges.map((badge) => (
+              <PrRankBadge
+                key={`${badge.scope}-${badge.message}`}
+                badge={badge}
+                liftType={set.liftType}
+                animationKey={`mobile-rank-${getSetIdentityKey(set)}-${badge.message}`}
+                className={cn(metaBadgeClassName, "max-w-full")}
+              />
+            ))}
           {progressionBadge && (
             <ProgressionBadge
               badge={progressionBadge}
               liftType={set.liftType}
               isMetric={isMetric}
-              className={cn(metaBadgeClassName, "max-w-[11rem]")}
+              className={cn(metaBadgeClassName, "max-w-full")}
             />
           )}
-          <div className="flex-1" />
-          {set._pending && pendingMark}
+          {set._pending && <span className="ml-auto">{pendingMark}</span>}
         </div>
       )}
     </motion.div>

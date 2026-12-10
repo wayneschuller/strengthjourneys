@@ -64,6 +64,7 @@ import {
   UNIVERSES,
 } from "@/lib/strength-circles/universe-percentiles";
 import { clamp } from "@/lib/format-utils";
+import { noteSliderMoved } from "@/lib/preview-funnel";
 
 export async function getStaticProps() {
   const relatedArticles = getRelatedArticles("How Strong Am I?");
@@ -511,6 +512,9 @@ function HowStrongAmIPageMain() {
 
   const handleLiftChange = (key, value) => {
     setHasInteracted(true);
+    // The denominator for "Save these lifts": strangers who tried their own
+    // numbers. A daily count per page, nothing about the person.
+    if (authStatus === "unauthenticated") noteSliderMoved();
     setLiftWeightsKg((prev) => ({
       ...prev,
       [key]: toKg(value, unitTypeFor(isMetric)),

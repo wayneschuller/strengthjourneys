@@ -79,6 +79,33 @@ export async function recordPreviewStart({ id, source, page }) {
   return true;
 }
 
+// --- Slider moves ------------------------------------------------------------
+// How many signed-out visitors moved a lift slider, per page per UTC day. One
+// hash per day, one counter per page: no id, no record about anyone. It is the
+// denominator for saves on pages (How Strong Am I) where moving a slider does
+// not start a preview.
+const SLIDER_MOVE_TTL_SECONDS = 400 * 24 * 60 * 60;
+const SLIDER_MOVE_PAGES = new Set(["/how-strong-am-i"]);
+
+export function sliderMoveKey(date, env = process.env.VERCEL_ENV) {
+  return env === "production"
+    ? `sj:slider-moves:${date}`
+    : `sj:slider-moves:dev:${date}`;
+}
+
+/**
+ * Counts one visitor who moved a slider on a page that is tracked.
+ * @returns {Promise<boolean>} false when the page is not one we count.
+ */
+export async function recordSliderMove({ page }) {
+  const path = cleanPage(page);
+  if (!SLIDER_MOVE_PAGES.has(path)) return false;
+  const key = sliderMoveKey(new Date().toISOString().slice(0, 10));
+  const count = await kv.hincrby(key, path, 1);
+  if (count === 1) await kv.expire(key, SLIDER_MOVE_TTL_SECONDS);
+  return true;
+}
+
 // A sign-in button's cta tag, such as "quick_lifts_ranked".
 function cleanCta(value) {
   const cta = String(value || "");

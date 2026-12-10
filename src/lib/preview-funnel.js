@@ -61,6 +61,28 @@ export function notePreviewStarted({ source }) {
   }).catch(() => {});
 }
 
+let sliderMoveNoted = false;
+
+/**
+ * Fire and forget, once per tab: a signed-out visitor moved a lift slider.
+ * Coming back to the page in the same tab does not count again. Only the page
+ * path is sent; the server keeps a daily count per page and nothing else. No
+ * id is read or created.
+ */
+export function noteSliderMoved() {
+  if (typeof window === "undefined" || sliderMoveNoted) return;
+  sliderMoveNoted = true;
+  fetch("/api/preview-event", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      event: "slider_moved",
+      page: window.location.pathname,
+    }),
+    keepalive: true,
+  }).catch(() => {});
+}
+
 /**
  * Fire and forget: a visitor who previewed is heading for sign-in. "save" is a
  * click that opened the Drive primer; "google" is leaving for Google's consent

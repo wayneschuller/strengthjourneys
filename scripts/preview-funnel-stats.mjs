@@ -142,6 +142,58 @@ console.log(
   `  time in preview before sign-in: ${summarise(signedIn.map((p) => hours(p.firstStartedAt, p.signedInAt)))}`,
 );
 
+// --- How Strong Am I: slider moves against saves ---------------------------
+// Moving a slider there starts no preview, so a daily count (no ids; counted
+// from the day this reached stable) is the denominator for its Save button.
+{
+  const prefix = useDev ? "sj:slider-moves:dev:" : "sj:slider-moves:";
+  const keys = [];
+  let cursor = "0";
+  do {
+    const [next, batch] = await call([
+      "SCAN",
+      cursor,
+      "MATCH",
+      `${prefix}*`,
+      "COUNT",
+      "500",
+    ]);
+    cursor = next;
+    keys.push(
+      ...batch.filter((k) => useDev || !k.startsWith("sj:slider-moves:dev:")),
+    );
+  } while (cursor !== "0");
+  const days = keys
+    .map((k) => k.slice(prefix.length))
+    .filter((d) => d >= since)
+    .sort();
+  if (days.length) {
+    const savesOn = (d) =>
+      previews.filter(
+        (p) =>
+          p.firstSaveCta === "how_strong_lifts_saved" &&
+          day(p.firstSaveAt) === d,
+      ).length;
+    console.log(
+      "\nHow Strong Am I, by UTC day: moved a slider -> pressed Save",
+    );
+    let moved = 0;
+    let saves = 0;
+    for (const d of days) {
+      const m = Number(
+        (await call(["HGET", `${prefix}${d}`, "/how-strong-am-i"])) || 0,
+      );
+      const s = savesOn(d);
+      moved += m;
+      saves += s;
+      console.log(`  ${d}  ${String(m).padStart(4)} -> ${s}`);
+    }
+    console.log(
+      `  total ${String(moved).padStart(5)} -> ${saves} (${pct(saves, moved)})`,
+    );
+  }
+}
+
 // --- The athletes they became ---------------------------------------------
 const users = (
   await scanValues("sj:user:*", (key) => !OWNER_PATTERN.test(key))

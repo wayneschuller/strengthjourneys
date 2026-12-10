@@ -46,7 +46,8 @@ function getArticleLastmods() {
 module.exports = {
   siteUrl: SITE_URL,
   generateRobotsTxt: true,
-  exclude: UNINDEXED_LIFT_GUIDES,
+  // /share/* only exists to unfurl a shared result as a picture (noindex).
+  exclude: [...UNINDEXED_LIFT_GUIDES, "/share/*"],
   // next-sitemap's defaults stamp every URL with the build time and a blanket
   // changefreq/priority. Google ignores changefreq and priority outright, and a
   // lastmod that is identical across all routes and resets on each deploy is a

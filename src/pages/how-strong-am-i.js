@@ -660,7 +660,9 @@ function HowStrongAmIPageMain() {
       ...strengthQuery,
       universe: activeUniverse,
     };
-    const shareUrl = buildShareUrl("/how-strong-am-i", shareQuery);
+    // The share page unfurls as a picture of this result in chat apps, then
+    // sends whoever opens it on to this page with the same query.
+    const shareUrl = buildShareUrl("/share/how-strong", shareQuery);
     // Reads like a message to a training partner: the result, the lifts
     // behind it, then the link that opens this exact result for them.
     const unit = unitTypeFor(isMetric);

@@ -175,7 +175,25 @@ const MILESTONES = [
   },
 ];
 
+// Searchers mostly ask the plain sum ("how much is 3 plates", "4 plates on each
+// side"), ~10k impressions a quarter at 0.3% CTR (GSC, Dec 2026), so the first
+// questions answer exactly that.
 const FAQ_ITEMS = [
+  {
+    question: "How much weight is 2 plates?",
+    answer:
+      "2 plates means two 45 lb plates on each side of a 45 lb bar: 225 lb in total. In kg it is two 20 kg plates a side on a 20 kg bar, 100 kg. It is the classic 2 plate bench.",
+  },
+  {
+    question: "How much is 3 plates?",
+    answer:
+      "3 plates a side is 315 lb (45 lb bar plus six 45s), or 140 kg on a 20 kg bar with six 20 kg plates. It is the classic 3 plate squat.",
+  },
+  {
+    question: "How much is 4 plates on each side?",
+    answer:
+      "4 plates on each side is 405 lb (45 lb bar plus eight 45s), or 180 kg on a 20 kg bar. 5 plates a side is 495 lb (220 kg) and 6 plates is 585 lb (260 kg). Each extra plate a side adds 90 lb, or 40 kg.",
+  },
   {
     question: 'What does "plates" mean in the gym?',
     answer:
@@ -542,7 +560,7 @@ export async function getStaticProps() {
 export default function PlateMilestonesPage({ relatedArticles }) {
   const canonicalURL = "https://www.strengthjourneys.xyz/plate-milestones";
   const description =
-    "How many plates can you lift? Track your progress toward the classic plate milestones: 1 plate press, 2 plate bench, 3 plate squat, 4 plate deadlift. Also known as wheels, 45s, or blues.";
+    "1 plate = 135 lb, 2 plates = 225 lb, 3 plates = 315 lb, 4 plates = 405 lb (60/100/140/180 kg). Track your own lifts toward the classic plate milestones: wheels, 45s, blues.";
   const title = "Plate Milestones: How Many Plates Can You Lift?";
   const keywords =
     "plate milestones, 1 2 3 4 plate club, how many plates, 2 plate bench, 3 plate squat, 4 plate deadlift, wheels, 45s, blue plates, barbell milestones, strength goals";
@@ -1628,6 +1646,8 @@ function PlateMilestonesMain({ relatedArticles }) {
           </div>
         </PageHeaderRight>
       </PageHeader>
+
+      <PlateMathStrip />
 
       <Card className="pt-2">
         <CardContent className="pt-2">
@@ -2758,5 +2778,26 @@ function PlateImportCtaCard() {
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+// The plain answer most plate searches want, server-rendered above the tracker:
+// plates per side on a 45 lb (20 kg) bar.
+function PlateMathStrip() {
+  return (
+    <section
+      aria-label="How much is each plate count"
+      className="text-muted-foreground mb-4 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm"
+    >
+      {[1, 2, 3, 4, 5].map((n) => (
+        <span key={n} className="whitespace-nowrap">
+          <strong className="text-foreground">
+            {n} {n === 1 ? "plate" : "plates"}
+          </strong>{" "}
+          = {plateTotal(n, false)} lb ({plateTotal(n, true)} kg)
+        </span>
+      ))}
+      <span className="text-xs">per side, on a 45 lb (20 kg) bar</span>
+    </section>
   );
 }

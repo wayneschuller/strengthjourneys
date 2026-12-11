@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useState } from "react";
 import Head from "next/head";
+import Image from "next/image";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { NextSeo } from "next-seo";
@@ -429,6 +430,28 @@ function StrengthStandardsLiftPageMain({ page, relatedArticles }) {
             </div>
           </section>
         )}
+
+        {/* A real picture of the standards for "bench press chart" searches,
+            which want an image (often from Google Images), not an HTML table.
+            Static file drawn by scripts/make-standards-charts.mjs. */}
+        <section className="min-w-0 rounded-lg border p-4" id="standards-chart">
+          <h2 className="mb-2 text-xl font-semibold">
+            {page.commonName} Standards Chart
+          </h2>
+          <p className="text-muted-foreground mb-3 text-sm">
+            {page.commonName} one-rep max standards by bodyweight for men and
+            women aged 20-29, in pounds. Your own age and bodyweight are set
+            above.
+          </p>
+          <Image
+            src={`/strength-standards/${page.slug}-standards-chart.png`}
+            alt={`${page.commonName} standards chart by bodyweight for men and women, ages 20-29, from physically active to elite, in lb`}
+            width={1200}
+            height={760}
+            unoptimized
+            className="h-auto w-full rounded-md border bg-white"
+          />
+        </section>
 
         <section className="rounded-lg border p-4" id="lift-faq">
           <h2 className="mb-2 text-xl font-semibold">{page.pageTitle} FAQ</h2>

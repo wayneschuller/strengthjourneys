@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from "react";
+import { CalendarDays, CalendarRange, TrendingUp } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useUserLiftingData, isOwnData } from "@/hooks/use-userlift-data";
 import { StoryOfTheDay } from "@/components/home-dashboard/story-of-the-day-line";
@@ -25,11 +26,11 @@ import {
 import { getDashboardStage } from "@/lib/home-dashboard/dashboard-stage";
 
 // The headline cards' anchors, linked from AI coach answers.
-const DASHBOARD_CARD_IDS = new Set([
-  "the-week-in-iron",
-  "the-month-in-iron",
-  "the-long-game",
-]);
+const DASHBOARD_SECTIONS = [
+  { id: "the-week-in-iron", label: "Week", icon: CalendarDays },
+  { id: "the-month-in-iron", label: "Month", icon: CalendarRange },
+  { id: "the-long-game", label: "Long game", icon: TrendingUp },
+];
 
 // Short, subtle quips that incorporate the user's first name.
 // {name} is replaced at render time.
@@ -247,7 +248,7 @@ export function HomeDashboard() {
   useEffect(() => {
     if (!hasDataLoaded || scrolledToCardRef.current) return;
     const hash = window.location.hash.replace(/^#/, "");
-    if (!DASHBOARD_CARD_IDS.has(hash)) return;
+    if (!DASHBOARD_SECTIONS.some(({ id }) => id === hash)) return;
     const card = document.getElementById(hash);
     if (!card) return;
     scrolledToCardRef.current = true;
@@ -333,6 +334,24 @@ export function HomeDashboard() {
       )}
       {isOwnData(dataSource) && hasDataLoaded && (
         <>
+          <nav
+            aria-label="Jump to training summary"
+            className="bg-card mb-4 flex rounded-2xl border p-1 shadow-sm lg:hidden"
+          >
+            {DASHBOARD_SECTIONS.map(({ id, label, icon: Icon }) => (
+              <a
+                key={id}
+                href={`#${id}`}
+                className="text-card-foreground hover:bg-muted focus-visible:ring-ring active:bg-muted flex min-h-11 flex-auto items-center justify-center gap-1.5 rounded-xl text-sm font-semibold transition-colors focus-visible:ring-2"
+              >
+                <Icon
+                  aria-hidden="true"
+                  className="text-muted-foreground size-4"
+                />
+                {label}
+              </a>
+            ))}
+          </nav>
           <section className="grid grid-cols-1 gap-6 lg:mt-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.3fr)] lg:[&>*:last-child]:col-span-2 xl:[&>*:last-child]:col-span-1">
             {/* Three headline cards intentionally begin with "The" and widen chronology:
                 The Week in Iron -> The Month in Iron -> The Long Game. The columns widen

@@ -376,7 +376,10 @@ export function TheLongGameCard({
             : undefined
         }
       >
-        <CardHeader data-share-section="header" className="pb-3">
+        <CardHeader
+          data-share-section="header"
+          className="from-primary/5 rounded-t-[inherit] bg-linear-to-b to-transparent pt-5 pb-3"
+        >
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <CardTitle>

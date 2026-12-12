@@ -648,16 +648,16 @@ export function TheWeekInIronCard({
   return (
     <TooltipProvider delayDuration={300} skipDelayDuration={1000}>
       <Card ref={cardRef} className="flex h-full flex-1 flex-col">
-        <CardHeader className="pb-3">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0 flex-1">
+        <CardHeader className="from-primary/5 rounded-t-[inherit] bg-linear-to-b to-transparent pt-5 pb-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 flex-[1_1_11rem]">
               <CardTitle className="flex flex-wrap items-center gap-2">
                 {dataSource === "demo" && <DemoModeBadge size="sm" />}
                 {title}
               </CardTitle>
               <CardDescription>{subtitle}</CardDescription>
             </div>
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="ml-auto flex shrink-0 items-center gap-2">
               <AiReviewActions
                 aiReviewLink={aiReviewLink}
                 contentRef={cardRef}
@@ -674,7 +674,7 @@ export function TheWeekInIronCard({
                 strengthjourneys.xyz
               </span>
               <div
-                className="bg-muted/30 flex items-center gap-0.5 rounded-lg border p-0.5"
+                className="bg-muted/30 flex items-center gap-0.5 rounded-full border p-0.5"
                 data-copy-exclude
               >
                 <Tooltip>
@@ -682,7 +682,7 @@ export function TheWeekInIronCard({
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-8 w-8"
+                      className="size-10 rounded-full"
                       aria-label="Previous week"
                       onClick={viewPreviousWeek}
                       disabled={safeWeekOffset >= maxWeekOffset}
@@ -699,7 +699,7 @@ export function TheWeekInIronCard({
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="h-8 w-8"
+                      className="size-10 rounded-full"
                       aria-label="Next week"
                       onClick={viewNextWeek}
                       disabled={safeWeekOffset === 0}
@@ -990,7 +990,7 @@ function EarlyWeekCard({
 
   return (
     <Card className="flex h-full flex-1 flex-col">
-      <CardHeader className="pb-3">
+      <CardHeader className="from-primary/5 rounded-t-[inherit] bg-linear-to-b to-transparent pt-5 pb-3">
         <CardTitle className="flex flex-wrap items-center gap-2">
           {dataSource === "demo" && <DemoModeBadge size="sm" />}
           {title}

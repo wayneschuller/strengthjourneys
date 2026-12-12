@@ -23,6 +23,19 @@ const allowedSources = new Set([
 ]);
 const prefix = journeyPrefix();
 
+// Pin the first server estimate across retries, clock corrections and UTC midnight.
+// Keep an in-flight session written before this change on its original key.
+const anchorStart = `
+local pinned=redis.call('GET',KEYS[1])
+if pinned then return pinned end
+local start=ARGV[1]
+if redis.call('EXISTS',KEYS[2])==1 then start=ARGV[2] end
+redis.call('SET',KEYS[1],start,'EX',2592000)
+return start`;
+
+const dayMs = 86400000;
+const utcDay = (ms) => new Date(ms).toISOString().slice(0, 10);
+
 // Snapshots can reach Redis out of order, especially around Google redirects.
 // Increment the daily landing cohort only once for each new milestone.
 const write = `
@@ -52,8 +65,8 @@ export function cleanJourney(body, now = Date.now()) {
     typeof id !== "string" ||
     !journeyId.test(id) ||
     !Number.isSafeInteger(start) ||
-    start < now - 86520000 ||
-    start > now + 120000 ||
+    start < now - 2 * dayMs ||
+    start > now + dayMs ||
     !sources.includes(source) ||
     !devices.includes(device) ||
     !Array.isArray(events) ||
@@ -72,7 +85,7 @@ export function cleanJourney(body, now = Date.now()) {
       !detailPattern.test(detail) ||
       !Number.isSafeInteger(ms) ||
       ms < (clean.at(-1)?.ms ?? 0) ||
-      ms + start > now + 120000
+      ms > dayMs
     )
       return null;
     let category = "";
@@ -82,7 +95,10 @@ export function cleanJourney(body, now = Date.now()) {
       category = detail;
     clean.push({ name, page, ms, detail: category });
   }
-  return { id, start, source, device, events: clean };
+  // The newest event was generated shortly before this batch arrived.
+  const lastMs = clean.at(-1).ms;
+  if (Math.abs(start + lastMs - now) > dayMs) return null;
+  return { id, start: now - lastMs, source, device, events: clean };
 }
 export default async function handler(req, res) {
   if (req.method !== "POST") return void res.status(405).end();
@@ -101,7 +117,18 @@ export default async function handler(req, res) {
     const count = await kv.incr(throttle);
     if (count === 1) await kv.expire(throttle, 600);
     if (count > 600) return void res.status(429).end();
-    const day = new Date(row.start).toISOString().slice(0, 10);
+    const originalStart = req.body.start;
+    row.start = Number(
+      await kv.eval(
+        anchorStart,
+        [
+          `${prefix}:sessionStartMs:${row.id}`,
+          `${prefix}:session:${utcDay(originalStart)}:${row.id}`,
+        ],
+        [row.start, originalStart],
+      ),
+    );
+    const day = utcDay(row.start);
     await kv.eval(
       write,
       [`${prefix}:session:${day}:${row.id}`, `${prefix}:daily:${day}`],

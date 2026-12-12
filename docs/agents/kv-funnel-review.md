@@ -118,6 +118,7 @@ development and preview. The following suffixes share that prefix.
 
 | Key suffix                              | Redis type | Meaning |
 | --------------------------------------- | ---------- | ------- |
+| `sessionStartMs:<sessionId>` | Integer | Pinned Unix start in milliseconds, retained 30 days. Exclude from counts. |
 | `session:YYYY-MM-DD:<sessionId>` | JSON string | Ordered visit, keyed by UTC start date. Read with GET. |
 | `oauth:<sessionId>` | JSON string | First Google sign-in callback recorded for that visit. Join by the random session ID only. |
 | `daily:YYYY-MM-DD` | Hash | Distinct sessions reaching each event on the UTC start-date cohort. Read with HGETALL. |
@@ -141,9 +142,13 @@ Example of a shortened synthetic session record
 }
 ```
 
-- Array order resolves tied timestamps. Add `elapsedMs` to the browser's
+- Array order resolves tied timestamps. Add `elapsedMs` to the session's
   `sessionStartedAtUtc` for approximate event time. The example belongs to
   December 12 even though the file was parsed on December 13.
+  New visits use first server receipt minus the latest elapsed time in that
+  batch. Batching and network delays can shift this estimate slightly. Redis
+  pins it across later batches. Older visits retain their browser start time.
+  The API tolerates up to 24 hours of skew at the latest event.
 - `acquisitionChannel` uses paid markers, shared result markers, then
   referrer categories. `google` means an inferred Google referral.
   `google_sign_in_started` means leaving for OAuth. `direct` means missing

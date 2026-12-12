@@ -55,6 +55,11 @@ function flush() {
   }
 }
 
+// The wall clock can jump during a visit. Keep elapsed time monotonic
+// within each document and comparable across same-tab navigations.
+function journeyNow() {
+  return Math.round(performance.timeOrigin + performance.now());
+}
 function begin(now) {
   const source = current ? "internal" : referral();
   current = {
@@ -117,7 +122,7 @@ function append(name, detail, now) {
 export function journey(name, detail = "") {
   try {
     if (!enabled || !journeyEvents.has(name)) return;
-    const now = Date.now();
+    const now = journeyNow();
     if (expired(now)) {
       if (current && has("signed_in")) return;
       flushJourney();
@@ -195,10 +200,10 @@ export function visit(status, path, isDemo) {
       } catch {
         /* Storage unavailable. */
       }
-      if (!current?.events?.length || expired(Date.now())) current = null;
+      if (!current?.events?.length || expired(journeyNow())) current = null;
     }
     if (status === "authenticated") {
-      if (!current || !has("google") || expired(Date.now())) return;
+      if (!current || !has("google") || expired(journeyNow())) return;
       enabled = true;
       journey("signed_in");
       return true;

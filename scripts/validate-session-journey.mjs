@@ -9,6 +9,8 @@ const { visit, journey, flushJourney, pendingJourneyId } =
 const sent = [],
   storage = new Map();
 let now = Date.now();
+const origin = now;
+globalThis.performance = { timeOrigin: origin, now: () => now - origin };
 Date.now = () => now;
 Object.assign(globalThis, {
   document: { referrer: "https://www.google.com.au/search?q=private" },
@@ -86,6 +88,22 @@ assert.deepEqual(
   ],
 );
 assert.deepEqual(cleanJourney({ ...row, email: "stripped" }), row);
+const midnight = Date.parse("2026-12-12T00:00:00.100Z");
+for (const skew of [-3600000, 121000, 3600000]) {
+  const shifted = { ...row, start: midnight - row.events.at(-1).ms + skew };
+  const corrected = cleanJourney(shifted, midnight);
+  assert.equal(corrected.start, midnight - row.events.at(-1).ms);
+  assert.deepEqual(corrected.events, row.events);
+}
+assert.equal(cleanJourney({ ...row, start: now - 3 * 86400000 }), null);
+assert.equal(
+  cleanJourney({
+    ...row,
+    events: [...row.events, { ...row.events.at(-1), ms: 86400001 }],
+  }),
+  null,
+);
+
 assert.equal(cleanJourney({ ...row, id: "invalid" }), null);
 assert.equal(
   cleanJourney({
@@ -104,6 +122,13 @@ assert.equal(
 visit("unauthenticated", "/log", true);
 assert.notEqual(pendingJourneyId(), id);
 const fresh = pendingJourneyId();
+Date.now = () => now + 3600000;
+now += 500;
+journey("calculator");
+flushJourney();
+assert.equal(pendingJourneyId(), fresh);
+assert.equal(sent.at(-1).events.at(-1).ms, 500);
+Date.now = () => now;
 now += 1800001;
 sessionStorage.setItem = () => {
   throw Error("storage blocked");

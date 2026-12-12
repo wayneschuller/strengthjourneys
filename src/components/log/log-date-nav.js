@@ -36,6 +36,7 @@ function NavChevron({ disabled, icon: Icon, label, onClick, tooltip }) {
         <span className="inline-flex shrink-0">
           <Button
             variant="ghost"
+            className="border-border/60 bg-card/70 rounded-full border disabled:border-transparent disabled:bg-transparent"
             size="icon"
             disabled={disabled}
             onClick={onClick}
@@ -75,7 +76,7 @@ export function LogDateNav({
 
   return (
     <TooltipProvider delayDuration={300}>
-      <div className="border-border/40 bg-background/95 sticky top-0 z-[5] flex items-center gap-2 border-b py-3 backdrop-blur-sm">
+      <div className="border-border/70 bg-background/95 sticky top-0 z-[5] flex items-center gap-2 border-b py-3 shadow-[0_4px_12px_-10px_var(--foreground)] backdrop-blur-sm">
         <NavChevron
           icon={ChevronsLeft}
           label="First session"
@@ -104,12 +105,12 @@ export function LogDateNav({
           <Popover open={datePickerOpen} onOpenChange={onDatePickerOpenChange}>
             <PopoverTrigger asChild>
               <button
-                className="hover:bg-muted/40 group mx-auto inline-flex flex-col items-center rounded-md px-3 py-1 transition-colors"
+                className={`group hover:bg-muted focus-visible:ring-ring mx-auto inline-flex flex-col items-center rounded-xl px-3 py-1 transition-colors focus-visible:ring-2 ${isToday ? "bg-primary/5 text-primary" : "bg-muted/50"}`}
                 aria-label="Pick a date"
               >
                 <span className="inline-flex items-center gap-1.5 text-lg leading-tight font-semibold">
                   <Calendar className="text-muted-foreground group-hover:text-foreground h-4 w-4 transition-colors" />
-                  <span className="decoration-muted-foreground/50 group-hover:decoration-foreground/50 underline decoration-dotted underline-offset-4">
+                  <span className="tracking-tight">
                     {isToday
                       ? "Today"
                       : getReadableDateString(sessionDate, true)}

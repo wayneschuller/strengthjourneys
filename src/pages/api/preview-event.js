@@ -4,7 +4,6 @@ import {
   isPreviewStep,
   recordPreviewStart,
   recordPreviewStep,
-  recordSliderMove,
 } from "@/lib/preview-funnel-store";
 
 // A real visitor starts a handful of previews at most; this stops a script
@@ -35,9 +34,7 @@ export default async function handler(req, res) {
   if (
     !body ||
     typeof body !== "object" ||
-    (body.event !== "started" &&
-      body.event !== "slider_moved" &&
-      !isPreviewStep(body.event)) ||
+    (body.event !== "started" && !isPreviewStep(body.event)) ||
     JSON.stringify(body).length > MAX_BODY_BYTES
   ) {
     return res.status(400).end();
@@ -45,8 +42,7 @@ export default async function handler(req, res) {
 
   try {
     if (await isThrottled(req)) return res.status(429).end();
-    if (body.event === "slider_moved") await recordSliderMove(body);
-    else if (body.event === "started") await recordPreviewStart(body);
+    if (body.event === "started") await recordPreviewStart(body);
     else await recordPreviewStep(body);
   } catch (error) {
     console.error("Preview funnel event failed:", error);

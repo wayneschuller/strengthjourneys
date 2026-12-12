@@ -100,8 +100,8 @@ export function SignInEducationDialog({
     markReturningLifter();
     gaTrackSignInPrimerContinued(router.pathname, cta);
     gaTrackSignInClick(router.pathname, cta);
-    tagSignInSource(cta, callbackUrl);
     notePreviewStep({ step: "google", cta });
+    tagSignInSource(cta, callbackUrl);
     signIn("google", { callbackUrl });
   };
 

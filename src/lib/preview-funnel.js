@@ -11,6 +11,7 @@
  * funnel can be read end to end. See lib/preview-funnel-store.js.
  */
 
+import { journey } from "@/lib/analytics/journey";
 const VISITOR_KEY = "sj_previewVisitorId";
 
 const UUID_PATTERN =
@@ -90,6 +91,7 @@ export function noteSliderMoved() {
  * started a preview: never creates an id.
  */
 export function notePreviewStep({ step, cta }) {
+  journey(step === "save" ? "primer" : "google", cta);
   if (typeof window === "undefined") return;
   const id = readPreviewVisitorId();
   if (!id) return;

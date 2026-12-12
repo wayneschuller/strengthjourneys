@@ -11,6 +11,7 @@ import {
   handleSupportActivation,
   handleSupportSignIn,
 } from "@/lib/founder/founder-support-outreach";
+import { journeyId, journeyPrefix } from "@/lib/analytics/journey-schema";
 import { kv } from "@/lib/kv";
 import { shouldSendFounderNotification } from "@/lib/founder/founder-notifications";
 import { isLeaderboardAdminEmail } from "@/lib/playlists/playlist-security";
@@ -93,6 +94,11 @@ function parseSignInSourceCookie(rawValue) {
       page: normalizeSourcePath(parsed?.page),
       callbackUrl: normalizeSourcePath(parsed?.callbackUrl, "/"),
       source: normalizeSourceSlug(parsed?.source, "direct"),
+      journeyId:
+        typeof parsed?.journeyId === "string" &&
+        journeyId.test(parsed.journeyId)
+          ? parsed.journeyId
+          : null,
       previewId: isPreviewVisitorId(parsed?.previewId)
         ? parsed.previewId
         : null,
@@ -647,6 +653,22 @@ async function persistSignInSupportMeta(email, grantedScopeMeta, signInSource) {
   // is eligible, so older users cannot receive a retroactive founder email even
   // when their record lacks newer sign-in or activation fields.
   const looksNew = Object.keys(existingRecord).length === 0;
+  // A separate receipt survives a closed tab. Never put the journey on the user.
+  if (signInSource?.journeyId) {
+    try {
+      await kv.set(
+        `${journeyPrefix()}:oauth:${signInSource.journeyId}`,
+        {
+          newAccount: !existingRecord.firstSignInAt,
+          drive: grantedScopeMeta?.hasRequiredDriveScope ?? null,
+          internal: /schuller/i.test(email),
+        },
+        { ex: 2592000, nx: true },
+      );
+    } catch {
+      /* Optional measurement cannot prevent sign-in. */
+    }
+  }
 
   // The pre-sign-in funnel: if this athlete saw their own data before signing
   // in, keep when and where that began (see lib/preview-funnel-store.js). The

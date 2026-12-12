@@ -36,7 +36,7 @@ export async function getServerSideProps({ query, res }) {
 
   return {
     props: {
-      targetUrl: `${PAGE_PATH}${queryString ? `?${queryString}` : ""}`,
+      targetUrl: `${PAGE_PATH}?utm_source=sj-share&${queryString}`,
       imageUrl: result
         ? `${SITE_URL}/api/og/how-strong${queryString ? `?${queryString}` : ""}`
         : `${SITE_URL}/strength_journeys_how_strong_am_i_og.png`,

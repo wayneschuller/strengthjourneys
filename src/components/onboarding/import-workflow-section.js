@@ -4,6 +4,7 @@
  * /import after parsing, while hero-driven imports should bounce home in preview mode.
  */
 
+import { journey } from "@/lib/analytics/journey";
 import {
   useCallback,
   useMemo,
@@ -722,8 +723,10 @@ export function ImportWorkflowSection({
   const handleFile = useCallback(
     async (file) => {
       if (!file) return;
+      journey("file");
       const ext = file.name.split(".").pop()?.toLowerCase();
       if (!["csv", "txt", "xls", "xlsx"].includes(ext)) {
+        journey("invalid_file");
         setImportError(
           "Unsupported file type. Please use a .csv, .xls, or .xlsx file.",
         );
@@ -743,6 +746,7 @@ export function ImportWorkflowSection({
           description: `Parsed ${count} entries from ${formatName} format.${skippedNote}`,
         });
       } catch (err) {
+        journey("import_error");
         setImportError(err.message);
       } finally {
         setImporting(false);
@@ -1061,7 +1065,14 @@ export function ImportWorkflowSection({
                 </p>
               )}
               <div className="flex flex-wrap items-center justify-center gap-3">
-                <Button onClick={() => fileInputRef.current?.click()}>
+                <Button
+                  data-journey="import"
+                  data-placement="browse"
+                  onClick={() => {
+                    journey("picker");
+                    fileInputRef.current?.click();
+                  }}
+                >
                   <FileUp className="mr-2 h-4 w-4" /> {workflowCopy.button}
                 </Button>
                 {secondaryAction && (

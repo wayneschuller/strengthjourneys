@@ -1,0 +1,110 @@
+import { createHash } from "node:crypto";
+import { kv } from "@/lib/kv";
+import { getRequestClientIp } from "@/lib/playlists/playlist-security";
+import {
+  journeyPrefix,
+  journeyEvents,
+  journeyId,
+  maxEvents,
+  devices,
+  sources,
+  pagePattern,
+  detailPattern,
+} from "@/lib/analytics/journey-schema";
+import { IMPORT_SOURCES } from "@/lib/import/import-sources";
+
+export const config = { api: { bodyParser: { sizeLimit: "64kb" } } };
+const allowedSources = new Set([
+  ...IMPORT_SOURCES.map((x) => x.id),
+  "own-spreadsheet",
+  "external",
+]);
+const prefix = journeyPrefix();
+
+// Snapshots can reach Redis out of order, especially around Google redirects.
+// Increment the daily landing cohort only once for each new milestone.
+const write = `
+local old=redis.call('GET',KEYS[1])
+local seen={}
+if old then
+ local prev=cjson.decode(old)
+ if #prev.events>=tonumber(ARGV[2]) then return 0 end
+ for _,e in ipairs(prev.events) do seen[e.name]=true end
+end
+local row=cjson.decode(ARGV[1])
+for _,e in ipairs(row.events) do
+ if not seen[e.name] then
+  redis.call('HINCRBY',KEYS[2],e.name,1)
+  seen[e.name]=true
+ end
+end
+redis.call('EXPIRE',KEYS[2],31536000)
+redis.call('SET',KEYS[1],ARGV[1],'EX',2592000)
+return 1`;
+
+export function cleanJourney(body, now = Date.now()) {
+  const { id, start, source, device, events } = body ?? {};
+  if (
+    typeof id !== "string" ||
+    !journeyId.test(id) ||
+    !Number.isSafeInteger(start) ||
+    start < now - 86520000 ||
+    start > now + 120000 ||
+    !sources.includes(source) ||
+    !devices.includes(device) ||
+    !Array.isArray(events) ||
+    events.length > maxEvents ||
+    events[0]?.name !== "page"
+  )
+    return null;
+  const clean = [];
+  for (const event of events) {
+    const { name, page, ms, detail } = event ?? {};
+    if (
+      !journeyEvents.has(name) ||
+      typeof page !== "string" ||
+      !pagePattern.test(page) ||
+      typeof detail !== "string" ||
+      !detailPattern.test(detail) ||
+      !Number.isSafeInteger(ms) ||
+      ms < (clean.at(-1)?.ms ?? 0) ||
+      ms + start > now + 120000
+    )
+      return null;
+    let category = "";
+    if (["imported", "import_source"].includes(name))
+      category = allowedSources.has(detail) ? detail : "external";
+    if (/^(signin_|save_|import_seen|import_click|primer|google)/.test(name))
+      category = detail;
+    clean.push({ name, page, ms, detail: category });
+  }
+  return { id, start, source, device, events: clean };
+}
+export default async function handler(req, res) {
+  if (req.method !== "POST") return void res.status(405).end();
+  if (
+    req.headers["sec-fetch-site"] === "cross-site" ||
+    !req.headers["content-type"]?.startsWith("application/json")
+  )
+    return void res.status(403).end();
+  const row = cleanJourney(req.body);
+  if (!row) return void res.status(400).end();
+  try {
+    const bucket = createHash("sha256")
+      .update(String(getRequestClientIp(req)))
+      .digest("hex");
+    const throttle = `${prefix}:limit:${bucket}`;
+    const count = await kv.incr(throttle);
+    if (count === 1) await kv.expire(throttle, 600);
+    if (count > 600) return void res.status(429).end();
+    const day = new Date(row.start).toISOString().slice(0, 10);
+    await kv.eval(
+      write,
+      [`${prefix}:session:${day}:${row.id}`, `${prefix}:daily:${day}`],
+      [JSON.stringify(row), row.events.length],
+    );
+  } catch {
+    return void res.status(503).end();
+  }
+  return void res.status(204).end();
+}

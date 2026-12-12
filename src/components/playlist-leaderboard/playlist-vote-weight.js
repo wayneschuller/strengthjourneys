@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import { tagSignInSource } from "@/components/onboarding/google-sign-in";
+import { journey } from "@/lib/analytics/journey";
 import { signIn } from "next-auth/react";
 import { gaTrackSignInClick } from "@/lib/analytics/analytics";
 import { Button } from "@/components/ui/button";
@@ -32,6 +34,8 @@ export function VoteWeightBanner({ authStatus, ssid }) {
 
   const handleSignIn = () => {
     gaTrackSignInClick("gym-playlist-leaderboard", "vote-weight-banner");
+    journey("google", "vote-weight-banner");
+    tagSignInSource("vote-weight-banner");
     signIn("google");
   };
 
@@ -62,7 +66,13 @@ export function VoteWeightBanner({ authStatus, ssid }) {
       </div>
 
       {info && !isSignedIn && (
-        <Button size="sm" onClick={handleSignIn} className="shrink-0">
+        <Button
+          data-journey="signin"
+          data-placement="vote-weight-banner"
+          size="sm"
+          onClick={handleSignIn}
+          className="shrink-0"
+        >
           Sign in to vote heavier
         </Button>
       )}

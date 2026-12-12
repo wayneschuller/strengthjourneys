@@ -501,7 +501,13 @@ export function HowStrongStoryPanel({
           </p>
           <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
             {hasSetALift ? (
-              <Button size="sm" className="gap-2" onClick={handleSaveLifts}>
+              <Button
+                size="sm"
+                className="gap-2"
+                data-journey="save"
+                data-placement="how_strong"
+                onClick={handleSaveLifts}
+              >
                 <GoogleLogo size={14} />
                 Save these lifts
               </Button>

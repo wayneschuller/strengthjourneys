@@ -1,3 +1,4 @@
+import { journey } from "@/lib/analytics/journey";
 import {
   useContext,
   useState,
@@ -8,6 +9,7 @@ import {
   useMemo,
   useRef,
 } from "react";
+import { useSessionJourney } from "@/hooks/use-session-journey";
 import { useSession } from "next-auth/react";
 import { notePreviewStarted } from "@/lib/preview-funnel";
 import useSWR from "swr";
@@ -425,6 +427,10 @@ export const UserLiftingDataProvider = ({ children, demoAnchorDate }) => {
       // The start of the pre-sign-in funnel: a stranger now sees their own
       // data. Signed-in athletes merging a file are not part of it.
       if (authStatus === "unauthenticated") {
+        journey(
+          formatId === "quick-entry" ? "typed_preview" : "imported",
+          funnelSource,
+        );
         notePreviewStarted({ source: funnelSource });
       }
       return processed;
@@ -1006,6 +1012,12 @@ export const UserLiftingDataProvider = ({ children, demoAnchorDate }) => {
     [activeParsedData, dataSource],
   );
   const linkedSheetId = sheetInfo?.ssid;
+  useSessionJourney(
+    authStatus,
+    dataSource,
+    Boolean(linkedSheetId),
+    Boolean(parsedDataReadAt != null && !parseError && dataSource === "sheet"),
+  );
 
   const fixDataQualityWarning = useCallback(
     async (warning) => {

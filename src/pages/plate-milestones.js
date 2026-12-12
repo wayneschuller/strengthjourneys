@@ -7,6 +7,7 @@
  * "Plates", "wheels", "45s", "blues" — whatever you call them, this page
  * tracks your progress toward each tier across the big four lifts.
  */
+import { journey } from "@/lib/analytics/journey";
 import Head from "next/head";
 import Link from "next/link";
 import { useRouter } from "next/router";
@@ -1566,6 +1567,7 @@ function PlateMilestonesMain({ relatedArticles }) {
   const handleLiftValueChange = useCallback(
     (liftKey, setter) =>
       ([v]) => {
+        journey(liftKey);
         setHasInteracted(true);
         const milestone = MILESTONES.find((item) => item.key === liftKey);
         const nextValue = milestone ? clampToMax(v, milestone.maxLb) : v;
@@ -1821,6 +1823,8 @@ function PlateMilestonesMain({ relatedArticles }) {
                 <Button
                   size="sm"
                   className="mt-3 gap-2"
+                  data-journey="save"
+                  data-placement="lift_preview"
                   onClick={handleSaveLifts}
                 >
                   <GoogleLogo size={14} />
@@ -2580,9 +2584,11 @@ function PlateImportCtaCard() {
 
   const handleFile = async (file) => {
     if (!file) return;
+    journey("file");
 
     const ext = file.name.split(".").pop()?.toLowerCase();
     if (!["csv", "txt", "xls", "xlsx"].includes(ext)) {
+      journey("invalid_file");
       setImportError(
         "Unsupported file type. Use a .csv, .xls, or .xlsx export.",
       );
@@ -2599,6 +2605,7 @@ function PlateImportCtaCard() {
         description: `Parsed ${count} entries from ${formatName}. Your plate milestones are ready.`,
       });
     } catch (err) {
+      journey("import_error");
       setImportError(err.message || "Could not parse that export.");
     } finally {
       setImporting(false);
@@ -2613,6 +2620,7 @@ function PlateImportCtaCard() {
 
   const handleBrowseClick = () => {
     if (importing) return;
+    journey("picker");
     fileInputRef.current?.click();
   };
 
@@ -2637,6 +2645,8 @@ function PlateImportCtaCard() {
           <div
             role="button"
             tabIndex={0}
+            data-journey="import"
+            data-placement="dropzone"
             onClick={handleBrowseClick}
             onKeyDown={(event) => {
               if (event.key === "Enter" || event.key === " ") {

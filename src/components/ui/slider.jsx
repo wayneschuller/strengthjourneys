@@ -6,6 +6,7 @@
  * recolors the filled part of the track.
  */
 
+import { journey } from "@/lib/analytics/journey";
 import * as React from "react";
 import * as SliderPrimitive from "@radix-ui/react-slider";
 
@@ -26,6 +27,10 @@ const Slider = React.forwardRef(
         className,
       )}
       {...props}
+      onValueChange={(values) => {
+        journey("slider");
+        props.onValueChange?.(values);
+      }}
     >
       <SliderPrimitive.Track className="bg-secondary relative h-2 w-full grow overflow-hidden rounded-full">
         <SliderPrimitive.Range

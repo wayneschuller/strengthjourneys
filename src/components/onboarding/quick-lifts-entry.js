@@ -13,6 +13,7 @@
  * save.
  */
 
+import { journey } from "@/lib/analytics/journey";
 import { useState } from "react";
 import { useSession } from "next-auth/react";
 import { useLocalStorage } from "usehooks-ts";
@@ -106,6 +107,16 @@ export function QuickLiftsEntry({ liftType, onRanked }) {
   const visibleLifts = showMore ? lifts : [liftType];
 
   const setField = (lift, field, value) => {
+    journey("quick_input");
+    if (field === "weight" && value)
+      journey(
+        {
+          "Bench Press": "bench",
+          "Back Squat": "squat",
+          Deadlift: "deadlift",
+          "Strict Press": "press",
+        }[lift],
+      );
     setEditedValues({
       ...values,
       [lift]: { ...values[lift], [field]: value },
@@ -236,7 +247,12 @@ export function QuickLiftsEntry({ liftType, onRanked }) {
         </p>
       )}
 
-      <Button type="submit" className="w-full sm:w-auto">
+      <Button
+        data-journey="save"
+        data-placement="quick_entry"
+        type="submit"
+        className="w-full sm:w-auto"
+      >
         Rank My Lifts
       </Button>
     </form>

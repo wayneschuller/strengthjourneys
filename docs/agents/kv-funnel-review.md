@@ -71,3 +71,36 @@ For each review:
 Prefer a concise output table:
 
 `source -> sign-ins -> scope granted -> activated -> sheet-read users -> repeat/return evidence -> qualitative notes -> recommended action`
+
+### Same-session acquisition
+
+Run `node scripts/session-journey-stats.mjs --days 14 --source google` with
+`KV_REST_API_URL` and `KV_REST_API_READ_ONLY_TOKEN` in the environment or
+root .env. Omit the source for all referrals. Filter further with
+`--landing /how-strong-am-i --device mobile`. Use `--dev` to read preview
+and development records, `--example` for an offline example, or
+`--daily --days 90` for unsegmented UTC landing-day milestone totals.
+Run `node scripts/validate-session-journey.mjs` for offline regression checks.
+
+- One random ID per tab visit, up to 30 minutes between recorded milestones,
+  one day maximum. A browser can contribute multiple sessions. Browser
+  storage restrictions, blocked requests and opt-outs reduce coverage.
+- A Google referral is inferred from referrer and paid markers. Traffic with
+  no referrer is grouped with direct visits. Device means viewport width.
+- Use first-page and source filters before interpreting the percentage point
+  differences. Compare sessions with and without an action. Treat differences
+  as hypotheses. Longer visits have more chances to do almost anything.
+- Repeated changes on a page count once per control category. Pages, retries
+  and conversion attempts retain order. The limit is 160 events. A visible
+  invitation means at least half in the viewport for a second. Fast taps can
+  register without an impression. Demo means a demo-backed page opened.
+- File import means a parsed preview. Typed previews count separately. Guide
+  pages indicate source intent. A failed file with no guide has unknown source.
+  Direct sign-in means no prior file import, including typed previews.
+- A Google callback receipt records first sign-in status and Drive permission
+  apart from the user record. Browser return time is measured separately.
+  Receipt-matched owner sessions are excluded. Daily counters include all
+  sessions and count browser events only. A linked sheet can be pre-existing.
+- Session and OAuth records expire in 30 days. Daily counts expire in one year.
+  The report includes ongoing visits. For stable comparisons avoid reading the
+  latest partial day as a final conversion rate. No backfill is available.

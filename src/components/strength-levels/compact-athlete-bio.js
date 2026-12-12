@@ -8,6 +8,7 @@
  * never while one is still in use, so a pause between fields does not count.
  */
 
+import { journey } from "@/lib/analytics/journey";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -125,6 +126,7 @@ export function CompactAthleteBio({ onDone, onUnitChange, className }) {
           label="Sex"
           value={sex}
           onChange={(value) => {
+            journey("sex");
             setSex(value);
             noteChange();
           }}
@@ -145,6 +147,7 @@ export function CompactAthleteBio({ onDone, onUnitChange, className }) {
             setAgeDraft(event.target.value);
             const value = parseInt(event.target.value, 10);
             if (inRange(value, AGE_RANGE)) {
+              journey("age");
               setAge(value);
               noteChange("age");
             }
@@ -166,6 +169,7 @@ export function CompactAthleteBio({ onDone, onUnitChange, className }) {
               setWeightDraft(event.target.value);
               const value = Math.round(Number(event.target.value));
               if (inRange(value, BODYWEIGHT_RANGE[unit])) {
+                journey("bodyweight");
                 setBodyWeight(value);
                 noteChange("bodyWeight");
               }
@@ -179,8 +183,10 @@ export function CompactAthleteBio({ onDone, onUnitChange, className }) {
             value={unit}
             onChange={(value) => {
               // A page whose own numbers depend on the unit passes its handler.
-              if (value !== unit)
+              if (value !== unit) {
+                journey("units");
                 (onUnitChange ?? toggleIsMetric)(value === "kg");
+              }
               noteChange();
             }}
             options={[

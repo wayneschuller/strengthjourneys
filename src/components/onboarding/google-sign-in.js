@@ -1,3 +1,4 @@
+import { pendingJourneyId } from "@/lib/analytics/journey";
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import { signIn } from "next-auth/react";
@@ -96,6 +97,7 @@ export function tagSignInSource(cta, callbackUrl = "/") {
     source: getStoredUtmSource(),
     // Only set for a visitor who saw their own data before signing in.
     previewId: readPreviewVisitorId(),
+    journeyId: pendingJourneyId(),
   };
   document.cookie = `sj_signin_source=${encodeURIComponent(
     JSON.stringify(source),
@@ -107,8 +109,8 @@ function useDirectSignIn({ cta, callbackUrl = "/" }) {
 
   return () => {
     gaTrackSignInClick(router.pathname, cta);
-    tagSignInSource(cta, callbackUrl);
     notePreviewStep({ step: "google", cta });
+    tagSignInSource(cta, callbackUrl);
     signIn("google", { callbackUrl });
   };
 }
@@ -174,6 +176,8 @@ export function GoogleSignInButton({
   return (
     <>
       <Button
+        data-journey="signin"
+        data-placement={cta}
         className={cn("flex items-center gap-2", className)}
         onClick={(event) => {
           onClick?.(event);
@@ -251,6 +255,8 @@ export function GoogleSignInToastAction({
   return (
     <>
       <ToastAction
+        data-journey="signin"
+        data-placement={cta}
         altText={altText}
         className={cn("inline-flex items-center gap-2", className)}
         onClick={(event) => {

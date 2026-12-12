@@ -4,6 +4,7 @@
  * and crawlable FAQ answers. The right column is a first-person story the visitor
  * customizes (bio, then bench/squat/deadlift); the rings react live.
  */
+import { journey } from "@/lib/analytics/journey";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Head from "next/head";
 import Link from "next/link";
@@ -514,6 +515,7 @@ function HowStrongAmIPageMain() {
     setHasInteracted(true);
     // The denominator for "Save these lifts": strangers who tried their own
     // numbers. A daily count per page, nothing about the person.
+    journey(key);
     if (authStatus === "unauthenticated") noteSliderMoved();
     setLiftWeightsKg((prev) => ({
       ...prev,
@@ -670,9 +672,10 @@ function HowStrongAmIPageMain() {
 
     navigator.clipboard
       .writeText(text)
-      .then(() =>
-        toast({ title: "Copied!", description: "Result copied to clipboard." }),
-      )
+      .then(() => {
+        journey("copy");
+        toast({ title: "Copied!", description: "Result copied to clipboard." });
+      })
       .catch(() =>
         toast({
           title: "Copy failed",

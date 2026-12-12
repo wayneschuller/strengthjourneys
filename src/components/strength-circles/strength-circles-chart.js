@@ -12,7 +12,8 @@
  * rather than a finished diagram.
  */
 
-import { useId } from "react";
+import { journey } from "@/lib/analytics/journey";
+import { useId, useEffect, useRef } from "react";
 import { Check, LockKeyhole } from "lucide-react";
 import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 
@@ -79,6 +80,7 @@ function getUnlockedUniverses(percentiles, revealProgressively) {
 
 // The 22-unit pitch leaves room for the selected arc and a generous hit area.
 const TRACK = 16;
+const groups = ["general", "gym", "barbell", "powerlifting"];
 
 function DialTicks() {
   return (
@@ -328,6 +330,19 @@ export function StrengthCirclesChart({
     revealProgressively,
   );
 
+  const count = unlockedUniverses.size;
+  const previous = useRef(null);
+  useEffect(() => {
+    if (revealProgressively && previous.current !== null) {
+      for (let i = previous.current; i < count; i++)
+        journey("unlock_" + groups[i]);
+    }
+    previous.current = revealProgressively ? count : null;
+  }, [count, revealProgressively]);
+  function choose(universe) {
+    journey(groups[RING_CONFIG.findIndex((r) => r.universe === universe)]);
+    onUniverseChange(universe);
+  }
   return (
     <div className="flex flex-col">
       {/* Rings SVG + HTML overlay */}
@@ -346,7 +361,7 @@ export function StrengthCirclesChart({
               percentile={percentiles?.[config.universe] ?? 0}
               isActive={config.universe === activeUniverse}
               unlocked={unlockedUniverses.has(config.universe)}
-              onClick={() => onUniverseChange(config.universe)}
+              onClick={() => choose(config.universe)}
               onHoverChange={onUniverseHoverChange}
             />
           ))}
@@ -363,7 +378,7 @@ export function StrengthCirclesChart({
           percentiles={percentiles}
           activeUniverse={activeUniverse}
           unlockedUniverses={unlockedUniverses}
-          onUniverseChange={onUniverseChange}
+          onUniverseChange={choose}
           onUniverseHoverChange={onUniverseHoverChange}
         />
       )}

@@ -3,6 +3,7 @@
  * Keeps the page on the Pages Router and reuses the shared lifting-data import pipeline
  * so timeline previews can come from uploaded fitness-app exports without a separate flow.
  */
+import { journey } from "@/lib/analytics/journey";
 import Head from "next/head";
 import Link from "next/link";
 import { useRouter } from "next/router";
@@ -750,6 +751,7 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
   const handleLiftValueChange =
     (liftKey, setter) =>
     ([v]) => {
+      journey(liftKey);
       setHasInteracted(true);
       const prVal = typedInLifts ? null : prWeightsLbRef.current?.[liftKey];
       const r90Val = typedInLifts ? null : recent90dLb?.[liftKey];
@@ -1088,6 +1090,8 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
                     <Button
                       size="sm"
                       className="mt-3 gap-2"
+                      data-journey="save"
+                      data-placement="lift_preview"
                       onClick={handleSaveLifts}
                     >
                       <GoogleLogo size={14} />
@@ -1600,9 +1604,11 @@ function TotalTimelineCtaCard() {
 
   const handleFile = async (file) => {
     if (!file) return;
+    journey("file");
 
     const ext = file.name.split(".").pop()?.toLowerCase();
     if (!["csv", "txt", "xls", "xlsx"].includes(ext)) {
+      journey("invalid_file");
       setImportError(
         "Unsupported file type. Use a .csv, .xls, or .xlsx export.",
       );
@@ -1619,6 +1625,7 @@ function TotalTimelineCtaCard() {
         description: `Parsed ${count} entries from ${formatName}. Your chart is ready below.`,
       });
     } catch (err) {
+      journey("import_error");
       setImportError(err.message || "Could not parse that export.");
     } finally {
       setImporting(false);
@@ -1633,6 +1640,7 @@ function TotalTimelineCtaCard() {
 
   const handleBrowseClick = () => {
     if (importing) return;
+    journey("picker");
     fileInputRef.current?.click();
   };
 
@@ -1656,6 +1664,8 @@ function TotalTimelineCtaCard() {
           <div
             role="button"
             tabIndex={0}
+            data-journey="import"
+            data-placement="dropzone"
             onClick={handleBrowseClick}
             onKeyDown={(event) => {
               if (event.key === "Enter" || event.key === " ") {

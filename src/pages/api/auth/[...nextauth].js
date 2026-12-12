@@ -659,9 +659,12 @@ async function persistSignInSupportMeta(email, grantedScopeMeta, signInSource) {
       await kv.set(
         `${journeyPrefix()}:oauth:${signInSource.journeyId}`,
         {
-          newAccount: !existingRecord.firstSignInAt,
-          drive: grantedScopeMeta?.hasRequiredDriveScope ?? null,
-          internal: /schuller/i.test(email),
+          schemaVersion: 2,
+          googleCallbackAtUtc: nowIso,
+          isFirstRecordedSignIn: !existingRecord.firstSignInAt,
+          requiredDriveScopeGranted:
+            grantedScopeMeta?.hasRequiredDriveScope ?? null,
+          isInternalAccount: /schuller/i.test(email),
         },
         { ex: 2592000, nx: true },
       );

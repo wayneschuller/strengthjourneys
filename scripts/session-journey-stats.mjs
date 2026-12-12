@@ -6,8 +6,12 @@
 import { existsSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { repositoryRoot } from "./source-loader.mjs";
-const { journeyPrefix } = await import("@/lib/analytics/journey-schema");
+const { sessionForReport, receiptForReport, dailyForReport } =
+  await import("@/lib/analytics/journey-storage");
+const { journeyPrefix, storedEventNames } =
+  await import("@/lib/analytics/journey-schema");
 
+const eventLabel = (name) => storedEventNames[name] ?? name;
 const { values: opts } = parseArgs({
   options: Object.fromEntries(
     [
@@ -86,8 +90,10 @@ async function load() {
     ]);
     for (const [j, value] of values.slice(0, group.length).entries()) {
       if (!value) continue;
-      const row = JSON.parse(value),
-        receipt = JSON.parse(values[j + group.length] ?? "null");
+      const row = sessionForReport(JSON.parse(value)),
+        receipt = receiptForReport(
+          JSON.parse(values[j + group.length] ?? "null"),
+        );
       if (row.start >= since && row.start <= now && !receipt?.internal)
         rows.push({ ...row, receipt });
     }
@@ -221,7 +227,7 @@ function describe({ events, source, device, receipt, start }) {
           !e.name.endsWith("_seen") &&
           !["second_page", "second_tool", "third_tool"].includes(e.name),
       )
-      .map((e) => (e.name === "page" ? e.page : e.name))
+      .map((e) => (e.name === "page" ? e.page : eventLabel(e.name)))
       .join(" → "),
   };
 }
@@ -270,7 +276,7 @@ function duration(rows, name) {
     .sort((a, b) => a - b);
   const mid = Math.floor(times.length / 2);
   return {
-    event: name,
+    event: eventLabel(name),
     n: times.length,
     medianSeconds: times.length
       ? (times[mid] + times[Math.floor((times.length - 1) / 2)]) / 2
@@ -287,10 +293,7 @@ if (opts.daily) {
   for (let i = 0; i < days; i++) {
     const date = day(now - i * 86400000);
     const fields = await call(["HGETALL", prefix + ":daily:" + date]);
-    const record = { date };
-    for (let j = 0; j < fields.length; j += 2)
-      record[fields[j]] = Number(fields[j + 1]);
-    totals.push(record);
+    totals.push({ date, ...dailyForReport(fields) });
   }
   console.log(
     "UTC landing dates, all sessions including internal. Each event counted once per session.",
@@ -337,7 +340,7 @@ if (opts.daily) {
       ).toFixed(2);
     }
     comparisons.push({
-      action,
+      action: eventLabel(action),
       with: yes.length,
       without: rows.length - yes.length,
       importGap: gap("imported"),
@@ -347,7 +350,7 @@ if (opts.daily) {
   }
   console.table(comparisons.sort((a, b) => b.with - a.with).slice(0, limit));
   table("Milestones before first import or sign-in", rows, (r) =>
-    r.pre.map((e) => e.name),
+    r.pre.map((e) => eventLabel(e.name)),
   );
   table(
     "After file import, before sign-in",
@@ -359,18 +362,21 @@ if (opts.daily) {
       const end = tail.findIndex((e) => e.name === "signed_in");
       return tail
         .slice(0, end < 0 ? tail.length : end)
-        .map((e) => (e.name === "page" ? e.page : e.name));
+        .map((e) => (e.name === "page" ? e.page : eventLabel(e.name)));
     },
   );
   table("CTA exposure and actions by page", rows, (r) =>
     r.events
       .filter((e) => /_seen$|_click$|^primer$|^google$/.test(e.name))
-      .map((e) => [e.page, e.name, e.detail].join(" ")),
+      .map((e) => [e.page, eventLabel(e.name), e.detail].join(" ")),
   );
   table("Last meaningful action before file selection", rows, (r) => {
     const i = r.activity.findIndex((e) => ["picker", "file"].includes(e.name));
     return i > 0
-      ? r.activity.slice(0, i).findLast((e) => e.name !== "import_click")?.name
+      ? eventLabel(
+          r.activity.slice(0, i).findLast((e) => e.name !== "import_click")
+            ?.name,
+        )
       : null;
   });
   table(
@@ -388,7 +394,9 @@ if (opts.daily) {
     rows.filter((r) => r.direct),
     (r) => r.sequence,
   );
-  table("Last action or page before import entry", rows, (r) => r.last);
+  table("Last action or page before import entry", rows, (r) =>
+    eventLabel(r.last),
+  );
   table(
     "Import intent by source guide (unknown otherwise)",
     rows.filter((r) =>
@@ -419,7 +427,7 @@ if (opts.daily) {
           "imported",
         ].includes(e.name),
       )
-      .map((e) => e.name),
+      .map((e) => eventLabel(e.name)),
   );
   table(
     "Unconverted file attempts by guide",
@@ -430,7 +438,7 @@ if (opts.daily) {
   table(
     "Furthest step without sign-in",
     rows.filter((r) => !r.signed),
-    (r) => r.stage,
+    (r) => eventLabel(r.stage),
   );
   table(
     "Sign-in and activation",
@@ -446,7 +454,7 @@ if (opts.daily) {
         : r.receipt.drive
           ? "Drive granted"
           : "Drive missing",
-      r.stage,
+      eventLabel(r.stage),
     ],
   );
   table(
@@ -459,6 +467,6 @@ if (opts.daily) {
     ["imported", "google", "signed_in", "read"].map((e) => duration(rows, e)),
   );
   console.log(
-    "signed_in timing measures the browser return. Sign-in totals also include callbacks without a return.",
+    "authenticated_browser_returned timing measures the browser return. Sign-in totals also include callbacks without a return.",
   );
 }

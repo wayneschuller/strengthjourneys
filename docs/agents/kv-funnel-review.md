@@ -104,3 +104,73 @@ Run `node scripts/validate-session-journey.mjs` for offline regression checks.
 - Session and OAuth records expire in 30 days. Daily counts expire in one year.
   The report includes ongoing visits. For stable comparisons avoid reading the
   latest partial day as a final conversion rate. No backfill is available.
+
+### Raw KV dictionary for session journeys
+
+Start here when reading raw records. The full event dictionary lives in
+`src/lib/analytics/journey-schema.js`. Each left-hand code is the browser and
+legacy KV name. The right-hand name is the permanent stored event and daily
+counter. Serialization and backwards-compatible reads live in
+`src/lib/analytics/journey-storage.js`. Use read-only credentials.
+
+Keys start with `sj:journey:prod:` for production or `sj:journey:dev:` for
+development and preview. The following suffixes share that prefix.
+
+| Key suffix                              | Redis type | Meaning |
+| --------------------------------------- | ---------- | ------- |
+| `session:YYYY-MM-DD:<sessionId>` | JSON string | Ordered visit, keyed by UTC start date. Read with GET. |
+| `oauth:<sessionId>` | JSON string | First Google sign-in callback recorded for that visit. Join by the random session ID only. |
+| `daily:YYYY-MM-DD` | Hash | Distinct sessions reaching each event on the UTC start-date cohort. Read with HGETALL. |
+| `limit:<hash>` | Integer | Temporary request throttle. Exclude from analysis. |
+
+Example of a shortened synthetic session record
+
+```json
+{
+  "schemaVersion": 2,
+  "sessionId": "00000000-0000-4000-8000-000000000001",
+  "sessionStartedAtUtc": "2026-12-12T23:59:58.000Z",
+  "landingPath": "/import/hevy",
+  "acquisitionChannel": "google",
+  "viewportCategory": "mobile",
+  "events": [
+    { "name": "page_viewed", "pagePath": "/import/hevy", "elapsedMs": 0 },
+    { "name": "import_source_guide_viewed", "pagePath": "/import/hevy", "elapsedMs": 1, "importGuideSource": "hevy" },
+    { "name": "import_file_preview_created", "pagePath": "/import/hevy", "elapsedMs": 12000, "detectedImportSource": "strong" }
+  ]
+}
+```
+
+- Array order resolves tied timestamps. Add `elapsedMs` to the browser's
+  `sessionStartedAtUtc` for approximate event time. The example belongs to
+  December 12 even though the file was parsed on December 13.
+- `acquisitionChannel` uses paid markers, shared result markers, then
+  referrer categories. `google` means an inferred Google referral.
+  `google_sign_in_started` means leaving for OAuth. `direct` means missing
+  referrer. A direct sign-in in the report is a separate concept.
+  `viewportCategory` uses initial CSS width below 640 for mobile, 640–1023
+  for tablet and 1024 or more for desktop.
+- `ctaPlacement` is a button or link tag. `importGuideSource` tells which
+  guide opened. Use `detectedImportSource` for the successfully parsed file.
+  File and typed previews are in-browser outcomes. Neither proves a sheet write.
+- `page_viewed` counts one session in the daily hash even after ten page
+  visits. Divide other fields by it for session reach. Fields overlap.
+  Missing fields before instrumentation began are unmeasured.
+- The version 2 OAuth receipt contains the server time `googleCallbackAtUtc`,
+  `isFirstRecordedSignIn` (no previous first sign-in timestamp),
+  `requiredDriveScopeGranted` (true, false or null for unknown) and
+  `isInternalAccount` (owner heuristic). A missing receipt can mean cookie
+  expiry or measurement loss. `authenticated_browser_returned` records the
+  authenticated browser separately. `sheet_read_succeeded` requires a parsed
+  sheet read. None of these proves that someone logged a workout.
+
+#### Compatibility
+
+Records without `schemaVersion` are version 1. Session fields were `id`,
+`start` (Unix milliseconds), `source`, `device` and `events`. Each event had
+`name`, `page`, `ms` (elapsed) and `detail` (placement or source). OAuth used
+`newAccount`, `drive` and `internal`. No callback timestamp was stored.
+A rollout day can contain both counter names. Sum each legacy field and its
+canonical equivalent once. The report does this automatically. Never reuse a
+published event name for a different action. Add a new event for new meanings,
+and update the reader and validation script before changing the record shape.

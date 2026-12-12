@@ -113,4 +113,43 @@ flushJourney();
 assert.notEqual(pendingJourneyId(), fresh);
 assert.equal(sent.at(-1).events[0].page, "/log");
 assert.ok(cleanJourney(sent.at(-1)));
+const {
+  sessionForStorage,
+  sessionForReport,
+  receiptForReport,
+  dailyForReport,
+} = await import("@/lib/analytics/journey-storage");
+const { storedEventNames } = await import("@/lib/analytics/journey-schema");
+const stored = sessionForStorage(row);
+assert.equal(stored.schemaVersion, 2);
+assert.equal(stored.acquisitionChannel, "google");
+assert.equal(stored.landingPath, "/how-strong-am-i");
+assert.equal(
+  stored.events.find((e) => e.name === "import_file_preview_created")
+    .detectedImportSource,
+  "hevy",
+);
+assert.equal(
+  stored.events.find((e) => e.name === "google_sign_in_started").ctaPlacement,
+  "preview_banner",
+);
+assert.deepEqual(sessionForReport(stored), row);
+assert.deepEqual(sessionForReport(row), row);
+assert.deepEqual(
+  dailyForReport(["google", "2", "google_sign_in_started", "3"]),
+  { google_sign_in_started: 5 },
+);
+assert.deepEqual(
+  receiptForReport({
+    schemaVersion: 2,
+    isFirstRecordedSignIn: true,
+    requiredDriveScopeGranted: null,
+    isInternalAccount: false,
+  }),
+  { newAccount: true, drive: null, internal: false },
+);
+assert.throws(() => sessionForReport({ schemaVersion: 3 }));
+const names = Object.values(storedEventNames);
+assert.equal(names.length, new Set(names).size);
+assert.ok(names.every((name) => /^[a-z]+(_[a-z]+)+$/.test(name)));
 console.log("Session journey checks passed.");

@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
+import { sessionForStorage } from "@/lib/analytics/journey-storage";
 import { kv } from "@/lib/kv";
 import { getRequestClientIp } from "@/lib/playlists/playlist-security";
 import {
+  storedEventNames,
   journeyPrefix,
   journeyEvents,
   journeyId,
@@ -29,7 +31,9 @@ local seen={}
 if old then
  local prev=cjson.decode(old)
  if #prev.events>=tonumber(ARGV[2]) then return 0 end
- for _,e in ipairs(prev.events) do seen[e.name]=true end
+ local aliases={}
+ if not prev.schemaVersion then aliases=cjson.decode(ARGV[3]) end
+ for _,e in ipairs(prev.events) do seen[aliases[e.name] or e.name]=true end
 end
 local row=cjson.decode(ARGV[1])
 for _,e in ipairs(row.events) do
@@ -101,7 +105,11 @@ export default async function handler(req, res) {
     await kv.eval(
       write,
       [`${prefix}:session:${day}:${row.id}`, `${prefix}:daily:${day}`],
-      [JSON.stringify(row), row.events.length],
+      [
+        JSON.stringify(sessionForStorage(row)),
+        row.events.length,
+        JSON.stringify(storedEventNames),
+      ],
     );
   } catch {
     return void res.status(503).end();

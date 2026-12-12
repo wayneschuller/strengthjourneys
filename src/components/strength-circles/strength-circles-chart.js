@@ -12,45 +12,39 @@
  * rather than a finished diagram.
  */
 
-import { motion, AnimatePresence } from "motion/react";
+import { useId } from "react";
+import { Check, LockKeyhole } from "lucide-react";
+import { motion, AnimatePresence, useReducedMotion } from "motion/react";
 
 import { CountUp, formatCountUpInteger } from "@/components/count-up";
+import { ordinal } from "@/lib/format-utils";
 import { cn } from "@/lib/utils";
 
 // Ring definitions — outer → inner.
-// strokeWidth increases slightly inward so inner rings don't feel secondary.
 // "ofLabel" is used in the center text: "Stronger than X% of the General Population"
 const RING_CONFIG = [
   {
     universe: "General Population",
-    label: "Gen. Pop.",
     ofLabel: "of the General Population",
-    radius: 162,
-    strokeWidth: 21,
+    radius: 156,
     color: "var(--chart-1)",
   },
   {
     universe: "Gym-Goers",
-    label: "Gym-Goers",
     ofLabel: "of Gym-Goers",
-    radius: 136,
-    strokeWidth: 22,
+    radius: 134,
     color: "var(--chart-2)",
   },
   {
     universe: "Barbell Lifters",
-    label: "Barbell",
     ofLabel: "of Barbell Lifters",
-    radius: 110,
-    strokeWidth: 23,
+    radius: 112,
     color: "var(--chart-3)",
   },
   {
     universe: "Powerlifting Culture",
-    label: "Powerlifting",
     ofLabel: "of Powerlifting Culture",
-    radius: 84,
-    strokeWidth: 24,
+    radius: 90,
     color: "var(--chart-4)",
   },
 ];
@@ -83,15 +77,35 @@ function getUnlockedUniverses(percentiles, revealProgressively) {
   return unlocked;
 }
 
-// Outer edge when active ≈ 162 + (21+3)/2 = 174 — a few units of viewBox padding.
-// Inner clear radius ≈ 84 − 12 = 72 → room for the CountUp center label.
+// The 22-unit pitch leaves room for the selected arc and a generous hit area.
+const TRACK = 16;
 
-function percentileToOffset(percentile, radius) {
-  const circumference = 2 * Math.PI * radius;
-  return circumference * (1 - (percentile ?? 0) / 100);
+function DialTicks() {
+  return (
+    <g
+      aria-hidden="true"
+      pointerEvents="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+    >
+      {Array.from({ length: 100 }, (_, i) => {
+        const major = i % 5 === 0;
+        return (
+          <line
+            key={i}
+            transform={`rotate(${i * 3.6} 180 180)`}
+            x1="180"
+            x2="180"
+            y1="3"
+            y2={major ? 10 : 6}
+            strokeWidth={major ? 1.8 : 1}
+            opacity={major ? 0.38 : 0.16}
+          />
+        );
+      })}
+    </g>
+  );
 }
-
-// ─── Single ring ──────────────────────────────────────────────────────────────
 
 function Ring({
   config,
@@ -101,72 +115,92 @@ function Ring({
   onClick,
   onHoverChange,
 }) {
-  const { radius, strokeWidth, color } = config;
+  const { radius, color } = config;
+  const gradient = useId();
+  const reduced = useReducedMotion();
+  const value = unlocked ? percentile : 0;
   const circumference = 2 * Math.PI * radius;
-  const fillPercentile = unlocked ? percentile : 0;
-  const offset = percentileToOffset(fillPercentile, radius);
+  const sweep = { duration: reduced ? 0 : 0.65, ease: "easeOut" };
+  const circle = { cx: CENTER, cy: CENTER, r: radius, fill: "none" };
 
   return (
     <g
       onClick={onClick}
       onMouseEnter={() => onHoverChange(config.universe)}
       onMouseLeave={() => onHoverChange(null)}
-      style={{ cursor: "pointer" }}
+      className="cursor-pointer"
       role="button"
       aria-label={
         unlocked
-          ? `${config.universe}: ${percentile ?? 0}th percentile`
-          : `${config.universe}: locked. Stronger than ${percentile ?? 0}% — beat ${UNLOCK_PERCENTILE}% of the group outside this ring to reveal it.`
+          ? `${config.universe}: ${ordinal(percentile)} percentile`
+          : `${config.universe}: locked. Reach ${UNLOCK_PERCENTILE}% in the group outside this ring to reveal it.`
       }
     >
-      {/* Background track — always full circle. Locked tracks stay visible so
-          the chart still reads as four rings, just unearned. */}
+      <defs>
+        <linearGradient id={gradient} x1="100%" y1="0%" x2="0%" y2="100%">
+          <stop stopColor={`color-mix(in srgb, ${color} 72%, white)`} />
+          <stop offset="48%" stopColor={color} />
+          <stop
+            offset="100%"
+            stopColor={`color-mix(in srgb, ${color} 78%, black)`}
+          />
+        </linearGradient>
+      </defs>
+      <circle {...circle} stroke="transparent" strokeWidth={22} />
       <circle
-        cx={CENTER}
-        cy={CENTER}
-        r={radius}
-        fill="none"
-        style={{
-          stroke: "var(--muted-foreground)",
-          opacity: unlocked ? 0.15 : 0.08,
-        }}
-        strokeWidth={strokeWidth}
+        {...circle}
+        stroke={unlocked ? color : "currentColor"}
+        strokeOpacity={unlocked ? (isActive ? 0.19 : 0.11) : 0.06}
+        strokeWidth={TRACK}
       />
-
-      {/* Filled arc — <g> rotates −90° so motion doesn't intercept the transform */}
-      <g transform={`rotate(-90, ${CENTER}, ${CENTER})`}>
-        <motion.circle
+      <motion.circle
+        {...circle}
+        transform="rotate(-90 180 180)"
+        stroke={`url(#${gradient})`}
+        strokeLinecap="round"
+        strokeDasharray={circumference}
+        initial={{
+          strokeDashoffset: circumference,
+          strokeWidth: isActive ? 19 : TRACK,
+          opacity: value ? 1 : 0,
+        }}
+        animate={{
+          strokeDashoffset: circumference * (1 - value / 100),
+          opacity: !value ? 0 : isActive ? 1 : 0.8,
+          strokeWidth: isActive ? 19 : TRACK,
+        }}
+        transition={{ duration: reduced ? 0 : 0.2, strokeDashoffset: sweep }}
+      />
+      <motion.g
+        style={{ transformOrigin: "50% 50%", transformBox: "view-box" }}
+        pointerEvents="none"
+        initial={{ rotate: 0, opacity: 0 }}
+        animate={{
+          rotate: value * 3.6,
+          opacity: isActive && value > 0 ? 1 : 0,
+        }}
+        transition={{
+          rotate: sweep,
+          opacity: { duration: reduced ? 0 : 0.15 },
+        }}
+      >
+        <circle
           cx={CENTER}
-          cy={CENTER}
-          r={radius}
-          fill="none"
-          style={{ stroke: color }}
-          strokeLinecap="round"
-          strokeDasharray={circumference}
-          animate={{
-            strokeDashoffset: offset,
-            opacity: !unlocked ? 0 : isActive ? 1 : 0.45,
-            strokeWidth: isActive ? strokeWidth + 3 : strokeWidth,
-          }}
-          initial={{
-            strokeDashoffset: circumference,
-            opacity: !unlocked ? 0 : isActive ? 1 : 0.45,
-            strokeWidth: isActive ? strokeWidth + 3 : strokeWidth,
-          }}
-          transition={{
-            strokeDashoffset: { duration: 0.55, ease: "easeOut" },
-            opacity: { duration: 0.25 },
-            strokeWidth: { duration: 0.25 },
-          }}
+          cy={CENTER - radius}
+          r="8"
+          fill={color}
+          stroke="var(--card)"
+          strokeWidth="2"
         />
-      </g>
+        <circle cx={CENTER} cy={CENTER - radius} r="3" fill="white" />
+      </motion.g>
     </g>
   );
 }
 
 // ─── Center label (HTML overlay) ─────────────────────────────────────────────
 // Absolutely positioned over the SVG so text inherits the page font. The
-// Powerlifting Culture label uses deliberate lines inside the narrow center.
+// type scales with the chart so the label fits even in a narrow column.
 
 function CenterLabel({ activeUniverse, percentiles }) {
   const config = RING_CONFIG.find((r) => r.universe === activeUniverse);
@@ -182,11 +216,11 @@ function CenterLabel({ activeUniverse, percentiles }) {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
-          className="flex w-[40%] flex-col items-center text-center"
+          className="flex w-[44%] flex-col items-center text-center"
         >
           {hasData ? (
             <>
-              <span className="text-muted-foreground text-xs font-medium tracking-wide">
+              <span className="text-muted-foreground text-[3.4cqw] leading-tight font-medium">
                 Stronger than
               </span>
               <span className="text-foreground mt-0.5 flex items-baseline justify-center leading-none tracking-tighter">
@@ -194,25 +228,17 @@ function CenterLabel({ activeUniverse, percentiles }) {
                   value={percentile}
                   format={formatCountUpInteger}
                   duration={0.85}
-                  className="text-5xl font-extrabold tabular-nums sm:text-6xl"
+                  className="text-[15cqw] font-extrabold tabular-nums"
                 />
-                <span className="text-2xl font-bold tabular-nums sm:text-3xl">
-                  %
-                </span>
+                <span className="text-[7cqw] font-bold">%</span>
               </span>
               <span
-                className="mt-1 w-full text-xs leading-snug font-semibold text-balance sm:text-[13px]"
-                style={{ color: config?.color }}
+                className="mt-[1cqw] w-[80%] text-[3.45cqw] leading-tight font-semibold text-balance"
+                style={{
+                  color: `color-mix(in srgb, ${config?.color} 40%, var(--foreground))`,
+                }}
               >
-                {activeUniverse === "Powerlifting Culture" ? (
-                  <>
-                    <span className="block">of</span>
-                    <span className="block">Powerlifting</span>
-                    <span className="block">Culture</span>
-                  </>
-                ) : (
-                  (config?.ofLabel ?? activeUniverse)
-                )}
+                {config?.ofLabel ?? activeUniverse}
               </span>
             </>
           ) : (
@@ -241,7 +267,7 @@ function Legend({
   onUniverseHoverChange,
 }) {
   return (
-    <div className="mt-1 flex flex-col gap-0.5">
+    <div className="mt-3 flex flex-col gap-1">
       {RING_CONFIG.map((config) => {
         const percentile = percentiles?.[config.universe];
         const isActive = config.universe === activeUniverse;
@@ -253,26 +279,32 @@ function Legend({
             onClick={() => onUniverseChange(config.universe)}
             onMouseEnter={() => onUniverseHoverChange(config.universe)}
             onMouseLeave={() => onUniverseHoverChange(null)}
+            type="button"
+            aria-pressed={isActive}
+            style={{ "--ring-color": config.color }}
             className={cn(
-              "flex items-center justify-between rounded-md px-3 py-1.5 text-sm transition-all",
+              "focus-visible:ring-ring flex min-h-11 items-center gap-2 rounded-xl border px-2.5 text-left text-sm transition-colors focus-visible:ring-2",
               isActive
-                ? "bg-muted font-semibold"
-                : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
-              !unlocked && "opacity-45",
+                ? "border-[color-mix(in_srgb,var(--ring-color)_40%,transparent)] bg-[color-mix(in_srgb,var(--ring-color)_10%,transparent)] font-semibold"
+                : "hover:bg-muted/60 border-transparent",
+              !unlocked && !isActive && "text-muted-foreground",
             )}
           >
-            <div className="flex items-center gap-2">
-              <span
-                className="inline-block h-2.5 w-2.5 flex-shrink-0 rounded-full"
-                style={{ backgroundColor: config.color }}
-              />
-              <span>{config.universe}</span>
-            </div>
-            <span className="tabular-nums">
+            <span
+              className="size-3 shrink-0 rounded-full border-[3px]"
+              style={{ borderColor: config.color }}
+            />
+            <span className="w-12 shrink-0 font-bold tabular-nums">
               {percentile != null && (unlocked || isActive)
-                ? `${percentile}th`
+                ? ordinal(percentile)
                 : "—"}
             </span>
+            <span className="flex-1">{config.universe}</span>
+            {!unlocked ? (
+              <LockKeyhole className="size-3.5" aria-label="Locked" />
+            ) : (
+              isActive && <Check className="size-4" aria-hidden />
+            )}
           </button>
         );
       })}
@@ -299,13 +331,14 @@ export function StrengthCirclesChart({
   return (
     <div className="flex flex-col">
       {/* Rings SVG + HTML overlay */}
-      <div className="relative">
+      <div className="@container relative mt-3">
         <svg
           viewBox={`0 0 ${VIEWBOX_SIZE} ${VIEWBOX_SIZE}`}
           className="w-full"
           aria-label="Strength percentile rings"
           role="img"
         >
+          <DialTicks />
           {RING_CONFIG.map((config) => (
             <Ring
               key={config.universe}
@@ -337,7 +370,9 @@ export function StrengthCirclesChart({
 
       {showTrustLine && (
         <p className="text-muted-foreground mt-2 text-center text-[11px]">
-          As the groups become more specialised, the comparison becomes tougher.
+          {unlockedUniverses.size < RING_CONFIG.length
+            ? `Reach ${UNLOCK_PERCENTILE}% in one group to unlock the next ring.`
+            : "Tap a ring or group to compare your strength."}
         </p>
       )}
     </div>

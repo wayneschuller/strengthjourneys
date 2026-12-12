@@ -915,52 +915,64 @@ function WeekSessionList({ authStatus, dataSource, rows }) {
         )
       ) : (
         rows.map((row) => {
-          const className =
-            "grid grid-cols-[72px_minmax(0,1fr)] items-start gap-4 rounded-xl border bg-muted/20 px-4 py-3 transition-colors hover:border-primary hover:bg-muted/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
-          const Wrapper = Link;
-          const wrapperProps = {
-            href: { pathname: "/log", query: { date: row.date } },
-            className,
-          };
+          const date = new Date(row.date + "T00:00:00");
           return (
-            <Wrapper key={row.date} {...wrapperProps}>
-              <div className="space-y-0.5">
-                <p className="text-foreground text-sm leading-none font-semibold">
-                  {format(new Date(row.date + "T00:00:00"), "EEE")}
-                </p>
-                <p className="text-muted-foreground text-xs leading-none">
-                  {format(new Date(row.date + "T00:00:00"), "MMM d")}
-                </p>
-              </div>
+            <Link
+              key={row.date}
+              href={{ pathname: "/log", query: { date: row.date } }}
+              className="group bg-muted/20 hover:border-primary/50 hover:bg-muted/40 focus-visible:ring-ring grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-2 rounded-xl border p-3 transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none"
+            >
+              <time
+                dateTime={row.date}
+                className="bg-card flex w-12 flex-col overflow-hidden rounded-lg border text-center shadow-sm"
+              >
+                <span className="bg-primary text-primary-foreground py-0.5 text-[10px] font-bold tracking-wider uppercase">
+                  {format(date, "EEE")}
+                </span>
+                <span className="pt-1 text-lg leading-none font-bold tabular-nums">
+                  {format(date, "d")}
+                </span>
+                <span className="text-muted-foreground pb-1 text-[11px]">
+                  {format(date, "MMM")}
+                </span>
+              </time>
               <div className="min-w-0 space-y-1.5">
                 {row.liftDetails.length > 0 ? (
                   row.liftDetails.map((lift) => (
                     <div
                       key={lift.liftType}
-                      className="grid grid-cols-[minmax(0,120px)_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1"
+                      className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm"
                     >
-                      <span className="text-foreground min-w-0 text-sm font-medium">
+                      <span className="min-w-0 font-semibold wrap-anywhere">
                         {lift.liftType}
+                        {lift.hasHistoricalPR && (
+                          <Badge
+                            variant="outline"
+                            className="ml-1.5 border-amber-500/40 bg-amber-400/15 px-1.5 py-0 align-middle text-[10px] text-amber-800 dark:text-amber-300"
+                          >
+                            PR
+                          </Badge>
+                        )}
                       </span>
-                      <span className="text-muted-foreground min-w-0 text-sm">
-                        {lift.topSets.length > 1 ? "Top sets" : "Top set"}{" "}
+                      <span className="text-muted-foreground min-w-0 wrap-anywhere tabular-nums">
+                        <span className="sr-only">
+                          {lift.topSets.length > 1
+                            ? "Top sets"
+                            : "Top set"}{" "}
+                        </span>
                         {lift.topSets.join(" · ")}
                       </span>
-                      {lift.hasHistoricalPR ? (
-                        <Badge
-                          variant="outline"
-                          className="justify-self-start border-amber-400 px-2 py-0 text-[10px] text-amber-600"
-                        >
-                          PR
-                        </Badge>
-                      ) : null}
                     </div>
                   ))
                 ) : (
                   <p className="text-foreground text-sm">Session logged</p>
                 )}
               </div>
-            </Wrapper>
+              <ChevronRight
+                aria-hidden="true"
+                className="text-muted-foreground size-4 self-center transition-transform motion-safe:group-hover:translate-x-0.5"
+              />
+            </Link>
           );
         })
       )}

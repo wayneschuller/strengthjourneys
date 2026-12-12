@@ -42,13 +42,17 @@ import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { InspirationCard } from "@/components/log/inspiration-card";
 import { AddLiftButton } from "@/components/log/add-controls";
-import { LogSessionSkeleton } from "@/components/log/session-summary";
+import {
+  LogSessionSkeleton,
+  SessionTotals,
+} from "@/components/log/session-summary";
 import { getLiftAnchorId } from "@/components/log/utils";
 import { BIG_FOUR_LIFTS, COACHED_LIFTS } from "@/lib/lifts/lift-registry";
 import {
   getLiftHistoryBeforeDate,
   getNextSessionDate,
   getPerLiftTonnageStats,
+  getSessionTotals,
   getPrevSessionDate,
   getSessionDates,
   getUsedSessionUrls,
@@ -390,6 +394,21 @@ export default function LogSessionPage({
       return next;
     });
   }, []);
+  const totals = useMemo(
+    () =>
+      getSessionTotals({
+        lifts: sessionLiftsWithPending,
+        isMetric,
+        topLiftsByTypeAndReps,
+        topLiftsByTypeAndRepsLast12Months,
+      }),
+    [
+      sessionLiftsWithPending,
+      isMetric,
+      topLiftsByTypeAndReps,
+      topLiftsByTypeAndRepsLast12Months,
+    ],
+  );
   const perLiftTonnageStats = useMemo(
     () =>
       getPerLiftTonnageStats({
@@ -1083,6 +1102,11 @@ export default function LogSessionPage({
                     </div>
                   )}
 
+                  {!showSessionBootstrap && !isLoading && hasSession && (
+                    <div data-first-visit={isPresumedDemo ? "" : undefined}>
+                      <SessionTotals totals={totals} />
+                    </div>
+                  )}
                   {/* The day's weigh-in sits above its lifts, apart from
                       them (see WeighInStrip). */}
                   {!showSessionBootstrap && !isLoading && (
@@ -1153,6 +1177,7 @@ export default function LogSessionPage({
                               <LiftBlock
                                 liftType={liftType}
                                 sets={sets}
+                                rankings={totals.rankings.get(liftType)}
                                 aiNextSet={liveCoach.nextSets[liftType] ?? null}
                                 coachGoal={
                                   <CoachGoalLine

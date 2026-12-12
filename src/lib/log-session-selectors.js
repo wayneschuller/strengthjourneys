@@ -5,6 +5,9 @@
  */
 
 import { getAverageLiftSessionTonnageFromPrecomputed } from "@/lib/processing-utils";
+import { getOptimisticRankingMeta } from "@/lib/pr-ranking";
+import { isValidLiftWeight } from "@/lib/import/parsers/parser-utilities";
+import { convertWeight, unitTypeFor } from "@/lib/weight-units";
 import { getDaysBetweenYmd } from "@/lib/date-utils";
 
 // A set counts half as much every 60 days, so the add-lift gallery follows a
@@ -118,4 +121,50 @@ export function getNextSessionDate(sessionDates, sessionDate, todayIso) {
   const later = sessionDates.filter((date) => date > sessionDate);
   if (later.length) return later[0];
   return sessionDate < todayIso ? todayIso : null;
+}
+
+// Share the ranking pass with the lift cards. A first-place set can own
+// both a lifetime and rolling-year badge, but contributes just one PR.
+export function getSessionTotals({
+  lifts,
+  isMetric,
+  topLiftsByTypeAndReps,
+  topLiftsByTypeAndRepsLast12Months,
+}) {
+  const unit = unitTypeFor(isMetric);
+  let setCount = 0,
+    reps = 0,
+    volume = 0,
+    records = 0;
+  const rankings = new Map();
+  for (const [liftType, sets] of Object.entries(lifts)) {
+    rankings.set(
+      liftType,
+      sets.map((set) => {
+        if (!(set.reps > 0) || !isValidLiftWeight(liftType, set.weight))
+          return null;
+        setCount++;
+        reps += Number(set.reps);
+        volume += convertWeight(set.weight, set.unitType, unit) * set.reps;
+        if (set._pending) return null;
+        const rank = getOptimisticRankingMeta({
+          set,
+          sets,
+          isMetric,
+          topLiftsByTypeAndReps,
+          topLiftsByTypeAndRepsLast12Months,
+        });
+        if (rank?.lifetime?.rank === 0 || rank?.yearly?.rank === 0) records++;
+        return rank;
+      }),
+    );
+  }
+  return {
+    setCount,
+    reps,
+    volume: Math.round(volume),
+    records,
+    unit,
+    rankings,
+  };
 }

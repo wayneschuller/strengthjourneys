@@ -14,7 +14,7 @@ import { useUserLiftingData, isOwnData } from "@/hooks/use-userlift-data";
 import { getTopLiftStats, useAthleteBio } from "@/hooks/use-athlete-biodata";
 import { useLiftColors } from "@/hooks/use-lift-colors";
 import { getDefaultBarbellWeight } from "@/lib/barbell-defaults";
-import { getOptimisticRankingMeta, getSetIdentityKey } from "@/lib/pr-ranking";
+import { getSetIdentityKey } from "@/lib/pr-ranking";
 import {
   CELEBRATION_TIERS,
   fireSetCelebrationConfetti,
@@ -62,6 +62,7 @@ import { getLiftArtwork, LiftArtworkImage } from "@/components/lift-artwork";
 export function LiftBlock({
   liftType,
   sets,
+  rankings,
   parsedData,
   sessionDate,
   isMetric,
@@ -370,16 +371,9 @@ export function LiftBlock({
   }, [sets, canShowStrength, e1rmFormula, isMetric]);
 
   const prMeta = useMemo(() => {
-    return sets.map((s) => {
-      // The sets arrive with every unsaved change already applied.
+    return sets.map((s, index) => {
       const effectiveSet = s;
-      const rankingMeta = getOptimisticRankingMeta({
-        set: effectiveSet,
-        sets,
-        isMetric,
-        topLiftsByTypeAndReps,
-        topLiftsByTypeAndRepsLast12Months,
-      });
+      const rankingMeta = rankings[index];
       if (
         s._pending ||
         !effectiveSet.reps ||
@@ -471,6 +465,7 @@ export function LiftBlock({
     topLiftsByTypeAndReps,
     topLiftsByTypeAndRepsLast12Months,
     trainingAgeYears,
+    rankings,
   ]);
 
   const liftSessionHistory = useMemo(
@@ -964,5 +959,6 @@ function getLogRankingBadges({ rankingMeta, trainingAgeYears }) {
     ].filter(Boolean);
   }
 
+  if (lifetime?.rank === 0) return [lifetime];
   return best ? [best] : [];
 }

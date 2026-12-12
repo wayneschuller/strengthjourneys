@@ -1,5 +1,6 @@
 import { motion, useReducedMotion } from "motion/react";
 import { Check, CloudOff, Loader2, X } from "lucide-react";
+import { CountUp, formatCountUpInteger } from "@/components/count-up";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export function LogSessionSkeleton() {
@@ -69,5 +70,45 @@ export function SyncIndicator({ state }) {
       )}
       {state === "error" && <X className="text-destructive h-4 w-4" />}
     </div>
+  );
+}
+
+export function SessionTotals({ totals }) {
+  const { setCount, reps, volume, records, unit } = totals;
+  if (!setCount) return null;
+  return (
+    <dl
+      aria-label="Session totals"
+      className="bg-card/80 divide-border/70 mb-3 grid grid-cols-[1fr_1fr_1.8fr_1fr] divide-x rounded-xl border py-2.5 text-center shadow-sm"
+    >
+      {[
+        ["Sets", setCount],
+        ["Reps", reps],
+        [`Volume (${unit})`, volume],
+        ["PRs", records],
+      ].map(([label, value]) => (
+        <div
+          key={label}
+          title={
+            label === "PRs"
+              ? "Sets ranked first for their reps, lifetime or last 12 months"
+              : undefined
+          }
+        >
+          <dt className="text-muted-foreground text-[10px] font-semibold tracking-wider uppercase sm:text-xs">
+            {label}
+          </dt>
+          <dd
+            className={`mt-0.5 text-lg leading-tight font-bold tracking-tight tabular-nums sm:text-2xl ${label === "PRs" && records ? "text-amber-700 dark:text-amber-300" : ""}`}
+          >
+            <CountUp
+              value={value}
+              format={formatCountUpInteger}
+              duration={0.4}
+            />
+          </dd>
+        </div>
+      ))}
+    </dl>
   );
 }

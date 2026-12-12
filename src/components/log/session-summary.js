@@ -44,10 +44,10 @@ const SYNC_STATE_LABELS = {
 // is not answering, so the lifter should know to keep the tab open.
 export function SyncIndicator({ state }) {
   const reducedMotion = useReducedMotion();
-  if (state === "idle") return <div className="w-8" />;
+  if (state === "idle") return null;
   return (
-    <div
-      className="flex w-8 items-center justify-center"
+    <span
+      className="flex size-6 items-center justify-center"
       role="status"
       title={SYNC_STATE_LABELS[state]}
       aria-label={SYNC_STATE_LABELS[state]}
@@ -69,7 +69,7 @@ export function SyncIndicator({ state }) {
         <CloudOff className="text-muted-foreground h-4 w-4 animate-pulse" />
       )}
       {state === "error" && <X className="text-destructive h-4 w-4" />}
-    </div>
+    </span>
   );
 }
 

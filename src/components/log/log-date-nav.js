@@ -76,7 +76,7 @@ export function LogDateNav({
 
   return (
     <TooltipProvider delayDuration={300}>
-      <div className="border-border/70 bg-background/95 sticky top-0 z-[5] flex items-center gap-2 border-b py-3 shadow-[0_4px_12px_-10px_var(--foreground)] backdrop-blur-sm">
+      <div className="border-border/70 bg-background/95 sticky top-0 z-[5] flex items-center gap-1 border-b py-3 shadow-[0_4px_12px_-10px_var(--foreground)] backdrop-blur-sm sm:gap-2">
         <NavChevron
           icon={ChevronsLeft}
           label="First session"
@@ -101,15 +101,21 @@ export function LogDateNav({
           }
         />
 
-        <div className="relative flex-1 text-center">
+        <div className="flex min-w-0 flex-1 justify-center">
           <Popover open={datePickerOpen} onOpenChange={onDatePickerOpenChange}>
             <PopoverTrigger asChild>
               <button
-                className={`group hover:bg-muted focus-visible:ring-ring mx-auto inline-flex flex-col items-center rounded-xl px-3 py-1 transition-colors focus-visible:ring-2 ${isToday ? "bg-primary/5 text-primary" : "bg-muted/50"}`}
+                className={`group hover:bg-muted focus-visible:ring-ring flex max-w-full flex-col items-center rounded-xl px-1.5 py-1 transition-colors focus-visible:ring-2 sm:px-3 ${isToday ? "bg-primary/5 text-primary" : "bg-muted/50"}`}
                 aria-label="Pick a date"
               >
                 <span className="inline-flex items-center gap-1.5 text-lg leading-tight font-semibold">
-                  <Calendar className="text-muted-foreground group-hover:text-foreground h-4 w-4 transition-colors" />
+                  <span className="flex size-6 shrink-0 items-center justify-center">
+                    {!previewMode && syncState !== "idle" ? (
+                      <SyncIndicator state={syncState} />
+                    ) : (
+                      <Calendar className="text-muted-foreground group-hover:text-foreground h-4 w-4 transition-colors" />
+                    )}
+                  </span>
                   <span className="tracking-tight">
                     {isToday
                       ? "Today"
@@ -156,8 +162,6 @@ export function LogDateNav({
             </PopoverContent>
           </Popover>
         </div>
-
-        {!previewMode && <SyncIndicator state={syncState} />}
 
         <NavChevron
           icon={ChevronRight}

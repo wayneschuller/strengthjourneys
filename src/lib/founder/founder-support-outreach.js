@@ -11,12 +11,6 @@
  * note telling them setup had failed. Nothing is scheduled in advance that can
  * become untrue, so there is nothing to cancel and no queue to police.
  *
- * The single note works for a reader with a sheet and for one without: it names
- * the log page and the import page, and says the history ends up in a Google
- * Sheet they own that the app never reads beyond. For anyone who skipped the
- * Drive permission, that is the invitation to grant it, offered as something
- * worth having rather than as a failure to correct.
- *
  * The founder gets `[SJ]` notifications immediately, as things happen, plus a
  * bcc of the note itself when it lands. See `DEFAULT_DISABLED_EVENTS` in
  * "@/lib/founder/founder-notifications" for the legacy per-step emails this superseded.
@@ -24,6 +18,7 @@
 
 import { Resend } from "resend";
 
+import { buildUserEmail } from "./founder-user-email";
 import { kv } from "@/lib/kv";
 import { isLeaderboardAdminEmail } from "@/lib/playlists/playlist-security";
 import { mergeUserRecord, readUserRecord } from "@/lib/user-kv-keys";
@@ -167,119 +162,8 @@ function getScheduledAt(email, now = new Date()) {
   ).toISOString();
 }
 
-function isWhitespace(character) {
-  return (
-    character === " " ||
-    character === "\t" ||
-    character === "\n" ||
-    character === "\r"
-  );
-}
-
-function getFirstWord(value) {
-  const trimmed = value.trim();
-  for (let index = 0; index < trimmed.length; index += 1) {
-    if (isWhitespace(trimmed[index])) return trimmed.slice(0, index);
-  }
-  return trimmed;
-}
-
-// Punctuation that legitimately appears inside a given name.
-const NAME_PUNCTUATION = "'’-";
-// ASCII characters that never do.
-const NON_NAME_ASCII = '0123456789!"#$%&()*+,./:;<=>?@[\\]^_`{|}~';
-// Non-ASCII blocks that hold symbols and punctuation rather than letters, so a
-// display name like "🔥Wayne" or "「Bob」" still falls back to "Hi there,".
-// Everything outside these ranges is allowed through, which keeps Cyrillic
-// (U+0400+), Arabic (U+0600+), CJK ideographs (U+4E00+) and Hangul (U+AC00+)
-// working for a personalised greeting.
-const NON_NAME_CODE_POINT_RANGES = [
-  [0x2000, 0x2bff], // punctuation, currency, arrows, math, misc symbols, dingbats
-  [0x3000, 0x303f], // CJK symbols and punctuation
-  [0xfe00, 0xfe0f], // variation selectors
-  [0x1f000, 0x1faff], // emoji and pictographs
-];
-
-function isNonNameCodePoint(codePoint) {
-  return NON_NAME_CODE_POINT_RANGES.some(
-    ([start, end]) => codePoint >= start && codePoint <= end,
-  );
-}
-
-/**
- * Guards what can be interpolated into "Hi <name>,". This is a plausibility
- * check, not sanitisation. The note is plain text, so nothing is rendered
- * from the name. The aim is simply to fall back to "Hi there," when a
- * provider display name is clearly not a first name.
- */
-function isPlausibleFirstName(candidate) {
-  if (candidate.length === 0 || candidate.length > 40) return false;
-
-  for (const character of candidate) {
-    if (NAME_PUNCTUATION.includes(character)) continue;
-    const codePoint = character.codePointAt(0);
-    // Control characters and the space range.
-    if (codePoint <= 0x20 || codePoint === 0x7f) return false;
-    if (NON_NAME_ASCII.includes(character)) return false;
-    if (isNonNameCodePoint(codePoint)) return false;
-  }
-  return true;
-}
-
-function getFirstName(user) {
-  const explicitFirstName =
-    typeof user?.firstName === "string" ? user.firstName.trim() : "";
-  const nameFirstWord =
-    typeof user?.name === "string" ? getFirstWord(user.name) : "";
-  const candidate = explicitFirstName || nameFirstWord;
-
-  return isPlausibleFirstName(candidate) ? candidate : null;
-}
-
-function getGreeting(user) {
-  const firstName = getFirstName(user);
-  return firstName ? `Hi ${firstName},` : "Hi there,";
-}
-
 function getFounderName(user) {
   return user?.name || user?.email || "Unknown user";
-}
-
-/**
- * The one note a new lifter receives, the morning after signing in.
- *
- * Its only job is to earn a reply. The longer version (about 250 words, an
- * import and logging tour, HTML with links) drew 0 replies from about 75 sends
- * between Aug and Nov 2026, and Gmail filed roughly 40% of the copies Wayne
- * received under Promotions. Wayne's manual notes, short and personal, had
- * drawn 5 to 8%. Onboarding belongs in the app, not here.
- *
- * Plain text, no HTML part, so it reads as a person writing. The only links
- * are the signature: the site, and Wayne's Instagram as a point of connection.
- *
- * The question offers help rather than asking the lifter to judge the app,
- * and "one thing" caps the effort so a reply feels finishable.
- *
- * Keep it short. If it grows past a few lines it is a tour again.
- */
-function buildUserEmail(user) {
-  return {
-    subject: "Quick question about Strength Journeys",
-    text: [
-      getGreeting(user),
-      "",
-      "Wayne here. I build Strength Journeys on my own, from my garage gym.",
-      "",
-      "Thanks for signing in. What's one thing I could improve for you?",
-      "",
-      "Even a one line reply helps. I read every one.",
-      "",
-      "Thanks,",
-      "Wayne",
-      "https://www.strengthjourneys.xyz/",
-      "https://www.instagram.com/wayneschuller/",
-    ].join("\n"),
-  };
 }
 
 // Wayne reads these, so they are in his time, not the server's. AEST and AEDT
@@ -538,8 +422,7 @@ async function sendEmail(resend, payload, idempotencyKey) {
   if (error) throw new Error(error.message || "Resend failed to send email");
 }
 
-async function scheduleUserNote({ context, user, scheduledAt }) {
-  const message = buildUserEmail(user);
+async function scheduleUserNote({ context, message, scheduledAt }) {
   return scheduleEmail(
     context.resend,
     {
@@ -601,8 +484,8 @@ async function ensureUserNoteScheduled({
   if (record.supportUserNoteEmailId) return null;
 
   const scheduledAt = getScheduledAt(context.userEmail, now);
-  const message = buildUserEmail(user);
-  const emailId = await scheduleUserNote({ context, user, scheduledAt });
+  const message = buildUserEmail(user, record);
+  const emailId = await scheduleUserNote({ context, message, scheduledAt });
 
   // Append onto the freshest history so anything a concurrent request added
   // survives. The outreach lock excludes the only other writer of this field,

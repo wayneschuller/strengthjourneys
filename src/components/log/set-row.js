@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 
 import { motion } from "motion/react";
-import { Loader2, Trash2 } from "lucide-react";
+import { Loader2, Trash2, Trophy, Medal } from "lucide-react";
 
 import { getCelebrationStyles } from "@/lib/celebration";
 import { getVideoSourceMeta } from "@/lib/video-thumbnails";
@@ -792,9 +792,19 @@ function PrRankBadge({ badge, liftType, animationKey, className }) {
             <CelebrationReveal animationKey={animationKey}>
               <Badge
                 variant="outline"
-                className={cn(className, getPrToneClass(badge.scope))}
+                className={cn(className, getPrToneClass(badge))}
               >
-                <span className="truncate">{badge.message}</span>
+                {badge.rank === 0 &&
+                  (badge.scope === "lifetime" ? (
+                    <Trophy aria-hidden className="mr-1 size-3.5 shrink-0" />
+                  ) : (
+                    <Medal aria-hidden className="mr-1 size-3.5 shrink-0" />
+                  ))}
+                <span className="truncate">
+                  {badge.rank === 0 && badge.emoji
+                    ? badge.message.replace(badge.emoji, "").trim()
+                    : badge.message}
+                </span>
               </Badge>
             </CelebrationReveal>
           </Link>
@@ -822,7 +832,10 @@ function ProgressionBadge({ badge, liftType, isMetric, className }) {
   const pill = (
     <Badge
       variant="outline"
-      className={cn(className, "text-emerald-600 dark:text-emerald-400")}
+      className={cn(
+        className,
+        "text-foreground border-[color-mix(in_srgb,var(--lift-color)_35%,var(--border))] bg-[color-mix(in_srgb,var(--lift-color)_10%,transparent)]",
+      )}
     >
       <span className="truncate">{badge.message}</span>
     </Badge>
@@ -896,7 +909,11 @@ function getLogPRBadgeTooltip(liftType) {
   return `Click for ${liftType} rep PRs`;
 }
 
-function getPrToneClass(scope) {
+function getPrToneClass({ scope, rank }) {
+  if (rank === 0 && scope === "lifetime")
+    return "border-amber-400/55 bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-200";
+  if (rank === 0 && scope === "yearly")
+    return "border-slate-400/55 bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100";
   if (scope === "lifetime") return "text-amber-600";
   if (scope === "yearly") return "text-blue-500";
   return "text-muted-foreground";

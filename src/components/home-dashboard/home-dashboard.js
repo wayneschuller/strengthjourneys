@@ -9,7 +9,10 @@ import {
   DataSheetStatus,
   RowProcessingIndicator,
 } from "@/components/home-dashboard/row-processing-indicator";
-import { DashboardLoadingPanel } from "@/components/home-dashboard/dashboard-loading-panel";
+import {
+  DashboardLoadingPanel,
+  LoadingBarbell,
+} from "@/components/home-dashboard/dashboard-loading-panel";
 import { TheWeekInIronCard } from "@/components/home-dashboard/the-week-in-iron-card";
 import { TheMonthInIronCard } from "@/components/home-dashboard/the-month-in-iron-card";
 import { TheLongGameCard } from "@/components/home-dashboard/the-long-game-card";
@@ -393,7 +396,7 @@ export function HomeDashboard() {
 const HOME_CARD_SKELETON_SHAPES = [
   {
     minHeight: "min-h-[42rem]",
-    hasHeaderActions: true,
+    title: "The Week in Iron",
     blocks: [
       "h-10 w-full rounded-lg",
       "h-10 w-full rounded-lg",
@@ -404,7 +407,7 @@ const HOME_CARD_SKELETON_SHAPES = [
   },
   {
     minHeight: "min-h-[34rem]",
-    hasHeaderActions: true,
+    title: "The Month in Iron",
     blocks: [
       "h-10 w-full rounded-lg",
       "h-36 w-full rounded-xl",
@@ -412,17 +415,20 @@ const HOME_CARD_SKELETON_SHAPES = [
       "h-10 w-11/12 rounded-lg",
     ],
   },
-  // The Long Game is a fixed-height chart with no header actions, so it sits shorter.
+  // Reserve space for the Long Game heatmap.
   {
     minHeight: "min-h-[22rem]",
-    hasHeaderActions: false,
+    title: "The Long Game",
     blocks: ["h-64 w-full rounded-xl"],
   },
 ];
 
 function HomeDashboardCardsSkeleton() {
   return (
-    <section className="mt-4 hidden gap-6 lg:grid lg:grid-cols-2 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.3fr)] lg:[&>*:last-child]:col-span-2 xl:[&>*:last-child]:col-span-1">
+    <section
+      aria-hidden="true"
+      className="mt-4 hidden gap-6 lg:grid lg:grid-cols-2 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.3fr)] lg:[&>*:last-child]:col-span-2 xl:[&>*:last-child]:col-span-1"
+    >
       {HOME_CARD_SKELETON_SHAPES.map((shape, index) => (
         // Built from the same Card primitives as the real cards, so the swap only changes the
         // contents: radius, border, shadow and theme treatment all carry over untouched.
@@ -430,26 +436,21 @@ function HomeDashboardCardsSkeleton() {
           key={`home-dashboard-card-skeleton-${index}`}
           className={`flex h-full flex-1 flex-col ${shape.minHeight}`}
         >
-          <CardHeader className={shape.hasHeaderActions ? "pb-3" : undefined}>
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0 flex-1 space-y-1.5">
-                {/* Matches CardTitle (text-2xl, leading-none) then CardDescription. */}
-                <Skeleton className="h-6 w-40" />
-                <Skeleton className="h-5 w-52" />
-              </div>
-              {/* Week and Month carry an AI review link and two icon buttons up here. */}
-              {shape.hasHeaderActions && (
-                <div className="flex shrink-0 items-center gap-2">
-                  <Skeleton className="h-8 w-24 rounded-md" />
-                  <Skeleton className="h-8 w-8 rounded-md" />
-                  <Skeleton className="h-8 w-8 rounded-md" />
-                </div>
-              )}
+          <CardHeader className="from-primary/5 rounded-t-[inherit] bg-linear-to-b to-transparent pt-5 pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-2xl leading-none font-semibold tracking-tight">
+                {shape.title}
+              </span>
+              <LoadingBarbell className="w-20" />
             </div>
+            <Skeleton className="h-4 w-3/4 motion-reduce:animate-none" />
           </CardHeader>
           <CardContent className="flex flex-1 flex-col space-y-4">
             {shape.blocks.map((block, blockIndex) => (
-              <Skeleton key={`${index}-${blockIndex}`} className={block} />
+              <Skeleton
+                key={`${index}-${blockIndex}`}
+                className={`${block} motion-reduce:animate-none`}
+              />
             ))}
           </CardContent>
         </Card>

@@ -42,6 +42,7 @@ import {
   PageHeaderRight,
 } from "@/components/page-header";
 
+import { useLiftColors } from "@/hooks/use-lift-colors";
 import { Slider } from "@/components/ui/slider";
 import { Button } from "@/components/ui/button";
 import {
@@ -348,6 +349,7 @@ function formatE1RMSourceText(source) {
 }
 
 function SliderWithMarkers({
+  liftType,
   value,
   prVal,
   r90Val,
@@ -363,15 +365,17 @@ function SliderWithMarkers({
   const r90Percent = showR90 ? (r90Val / MAX) * 100 : 0;
 
   return (
-    <div className="relative pb-6">
+    <div className={cn("relative", (showPr || showR90) && "pb-5")}>
       <Slider
+        aria-label={`${liftType} in pounds`}
+        rangeClassName="bg-[var(--lift-color)]"
         value={[value]}
         min={0}
         max={MAX}
         step={5}
         onValueChange={onValueChange}
         onValueCommit={onValueCommit}
-        className={`mt-2 ${className}`}
+        className={`h-9 ${className}`}
       />
       {showPr && (
         <div
@@ -406,6 +410,7 @@ function SliderWithMarkers({
  * @param {Array} props.relatedArticles - Articles to display in the related articles section.
  */
 function ThousandPoundClubCalculatorMain({ relatedArticles }) {
+  const { getColor } = useLiftColors();
   const router = useRouter();
   const { toast } = useToast();
   const { isSuccess: isCopied, triggerSuccess: triggerCopied } =
@@ -671,6 +676,26 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
     return points.length >= 2 ? points : null;
   }, [usingUserData, parsedData, dataSource, e1rmFormula]);
 
+  const lifts = [
+    {
+      key: "squat",
+      liftType: "Back Squat",
+      value: squat,
+      set: setSquat,
+    },
+    {
+      key: "bench",
+      liftType: "Bench Press",
+      value: bench,
+      set: setBench,
+    },
+    {
+      key: "deadlift",
+      liftType: "Deadlift",
+      value: deadlift,
+      set: setDeadlift,
+    },
+  ];
   const total = squat + bench + deadlift;
   const inClub = total >= 1000;
   const thousandClubQuery = useMemo(
@@ -884,33 +909,15 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
         </PageHeaderRight>
       </PageHeader>
 
-      <Card className="pt-4">
-        <CardContent className="pt-4">
+      <Card className="rounded-2xl">
+        <CardContent className="p-3 sm:p-6">
           <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_420px] xl:gap-8">
-            <div className="space-y-6">
-              {[
-                {
-                  key: "squat",
-                  liftType: "Back Squat",
-                  value: squat,
-                  set: setSquat,
-                },
-                {
-                  key: "bench",
-                  liftType: "Bench Press",
-                  value: bench,
-                  set: setBench,
-                },
-                {
-                  key: "deadlift",
-                  liftType: "Deadlift",
-                  value: deadlift,
-                  set: setDeadlift,
-                },
-              ].map(({ key, liftType, value, set }, index) => (
+            <div className="space-y-3">
+              {lifts.map(({ key, liftType, value, set }, index) => (
                 <motion.div
                   key={key}
-                  className="flex items-center gap-4"
+                  style={{ "--lift-color": getColor(liftType) }}
+                  className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 rounded-xl border border-l-4 border-l-[var(--lift-color)] bg-linear-to-r from-[color-mix(in_srgb,var(--lift-color)_7%,transparent)] to-transparent px-4 py-2 transition-shadow focus-within:shadow-md sm:gap-x-5 sm:py-3"
                   initial={
                     prefersReducedMotion ? undefined : { opacity: 0, x: -20 }
                   }
@@ -927,13 +934,14 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
                   <Link
                     prefetch={false}
                     href={getLiftDetailUrl(liftType)}
-                    className="flex-shrink-0"
+                    className="sm:row-span-2"
+                    tabIndex={-1}
                     aria-hidden
                   >
                     <MotionLiftArtworkImage
                       src={getLiftArtwork(liftType)}
                       alt={`${liftType} exercise illustration`}
-                      className="h-20 w-20 origin-bottom object-contain sm:h-24 sm:w-24 xl:h-32 xl:w-32"
+                      className="size-20 origin-bottom object-contain sm:size-28 xl:size-32"
                       animate={
                         prefersReducedMotion
                           ? undefined
@@ -953,18 +961,26 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
                       }}
                     />
                   </Link>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-lg font-semibold">
-                      <Link
-                        prefetch={false}
-                        href={getLiftDetailUrl(liftType)}
-                        className="underline decoration-dotted underline-offset-2 hover:text-blue-600"
-                      >
-                        {liftType}
-                      </Link>
-                      : {value} lb ({toKgF(value)} kg)
+                  <div className="flex flex-wrap items-center justify-between gap-x-2">
+                    <Link
+                      prefetch={false}
+                      href={getLiftDetailUrl(liftType)}
+                      className="font-semibold tracking-tight hover:underline sm:text-lg"
+                    >
+                      {liftType}
+                    </Link>
+                    <div className="flex flex-wrap items-baseline gap-x-2 tabular-nums">
+                      <span className="text-2xl font-bold tracking-tight">
+                        {value} <span className="text-base">lb</span>
+                      </span>
+                      <span className="text-muted-foreground text-sm">
+                        {toKgF(value)} kg
+                      </span>
                     </div>
+                  </div>
+                  <div className="col-span-2 min-w-0 sm:col-span-1">
                     <SliderWithMarkers
+                      liftType={liftType}
                       value={value}
                       prVal={
                         showLogMarkers ? prWeightsLbRef.current?.[key] : null
@@ -1007,71 +1023,90 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
                 </motion.div>
               ))}
 
-              <motion.div
-                className="mt-4 flex flex-wrap items-center gap-3"
-                animate={
-                  prefersReducedMotion
-                    ? undefined
-                    : activeLiftKey
-                      ? { scale: 1.025, y: -1 }
-                      : { scale: 1, y: 0 }
-                }
-                transition={{
-                  type: "spring",
-                  stiffness: 320,
-                  damping: 22,
-                  mass: 0.7,
-                }}
-              >
-                <span className="text-3xl font-bold tabular-nums">
-                  Total: {total} lb
-                  <span className="text-muted-foreground ml-2 text-base font-medium">
-                    {toKgF(total)} kg
+              <div className="bg-muted/25 rounded-xl border p-4">
+                <motion.div
+                  className="flex flex-wrap items-center gap-3"
+                  animate={
+                    prefersReducedMotion
+                      ? undefined
+                      : activeLiftKey
+                        ? { scale: 1.025, y: -1 }
+                        : { scale: 1, y: 0 }
+                  }
+                  transition={{
+                    type: "spring",
+                    stiffness: 320,
+                    damping: 22,
+                    mass: 0.7,
+                  }}
+                >
+                  <span className="text-3xl font-bold tabular-nums">
+                    Total: {total} lb
+                    <span className="text-muted-foreground ml-2 text-base font-medium">
+                      {toKgF(total)} kg
+                    </span>
                   </span>
-                </span>
-                {hasMovedFromPR && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 gap-1 px-2 text-xs"
-                    onClick={handleResetToPRs}
-                  >
-                    <RotateCcw className="h-3 w-3" />
-                    Reset to PRs
-                  </Button>
-                )}
-                {hasMovedFrom90d && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-7 gap-1 px-2 text-xs"
-                    onClick={handleResetTo90d}
-                  >
-                    <RotateCcw className="h-3 w-3" />
-                    Reset to 90-day bests
-                  </Button>
-                )}
-              </motion.div>
+                  {hasMovedFromPR && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 gap-1 px-2 text-xs"
+                      onClick={handleResetToPRs}
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      Reset to PRs
+                    </Button>
+                  )}
+                  {hasMovedFrom90d && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 gap-1 px-2 text-xs"
+                      onClick={handleResetTo90d}
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      Reset to 90-day bests
+                    </Button>
+                  )}
+                </motion.div>
 
-              <div
-                ref={verdictRef}
-                className={cn("text-xl font-semibold", {
-                  "text-green-600": inClub && liftsAreTheirs,
-                  "text-muted-foreground": !inClub || !liftsAreTheirs,
-                })}
-              >
-                {!liftsAreTheirs
-                  ? "Move the sliders to your lifts to see how close you are."
-                  : inClub
-                    ? `You\u2019re in the 1000lb Club! You\u2019re ${pastLbs} lb (${toKgF(pastLbs)} kg) past 1000.`
-                    : `You\u2019re ${awayLbs} lb (${toKgF(awayLbs)} kg) away from the 1000lb Club.`}
-                {liftsAreTheirs && !inClub && biggestOpportunity && (
-                  <span className="text-foreground/90">
-                    {" "}
-                    Biggest opportunity: Add ~{biggestOpportunity.gapLbs} lb to
-                    your {biggestOpportunity.lift.toLowerCase()}.
-                  </span>
-                )}
+                <div
+                  className="bg-muted my-3 flex h-3 overflow-hidden rounded-full"
+                  aria-hidden="true"
+                >
+                  {lifts.map(({ liftType, value }) => (
+                    <span
+                      key={liftType}
+                      className="h-full"
+                      style={{
+                        width: `${(100 * value) / Math.max(TARGET_TOTAL, total)}%`,
+                        backgroundColor: getColor(liftType),
+                      }}
+                    />
+                  ))}
+                </div>
+                <div
+                  ref={verdictRef}
+                  className={cn("text-base font-semibold", {
+                    "text-green-600": inClub && liftsAreTheirs,
+                    "text-muted-foreground": !inClub || !liftsAreTheirs,
+                  })}
+                >
+                  {!liftsAreTheirs
+                    ? "Move the sliders to your lifts to see how close you are."
+                    : inClub
+                      ? pastLbs === 0
+                        ? "Exactly 1,000 lb. Welcome to the club!"
+                        : `You\u2019re in the 1000lb Club! You\u2019re ${pastLbs} lb (${toKgF(pastLbs)} kg) past 1000.`
+                      : `You\u2019re ${awayLbs} lb (${toKgF(awayLbs)} kg) away from the 1000lb Club.`}
+                  {liftsAreTheirs && !inClub && biggestOpportunity && (
+                    <span className="text-foreground/90">
+                      {" "}
+                      Biggest opportunity: Add ~{biggestOpportunity.gapLbs} lb
+                      to your {biggestOpportunity.lift.toLowerCase()}.
+                    </span>
+                  )}
+                </div>
               </div>
 
               {typedInLifts ? (

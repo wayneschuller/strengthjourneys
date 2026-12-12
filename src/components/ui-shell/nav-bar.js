@@ -135,58 +135,60 @@ export function NavBar() {
           >
             <EvergreenGapTwig />
           </span>
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                {isStranger ? (
-                  <Button
-                    asChild
-                    variant="ghost"
-                    size="sm"
-                    className="text-foreground/70 hover:text-foreground mr-0 inline-flex h-9 shrink-0 rounded-full px-3 md:mr-1"
-                  >
-                    <Link href="/log" prefetch={false}>
-                      <NotebookText className="h-3.5 w-3.5" strokeWidth={2} />
-                      Try the Log
-                    </Link>
-                  </Button>
-                ) : (
-                  <Button
-                    asChild
-                    size="sm"
-                    className="log-pill mr-0 inline-flex h-9 shrink-0 rounded-full bg-zinc-700 px-3 text-zinc-50 shadow-sm transition-colors hover:bg-zinc-600 focus-visible:ring-zinc-700 md:mr-2 dark:bg-zinc-300 dark:text-zinc-950 dark:hover:bg-zinc-200"
-                  >
-                    <Link href="/log" prefetch={false}>
-                      {canOpenLog && dataSource !== "import" ? (
-                        <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
-                      ) : (
-                        <NotebookText
-                          className="h-3.5 w-3.5"
-                          strokeWidth={2.5}
-                        />
-                      )}
-                      <span className="xl:hidden">
-                        {canOpenLog && dataSource !== "import"
-                          ? "Log"
-                          : "Sessions"}
-                      </span>
-                      <span className="hidden xl:inline">
-                        {canOpenLog && dataSource !== "import"
-                          ? "Log Session"
-                          : "Session Browser"}
-                      </span>
-                    </Link>
-                  </Button>
+          {pathname !== "/log" && (
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  {isStranger ? (
+                    <Button
+                      asChild
+                      variant="ghost"
+                      size="sm"
+                      className="text-foreground/70 hover:text-foreground mr-0 inline-flex h-9 shrink-0 rounded-full px-3 md:mr-1"
+                    >
+                      <Link href="/log" prefetch={false}>
+                        <NotebookText className="h-3.5 w-3.5" strokeWidth={2} />
+                        Try the Log
+                      </Link>
+                    </Button>
+                  ) : (
+                    <Button
+                      asChild
+                      size="sm"
+                      className="log-pill mr-0 inline-flex h-9 shrink-0 rounded-full bg-zinc-700 px-3 text-zinc-50 shadow-sm transition-colors hover:bg-zinc-600 focus-visible:ring-zinc-700 md:mr-2 dark:bg-zinc-300 dark:text-zinc-950 dark:hover:bg-zinc-200"
+                    >
+                      <Link href="/log" prefetch={false}>
+                        {canOpenLog && dataSource !== "import" ? (
+                          <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
+                        ) : (
+                          <NotebookText
+                            className="h-3.5 w-3.5"
+                            strokeWidth={2.5}
+                          />
+                        )}
+                        <span className="xl:hidden">
+                          {canOpenLog && dataSource !== "import"
+                            ? "Log"
+                            : "Sessions"}
+                        </span>
+                        <span className="hidden xl:inline">
+                          {canOpenLog && dataSource !== "import"
+                            ? "Log Session"
+                            : "Session Browser"}
+                        </span>
+                      </Link>
+                    </Button>
+                  )}
+                </TooltipTrigger>
+                {!canOpenLog && (
+                  <TooltipContent>
+                    Browse sessions and log your workouts. Sign in to start
+                    logging.
+                  </TooltipContent>
                 )}
-              </TooltipTrigger>
-              {!canOpenLog && (
-                <TooltipContent>
-                  Browse sessions and log your workouts. Sign in to start
-                  logging.
-                </TooltipContent>
-              )}
-            </Tooltip>
-          </TooltipProvider>
+              </Tooltip>
+            </TooltipProvider>
+          )}
           {/* Strangers find import in the Insights menu and as the landing
               hero's second button, so it leaves their bar. */}
           {!isStranger && (

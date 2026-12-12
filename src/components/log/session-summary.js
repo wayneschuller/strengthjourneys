@@ -1,3 +1,4 @@
+import { motion, useReducedMotion } from "motion/react";
 import { Check, CloudOff, Loader2, X } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -41,6 +42,7 @@ const SYNC_STATE_LABELS = {
 // `waiting` is the one state that can last: changes are queued but the sheet
 // is not answering, so the lifter should know to keep the tab open.
 export function SyncIndicator({ state }) {
+  const reducedMotion = useReducedMotion();
   if (state === "idle") return <div className="w-8" />;
   return (
     <div
@@ -52,7 +54,16 @@ export function SyncIndicator({ state }) {
       {state === "saving" && (
         <Loader2 className="text-muted-foreground h-4 w-4 animate-spin" />
       )}
-      {state === "saved" && <Check className="h-4 w-4 text-green-500" />}
+      {state === "saved" && (
+        <motion.span
+          className="flex size-6 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+          initial={reducedMotion ? false : { scale: 0.75, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ type: "spring", stiffness: 470, damping: 20 }}
+        >
+          <Check className="size-4" />
+        </motion.span>
+      )}
       {state === "waiting" && (
         <CloudOff className="text-muted-foreground h-4 w-4 animate-pulse" />
       )}

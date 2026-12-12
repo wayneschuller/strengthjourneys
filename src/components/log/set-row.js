@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { Loader2, Trash2, Trophy, Medal } from "lucide-react";
 
 import { getCelebrationStyles } from "@/lib/celebration";
@@ -372,22 +372,27 @@ export function SetRow({
     ) : null;
   // Sets well under the day's heaviest are the way up to it, so their
   // numbers sit back and the working sets carry the list.
+  const reducedMotion = useReducedMotion();
   const warmupClass =
     weightFraction !== null && weightFraction < WARMUP_FRACTION
-      ? "opacity-60"
+      ? "opacity-60 focus-within:opacity-100 hover:opacity-100"
       : "";
   const metaBadgeClassName = "h-8 rounded-full px-3 text-xs font-semibold";
 
   return (
     <motion.div
       className={cn(
-        "group py-3",
+        "group relative py-3",
         // Each set is its own card: a hairline divider alone did not show
         // where one set ends and the next begins, least of all on a phone
         // where the numbers, note and badge row stack tall.
         "border-border/60 rounded-xl border px-3",
         !celebrationStyles.rowClassName &&
           (isMissed ? "border-destructive/25 bg-destructive/5" : "bg-card"),
+        !isMissed &&
+          weightFraction === 1 &&
+          !celebrationStyles.rowClassName &&
+          "border-[color-mix(in_srgb,var(--lift-color)_36%,var(--border))] bg-[color-mix(in_srgb,var(--lift-color)_5%,var(--card))]",
         celebrationStyles.rowClassName,
         celebrationStyles.rowClassName && "mx-0 rounded-xl",
       )}
@@ -417,6 +422,15 @@ export function SetRow({
         boxShadow: { duration: 0.6, ease: "easeOut" },
       }}
     >
+      {set._pending && !reducedMotion && !shouldPassiveAnimate && (
+        <motion.span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[var(--lift-color)]"
+          initial={{ opacity: 0.16 }}
+          animate={{ opacity: 0 }}
+          transition={{ duration: 0.55, ease: "easeOut" }}
+        />
+      )}
       {phoneEditField && (
         <CustomSetDraftRow
           liftType={set.liftType}

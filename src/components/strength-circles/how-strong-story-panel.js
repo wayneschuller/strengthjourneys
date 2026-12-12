@@ -297,22 +297,22 @@ export function HowStrongStoryPanel({
                 delay: 0.08 + index * 0.08,
               }}
             >
-              <div className="flex items-center justify-between gap-2 @max-[290px]:flex-col">
+              <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 @min-[390px]:flex @min-[390px]:gap-2">
                 <Link
                   prefetch={false}
                   href={href}
                   tabIndex={-1}
                   aria-hidden
-                  className="hidden w-20 shrink-0 justify-center @min-[390px]:flex"
+                  className="row-span-2 flex min-w-0 shrink-0 justify-center @min-[390px]:w-20"
                 >
                   <LiftArtwork
                     liftType={label}
-                    size="tile"
+                    size="md"
                     animate={false}
-                    className="motion-safe:transition-transform motion-safe:group-hover:scale-105"
+                    className="h-24! motion-safe:transition-transform motion-safe:group-hover:scale-105 @min-[390px]:h-12!"
                   />
                 </Link>
-                <div className="min-w-0 flex-1 @max-[290px]:text-center">
+                <div className="min-w-0 flex-1 text-center @min-[390px]:text-left">
                   <Link
                     prefetch={false}
                     href={href}
@@ -323,7 +323,7 @@ export function HowStrongStoryPanel({
                   >
                     {linkText}
                   </Link>
-                  <div className="flex min-h-6 items-center @max-[290px]:justify-center">
+                  <div className="flex min-h-6 items-center justify-center @min-[390px]:justify-start">
                     {rating ? (
                       <RatingBadge
                         rating={rating}

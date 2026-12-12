@@ -463,6 +463,9 @@ export function TheMonthInIronCard({
 
         {stats && (
           <>
+            {stats.tonnage.current > 0 && (
+              <MonthVolumeChart stats={stats} boundaries={boundaries} />
+            )}
             <BigFourCriteriaTable
               sessions={stats.sessions}
               upNextBestSets={upNextBestSets}
@@ -1256,6 +1259,78 @@ function passesTonnageThreshold(current, last) {
   return current >= last * TONNAGE_CLOSE_ENOUGH_RATIO;
 }
 
+function MonthVolumeChart({ stats, boundaries }) {
+  const { dailyVolume, tonnage, nativeUnit } = stats;
+  const peak = Math.max(...dailyVolume);
+  const peakDay = dailyVolume.indexOf(peak) + 1;
+  const peakDate =
+    boundaries.currentMonthStart.slice(0, 8) + String(peakDay).padStart(2, "0");
+  const month = boundaries.currentMonthName;
+  return (
+    <section className="from-primary/10 via-card to-muted/40 overflow-hidden rounded-2xl border bg-linear-to-br">
+      <div className="px-4 pt-3">
+        <p className="text-muted-foreground text-xs font-semibold tracking-wide">
+          {month} · Total volume
+        </p>
+        <p className="text-3xl font-bold tracking-tight tabular-nums">
+          <CountUp
+            value={tonnage.current}
+            format={formatCountUpInteger}
+            duration={MONTH_COUNT_UP_SECONDS}
+          />{" "}
+          <span className="text-muted-foreground text-base font-medium">
+            {nativeUnit}
+          </span>
+        </p>
+        <div
+          role="img"
+          aria-label={`Daily volume in ${nativeUnit}. ${dailyVolume
+            .map((value, i) =>
+              value ? `${month} ${i + 1}: ${formatCountUpInteger(value)}` : "",
+            )
+            .filter(Boolean)
+            .join(", ")}`}
+          className="mt-3 flex h-16 items-end gap-0.5"
+        >
+          {dailyVolume.map((value, i) => (
+            <div
+              key={i}
+              className="bg-muted/50 flex h-full flex-1 items-end rounded-full"
+            >
+              <div
+                className={`w-full rounded-full motion-safe:transition-[height] motion-safe:duration-500 ${i + 1 === peakDay ? "bg-amber-500" : value ? "bg-linear-to-t from-teal-700 to-teal-400" : i < boundaries.dayOfMonth ? "bg-muted-foreground/40" : "bg-transparent"}`}
+                style={{
+                  height: value ? `max(5px, ${(100 * value) / peak}%)` : "3px",
+                }}
+              />
+            </div>
+          ))}
+        </div>
+        <div
+          aria-hidden="true"
+          className="text-muted-foreground mt-1 mb-2 flex justify-between text-[10px] tabular-nums"
+        >
+          <span>1</span>
+          <span>Daily volume</span>
+          <span>{dailyVolume.length}</span>
+        </div>
+      </div>
+      <Link
+        href={{ pathname: "/log", query: { date: peakDate } }}
+        className="hover:bg-muted focus-visible:ring-ring flex min-h-11 flex-wrap items-center justify-between gap-x-2 border-t px-4 py-2 text-xs focus-visible:ring-2 focus-visible:ring-inset"
+      >
+        <span className="flex items-center gap-1.5">
+          <span className="size-2 rounded-full bg-amber-500" />
+          Peak day · {month} {peakDay}
+        </span>
+        <span className="font-semibold tabular-nums">
+          {formatCountUpInteger(peak)} {nativeUnit} →
+        </span>
+      </Link>
+    </section>
+  );
+}
+
 // Compact circular progress ring showing "checks met / checks total" for the month.
 // Pass tone={null} to render an unrevealed neutral ring (used while the row-by-row
 // stagger reveal is still playing out) — the fill and fraction pop in once tone is set.
@@ -1476,6 +1551,7 @@ function computeMonthlyBattleStats(parsedData, boundaries, lineup = []) {
       ]),
     );
 
+  const dailyVolume = Array(boundaries.daysInCurrentMonth).fill(0);
   let currentTonnage = 0;
   let lastTonnage = 0;
   let lastTonnageSameDay = 0;
@@ -1507,6 +1583,7 @@ function computeMonthlyBattleStats(parsedData, boundaries, lineup = []) {
 
     if (inCurrent) {
       currentTonnage += tonnage;
+      dailyVolume[Number(date.slice(-2)) - 1] += tonnage;
       currentDates.add(date);
       if (row) {
         currentLineup += rowTonnage;
@@ -1538,6 +1615,7 @@ function computeMonthlyBattleStats(parsedData, boundaries, lineup = []) {
   }
 
   return {
+    dailyVolume,
     tonnage: {
       current: currentTonnage,
       last: lastTonnage,
@@ -2238,25 +2316,22 @@ function BigFourCriteriaTable({
 
   return (
     <div className="space-y-1.5">
-      <div className="flex items-center justify-end" data-copy-exclude>
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <div className="border-border/40 bg-muted/30 flex cursor-help items-center gap-1 rounded-full border px-2 py-0.5">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
-              </div>
-            </TooltipTrigger>
-            <TooltipContent side="left" sideOffset={4}>
-              <p className="max-w-52 text-center text-xs">
-                <span className="text-emerald-500">●</span> Ahead of pace{"  "}
-                <span className="text-amber-500">●</span> On track{"  "}
-                <span className="text-red-500">●</span> Behind pace
-              </p>
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
+      <div
+        className="text-muted-foreground flex flex-wrap justify-end gap-x-3 gap-y-1 text-[11px] font-medium"
+        data-copy-exclude
+      >
+        <span className="flex items-center gap-1">
+          <span className="size-2 rounded-full bg-emerald-500" />
+          Ahead of pace
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="size-2 rounded-full bg-amber-500" />
+          On track
+        </span>
+        <span className="flex items-center gap-1">
+          <span className="size-2 rounded-full bg-red-500" />
+          Behind pace
+        </span>
       </div>
 
       {!!sessions &&

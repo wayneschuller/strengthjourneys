@@ -76,7 +76,7 @@ export function LogDateNav({
 
   return (
     <TooltipProvider delayDuration={300}>
-      <div className="border-border/70 bg-background/95 sticky top-0 z-[5] flex items-center gap-1 border-b py-3 shadow-[0_4px_12px_-10px_var(--foreground)] backdrop-blur-sm sm:gap-2">
+      <div className="border-border/70 bg-background/95 sticky top-0 z-[5] grid w-full grid-cols-[2.5rem_2.5rem_minmax(0,1fr)_2.5rem_2.5rem] items-center gap-1 border-b py-3 shadow-[0_4px_12px_-10px_var(--foreground)] backdrop-blur-sm sm:gap-2">
         <NavChevron
           icon={ChevronsLeft}
           label="First session"
@@ -101,7 +101,7 @@ export function LogDateNav({
           }
         />
 
-        <div className="flex min-w-0 flex-1 justify-center">
+        <div className="flex min-w-0 justify-center">
           <Popover open={datePickerOpen} onOpenChange={onDatePickerOpenChange}>
             <PopoverTrigger asChild>
               <button

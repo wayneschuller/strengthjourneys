@@ -8,8 +8,8 @@
  *
  * The main actions are tall and share the row. Copy and delete sit on a
  * quieter line underneath, each only as wide as its label, copy at the start
- * and delete at the far end so the two never crowd each other. Delete is red
- * text on an outline: easy to find, never the loudest thing under a session.
+ * and delete at the far end so the two never crowd each other. Delete turns red
+ * on hover or keyboard focus.
  * Its confirm step sits on its own line underneath so the destructive
  * question never sits a thumb-width from the AI button.
  */
@@ -197,8 +197,8 @@ export function SessionFooterActions({
   const deleteButton =
     canDelete && !showConfirm ? (
       <Button
-        variant="outline"
-        className="border-destructive/30 text-destructive hover:bg-destructive/10 hover:text-destructive col-start-2 h-12 w-full gap-2 rounded-xl px-4 sm:ml-auto sm:w-auto sm:px-5"
+        variant="ghost"
+        className="text-muted-foreground focus-visible:text-destructive hover:bg-destructive/10 hover:text-destructive col-start-2 h-12 w-full gap-2 rounded-xl px-4 sm:ml-auto sm:w-auto sm:px-5"
         onClick={onRequestConfirm}
       >
         <Trash2 />

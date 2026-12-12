@@ -1,7 +1,7 @@
 /**
  * First-person story panel for How Strong Am I.
- * The sentences are the readout and the sliders are the input: drag anything and
- * the prose plus the rings move together. Deliberately no typed number fields —
+ * Drag a slider or tap a step button and
+ * the weights and rings move together. Deliberately no typed number fields —
  * every other tool here is slider-and-toggle because that is what works on a
  * phone. Bench leads; squat and deadlift follow. Lives on the same surface as
  * the rings — no nested card — so the two columns read as one instrument.
@@ -12,7 +12,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
-import { Copy, RotateCcw, Sparkles, Upload } from "lucide-react";
+import { Copy, Minus, Plus, RotateCcw, Sparkles, Upload } from "lucide-react";
 
 import { LiftArtwork } from "@/components/lift-artwork";
 import { GoogleLogo } from "@/components/onboarding/google-sign-in";
@@ -115,7 +115,7 @@ export function HowStrongStoryPanel({
   const hintBench = invitePlay && !movedLifts.bench;
 
   const unit = isMetric ? "kg" : "lb";
-  const min = isMetric ? 20 : 44;
+  const min = isMetric ? 20 : 45;
   const max = isMetric ? 300 : 660;
   const step = isMetric ? 2.5 : 5;
 
@@ -243,7 +243,7 @@ export function HowStrongStoryPanel({
         )}
       </div>
 
-      <div className="flex flex-col gap-3 sm:gap-4">
+      <div className="divide-border divide-y">
         {STORY_LIFTS.map(({ key, label, linkText, href }, index) => {
           const prWeight = prWeights?.[key];
           const r90Weight = recent90d?.[key];
@@ -285,7 +285,7 @@ export function HowStrongStoryPanel({
           return (
             <motion.div
               key={key}
-              className="group flex items-center gap-3 sm:gap-4"
+              className="group @container py-3 first:pt-0 last:pb-0"
               initial={
                 prefersReducedMotion ? undefined : { opacity: 0, x: -16 }
               }
@@ -297,100 +297,127 @@ export function HowStrongStoryPanel({
                 delay: 0.08 + index * 0.08,
               }}
             >
-              <Link
-                prefetch={false}
-                href={href}
-                tabIndex={-1}
-                aria-hidden
-                className="flex w-24 shrink-0 justify-center sm:w-28"
-              >
-                <LiftArtwork
-                  liftType={label}
-                  size="md"
-                  animate={false}
-                  className="transition-transform duration-200 group-hover:scale-105"
-                />
-              </Link>
-
-              <div className="min-w-0 flex-1">
-                <p className="text-base leading-relaxed sm:text-lg">
-                  My{" "}
+              <div className="flex items-center justify-between gap-2 @max-[290px]:flex-col">
+                <Link
+                  prefetch={false}
+                  href={href}
+                  tabIndex={-1}
+                  aria-hidden
+                  className="hidden w-20 shrink-0 justify-center @min-[390px]:flex"
+                >
+                  <LiftArtwork
+                    liftType={label}
+                    size="tile"
+                    animate={false}
+                    className="motion-safe:transition-transform motion-safe:group-hover:scale-105"
+                  />
+                </Link>
+                <div className="min-w-0 flex-1 @max-[290px]:text-center">
                   <Link
                     prefetch={false}
                     href={href}
-                    className={STORY_LINK_CLASSES}
+                    className={cn(
+                      STORY_LINK_CLASSES,
+                      "block capitalize sm:text-lg",
+                    )}
                   >
                     {linkText}
-                  </Link>{" "}
-                  is{" "}
+                  </Link>
+                  <div className="flex min-h-6 items-center @max-[290px]:justify-center">
+                    {rating ? (
+                      <RatingBadge
+                        rating={rating}
+                        href={strengthLevelsPath}
+                        liftLabel={label}
+                      />
+                    ) : (
+                      <span className="text-muted-foreground text-xs">
+                        One-rep max
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <div className="bg-muted/50 flex shrink-0 items-center rounded-full border p-0.5">
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="rounded-full"
+                    disabled={liftWeights[key] <= min}
+                    aria-label={`Decrease ${linkText} by ${step} ${unit}`}
+                    onClick={() => commitLift(liftWeights[key] - step)}
+                  >
+                    <Minus aria-hidden />
+                  </Button>
                   <StoryValue
                     className={cn(
-                      // Scaled, not resized, so the slider never shifts under
-                      // the finger that is dragging it.
-                      "inline-block origin-bottom-left whitespace-nowrap transition-transform duration-150",
-                      draggingLift === key && "text-primary scale-150",
+                      "w-20 text-center text-lg motion-safe:transition-transform",
+                      draggingLift === key && "text-primary scale-110",
                     )}
                   >
                     {liftWeights[key]}
-                    {unit}
+                    <span className="text-muted-foreground ml-1 text-sm font-normal">
+                      {unit}
+                    </span>
                   </StoryValue>
-                  .
-                </p>
-
-                <div
-                  className="relative mt-2 pb-5"
-                  onPointerDown={() => setDraggingLift(key)}
-                  onPointerUp={() => setDraggingLift(null)}
-                  onPointerCancel={() => setDraggingLift(null)}
-                >
-                  <Slider
-                    onValueCommit={() => setDraggingLift(null)}
-                    value={[liftWeights[key]]}
-                    tooltip={`${liftWeights[key]} ${unit}`}
-                    className={
-                      key === "bench" && hintBench
-                        ? "slider-thumb-hint slider-thumb-hint-delay-2"
-                        : undefined
-                    }
-                    onValueChange={([value]) => {
-                      // Snap to a PR or 90-day marker when within one step
-                      if (
-                        prWeight != null &&
-                        Math.abs(value - prWeight) <= step
-                      ) {
-                        commitLift(prWeight);
-                      } else if (
-                        r90Weight != null &&
-                        Math.abs(value - r90Weight) <= step
-                      ) {
-                        commitLift(r90Weight);
-                      } else {
-                        commitLift(value);
-                      }
-                    }}
-                    min={min}
-                    max={max}
-                    step={step}
-                    aria-label={`${label} one rep max slider`}
-                  />
-                  {showPrMarker && (
-                    <SliderMarker percent={prPercent} label="PR" />
-                  )}
-                  {showR90Marker && (
-                    <SliderMarker
-                      percent={r90Percent}
-                      label="90d"
-                      tone="amber"
-                    />
-                  )}
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="rounded-full"
+                    disabled={liftWeights[key] >= max}
+                    aria-label={`Increase ${linkText} by ${step} ${unit}`}
+                    onClick={() => commitLift(liftWeights[key] + step)}
+                  >
+                    <Plus aria-hidden />
+                  </Button>
                 </div>
-
-                {rating && (
-                  <RatingBadge
-                    rating={rating}
-                    href={strengthLevelsPath}
-                    liftLabel={label}
-                  />
+              </div>
+              <div
+                className={cn(
+                  "relative mt-1",
+                  (showPrMarker || showR90Marker) && "pb-4",
+                )}
+                onPointerDown={() => setDraggingLift(key)}
+                onPointerUp={() => setDraggingLift(null)}
+                onPointerCancel={() => setDraggingLift(null)}
+              >
+                <Slider
+                  onValueCommit={() => setDraggingLift(null)}
+                  value={[liftWeights[key]]}
+                  tooltip={`${liftWeights[key]} ${unit}`}
+                  className={cn(
+                    "h-9",
+                    key === "bench" &&
+                      hintBench &&
+                      "slider-thumb-hint slider-thumb-hint-delay-2",
+                  )}
+                  onValueChange={([value]) => {
+                    // Snap to a PR or 90-day marker when within one step
+                    if (
+                      prWeight != null &&
+                      Math.abs(value - prWeight) <= step
+                    ) {
+                      commitLift(prWeight);
+                    } else if (
+                      r90Weight != null &&
+                      Math.abs(value - r90Weight) <= step
+                    ) {
+                      commitLift(r90Weight);
+                    } else {
+                      commitLift(value);
+                    }
+                  }}
+                  min={min}
+                  max={max}
+                  step={step}
+                  aria-label={`${label} one rep max slider`}
+                />
+                {showPrMarker && (
+                  <SliderMarker percent={prPercent} label="PR" />
+                )}
+                {showR90Marker && (
+                  <SliderMarker percent={r90Percent} label="90d" tone="amber" />
                 )}
               </div>
             </motion.div>
@@ -400,7 +427,7 @@ export function HowStrongStoryPanel({
 
       {results?.hasAllThree && results.total && (
         <>
-          <div className="rounded-xl border px-4 py-3">
+          <div className="bg-primary/5 border-primary/20 rounded-xl border px-4 py-3">
             <div className="flex items-end justify-between gap-4">
               <div>
                 <p className="text-muted-foreground text-sm">
@@ -417,7 +444,7 @@ export function HowStrongStoryPanel({
                 <p className="text-muted-foreground text-xs font-medium">
                   Stronger than
                 </p>
-                <p className="text-3xl leading-none font-extrabold tabular-nums">
+                <p className="text-primary text-3xl leading-none font-extrabold tabular-nums">
                   {displayPercentile ?? "—"}
                   {displayPercentile != null && (
                     <span className="text-xl font-bold">%</span>
@@ -621,7 +648,7 @@ function PercentileConclusion({
 }
 
 function normalizeLiftWeight(weight, isMetric) {
-  const min = isMetric ? 20 : 44;
+  const min = isMetric ? 20 : 45;
   const max = isMetric ? 300 : 660;
   const step = isMetric ? 2.5 : 5;
   const rounded = Math.round(weight / step) * step;

@@ -84,13 +84,13 @@ export function LiftSuggestions({
   const dateLabel = getReadableDateString(lastDate);
 
   return (
-    <p className="text-muted-foreground pb-1 text-xs italic">
+    <p className="text-muted-foreground pb-1 text-xs leading-relaxed tabular-nums">
       Last{" "}
       {onNavigateToDate ? (
         <button
           type="button"
           onClick={() => onNavigateToDate(lastDate)}
-          className="hover:text-foreground font-medium not-italic underline decoration-dotted underline-offset-2"
+          className="hover:text-foreground decoration-muted-foreground/40 font-medium underline underline-offset-2"
         >
           {dateLabel}
         </button>
@@ -336,7 +336,7 @@ function SmartAddButtonGrid({
   // Every option is a tile with an edge and a fill, so the row reads as
   // buttons to press rather than a table of figures like the readouts above.
   const tileClass =
-    "group flex min-w-0 rounded-lg border text-sm transition-colors";
+    "group flex min-w-0 rounded-xl border text-sm transition-[background-color,border-color,transform] motion-safe:active:scale-[0.97]";
   const tileStateClass = disabled
     ? "cursor-not-allowed opacity-50"
     : "hover:border-primary/60 hover:bg-primary/15 focus-visible:border-primary/60 focus-visible:bg-primary/15 active:bg-primary/20";
@@ -377,6 +377,11 @@ function SmartAddButtonGrid({
                 </div>
               );
             }
+            const repeat =
+              lastRealSet &&
+              s.weight === lastRealSet.weight &&
+              s.reps === lastRealSet.reps &&
+              s.unitType === lastRealSet.unitType;
             const { Icon, className: iconClassName } = s.ai
               ? { Icon: Sparkles, className: "text-primary" }
               : getSuggestionIcon(s, lastRealSet);
@@ -391,7 +396,7 @@ function SmartAddButtonGrid({
                 }`}
                 className={`${tileClass} ${tileStateClass} min-h-[7.5rem] flex-col items-center justify-start gap-1.5 px-2 py-3 text-center ${
                   leadSpansRow && i === 0 ? "col-span-2 sm:col-span-1" : ""
-                } border-border bg-background/40`}
+                } bg-background/40 border-[color-mix(in_srgb,var(--lift-color)_28%,var(--border))]`}
                 onClick={() =>
                   // The slot travels with the set so suggestion telemetry
                   // knows which of our offers was taken.
@@ -406,20 +411,34 @@ function SmartAddButtonGrid({
                 }
               >
                 <span aria-hidden="true" className={actionCircleClass}>
-                  <Plus className="size-4" />
+                  {repeat ? (
+                    <Repeat className="size-4" />
+                  ) : (
+                    <Plus className="size-4" />
+                  )}
                 </span>
                 {/* Every suggestion looks the same: ranking one as the
                     pick is easy to get wrong and pulls the eye. */}
-                <span className="text-foreground min-w-0 font-medium break-words">
-                  Add <span className="whitespace-nowrap">{s.label}</span>
+                <span className="text-foreground flex flex-wrap items-baseline justify-center gap-x-1 font-medium tabular-nums">
+                  <span className="text-muted-foreground">{s.reps} @</span>
+                  <span className="whitespace-nowrap">
+                    <strong className="text-xl tracking-tight">
+                      {s.weight}
+                    </strong>
+                    <span className="text-muted-foreground ml-0.5 text-xs">
+                      {s.unitType}
+                    </span>
+                  </span>
                 </span>
                 {/* The arrow says how this set compares with the last one,
                     so it sits beside the words that say the same thing. */}
                 <span className="text-muted-foreground/80 flex items-center gap-1 text-[10px] font-normal tracking-wider uppercase">
-                  <Icon
-                    aria-hidden="true"
-                    className={`size-3 shrink-0 ${iconClassName}`}
-                  />
+                  {(!repeat || s.ai) && (
+                    <Icon
+                      aria-hidden="true"
+                      className={`size-3 shrink-0 ${iconClassName}`}
+                    />
+                  )}
                   {s.sublabel}
                 </span>
                 {s.rankingMessage && (

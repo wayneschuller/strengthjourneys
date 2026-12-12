@@ -626,6 +626,11 @@ export function LiftBlock({
             // On a phone the drawing takes a good share of the row's width
             // and sits centred against the text beside it, however many
             // lines that text wraps to.
+            aria-label={`View ${liftType} history`}
+            style={{
+              background:
+                "radial-gradient(ellipse closest-side, color-mix(in srgb, var(--lift-color) 18%, transparent), transparent)",
+            }}
             className="flex w-[42%] max-w-48 shrink-0 items-center justify-center self-stretch md:w-auto md:max-w-none md:self-start"
           >
             <LiftArtworkImage
@@ -645,7 +650,7 @@ export function LiftBlock({
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 pb-1">
             <Link
               href={getLiftDetailUrl(liftType)}
-              className="text-foreground flex items-center gap-2 text-lg font-semibold hover:underline md:text-2xl"
+              className="text-foreground flex items-center gap-2 text-lg font-bold tracking-tight hover:underline md:text-2xl"
               style={{ textDecorationColor: liftColor }}
             >
               <span
@@ -655,9 +660,9 @@ export function LiftBlock({
               {liftType}
             </Link>
             {topSetLabel && (
-              <span className="text-muted-foreground text-sm">
+              <span className="text-muted-foreground inline-flex flex-wrap items-baseline gap-x-1 rounded-lg bg-[color-mix(in_srgb,var(--lift-color)_10%,transparent)] px-2 py-0.5 text-xs">
                 Top set{" "}
-                <span className="text-foreground font-semibold tabular-nums">
+                <span className="text-foreground text-sm font-semibold tabular-nums">
                   {topSetLabel}
                 </span>
               </span>
@@ -673,10 +678,11 @@ export function LiftBlock({
           {guideUrl && (
             <Link
               href={guideUrl}
+              aria-label={`${liftType} progress guide`}
               className="text-muted-foreground hover:text-foreground mt-1 inline-flex items-center gap-1 text-xs font-medium"
             >
-              {`Full ${liftType} progress guide`}
-              <ChevronRight className="h-3.5 w-3.5" />
+              Progress guide
+              <ChevronRight className="h-3.5 w-3.5 -rotate-45" />
             </Link>
           )}
         </div>

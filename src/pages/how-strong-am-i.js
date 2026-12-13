@@ -14,7 +14,7 @@ import { useReadLocalStorage } from "usehooks-ts";
 import { NextSeo } from "next-seo";
 import dynamic from "next/dynamic";
 import {
-  Copy,
+  Share2,
   CircleDashed,
   Calculator,
   BicepsFlexed,
@@ -46,7 +46,7 @@ import {
   QUICK_ENTRY_FORMAT_ID,
   QuickLiftsSavePrompt,
 } from "@/components/onboarding/quick-lifts-entry";
-import { useToast } from "@/hooks/use-toast";
+
 import { getRelatedArticles } from "@/lib/articles";
 import { findBestE1RM } from "@/lib/processing-utils";
 import { getLocalYmdDaysAgo } from "@/lib/date-utils";
@@ -54,11 +54,7 @@ import { findBestE1RMInWindow, sampleRollingBestE1RMs } from "@/lib/lift-bests";
 import { convertWeight, toKg, unitTypeFor } from "@/lib/weight-units";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import { useCalculatorQuerySync } from "@/hooks/use-calculator-query-sync";
-import {
-  buildShareUrl,
-  getFirstQueryValue,
-  parseQueryNumber,
-} from "@/lib/share-url";
+import { getFirstQueryValue, parseQueryNumber } from "@/lib/share-url";
 import { cn } from "@/lib/utils";
 import {
   computeStrengthResults,
@@ -137,6 +133,11 @@ const PercentileTimelineChart = dynamic(
       </div>
     ),
   },
+);
+
+const StrengthStoryDialog = dynamic(
+  () => import("@/components/strength-circles/strength-story-dialog"),
+  { ssr: false },
 );
 
 const CANONICAL = "https://www.strengthjourneys.xyz/how-strong-am-i";
@@ -252,7 +253,7 @@ function HowStrongAmIPageMain() {
     bioDataIsDefault,
     bioDataIsInitialized,
   } = useAthleteBio();
-  const { toast } = useToast();
+  const [story, setStory] = useState(null);
   const { data: session, status: authStatus } = useSession();
   const {
     topLiftsByTypeAndReps,
@@ -654,37 +655,33 @@ function HowStrongAmIPageMain() {
 
   const pillPercentile = chartPercentiles?.[activeUniverse];
 
-  const handleShare = () => {
-    const percentile = chartPercentiles[activeUniverse];
-    const shareQuery = {
-      ...strengthQuery,
-      universe: activeUniverse,
-    };
-    // The share page unfurls as a picture of this result in chat apps, then
-    // sends whoever opens it on to this page with the same query.
-    const shareUrl = buildShareUrl("/share/how-strong", shareQuery);
-    // Reads like a message to a training partner: the result, the lifts
-    // behind it, then the link that opens this exact result for them.
-    const unit = unitTypeFor(isMetric);
-    const text = `I'm stronger than ${percentile}% ${getUniverseOfLabel(activeUniverse).toLowerCase()}. Squat ${liftWeights.squat} ${unit}, bench ${liftWeights.bench} ${unit}, deadlift ${liftWeights.deadlift} ${unit}. How strong are you? ${shareUrl}`;
-
-    navigator.clipboard
-      .writeText(text)
-      .then(() => {
-        journey("copy");
-        toast({ title: "Copied!", description: "Result copied to clipboard." });
-      })
-      .catch(() =>
-        toast({
-          title: "Copy failed",
-          description: "Try selecting the text manually.",
-          variant: "destructive",
-        }),
-      );
-  };
+  const canShare =
+    queryHydrated && (editedLift || usingUserData || hasArrivalLiftQuery);
+  const shareButton = canShare ? (
+    <Button
+      data-journey="story"
+      data-placement="circles"
+      className="h-11 w-full max-w-md rounded-xl"
+      onClick={() =>
+        setStory({
+          group: selectedUniverse,
+          weights: liftWeights,
+          unit: unitTypeFor(isMetric),
+          percentiles: chartPercentiles,
+          query: strengthQuery,
+          includesBio: !bioDataIsDefault,
+        })
+      }
+    >
+      <Share2 /> Share my strength
+    </Button>
+  ) : null;
 
   return (
     <PageContainer>
+      {story && (
+        <StrengthStoryDialog result={story} onClose={() => setStory(null)} />
+      )}
       <PageHeader className="pb-0 md:pb-8">
         <PageHeaderHeading icon={CircleDashed}>
           How Strong Am I?
@@ -742,15 +739,7 @@ function HowStrongAmIPageMain() {
                   }
                 />
               </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleShare}
-                className="hidden gap-2 lg:inline-flex"
-              >
-                <Copy className="h-3.5 w-3.5" />
-                Copy result
-              </Button>
+              {shareButton}
             </div>
 
             <div className="w-full shrink-0 lg:order-2 lg:max-w-lg xl:max-w-xl">
@@ -772,7 +761,7 @@ function HowStrongAmIPageMain() {
                 results={results}
                 activeUniverse={activeUniverse}
                 chartPercentiles={chartPercentiles}
-                onCopyResult={handleShare}
+                shareButton={shareButton}
                 firstName={session?.user?.name?.split(" ")[0]}
                 showImportTeaser={
                   authStatus === "unauthenticated" && dataSource !== "restoring"

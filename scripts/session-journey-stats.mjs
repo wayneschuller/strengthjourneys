@@ -159,6 +159,50 @@ function example() {
   }));
 }
 
+function storySummary(rows, challengeOnly) {
+  const sessions = [];
+  for (const { events } of rows) {
+    const page = events.filter((e) => e.page === "/how-strong-am-i");
+    const arrival = page.findIndex((e) => e.name === "challenge_open");
+    if (!page.length || (challengeOnly && arrival < 0)) continue;
+    sessions.push(
+      page.slice(challengeOnly ? arrival + 1 : 0).map((e) => e.name),
+    );
+  }
+  const count = (name) =>
+    sessions.filter((names) => names.includes(name)).length;
+  const firstEdit = (names) =>
+    names.findIndex((name) => ["squat", "bench", "deadlift"].includes(name));
+  return {
+    cohort: challengeOnly ? "After challenge arrival" : "All calculator visits",
+    sessions: sessions.length,
+    liftEdits: sessions.filter((names) => firstEdit(names) >= 0).length,
+    seen: count("story_seen"),
+    opened: count("story_open"),
+    nativeRequests: count("story_native"),
+    nativeResolved: count("story_shared"),
+    downloads: count("story_download"),
+    challengesCopied: count("challenge_copy"),
+    resultsCopied: count("copy"),
+    shareActionsAfterEdit: sessions.filter((names) => {
+      const edit = firstEdit(names);
+      return (
+        edit >= 0 &&
+        names
+          .slice(edit + 1)
+          .some((name) =>
+            [
+              "story_shared",
+              "story_download",
+              "challenge_copy",
+              "copy",
+            ].includes(name),
+          )
+      );
+    }).length,
+  };
+}
+
 function describe({ events, source, device, receipt, start }) {
   const first = (name) => events.findIndex((e) => e.name === name);
   const has = (name) => first(name) >= 0;
@@ -387,6 +431,10 @@ if (opts.daily) {
     "Sessions, including unfinished visits. Direct means sign-in without a file import. Associations are observational.",
   );
   console.table([summary(rows)]);
+  console.log(
+    "Strength Stories by session. Downloads and native handoffs do not confirm a post.",
+  );
+  console.table([storySummary(rows, false), storySummary(rows, true)]);
   console.log(
     "Subsequent milestones per session after the first preview or visible result. Columns are independent and rows can overlap.",
   );

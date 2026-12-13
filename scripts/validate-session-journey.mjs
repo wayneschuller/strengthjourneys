@@ -234,6 +234,45 @@ assert.deepEqual(
   instrumented.events.slice(1).map((e) => e.detail),
   ["quick_entry", "quick_entry", "", "", "", "", "", "", "quick_lifts_ranked"],
 );
+const storySteps = [
+  "challenge_open",
+  "story_seen",
+  "story_click",
+  "story_open",
+  "story_group",
+  "story_native",
+  "story_shared",
+  "story_cancel",
+  "story_failed",
+  "story_error",
+  "story_download",
+  "challenge_copy",
+];
+const story = cleanJourney({
+  ...row,
+  events: [
+    row.events[0],
+    ...storySteps.map((name) => ({
+      ...row.events[0],
+      name,
+      detail: name === "story_group" ? "gym" : "",
+    })),
+    { ...row.events[0], name: "story_group", detail: "untrusted" },
+  ],
+});
+const storedStory = sessionForStorage(story);
+assert.deepEqual(
+  story.events.slice(1, -1).map((e) => e.name),
+  storySteps,
+);
+assert.equal(
+  storedStory.events.find(
+    (e) => e.name === "strength_story_comparison_group_selected",
+  ).comparisonGroup,
+  "gym",
+);
+assert.equal(storedStory.events.at(-1).comparisonGroup, undefined);
+assert.deepEqual(sessionForReport(storedStory), story);
 const names = Object.values(storedEventNames);
 assert.equal(names.length, new Set(names).size);
 assert.ok(names.every((name) => /^[a-z]+(_[a-z]+)+$/.test(name)));

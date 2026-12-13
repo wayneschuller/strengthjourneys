@@ -106,11 +106,15 @@ export function useSessionJourney(status, dataSource, linked, read) {
     }
     if (status !== "unauthenticated") return;
     if (route === "/import/[slug]") journey("import_source", slug);
+    const params = new URLSearchParams(location.search);
+    const shared = params.get("utm_source") === "sj-share";
+    if (route === "/share/how-strong" || shared) journey("shared_arrival");
     if (
-      route === "/share/how-strong" ||
-      new URLSearchParams(location.search).get("utm_source") === "sj-share"
+      route === "/how-strong-am-i" &&
+      shared &&
+      params.get("utm_medium") === "challenge"
     )
-      journey("shared_arrival");
+      journey("challenge_open");
     function click(event) {
       const node = event.target.closest?.(selector);
       if (node) {

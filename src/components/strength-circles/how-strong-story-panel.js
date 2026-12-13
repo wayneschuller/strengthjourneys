@@ -12,7 +12,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
-import { Copy, Minus, Plus, RotateCcw, Sparkles, Upload } from "lucide-react";
+import { Minus, Plus, RotateCcw, Sparkles, Upload } from "lucide-react";
 
 import { LiftArtwork } from "@/components/lift-artwork";
 import { GoogleLogo } from "@/components/onboarding/google-sign-in";
@@ -74,7 +74,7 @@ export function HowStrongStoryPanel({
   results,
   activeUniverse,
   chartPercentiles,
-  onCopyResult,
+  shareButton,
   firstName,
   showImportTeaser,
   historySlot,
@@ -466,17 +466,7 @@ export function HowStrongStoryPanel({
                 </Link>
               </p>
             )}
-            {onCopyResult && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={onCopyResult}
-                className="mt-3 w-full gap-2 lg:hidden"
-              >
-                <Copy className="h-3.5 w-3.5" />
-                Copy result
-              </Button>
-            )}
+            {shareButton && <div className="mt-3 lg:hidden">{shareButton}</div>}
           </div>
 
           <PercentileConclusion

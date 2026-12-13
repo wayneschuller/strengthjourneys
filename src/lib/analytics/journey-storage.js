@@ -28,6 +28,7 @@ export function sessionForStorage({ id, start, source, device, events }) {
       if (detail) {
         if (name === "imported") event.detectedImportSource = detail;
         else if (name === "import_source") event.importGuideSource = detail;
+        else if (name === "story_group") event.comparisonGroup = detail;
         else event.ctaPlacement = detail;
       }
       return event;
@@ -59,7 +60,11 @@ export function sessionForReport(record) {
       page: e.pagePath,
       ms: e.elapsedMs,
       detail:
-        e.detectedImportSource ?? e.importGuideSource ?? e.ctaPlacement ?? "",
+        e.comparisonGroup ??
+        e.detectedImportSource ??
+        e.importGuideSource ??
+        e.ctaPlacement ??
+        "",
     })),
   };
 }

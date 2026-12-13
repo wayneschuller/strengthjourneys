@@ -102,6 +102,11 @@ export function cleanJourney(body, now = Date.now()) {
       )
     )
       category = detail;
+    if (
+      name === "story_group" &&
+      ["general", "gym", "barbell", "powerlifting"].includes(detail)
+    )
+      category = detail;
     clean.push({
       name: invitationName(name, category),
       page,

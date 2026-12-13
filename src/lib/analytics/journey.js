@@ -98,6 +98,10 @@ function append(name, detail, now) {
       "save_click",
       "rank_click",
       "rank_invalid",
+      "story_native",
+      "story_shared",
+      "story_cancel",
+      "story_failed",
     ].includes(name) &&
     events.some(
       (e) => e.name === name && e.page === page && e.detail === detail,

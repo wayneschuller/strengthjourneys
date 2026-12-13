@@ -199,3 +199,18 @@ A rollout day can contain both counter names. Sum each legacy field and its
 canonical equivalent once. The report does this automatically. Never reuse a
 published event name for a different action. Add a new event for new meanings,
 and update the reader and validation script before changing the record shape.
+
+## Strength Stories
+
+The session report counts calculator visits and the subset arriving through
+a challenge link. The second row counts only actions after that arrival.
+A share action after a lift edit means a native handoff resolved, a PNG
+download was requested, or the visitor copied a challenge or result.
+Browsers cannot confirm an Instagram post or identify the chosen app.
+Repeated actions may be deduplicated within a session.
+
+Challenge links use `utm_source=sj-share&utm_medium=challenge` without a
+sender ID or lift values. They also count as shared arrivals. Do not add
+these cohorts together or infer who referred whom. The optional
+`comparisonGroup` records the initial preview group and subsequent choices.
+Story events do not contain the image, weights, bio or clipboard contents.

@@ -119,7 +119,32 @@ function example() {
     ["slider", "signin_click", "primer", "google", "signed_in"],
     ["slider", "save_seen", "import_click", "picker", "file", "import_error"],
     ["import_seen", "import_click", "picker", "file", "imported"],
-    ["slider", "bench", "age"],
+    [
+      "slider",
+      "bench",
+      "age",
+      "circles_result_seen",
+      "save_click",
+      "typed_preview",
+    ],
+    [
+      "rank_click",
+      "typed_preview",
+      "signin_click",
+      "primer",
+      "primer_dismissed",
+    ],
+    [
+      "rank_seen",
+      "rank_click",
+      "typed_preview",
+      "rank_result_seen",
+      "signin_seen",
+      "signin_click",
+      "primer",
+      "google",
+      "signed_in",
+    ],
   ].map((names, i) => ({
     source: "google",
     device: "mobile",
@@ -172,8 +197,13 @@ function describe({ events, source, device, receipt, start }) {
     "google",
     "primer",
     "signin_click",
+    "rank_result_seen",
     "typed_preview",
     "save_click",
+    "rank_invalid",
+    "rank_click",
+    "circles_result_seen",
+    "club_result_seen",
     "imported",
     "import_error",
     "invalid_file",
@@ -191,6 +221,7 @@ function describe({ events, source, device, receipt, start }) {
   const intent = activity.some((e) =>
     [
       "quick_input",
+      "rank_click",
       "slider",
       "calculator",
       "stepper",
@@ -265,6 +296,42 @@ function table(title, rows, keys, order = "sessions") {
       .slice(0, limit),
   );
 }
+// Start at the first observation of each milestone. A CTA near the top of
+// the page can precede the result. Never credit it to the result below it.
+function afterResults(rows) {
+  const milestones = [
+    "typed_preview",
+    "rank_result_seen",
+    "circles_result_seen",
+    "club_result_seen",
+  ];
+  return milestones
+    .map((name) => {
+      const tails = [];
+      for (const { events } of rows) {
+        const i = events.findIndex((e) => e.name === name);
+        if (i >= 0) tails.push(events.slice(i + 1));
+      }
+      const count = (...names) =>
+        tails.filter((events) => events.some((e) => names.includes(e.name)))
+          .length;
+      return {
+        milestone: eventLabel(name),
+        sessions: tails.length,
+        saveClicks: count("save_click"),
+        signInVisible: count("signin_seen"),
+        signInClicks: count("signin_click"),
+        primer: count("primer"),
+        primerDismissed: count("primer_dismissed"),
+        googleStarted: count("google"),
+        browserReturns: count("signed_in"),
+        importClicks: count("import_click"),
+        filePreviews: count("imported"),
+        editOrClear: count("preview_edit", "preview_clear"),
+      };
+    })
+    .filter((row) => row.sessions);
+}
 function duration(rows, name) {
   const times = rows
     .flatMap((r) =>
@@ -298,6 +365,9 @@ if (opts.daily) {
   console.log(
     "UTC landing dates, all sessions including internal. Each event counted once per session.",
   );
+  console.log(
+    "Historical save counters include Rank My Lifts. Daily hashes lack placement, so use session reports for a clean split.",
+  );
   console.table(totals);
 } else {
   const rows = (opts.example ? example() : await load())
@@ -317,6 +387,10 @@ if (opts.daily) {
     "Sessions, including unfinished visits. Direct means sign-in without a file import. Associations are observational.",
   );
   console.table([summary(rows)]);
+  console.log(
+    "Subsequent milestones per session after the first preview or visible result. Columns are independent and rows can overlap.",
+  );
+  console.table(afterResults(rows));
   table("Acquisition", rows, (r) => r.source);
   table("First page", rows, (r) => r.landing);
   table("Most imports by first page", rows, (r) => r.landing, "imports");
@@ -367,7 +441,11 @@ if (opts.daily) {
   );
   table("CTA exposure and actions by page", rows, (r) =>
     r.events
-      .filter((e) => /_seen$|_click$|^primer$|^google$/.test(e.name))
+      .filter((e) =>
+        /^(rank|signin|save|import)_(seen|click)$|^primer(_dismissed)?$|^google$/.test(
+          e.name,
+        ),
+      )
       .map((e) => [e.page, eventLabel(e.name), e.detail].join(" ")),
   );
   table("Last meaningful action before file selection", rows, (r) => {
@@ -434,6 +512,11 @@ if (opts.daily) {
     rows.filter((r) => r.has("file") && !r.imported),
     (r) =>
       r.events.find((e) => e.name === "import_source")?.detail || "unknown",
+  );
+  table("Drive explanation dismissed, grouped by placement", rows, (r) =>
+    r.events
+      .filter((e) => e.name === "primer_dismissed")
+      .map((e) => e.detail || "untagged"),
   );
   table(
     "Furthest step without sign-in",

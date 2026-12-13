@@ -105,6 +105,26 @@ Run `node scripts/validate-session-journey.mjs` for offline regression checks.
   The report includes ongoing visits. For stable comparisons avoid reading the
   latest partial day as a final conversion rate. No backfill is available.
 
+#### Ranking, results and saving
+
+- `rank_lifts_cta_clicked` means a Rank My Lifts attempt. Check
+  `rank_lifts_validation_failed` for rejected entries. A typed preview can also
+  come from saving calculator values without using the ranking form.
+- For older sessions, interpret `save_cta_visible` and `save_cta_clicked`
+  with `ctaPlacement=quick_entry` as ranking. The reader does this for both
+  schema versions. Historical daily hashes have no placement and cannot be
+  split reliably. No stored history was rewritten.
+- The ranking headline, percentile chart after a lift edit and personalised
+  1000lb verdict each use the same half-visible, one-second rule as invitations.
+  These are viewport observations, not proof someone read a result. A restored
+  preview can show a result without a preview creation event in this session.
+- The subsequent milestones table counts each session once per row and column
+  after the first matching event. Rows overlap. A 1000lb Continue with Google
+  tap can initiate both saving and sign-in. A sign-in invitation already seen
+  at the same placement on that page may not fire again. Browser returns exclude
+  callback-only sign-ins. A Drive primer dismissal can be followed by a retry.
+- No lift values, rankings or invalid input text belong in these events.
+
 ### Raw KV dictionary for session journeys
 
 Start here when reading raw records. The full event dictionary lives in

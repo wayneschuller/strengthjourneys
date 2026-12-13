@@ -1,4 +1,4 @@
-import { kv } from "@/lib/kv";
+import { incrementWindow } from "@/lib/kv";
 import { getRequestClientIp } from "@/lib/playlists/playlist-security";
 import { recordLogSuggestion } from "@/lib/log-suggestion-stats";
 
@@ -10,8 +10,7 @@ const MAX_BODY_BYTES = 8 * 1024;
 
 async function isThrottled(req) {
   const key = `log-suggestion-throttle:${getRequestClientIp(req)}`;
-  const count = await kv.incr(key);
-  if (count === 1) await kv.expire(key, EVENT_WINDOW_SECONDS);
+  const count = await incrementWindow(key, EVENT_WINDOW_SECONDS);
   return count > EVENT_LIMIT_PER_WINDOW;
 }
 

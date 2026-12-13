@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { sessionForStorage } from "@/lib/analytics/journey-storage";
-import { kv } from "@/lib/kv";
+import { incrementWindowLua, kv } from "@/lib/kv";
 import { getRequestClientIp } from "@/lib/playlists/playlist-security";
 import {
   storedEventNames,
@@ -25,7 +25,9 @@ const prefix = journeyPrefix();
 
 // Pin the first server estimate across retries, clock corrections and UTC midnight.
 // Keep an in-flight session written before this change on its original key.
-const anchorStart = `
+// Check the limit before creating an anchor. Zero cannot be a valid start.
+const anchorStart = `${incrementWindowLua}
+if incrementWindow(KEYS[3], 600) > 600 then return 0 end
 local pinned=redis.call('GET',KEYS[1])
 if pinned then return pinned end
 local start=ARGV[1]
@@ -114,9 +116,6 @@ export default async function handler(req, res) {
       .update(String(getRequestClientIp(req)))
       .digest("hex");
     const throttle = `${prefix}:limit:${bucket}`;
-    const count = await kv.incr(throttle);
-    if (count === 1) await kv.expire(throttle, 600);
-    if (count > 600) return void res.status(429).end();
     const originalStart = req.body.start;
     row.start = Number(
       await kv.eval(
@@ -124,10 +123,12 @@ export default async function handler(req, res) {
         [
           `${prefix}:sessionStartMs:${row.id}`,
           `${prefix}:session:${utcDay(originalStart)}:${row.id}`,
+          throttle,
         ],
         [row.start, originalStart],
       ),
     );
+    if (row.start === 0) return void res.status(429).end();
     const day = utcDay(row.start);
     await kv.eval(
       write,

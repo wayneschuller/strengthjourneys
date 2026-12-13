@@ -1,4 +1,4 @@
-import { kv } from "@/lib/kv";
+import { incrementWindow, kv } from "@/lib/kv";
 import {
   validateUrl,
   sanitizeAndNormalizeUrl,
@@ -29,8 +29,7 @@ const PREVIEW_WINDOW_SECONDS = 10 * 60;
 
 async function isOverPreviewLimit(clientIp) {
   const key = `playlist-preview:${clientIp}`;
-  const count = await kv.incr(key);
-  if (count === 1) await kv.expire(key, PREVIEW_WINDOW_SECONDS);
+  const count = await incrementWindow(key, PREVIEW_WINDOW_SECONDS);
   return count > PREVIEW_LIMIT;
 }
 

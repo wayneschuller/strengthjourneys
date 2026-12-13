@@ -2,7 +2,7 @@ import { Resend } from "resend";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/pages/api/auth/[...nextauth]";
 import { RegExpMatcher, englishDataset } from "obscenity";
-import { kv } from "@/lib/kv";
+import { incrementWindow } from "@/lib/kv";
 import { getRequestClientIp } from "@/lib/playlists/playlist-security";
 
 // Every submission sends a Resend email, and that quota is shared with sign-in and lifter
@@ -66,8 +66,7 @@ function normalizeMetadata(metadata) {
 async function isFeedbackThrottled(req) {
   try {
     const key = `feedback-throttle:${getRequestClientIp(req)}`;
-    const count = await kv.incr(key);
-    if (count === 1) await kv.expire(key, FEEDBACK_WINDOW_SECONDS);
+    const count = await incrementWindow(key, FEEDBACK_WINDOW_SECONDS);
     return count > FEEDBACK_LIMIT_PER_WINDOW;
   } catch (error) {
     console.error("Feedback throttle check failed:", error);

@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import "./source-loader.mjs";
 process.env.KV_REST_API_URL = "https://offline.invalid";
 process.env.KV_REST_API_TOKEN = "offline";
-const { cleanJourney } = await import("@/pages/api/journey");
+const { default: handleJourney, cleanJourney } =
+  await import("@/pages/api/journey");
 const { visit, journey, flushJourney, pendingJourneyId } =
   await import("@/lib/analytics/journey");
 const sent = [],
@@ -177,4 +178,44 @@ assert.throws(() => sessionForReport({ schemaVersion: 3 }));
 const names = Object.values(storedEventNames);
 assert.equal(names.length, new Set(names).size);
 assert.ok(names.every((name) => /^[a-z]+(_[a-z]+)+$/.test(name)));
+
+// Exercise the actual SDK with a fake REST transport. The first reply is
+// either the pinned start or a throttle rejection. Only accepted requests
+// should proceed to the session and daily-counter write.
+for (const pinned of [midnight - 500, 0]) {
+  const requests = [];
+  globalThis.fetch = async (_url, options) => {
+    const payload = JSON.parse(options.body);
+    const pipeline = Array.isArray(payload[0]);
+    requests.push(pipeline ? payload[0] : payload);
+    const reply = { result: requests.length === 1 ? pinned : 1 };
+    return Response.json(pipeline ? [reply] : reply);
+  };
+  let status;
+  await handleJourney(
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      socket: { remoteAddress: "127.0.0.1" },
+      body: row,
+    },
+    {
+      status(code) {
+        status = code;
+        return { end() {} };
+      },
+    },
+  );
+  assert.equal(status, pinned ? 204 : 429);
+  assert.equal(requests.length, pinned ? 2 : 1);
+  assert.match(requests[0][5], /:limit:[a-f0-9]{64}$/);
+  if (pinned) {
+    assert.ok(requests[1][3].endsWith(`:session:2026-12-11:${row.id}`));
+    assert.ok(requests[1][4].endsWith(":daily:2026-12-11"));
+    assert.deepEqual(
+      JSON.parse(requests[1][5]),
+      sessionForStorage({ ...row, start: pinned }),
+    );
+  }
+}
 console.log("Session journey checks passed.");

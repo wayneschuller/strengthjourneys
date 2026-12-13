@@ -123,25 +123,24 @@ export async function activatePromptEdition(id) {
  * @returns {Promise<{ ids: string[], activeId: string | null, votes: Record<string, Record<string, number>> }>}
  */
 export async function listPromptEditions() {
-  // A SCAN is fine here: the backup is the only caller, it runs daily, and
-  // the whole KV holds a few hundred keys. It saves keeping an index in sync.
+  // Backup only. SCAN can repeat keys as the database changes.
   const prefix = editionKey("");
-  const ids = [];
+  const found = new Set();
   let cursor = "0";
   do {
     const [next, keys] = await kv.scan(cursor, {
       match: `${prefix}*`,
       count: 500,
     });
-    ids.push(...keys.map((key) => key.slice(prefix.length)));
+    for (const key of keys) found.add(key.slice(prefix.length));
     cursor = String(next);
   } while (cursor !== "0");
-  ids.sort();
-  const activeId = await kv.get(ACTIVE_KEY);
-  const votes = {};
-  for (const id of ids) {
-    votes[id] = (await kv.hgetall(votesKey(id))) || {};
-  }
+  const ids = [...found].sort();
+  const pipeline = kv.pipeline();
+  pipeline.get(ACTIVE_KEY);
+  for (const id of ids) pipeline.hgetall(votesKey(id));
+  const [activeId, ...counts] = await pipeline.exec();
+  const votes = Object.fromEntries(ids.map((id, i) => [id, counts[i] ?? {}]));
   return { ids, activeId: activeId || null, votes };
 }
 

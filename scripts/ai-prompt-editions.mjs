@@ -75,19 +75,24 @@ async function backup() {
   const summary = [];
   let added = 0;
 
-  for (const id of ids) {
-    const edition = await readPromptEdition(id);
-    const file = path.join(BACKUP_DIR, `${id}.txt`);
-    if (!existsSync(file)) {
-      writeFileSync(file, edition.text);
-      added += 1;
+  // Bound each auto-pipelined response since editions include the full text.
+  for (let i = 0; i < ids.length; i += 10) {
+    const batch = ids.slice(i, i + 10);
+    const editions = await Promise.all(batch.map(readPromptEdition));
+    for (const [index, id] of batch.entries()) {
+      const edition = editions[index];
+      const file = path.join(BACKUP_DIR, `${id}.txt`);
+      if (!existsSync(file)) {
+        writeFileSync(file, edition.text);
+        added += 1;
+      }
+      summary.push({
+        id,
+        note: edition.note,
+        createdAt: edition.createdAt,
+        votes: votes[id],
+      });
     }
-    summary.push({
-      id,
-      note: edition.note,
-      createdAt: edition.createdAt,
-      votes: votes[id],
-    });
   }
 
   writeFileSync(

@@ -19,11 +19,15 @@ import { parseStoredPlaylist } from "@/components/playlist-leaderboard/playlist-
 // Abstracted to use in both api route and also in ISR getStaticProps build step
 export async function fetchPlaylists() {
   try {
-    const playlists = (await kv.hgetall("playlists")) || {};
-    const reportCounts = (await kv.hgetall("playlist-reports")) || {};
+    // The SDK excludes HGETALL from automatic pipelining.
+    const [playlists, reportCounts] = await kv
+      .pipeline()
+      .hgetall("playlists")
+      .hgetall("playlist-reports")
+      .exec();
 
     const playlistsWithVotes = await Promise.all(
-      Object.entries(playlists).map(async ([id, storedPlaylist]) => {
+      Object.entries(playlists ?? {}).map(async ([id, storedPlaylist]) => {
         const playlist = parseStoredPlaylist(storedPlaylist);
         const votes = await kv.hmget(`playlists:${id}`, "upVotes", "downVotes");
         const upVotes = parseInt(votes?.upVotes) || 0;
@@ -44,7 +48,7 @@ export async function fetchPlaylists() {
           thumbnailStatus,
           upVotes: upVotes,
           downVotes: downVotes,
-          reportCount: parseInt(reportCounts[id]) || 0,
+          reportCount: parseInt(reportCounts?.[id]) || 0,
         };
       }),
     );

@@ -214,8 +214,12 @@ export default async function handler(req, res) {
   };
 
   try {
-    const stored = (await kv.hgetall("playlists")) || {};
-    const ids = Object.keys(stored).sort();
+    const [stored, cursor] = await kv
+      .pipeline()
+      .hgetall("playlists")
+      .get(CURSOR_KEY)
+      .exec();
+    const ids = Object.keys(stored ?? {}).sort();
     summary.total = ids.length;
 
     if (ids.length === 0) {
@@ -224,7 +228,6 @@ export default async function handler(req, res) {
 
     // Upstash deserializes on read, so coerce rather than type-check: a cursor that came back
     // as anything other than a string would otherwise silently restart the sweep from the top.
-    const cursor = await kv.get(CURSOR_KEY);
     summary.resumedFrom = cursor == null ? null : String(cursor);
     const ordered = orderFromCursor(ids, summary.resumedFrom);
 

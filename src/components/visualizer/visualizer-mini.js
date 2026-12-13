@@ -91,9 +91,10 @@ import {
  * and time range controls. Used on lift pages (e.g. /bench-press).
  *
  * @param {Object} props
+ * @param {string} [props.syncId] - Shared with the matching tonnage chart.
  * @param {string} [props.liftType] - Display name of the lift to chart (e.g. "Bench Press").
  */
-export function VisualizerMini({ liftType }) {
+export function VisualizerMini({ liftType, syncId }) {
   const cardRef = useRef(null);
   const { parsedData, dataSource, isLoading, meetDays } = useUserLiftingData();
   const { getColor } = useLiftColors();
@@ -439,6 +440,8 @@ export function VisualizerMini({ liftType }) {
           chartData && (
             <ChartContainer className="!aspect-auto h-[400px] [&_.recharts-wrapper]:outline-none">
               <AreaChart
+                syncId={syncId}
+                syncMethod="value"
                 accessibilityLayer
                 data={plotData}
                 margin={{ left: 5, right: 20 }}

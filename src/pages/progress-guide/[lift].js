@@ -15,7 +15,7 @@
  * get their numbers first, everyone else gets the movement first.
  */
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import Head from "next/head";
 import Link from "next/link";
 import { NextSeo } from "next-seo";
@@ -628,6 +628,8 @@ function UncuratedLiftGuide({ slug }) {
  * appear for the big four only.
  */
 function LiftAnalysisSections({ liftType, isBigFour, strengthLevelsPath }) {
+  // The E1RM chart can omit light sessions, so sync by date, never array index.
+  const syncId = useId();
   return (
     <>
       {/* Even halves: the journey card is dense enough to hold its own against
@@ -650,10 +652,10 @@ function LiftAnalysisSections({ liftType, isBigFour, strengthLevelsPath }) {
       </SectionReveal>
       {/* The log's progression badge deep links here. */}
       <SectionReveal id="progress-chart">
-        <VisualizerMini liftType={liftType} />
+        <VisualizerMini syncId={syncId} liftType={liftType} />
       </SectionReveal>
       <SectionReveal id="tonnage-chart">
-        <TonnageChart liftType={liftType} />
+        <TonnageChart syncId={syncId} liftType={liftType} />
       </SectionReveal>
       {strengthLevelsPath && (
         <SectionReveal id="strength-standards">
@@ -709,7 +711,8 @@ function LiftSectionNav({ liftType, sections }) {
       for (const { href, node } of targets) {
         if (!node || !node.offsetHeight) continue;
         const top = node.getBoundingClientRect().top;
-        if (top > 112 || top < closest) continue;
+        if (top > Math.max(112, window.innerHeight * 0.25) || top < closest)
+          continue;
         if (top === closest && location.hash !== href) continue;
         closest = top;
         current = href;
@@ -744,7 +747,7 @@ function LiftSectionNav({ liftType, sections }) {
             href={section.href}
             aria-current={active === section.href ? "location" : undefined}
             onClick={() => setActive(section.href)}
-            className="sm:aria-[current=location]:text-foreground hover:text-foreground max-sm:bg-muted max-sm:text-foreground transition-colors max-sm:inline-flex max-sm:min-h-9 max-sm:items-center max-sm:rounded-full max-sm:px-2.5 max-sm:text-[13px] max-sm:font-medium sm:decoration-2 sm:underline-offset-8 sm:aria-[current=location]:underline"
+            className="sm:aria-[current=location]:text-foreground hover:text-foreground max-sm:bg-muted max-sm:text-foreground transition-colors max-sm:inline-flex max-sm:min-h-9 max-sm:items-center max-sm:rounded-full max-sm:px-2.5 max-sm:text-[13px] max-sm:font-medium sm:decoration-2 sm:underline-offset-4 sm:aria-[current=location]:font-semibold sm:aria-[current=location]:underline"
           >
             {section.prefix && (
               <span className="sr-only">{section.prefix} </span>

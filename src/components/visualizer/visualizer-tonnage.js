@@ -89,10 +89,12 @@ import {
  * @param {Object} props
  * @param {function(string)} [props.setHighlightDate] - Callback when user hovers a point; receives
  *   ISO date string. Used to sync with TheLatestSessionCard on the Analyzer page.
+ * @param {string} [props.syncId] - Shared with the matching E1RM chart.
  * @param {string} [props.liftType] - Display name of the lift to filter tonnage. When omitted,
  *   shows total tonnage across all lifts.
  */
 export const TonnageChart = memo(function TonnageChart({
+  syncId,
   setHighlightDate,
   liftType,
 }) {
@@ -345,7 +347,12 @@ export const TonnageChart = memo(function TonnageChart({
           <Skeleton className="h-[400px] w-full" />
         ) : liftType ? (
           <ChartContainer className="!aspect-auto h-[400px] [&_.recharts-wrapper]:outline-none">
-            <AreaChart data={plotData} margin={{ left: 5, right: 20 }}>
+            <AreaChart
+              syncId={syncId}
+              syncMethod="value"
+              data={plotData}
+              margin={{ left: 5, right: 20 }}
+            >
               <CartesianGrid {...CHART_GRID_PROPS} />
               <XAxis
                 {...CHART_AXIS_PROPS}

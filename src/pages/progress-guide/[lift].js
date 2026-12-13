@@ -298,25 +298,30 @@ function CuratedLiftGuideMain({ page, relatedArticles, variations }) {
   const sections = [
     showAnalysis && {
       href: "#progress-history",
-      label: `${navLiftLabel} Progress`,
+      prefix: navLiftLabel,
+      label: "Progress",
     },
     showAnalysis &&
       strengthLevelsPath && {
         href: "#strength-standards",
-        label: `${navLiftLabel} Standards`,
+        prefix: navLiftLabel,
+        label: "Standards",
       },
     showAnalysis &&
       page.bigFour && {
         href: "#strength-circles",
-        label: `${navLiftLabel} Percentiles`,
+        prefix: navLiftLabel,
+        label: "Percentiles",
       },
     showAnalysis && {
       href: "#strength-potential",
-      label: `${navLiftLabel} Potential`,
+      prefix: navLiftLabel,
+      label: "Potential",
     },
     showAnalysis && {
       href: "#recent-sessions",
-      label: `${navLiftLabel} Sessions`,
+      prefix: navLiftLabel,
+      label: "Sessions",
     },
     coaching && { href: "#technique", label: "Technique" },
     videos.length > 0 && { href: "#video-guides", label: "Videos" },
@@ -400,26 +405,54 @@ function CuratedLiftGuideMain({ page, relatedArticles, variations }) {
               coaching?.summary ??
               `Every ${liftType} set you log, charted: your progress, your records, and how often you train it.`}
           </p>
-          <div className="mt-5 flex flex-wrap gap-3">
+          <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3 [&>a:nth-child(2):last-child]:col-span-full">
             {/* Primary action: the same log entry point the rest of the app
                 uses, so a lifter reading their own numbers can act on them. */}
-            <Button asChild size="lg" className="h-11">
+            <Button
+              asChild
+              size="lg"
+              className="col-span-full h-auto min-h-11 text-center whitespace-normal max-sm:px-3"
+            >
               <Link href={{ pathname: "/log", query: { startLift: liftType } }}>
                 <Plus className="h-5 w-5" strokeWidth={2.5} />
                 {`Log ${liftType}`}
               </Link>
             </Button>
             {strengthLevelsPath && (
-              <Button asChild variant="outline" size="lg" className="h-11">
+              <Button
+                asChild
+                variant="outline"
+                size="lg"
+                className="h-auto min-h-11 text-center whitespace-normal max-sm:px-1"
+              >
                 <Link href={strengthLevelsPath} prefetch={false}>
-                  {liftType} Strength Levels →
+                  <span>
+                    <span className="max-sm:sr-only">{liftType} </span>Strength
+                    Levels
+                    <span aria-hidden="true" className="max-sm:hidden">
+                      {" "}
+                      →
+                    </span>
+                  </span>
                 </Link>
               </Button>
             )}
             {page.calculatorUrl && (
-              <Button asChild variant="outline" size="lg" className="h-11">
+              <Button
+                asChild
+                variant="outline"
+                size="lg"
+                className="h-auto min-h-11 text-center whitespace-normal max-sm:px-1"
+              >
                 <Link href={page.calculatorUrl} prefetch={false}>
-                  {liftType} 1RM Calculator →
+                  <span>
+                    <span className="max-sm:sr-only">{liftType} </span>1RM
+                    Calculator
+                    <span aria-hidden="true" className="max-sm:hidden">
+                      {" "}
+                      →
+                    </span>
+                  </span>
                 </Link>
               </Button>
             )}
@@ -652,28 +685,25 @@ function BackToLiftExplorer() {
   );
 }
 
-/**
- * Sticky in-page section nav, listing only the sections this lift has.
- *
- * Lifted out of PageHeader so it can stick to the top of the viewport for the
- * whole scroll. These pages are long enough that a nav which scrolls away with
- * the header is only useful for the first screenful.
- */
+// Let wrapped rows scroll away on phones so they leave room for the charts.
 function LiftSectionNav({ liftType, sections }) {
   if (sections.length < 2) return null;
 
   return (
     <nav
       aria-label={`${liftType} page sections`}
-      className="border-border/40 bg-background/90 sticky top-0 z-20 -mx-4 border-y px-4 py-2.5 backdrop-blur-sm sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
+      className="border-border/40 bg-background/90 top-0 z-20 -mx-4 border-y px-4 py-2.5 backdrop-blur-sm sm:sticky sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
     >
-      <div className="text-muted-foreground flex [scrollbar-width:none] gap-x-4 gap-y-2 overflow-x-auto text-sm whitespace-nowrap [&::-webkit-scrollbar]:hidden">
+      <div className="text-muted-foreground flex [scrollbar-width:none] flex-wrap justify-center gap-1 text-sm whitespace-nowrap sm:flex-nowrap sm:justify-start sm:gap-x-4 sm:overflow-x-auto [&::-webkit-scrollbar]:hidden">
         {sections.map((section) => (
           <Link
             key={section.href}
             href={section.href}
-            className="hover:text-foreground transition-colors"
+            className="hover:text-foreground max-sm:bg-muted max-sm:text-foreground transition-colors max-sm:inline-flex max-sm:min-h-9 max-sm:items-center max-sm:rounded-full max-sm:px-2.5 max-sm:text-[13px] max-sm:font-medium"
           >
+            {section.prefix && (
+              <span className="max-sm:sr-only">{section.prefix} </span>
+            )}
             {section.label}
           </Link>
         ))}

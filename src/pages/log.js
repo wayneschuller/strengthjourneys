@@ -76,7 +76,8 @@ import {
   AppBannerMessage,
 } from "@/components/ui/app-banner";
 import { getSheetWriteColumns } from "@/lib/import/parsers/strength-journeys-parser";
-import { LogRestTimer, useLogRestTimer } from "@/components/log/log-rest-timer";
+import { useLogRestTimer } from "@/hooks/use-timer";
+import { LogRestTimer } from "@/components/log/log-rest-timer";
 import { LogDateNav } from "@/components/log/log-date-nav";
 import { WeighInStrip } from "@/components/log/weigh-in-strip";
 import { SessionNotes } from "@/components/log/session-notes";
@@ -301,7 +302,7 @@ export default function LogSessionPage({
         ? (sheetInfo?.ssid ?? null)
         : null;
 
-  const rest = useLogRestTimer(sessionDate, syncSsid);
+  const rest = useLogRestTimer();
 
   // The session as the lifter should see it: the sheet's rows with every
   // change still on its way there drawn on top.

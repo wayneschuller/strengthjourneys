@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { useTimer } from "@/hooks/use-timer";
+import { formatAlarmLabel, useTimer } from "@/hooks/use-timer";
 import { cn } from "@/lib/utils";
 
 // A repeating ping rather than a one-shot alarm: a lifter who misses one still
@@ -109,10 +109,33 @@ export function TimerTransportControls({ variant = "page" }) {
  * @param {"page"|"compact"} [props.variant]
  */
 export function TimerPingControls({ variant = "page" }) {
-  const { pingIntervalSeconds, isMuted, setIsMuted, setPingInterval } =
-    useTimer();
+  const {
+    pingIntervalSeconds,
+    isMuted,
+    setIsMuted,
+    setPingInterval,
+    activeRestSeconds,
+    restReady,
+  } = useTimer();
 
   const isCompact = variant === "compact";
+  if (activeRestSeconds) {
+    return (
+      <p
+        role="status"
+        className={cn(
+          "rounded-full px-3 py-1.5 text-sm font-medium",
+          restReady
+            ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300"
+            : "bg-muted text-muted-foreground",
+        )}
+      >
+        {restReady
+          ? "Ready for next set"
+          : `Silent rest · ${formatAlarmLabel(activeRestSeconds)}`}
+      </p>
+    );
+  }
   const muteLabel = isMuted
     ? "Turn the ping sound on"
     : "Turn the ping sound off";

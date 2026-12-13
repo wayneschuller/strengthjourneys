@@ -123,6 +123,7 @@ function LargeTimer() {
     pingCount,
     activePingSeconds,
     nudgeSeed,
+    activeRestSeconds,
     ensureRunning,
     handleRestart,
   } = useTimer();
@@ -142,9 +143,10 @@ function LargeTimer() {
       ? ((time % pingIntervalSeconds) / pingIntervalSeconds) * 100
       : 0;
 
+  const openedDuringRest = useRef(Boolean(activeRestSeconds));
   useEffect(() => {
-    // Start the timer on first mount of this page
-    ensureRunning();
+    // Respect a pause from the navbar when opening a log rest.
+    if (!openedDuringRest.current) ensureRunning();
   }, [ensureRunning]); // It only needs to run on [] mount but eslint wants the dependency put in
 
   // Size the clock to fill the space it actually has. Digit widths vary by theme

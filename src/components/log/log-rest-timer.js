@@ -1,49 +1,15 @@
-import { useCallback, useState } from "react";
+import { useState } from "react";
 import { CheckCircle2, Timer } from "lucide-react";
-import { useLocalStorage } from "usehooks-ts";
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
-import { formatAlarmLabel, useStopwatchTicks } from "@/hooks/use-timer";
-import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
+import { formatAlarmLabel, useTimer, REST_DURATIONS } from "@/hooks/use-timer";
 import { cn } from "@/lib/utils";
 
-const DURATIONS = [60, 90, 120, 180, 300];
-
-// Remember the preference, but never infer a rest from rows arriving from
-// Sheets. A new workout starts with an idle clock, even after a reload.
-export function useLogRestTimer(date, ssid) {
-  const [duration, setDuration] = useLocalStorage(
-    LOCAL_STORAGE_KEYS.LOG_REST_SECONDS,
-    0,
-    { initializeWithValue: false },
-  );
-  const seconds = DURATIONS.includes(duration) ? duration : 0;
-  const [run, setRun] = useState(null);
-  const stop = useCallback(() => setRun(null), []);
-  const restart = useCallback(() => {
-    if (seconds) setRun({ date, ssid, start: Date.now() });
-  }, [date, ssid, seconds]);
-
-  return {
-    seconds,
-    stop,
-    restart,
-    startedAt:
-      seconds && run && run.date === date && run.ssid === ssid
-        ? run.start
-        : null,
-    choose(value) {
-      if (!value) stop();
-      setDuration(value);
-    },
-  };
-}
-
-export function LogRestTimer({ seconds, startedAt, choose, restart, stop }) {
+export function LogRestTimer({ seconds, active, choose, restart, stop }) {
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -57,12 +23,8 @@ export function LogRestTimer({ seconds, startedAt, choose, restart, stop }) {
             seconds ? "col-span-full mx-auto min-h-8" : "ml-auto size-9 border",
           )}
         >
-          {startedAt ? (
-            <RunningRest
-              key={startedAt}
-              startedAt={startedAt}
-              seconds={seconds}
-            />
+          {active ? (
+            <RunningRest seconds={seconds} />
           ) : (
             <>
               <Timer className="size-4" aria-hidden />
@@ -87,7 +49,7 @@ export function LogRestTimer({ seconds, startedAt, choose, restart, stop }) {
           </p>
         </div>
         <div className="grid grid-cols-3 gap-2">
-          {[0, ...DURATIONS].map((value) => (
+          {[0, ...REST_DURATIONS].map((value) => (
             <Button
               type="button"
               key={value}
@@ -105,7 +67,7 @@ export function LogRestTimer({ seconds, startedAt, choose, restart, stop }) {
         </div>
         {seconds > 0 && (
           <div className="flex gap-2">
-            {startedAt && (
+            {active && (
               <Button
                 type="button"
                 variant="outline"
@@ -126,7 +88,7 @@ export function LogRestTimer({ seconds, startedAt, choose, restart, stop }) {
                 setOpen(false);
               }}
             >
-              {startedAt ? "Restart" : "Start now"}
+              {active ? "Restart" : "Start now"}
             </Button>
           </div>
         )}
@@ -135,15 +97,8 @@ export function LogRestTimer({ seconds, startedAt, choose, restart, stop }) {
   );
 }
 
-function RunningRest({ startedAt, seconds }) {
-  const readSeconds = useCallback(
-    () => Math.max(0, Math.floor((Date.now() - startedAt) / 1000)),
-    [startedAt],
-  );
-  const [elapsed, setElapsed] = useState(readSeconds);
-  const refresh = useCallback(() => setElapsed(readSeconds()), [readSeconds]);
-  useStopwatchTicks(true, refresh);
-  const ready = elapsed >= seconds;
+function RunningRest({ seconds }) {
+  const { time: elapsed, isRunning, restReady: ready } = useTimer();
   return (
     <span
       className={cn(
@@ -174,7 +129,9 @@ function RunningRest({ startedAt, seconds }) {
           />
         </svg>
       )}
-      <span role="status">{ready ? "Ready for next set" : "Rest"}</span>
+      <span role="status">
+        {!isRunning ? "Paused" : ready ? "Ready for next set" : "Rest"}
+      </span>
       <span aria-hidden>
         {formatAlarmLabel(elapsed)}
         {!ready && ` / ${formatAlarmLabel(seconds)}`}

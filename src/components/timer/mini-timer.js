@@ -37,14 +37,15 @@ import { formatTime, useTimer } from "@/hooks/use-timer";
 import { cn } from "@/lib/utils";
 
 export function MiniTimer() {
-  const { time, isRunning, activePingSeconds } = useTimer();
+  const { time, isRunning, activePingSeconds, restReady, activeRestSeconds } =
+    useTimer();
   const [isPanelOpen, setIsPanelOpen] = useState(false);
 
   // Stay in the nav while paused rather than only while running. Pausing from
   // inside the panel would otherwise unmount the very thing being used, and a
   // paused clock with time banked on it is still worth a glance. Reset to zero
   // is the gesture that puts the timer away.
-  if (!isRunning && time === 0) return null;
+  if (!isRunning && time === 0 && !activeRestSeconds) return null;
 
   // A ping lights up here too, so it still has something visible attached to it
   // when the lifter is on another page.
@@ -56,8 +57,15 @@ export function MiniTimer() {
       className={cn(
         "border-input flex h-9 shrink-0 items-center rounded-full border transition-colors",
         isAlerting && "border-primary bg-primary/10",
+        restReady &&
+          "border-emerald-500 bg-emerald-500/15 text-emerald-800 dark:text-emerald-300",
       )}
     >
+      {restReady && (
+        <span role="status" className="sr-only">
+          Ready for next set
+        </span>
+      )}
       <MiniTimerRestartButton
         display={display}
         isAlerting={isAlerting}

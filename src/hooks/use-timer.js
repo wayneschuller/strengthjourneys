@@ -44,6 +44,11 @@ import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import { devLog } from "@/lib/processing-utils";
 
 const TimerContext = createContext();
+// Keep the log page off the once-per-second render path. Only its clock face
+// needs the ticking context.
+const LogRestContext = createContext();
+export const useLogRestTimer = () => useContext(LogRestContext);
+export const REST_DURATIONS = [60, 90, 120, 180, 300];
 
 export const useTimer = () => useContext(TimerContext);
 
@@ -58,7 +63,7 @@ const PING_ALERT_SECONDS = 8;
 
 // Both the gym timer and the silent log stopwatch read wall time on each
 // refresh, including the instant the lifter returns from a locked screen.
-export function useStopwatchTicks(running, refresh) {
+function useStopwatchTicks(running, refresh) {
   useEffect(() => {
     if (!running) return;
     const resync = () => {
@@ -89,11 +94,22 @@ export const TimerProvider = ({ children }) => {
   const soundedPingsRef = useRef(0);
   const { parsedData } = useUserLiftingData();
 
-  const [pingIntervalSeconds, setPingIntervalSeconds] = useLocalStorage(
+  const [duration, setDuration] = useLocalStorage(
+    LOCAL_STORAGE_KEYS.LOG_REST_SECONDS,
+    0,
+    { initializeWithValue: false },
+  );
+  const restSeconds = REST_DURATIONS.includes(duration) ? duration : 0;
+  const [restActive, setRestActive] = useState(false);
+  const [savedPingInterval, setPingIntervalSeconds] = useLocalStorage(
     LOCAL_STORAGE_KEYS.TIMER_PING_INTERVAL,
     0,
     { initializeWithValue: false },
   );
+
+  // A log rest is visual only. Keep the regular timer's sound and interval
+  // preferences intact for when the user resets the clock.
+  const pingIntervalSeconds = restActive ? 0 : savedPingInterval;
 
   // Seeds the rotating nudge phrases. Lazily initialised once per session so the
   // wording varies between workouts while staying stable across every render of
@@ -196,6 +212,7 @@ export const TimerProvider = ({ children }) => {
     // arriving with sets already logged today reads as a brand new set and
     // sends the clock back to zero a moment after the page appears.
     if (
+      !restActive && // A local add already restarted the clock before sync.
       hasSeenTodaysEntriesRef.current &&
       newEntriesForToday > entriesForTodayRef.current
     ) {
@@ -204,7 +221,7 @@ export const TimerProvider = ({ children }) => {
 
     hasSeenTodaysEntriesRef.current = true;
     entriesForTodayRef.current = newEntriesForToday;
-  }, [parsedData, resetClock]);
+  }, [parsedData, resetClock, restActive]);
 
   const elapsedSeconds = Math.floor(elapsedMs / 1000);
 
@@ -259,6 +276,7 @@ export const TimerProvider = ({ children }) => {
   }, [isRunning, readElapsedMs]);
 
   const handleReset = useCallback(() => {
+    setRestActive(false);
     resetClock(false);
     setIsRunning(false);
 
@@ -303,9 +321,57 @@ export const TimerProvider = ({ children }) => {
     [readElapsedMs, setPingIntervalSeconds],
   );
 
+  const restartRest = useCallback(() => {
+    if (!restSeconds) return;
+    resetClock(true);
+    setRestActive(true);
+    setIsRunning(true);
+  }, [restSeconds, resetClock]);
+
+  const stopRest = useCallback(() => {
+    if (restActive) handleReset();
+  }, [restActive, handleReset]);
+
+  const chooseRest = useCallback(
+    (seconds) => {
+      if (!seconds) stopRest();
+      setDuration(seconds);
+    },
+    [stopRest, setDuration],
+  );
+
+  // useLocalStorage also follows preference changes from other tabs.
+  useEffect(() => {
+    if (!restActive) return;
+    const onStorage = (event) => {
+      if (
+        event.key === null ||
+        (event.key === LOCAL_STORAGE_KEYS.LOG_REST_SECONDS &&
+          !Number(event.newValue))
+      )
+        stopRest();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [restActive, stopRest]);
+
+  const restControls = useMemo(
+    () => ({
+      seconds: restSeconds,
+      active: restActive,
+      restart: restartRest,
+      stop: stopRest,
+      choose: chooseRest,
+    }),
+    [restSeconds, restActive, restartRest, stopRest, chooseRest],
+  );
+
+  const activeRestSeconds = restActive ? restSeconds : 0;
   const value = useMemo(
     () => ({
       time: elapsedSeconds,
+      activeRestSeconds,
+      restReady: activeRestSeconds > 0 && elapsedSeconds >= activeRestSeconds,
       isRunning,
       pingIntervalSeconds,
       pingCount,
@@ -321,6 +387,7 @@ export const TimerProvider = ({ children }) => {
     }),
     [
       elapsedSeconds,
+      activeRestSeconds,
       isRunning,
       pingIntervalSeconds,
       pingCount,
@@ -337,7 +404,9 @@ export const TimerProvider = ({ children }) => {
   );
 
   return (
-    <TimerContext.Provider value={value}>{children}</TimerContext.Provider>
+    <LogRestContext.Provider value={restControls}>
+      <TimerContext.Provider value={value}>{children}</TimerContext.Provider>
+    </LogRestContext.Provider>
   );
 };
 

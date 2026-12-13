@@ -20,17 +20,19 @@ export function PreviewLogCta({ dataSource }) {
   const message =
     dataSource === "import"
       ? isAuthenticated
-        ? "Save your imported history to a Google Sheet and one tap on any of these lifts starts a new set."
-        : "Sign in with Google to save your imported history, and one tap on any of these lifts starts a new set."
+        ? "Save your imported history to a Google Sheet to start logging."
+        : "Sign in with Google to save your imported history and start logging."
       : isAuthenticated
-        ? "Link your Google Sheet and one tap on any of these lifts starts a set in your own log."
-        : "This log is a demo. Sign in with Google and one tap on any of these lifts starts a set in your own log.";
+        ? "Link your Google Sheet to start logging."
+        : "This is a demo. Sign in with Google to start your own log.";
 
   return (
     <div className="border-primary/25 bg-primary/5 flex flex-col items-start gap-3 rounded-xl border border-dashed px-4 py-3 sm:flex-row sm:items-center">
       <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
         {dataSource === "demo" && <DemoModeBadge size="sm" />}
-        <p className="text-muted-foreground text-sm">{message}</p>
+        <p className="text-muted-foreground text-sm">
+          {message} In your log, tap a lift or type any name to create your own.
+        </p>
       </div>
       {isAuthenticated ? (
         <Button

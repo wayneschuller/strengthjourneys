@@ -875,14 +875,10 @@ export function AddLiftButton({
   const showResults =
     Boolean(typed) || (searchFocused && otherLifts.length > 0);
 
-  function renderTile(
-    { name, color, lastLiftedLabel },
-    visibility = "",
-    prefix = "",
-  ) {
+  function renderTile({ name, color, lastLiftedLabel }, visibility = "") {
     return (
       <TileElement
-        key={prefix + name}
+        key={name}
         {...(readOnly
           ? {}
           : {
@@ -927,6 +923,13 @@ export function AddLiftButton({
   const gallery = (
     <>
       {!readOnly && (
+        <p className="text-muted-foreground text-sm" id={`${searchId}-hint`}>
+          Type any lift name, even one you made up. Choose{" "}
+          <strong className="text-foreground font-medium">Add</strong> to create
+          it.
+        </p>
+      )}
+      {!readOnly && (
         <Command
           filter={scoreLiftSearch}
           className={`bg-background rounded-xl border ${
@@ -941,8 +944,9 @@ export function AddLiftButton({
         >
           <CommandInput
             ref={searchInputRef}
-            aria-label="Search lifts, or name a new one"
-            placeholder="Search lifts, or name a new one"
+            aria-label="Search lifts or create a new lift"
+            aria-describedby={`${searchId}-hint`}
+            placeholder="Search lifts or type a new name"
             value={liftType}
             disabled={disabled}
             onValueChange={setLiftType}
@@ -1021,11 +1025,53 @@ export function AddLiftButton({
               className="text-muted-foreground h-10 gap-1.5 px-2 text-xs"
               onClick={() => setShuffle((n) => n + 1)}
             >
-              <Shuffle className="size-3.5" aria-hidden /> Shuffle
+              <motion.span
+                aria-hidden
+                key={shuffle}
+                initial={
+                  shuffle && !prefersReducedMotion
+                    ? { rotate: -180, scale: 0.7 }
+                    : false
+                }
+                animate={{ rotate: 0, scale: 1 }}
+                transition={{ type: "spring", stiffness: 320, damping: 16 }}
+              >
+                <Shuffle className="size-3.5" />
+              </motion.span>
+              Shuffle
             </Button>
           </div>
         )}
-        {curated && ideas.map((lift) => renderTile(lift, "sm:hidden", "idea-"))}
+        {/* Deal the new trio from the centre. Keep each grid slot in place
+            and skip the entrance on first paint and for reduced motion. */}
+        {curated &&
+          ideas.map((lift, index) => (
+            <motion.div
+              key={`deal-${shuffle}-${index}`}
+              className="flex min-w-0 sm:hidden"
+              initial={
+                shuffle && !prefersReducedMotion
+                  ? {
+                      x: `${(1 - index) * 86}%`,
+                      y: 10,
+                      rotate: (index - 1) * 14 - 5,
+                      scale: 0.82,
+                      opacity: 0,
+                    }
+                  : false
+              }
+              animate={{ x: "0%", y: 0, rotate: 0, scale: 1, opacity: 1 }}
+              transition={{
+                type: "spring",
+                stiffness: 330,
+                damping: 23,
+                delay: index * 0.055,
+                opacity: { duration: 0.12 },
+              }}
+            >
+              {renderTile(lift, "w-full")}
+            </motion.div>
+          ))}
         {curated && (
           <Button
             type="button"
@@ -1147,7 +1193,7 @@ export function AddLiftButton({
       className="w-full space-y-3"
     >
       <h2 id={`${searchId}-heading`} className="text-base font-semibold">
-        {label ?? (readOnly ? "Lifts you can log" : "Log another lift type")}
+        {label ?? (readOnly ? "Lifts you can log" : "Add a lift")}
       </h2>
       {readOnly && readOnlyCta}
       {gallery}

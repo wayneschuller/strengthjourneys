@@ -2,7 +2,7 @@
  * Single-lift E1RM visualizer used inside lift-specific detail pages.
  * Shares chart processing with the full visualizer so estimates stay aligned.
  */
-import { useMemo, useRef, useState, useEffect } from "react";
+import { useMemo, useRef } from "react";
 import { useLiftColors } from "@/hooks/use-lift-colors";
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { useAthleteBio } from "@/hooks/use-athlete-biodata";
@@ -29,6 +29,7 @@ import {
   EDGE_LABEL_INSET,
   EDGE_LABEL_LIFT,
   TopPointMarkers,
+  IsolatedSessions,
   chartActiveDotProps,
   chartCursorProps,
   e1rmMarkerLines,
@@ -75,6 +76,7 @@ import {
   getYearLabels,
   processVisualizerData,
   shapeMiniE1rmSeries,
+  withTrainingBreaks,
 } from "@/components/visualizer/visualizer-processing";
 import { MiniFeedbackWidget } from "@/components/feedback";
 import { DemoModeBadge } from "@/components/demo-mode-badge";
@@ -94,10 +96,6 @@ import {
 export function VisualizerMini({ liftType }) {
   const cardRef = useRef(null);
   const { parsedData, dataSource, isLoading, meetDays } = useUserLiftingData();
-  const [isMounted, setIsMounted] = useState(false);
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
   const { getColor } = useLiftColors();
   const liftColor = getColor(liftType);
 
@@ -183,8 +181,18 @@ export function VisualizerMini({ liftType }) {
     [sessionSeries, liftType],
   );
 
-  // if (authStatus !== "authenticated") return; // Don't show at all for anon mode
-  // devLog(chartData);
+  const plotData = useMemo(() => withTrainingBreaks(chartData), [chartData]);
+
+  // Scrubbing a long history should only read the hovered session.
+  const setsByDate = useMemo(() => {
+    const byDate = new Map();
+    for (const lift of parsedData ?? []) {
+      if (lift.liftType !== liftType) continue;
+      if (!byDate.has(lift.date)) byDate.set(lift.date, []);
+      byDate.get(lift.date).push(lift);
+    }
+    return byDate;
+  }, [parsedData, liftType]);
 
   const yearLabels = getYearLabels(chartData);
   const dateTickProps = getDateTickProps(chartData);
@@ -205,6 +213,7 @@ export function VisualizerMini({ liftType }) {
     () =>
       selectTopPoints(chartData, (point) => point[liftType], {
         count: topPointCount,
+        spread: true,
       }),
     [chartData, liftType, topPointCount],
   );
@@ -219,6 +228,7 @@ export function VisualizerMini({ liftType }) {
     return plotted && plotted.date === logged?.date ? plotted : null;
   }, [chartData, sessionSeries, liftType]);
 
+  const peak = topPoints[0];
   const strengthRanges = standards?.[liftType] || null;
 
   // The chart ceiling must cover the data AND the highest visible strength
@@ -344,6 +354,36 @@ export function VisualizerMini({ liftType }) {
             {getTimeRangeDescription(rangeFirstDate, parsedData)}
           </CardDescription>
         </div>
+        {peak && latestPoint && (
+          <div className="mr-4 hidden items-center gap-5 text-sm tabular-nums lg:flex">
+            {[
+              ["Latest session", latestPoint],
+              [
+                timeRange === "MAX" ? "Lifetime best" : "Best in range",
+                peak.point,
+              ],
+            ].map(([label, point]) => (
+              <div key={label} className="grid gap-0.5">
+                <span className="text-muted-foreground text-xs">{label}</span>
+                <span className="text-xl leading-tight font-semibold">
+                  {point[liftType]}
+                  <span className="text-sm">{point.displayUnit}</span>
+                </span>
+                <time
+                  className="text-muted-foreground text-xs"
+                  dateTime={point.date}
+                >
+                  {new Date(point.rechartsDate).toLocaleDateString("en-US", {
+                    month: "short",
+                    day: "numeric",
+                    year: "numeric",
+                    timeZone: "UTC",
+                  })}
+                </time>
+              </div>
+            ))}
+          </div>
+        )}
         {width > 1280 && (
           <div className="mr-4 flex flex-col gap-2" data-copy-exclude>
             {/* Only lifts with published standards (the big four) can draw
@@ -384,14 +424,14 @@ export function VisualizerMini({ liftType }) {
       </CardHeader>
 
       <CardContent className="pr-2 pl-0">
-        {isLoading || !parsedData || !isMounted ? (
+        {isLoading || !parsedData || width == null ? (
           <Skeleton className="h-[400px] w-full" />
         ) : (
           chartData && (
             <ChartContainer className="!aspect-auto h-[400px] [&_.recharts-wrapper]:outline-none">
               <AreaChart
                 accessibilityLayer
-                data={chartData}
+                data={plotData}
                 margin={{ left: 5, right: 20 }}
               >
                 <CartesianGrid {...CHART_GRID_PROPS} />
@@ -426,7 +466,7 @@ export function VisualizerMini({ liftType }) {
                 <YAxis
                   {...CHART_AXIS_PROPS}
                   domain={[0, effectiveMax]}
-                  hide={width < 1280}
+                  hide={width < 640}
                   tickFormatter={
                     (value) =>
                       formatWeightTick(value, chartData[0]?.displayUnit || "") // Default to first item's displayUnit
@@ -442,7 +482,7 @@ export function VisualizerMini({ liftType }) {
                     <SingleLiftTooltipContent
                       {...props}
                       liftType={liftType}
-                      parsedData={parsedData}
+                      setsByDate={setsByDate}
                       liftColor={liftColor}
                       isMetric={isMetric}
                       latestDate={latestPoint?.date}
@@ -488,7 +528,11 @@ export function VisualizerMini({ liftType }) {
                   animationEasing="ease-out"
                   animationMatchBy={MATCH_AREA_POINTS_BY_DATE}
                   animationInterpolateFn={interpolateDatedAreaPoints}
-                  connectNulls
+                />
+                <IsolatedSessions
+                  rows={plotData}
+                  dataKey={liftType}
+                  color={liftColor}
                 />
                 {/* Faint year boundary dividers with the year beneath them */}
                 {renderYearDividers(yearLabels, !dateTickProps.axisShowsYears)}

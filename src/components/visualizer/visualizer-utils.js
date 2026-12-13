@@ -199,39 +199,16 @@ export const MultiLiftTooltipContent = ({
   );
 };
 
-// Helper function to get session lifts grouped by lift type (reused from visualizer-tonnage.js)
-function getSessionLiftsByType(parsedData, dateStr, chartLiftType) {
-  if (!parsedData || !dateStr) return {};
-
-  // Filter lifts for the given date
-  const sessionLifts = parsedData.filter(
-    (lift) =>
-      lift.date === dateStr &&
-      (!chartLiftType || lift.liftType === chartLiftType),
-  );
-
-  // Group by lift type
-  const liftsByType = {};
-  sessionLifts.forEach((lift) => {
-    if (!liftsByType[lift.liftType]) {
-      liftsByType[lift.liftType] = [];
-    }
-    liftsByType[lift.liftType].push(lift);
-  });
-
-  return liftsByType;
-}
-
 /**
  * Recharts tooltip content for a single-lift E1RM chart, showing the date, lift name, estimated
- * one-rep max, and the raw sets logged that session (fetched from parsedData).
+ * one-rep max, and the raw sets logged that session.
  *
  * @param {Object} props
  * @param {boolean} props.active - Whether the tooltip is currently active (provided by Recharts).
  * @param {Array} props.payload - Recharts payload array for the hovered data point.
  * @param {*} props.label - Recharts label value (unused; date is read from payload).
  * @param {string} props.liftType - Display name of the lift being charted.
- * @param {Array} props.parsedData - Full parsed lifting dataset used to look up session sets.
+ * @param {Map} props.setsByDate - This lift’s sets in log order.
  * @param {string} [props.liftColor] - Hex color for the lift's color swatch; falls back to the lift color from context.
  * @param {boolean} [props.isMetric] - When true, displays weights in kg; otherwise lb.
  * @param {string} [props.latestDate] - The latest session's date ("YYYY-MM-DD"); that day is tagged "Latest".
@@ -241,7 +218,7 @@ export const SingleLiftTooltipContent = ({
   payload,
   label,
   liftType,
-  parsedData,
+  setsByDate,
   liftColor,
   isMetric,
   latestDate,
@@ -258,13 +235,7 @@ export const SingleLiftTooltipContent = ({
     payload[0].color,
   );
 
-  // Get session lifts for this date and lift type
-  const sessionLiftsByType =
-    parsedData && dateStr
-      ? getSessionLiftsByType(parsedData, dateStr, liftType)
-      : null;
-
-  const lifts = sessionLiftsByType?.[liftType] || [];
+  const lifts = setsByDate.get(dateStr) ?? [];
 
   if (!tooltipContent) return null;
 

@@ -432,21 +432,27 @@ export function ChartInlineLabel({
  *   `rechartsDate` epoch ms field.
  * @param {function} getValue - (row) => number|null|undefined
  * @param {Object} [options]
+ * @param {boolean} [options.spread] - Space peaks across the whole history.
  * @param {number} [options.count] - Maximum number of points to return. A
  *   ceiling, not a guarantee — a short range with few sessions, or one
  *   dominated by a single spike, simply returns fewer.
  * @returns {Array<{point: Object, index: number, value: number, rank: number}>}
  *   Ranked highest (rank 0) to lowest.
  */
-export function selectTopPoints(data, getValue, { count = 5 } = {}) {
+export function selectTopPoints(
+  data,
+  getValue,
+  { count = 5, spread = false } = {},
+) {
   if (!data?.length) return [];
 
   const DAY_MS = 24 * 60 * 60 * 1000;
   const spanMs = data[data.length - 1].rechartsDate - data[0].rechartsDate;
-  const separationMs = Math.min(
-    Math.max(spanMs / 12, 7 * DAY_MS),
-    180 * DAY_MS,
-  );
+  // Progress guides can span decades. Keep their peaks spread across the
+  // plot even when six months amounts to only a handful of pixels.
+  const separationMs = spread
+    ? Math.max(spanMs / (count + 1), 7 * DAY_MS)
+    : Math.min(Math.max(spanMs / 12, 7 * DAY_MS), 180 * DAY_MS);
 
   const ranked = data
     .map((point, index) => ({ point, index, value: getValue(point) }))
@@ -532,6 +538,7 @@ export function TopPointMarkers({
   labelColor,
   edgeLabels,
 }) {
+  const xScale = useXAxisScale();
   const plotArea = usePlotArea();
   const yScale = useYAxisScale();
 
@@ -556,6 +563,39 @@ export function TopPointMarkers({
         .filter(Boolean)
     : [];
 
+  // On single-series charts reserve real plot space in rank order. Keep
+  // crowded markers hoverable even when there is no room for their text.
+  const labels = topPoints.map(({ point, value, rank }) => {
+    const lines = getLines({ point, value, rank, isWinner: rank === 0 });
+    const halfWidth =
+      (Math.max(...lines.map((line) => String(line).length)) *
+        LABEL_CHAR_WIDTH_PX) /
+      2;
+    const x = xScale?.(point.rechartsDate);
+    if (!plotArea || !Number.isFinite(x) || labelOffsets) return { lines };
+    const cx = Math.max(
+      plotArea.x + halfWidth,
+      Math.min(x, plotArea.x + plotArea.width - halfWidth),
+    );
+    const bottom = yScale?.(value) - (rank === 0 ? 12 : 10) + 4;
+    const top = bottom - lines.length * LABEL_LINE_HEIGHT;
+    const hidden = edgeBoxes.some(
+      (box) =>
+        cx + halfWidth > box.left - LABEL_GAP_PX &&
+        cx - halfWidth < box.right + LABEL_GAP_PX &&
+        bottom > box.top - LABEL_GAP_PX &&
+        top < box.bottom + LABEL_GAP_PX,
+    );
+    if (!hidden)
+      edgeBoxes.push({
+        left: cx - halfWidth,
+        right: cx + halfWidth,
+        top,
+        bottom,
+      });
+    return { lines, cx, hidden };
+  });
+
   return (
     <>
       <ReferenceDot
@@ -570,7 +610,7 @@ export function TopPointMarkers({
       />
       {topPoints.map(({ point, value, rank }) => {
         const isWinner = rank === 0;
-        const lines = getLines({ point, value, rank, isWinner });
+        const { lines, cx, hidden } = labels[rank];
         return (
           <ReferenceDot
             key={`top-${rank}`}
@@ -585,29 +625,14 @@ export function TopPointMarkers({
             strokeWidth={isWinner ? 1.5 : 2}
             label={{
               content: ({ viewBox }) => {
-                const cx = viewBox.x + viewBox.width / 2;
+                if (hidden) return null;
                 const lastBaseline =
                   viewBox.y -
                   (isWinner ? 12 : 10) -
                   (labelOffsets?.[rank] ?? 0);
-                const halfWidth =
-                  (Math.max(...lines.map((line) => String(line).length)) *
-                    LABEL_CHAR_WIDTH_PX) /
-                  2;
-                const bottom = lastBaseline + 4;
-                const top = bottom - lines.length * LABEL_LINE_HEIGHT;
-                const onEdgeLabel = edgeBoxes.some(
-                  (box) =>
-                    cx + halfWidth > box.left - LABEL_GAP_PX &&
-                    cx - halfWidth < box.right + LABEL_GAP_PX &&
-                    bottom > box.top - LABEL_GAP_PX &&
-                    top < box.bottom + LABEL_GAP_PX,
-                );
-                if (onEdgeLabel) return null;
-
                 return (
                   <ChartInlineLabel
-                    x={cx}
+                    x={cx ?? viewBox.x + viewBox.width / 2}
                     // Stacked labels grow downward from the first line, so lift the
                     // whole block to keep the last line clear of the marker.
                     y={lastBaseline - (lines.length - 1) * LABEL_LINE_HEIGHT}
@@ -1100,4 +1125,26 @@ function MeetBadge({ x, y, compact }) {
       </g>
     </g>
   );
+}
+
+// A session between two breaks has no line segment. Keep it visible even
+// on long ranges where rendering a dot for every session is too expensive.
+export function IsolatedSessions({ rows, dataKey, color }) {
+  return rows
+    .filter(
+      (row, i) =>
+        !row.gap &&
+        (!i || rows[i - 1].gap) &&
+        (i === rows.length - 1 || rows[i + 1].gap),
+    )
+    .map((row) => (
+      <ReferenceDot
+        key={row.date}
+        x={row.rechartsDate}
+        y={row[dataKey]}
+        r={3}
+        fill={color}
+        stroke="var(--background)"
+      />
+    ));
 }

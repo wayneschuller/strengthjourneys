@@ -56,6 +56,7 @@ import {
   ChartGlowFilter,
   ChartInlineLabel,
   TopPointMarkers,
+  IsolatedSessions,
   chartActiveDotProps,
   chartCursorProps,
   formatWeightTick,
@@ -68,7 +69,10 @@ import {
   selectValueLabelIndices,
 } from "@/components/visualizer/chart-visuals";
 
-import { getYearLabels } from "@/components/visualizer/visualizer-processing";
+import {
+  getYearLabels,
+  withTrainingBreaks,
+} from "@/components/visualizer/visualizer-processing";
 import { MiniFeedbackWidget } from "@/components/feedback";
 import { DemoModeBadge } from "@/components/demo-mode-badge";
 import { AiReviewActions } from "@/components/ai-review-actions";
@@ -150,6 +154,11 @@ export const TonnageChart = memo(function TonnageChart({
     return processTonnageData(parsedData, rangeFirstDate, liftType, isMetric);
   }, [parsedData, rangeFirstDate, liftType, isMetric]);
 
+  const plotData = useMemo(
+    () => (liftType ? withTrainingBreaks(chartData) : chartData),
+    [chartData, liftType],
+  );
+
   // Calculate Y-axis values with nice round numbers
   const yAxisConfig = useMemo(() => {
     if (!chartData || chartData.length === 0) {
@@ -206,6 +215,7 @@ export const TonnageChart = memo(function TonnageChart({
       liftType
         ? selectTopPoints(chartData, (point) => point.tonnage, {
             count: topPointCount,
+            spread: true,
           })
         : [],
     [chartData, liftType, topPointCount],
@@ -242,7 +252,7 @@ export const TonnageChart = memo(function TonnageChart({
         y2="6"
         stroke={tonnageColor}
         strokeWidth="2"
-        strokeDasharray="1 4"
+        strokeDasharray={liftType ? "6 4" : "1 4"}
         strokeLinecap="round"
         strokeOpacity="0.85"
       />
@@ -255,7 +265,7 @@ export const TonnageChart = memo(function TonnageChart({
       color: tonnageColor,
     },
     rollingAverageTonnage: {
-      label: "30-Day Average",
+      label: liftType ? "30-day avg per session" : "30-Day Average",
       color: tonnageColor,
       icon: DashedLineIcon,
     },
@@ -271,6 +281,7 @@ export const TonnageChart = memo(function TonnageChart({
           <button
             key={key}
             type="button"
+            aria-pressed={!isHidden}
             className="flex items-center gap-1.5 text-sm transition-opacity"
             style={{ opacity: isHidden ? 0.35 : 1 }}
             onClick={() => toggleSeries(key)}
@@ -334,7 +345,7 @@ export const TonnageChart = memo(function TonnageChart({
           <Skeleton className="h-[400px] w-full" />
         ) : liftType ? (
           <ChartContainer className="!aspect-auto h-[400px] [&_.recharts-wrapper]:outline-none">
-            <AreaChart data={chartData} margin={{ left: 5, right: 20 }}>
+            <AreaChart data={plotData} margin={{ left: 5, right: 20 }}>
               <CartesianGrid {...CHART_GRID_PROPS} />
               <XAxis
                 {...CHART_AXIS_PROPS}
@@ -349,7 +360,7 @@ export const TonnageChart = memo(function TonnageChart({
                 tickFormatter={(value) => formatWeightTick(value, displayUnit)}
                 domain={[0, yAxisConfig.domainMax]}
                 ticks={yAxisConfig.ticks}
-                hide={width < 1280}
+                hide={width < 640}
               />
 
               <Tooltip
@@ -368,7 +379,7 @@ export const TonnageChart = memo(function TonnageChart({
               />
 
               <defs>
-                <ChartAreaGradient id="fill" color={liftColor} />
+                <ChartAreaGradient id="fillTonnageGuide" color={liftColor} />
                 <ChartGlowFilter id="tonnageGlow" />
               </defs>
               <ChartLegend content={renderLegend} />
@@ -378,8 +389,9 @@ export const TonnageChart = memo(function TonnageChart({
                   type="monotone"
                   dataKey="tonnage"
                   stroke={liftColor}
-                  strokeWidth={2}
-                  fill={`url(#fill)`}
+                  strokeWidth={1.5}
+                  strokeOpacity={hiddenSeries.rollingAverageTonnage ? 1 : 0.48}
+                  fill={`url(#fillTonnageGuide)`}
                   fillOpacity={1}
                   filter="url(#tonnageGlow)" // soft halo around the line
                   dot={
@@ -390,7 +402,6 @@ export const TonnageChart = memo(function TonnageChart({
                   activeDot={chartActiveDotProps(liftColor)}
                   animationDuration={900}
                   animationEasing="ease-out"
-                  connectNulls
                 />
               )}
               {!hiddenSeries.rollingAverageTonnage && (
@@ -398,13 +409,11 @@ export const TonnageChart = memo(function TonnageChart({
                   type="monotone"
                   dataKey="rollingAverageTonnage"
                   stroke={liftColor}
-                  strokeWidth={2}
-                  strokeOpacity={0.85}
-                  strokeDasharray="1 5"
+                  strokeWidth={2.5}
+                  strokeDasharray="6 4"
                   strokeLinecap="round"
                   dot={false}
-                  connectNulls
-                  tooltipType="none"
+                  tooltipType={hiddenSeries.tonnage ? undefined : "none"}
                   // Recharts animates a line by rewriting strokeDasharray, which
                   // mangles a fine dotted pattern like this one — it only ever
                   // drew the first few weeks. The area's grow-in carries the
@@ -413,6 +422,16 @@ export const TonnageChart = memo(function TonnageChart({
                 />
               )}
 
+              {(!hiddenSeries.tonnage ||
+                !hiddenSeries.rollingAverageTonnage) && (
+                <IsolatedSessions
+                  rows={plotData}
+                  dataKey={
+                    hiddenSeries.tonnage ? "rollingAverageTonnage" : "tonnage"
+                  }
+                  color={liftColor}
+                />
+              )}
               {renderYearDividers(yearLabels, !dateTickProps.axisShowsYears)}
               {renderMeetMarkers(meetDays, { liftTypes: liftType })}
 
@@ -647,11 +666,16 @@ function processTonnageData(
   const startTime = performance.now();
   const tonnageMap = new Map();
 
+  // Warm up the first visible average with the preceding 29 calendar days.
+  const lookback = 29 * 86400000;
+  const earliest = new Date(Date.parse(thresholdDateStr) - lookback)
+    .toISOString()
+    .slice(0, 10);
   parsedData.forEach((tuple) => {
     if (liftType && tuple.liftType !== liftType) return;
 
     const date = tuple.date;
-    if (!date || date < thresholdDateStr) return;
+    if (!date || date < earliest) return;
     let point = tonnageMap.get(date);
     if (!point) {
       point = { date, rechartsDate: new Date(date).getTime(), tonnage: 0 };
@@ -669,21 +693,20 @@ function processTonnageData(
     a.date.localeCompare(b.date),
   );
 
-  // 30-day calendar rolling average for the trend line
-  const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+  // Average per training date, including today.
   let windowStart = 0;
-  for (let i = 0; i < chartData.length; i++) {
-    const cutoff = chartData[i].rechartsDate - THIRTY_DAYS_MS;
-    while (chartData[windowStart].rechartsDate < cutoff) windowStart++;
-    let sum = 0;
-    for (let j = windowStart; j <= i; j++) sum += chartData[j].tonnage;
-    const count = i - windowStart + 1;
-    chartData[i].rollingAverageTonnage = Math.round(sum / count);
+  let sum = 0;
+  for (const [i, point] of chartData.entries()) {
+    sum += point.tonnage;
+    const cutoff = point.rechartsDate - lookback;
+    while (chartData[windowStart].rechartsDate < cutoff)
+      sum -= chartData[windowStart++].tonnage;
+    point.rollingAverageTonnage = Math.round(sum / (i - windowStart + 1));
   }
 
   logTiming("processTonnageData", performance.now() - startTime);
 
-  return chartData;
+  return chartData.filter((point) => point.date >= thresholdDateStr);
 }
 
 // Minimal tooltip for the tonnage page where the session card shows details.

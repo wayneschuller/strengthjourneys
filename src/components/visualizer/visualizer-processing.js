@@ -288,3 +288,21 @@ export const getYearLabels = (data) => {
   }
   return years;
 };
+
+// Rendering only. Keep synthetic breaks out of summaries, peaks and averages.
+// A quarter without a logged session should leave a hole in the area.
+export function withTrainingBreaks(rows) {
+  if (!rows?.length) return [];
+  const result = [];
+  for (const row of rows) {
+    const previous = result.at(-1);
+    if (previous && row.rechartsDate - previous.rechartsDate >= 90 * DAY_MS) {
+      result.push({
+        rechartsDate: (previous.rechartsDate + row.rechartsDate) / 2,
+        gap: true,
+      });
+    }
+    result.push(row);
+  }
+  return result;
+}

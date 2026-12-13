@@ -122,7 +122,7 @@ export function WeighInStrip({
       <form
         onSubmit={save}
         aria-label="Weigh-in"
-        className="bg-card mb-4 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2.5"
+        className="bg-card mb-2 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2.5 sm:mb-4"
       >
         <Scale className="text-muted-foreground h-4 w-4 shrink-0" aria-hidden />
         <label className="sr-only" htmlFor="weigh-in-weight">
@@ -190,8 +190,8 @@ export function WeighInStrip({
         aria-label="Weigh-in"
         className={
           weighIn
-            ? "bg-card mb-4 flex items-center gap-2.5 rounded-xl border px-3 py-2"
-            : "mb-4 flex items-center gap-1"
+            ? "bg-card mb-2 flex items-center gap-2.5 rounded-xl border px-3 py-2 sm:mb-4"
+            : "mb-2 flex items-center gap-1 sm:mb-4"
         }
       >
         {weighIn ? (

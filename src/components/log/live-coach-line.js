@@ -21,7 +21,7 @@ export function CoachGoalLine({ goal }) {
   const target = goal ? formatNextUpSet(goal.nextTopSet, goal.unit) : null;
   if (!target) return null;
   return (
-    <p className="bg-muted/50 mx-4 mt-3 flex items-start gap-2 rounded-lg px-3 py-2 text-sm md:mx-5">
+    <p className="bg-muted/50 mx-3 mt-3 flex items-start gap-2 rounded-lg px-3 py-2 text-sm sm:mx-4 md:mx-5">
       <Sparkles
         className="text-primary mt-0.5 h-3.5 w-3.5 shrink-0"
         aria-hidden
@@ -46,7 +46,7 @@ export function LiveCoachLine({ line, onToggle }) {
         type="button"
         onClick={() => onToggle(false)}
         aria-expanded={false}
-        className="text-muted-foreground hover:text-foreground mx-4 mt-3 flex items-center gap-1.5 rounded text-xs transition-colors md:mx-5"
+        className="text-muted-foreground hover:text-foreground mx-3 mt-3 flex items-center gap-1.5 rounded text-xs transition-colors sm:mx-4 md:mx-5"
       >
         <Sparkles
           className={cn(
@@ -70,7 +70,7 @@ function LiveLine({ line, onToggle }) {
   if (!text) {
     return (
       <p
-        className="text-muted-foreground mx-4 mt-3 flex items-center gap-2 text-sm md:mx-5"
+        className="text-muted-foreground mx-3 mt-3 flex items-center gap-2 text-sm sm:mx-4 md:mx-5"
         aria-live="polite"
       >
         <Sparkles
@@ -83,7 +83,7 @@ function LiveLine({ line, onToggle }) {
   }
   return (
     <div
-      className="text-muted-foreground mx-4 mt-3 flex items-start gap-2 text-sm md:mx-5"
+      className="text-muted-foreground mx-3 mt-3 flex items-start gap-2 text-sm sm:mx-4 md:mx-5"
       aria-live="polite"
     >
       <Sparkles

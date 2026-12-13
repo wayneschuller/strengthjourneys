@@ -614,7 +614,7 @@ export function LiftBlock({
       {/* Header: the lift's face. Drawing, name and today's top set, the
           last session with a way on to the full guide, and on desktop the
           form-check video to the right. */}
-      <div className="flex gap-3 px-4 pt-4 md:gap-6 md:px-5 md:pt-6">
+      <div className="flex gap-3 px-3 pt-3 sm:px-4 sm:pt-4 md:gap-6 md:px-5 md:pt-6">
         {artworkSrc && (
           <Link
             href={getLiftDetailUrl(liftType)}
@@ -696,7 +696,7 @@ export function LiftBlock({
       />
 
       {/* Set rows */}
-      <div className="mx-4 mt-3 space-y-2 md:mx-5">
+      <div className="mx-3 mt-3 space-y-2 sm:mx-4 md:mx-5">
         {sets.map((set, idx) => {
           const rowIdentityKey = getSetIdentityKey(set, `pending-${idx}`);
           const shouldPassiveAnimate =
@@ -794,7 +794,7 @@ export function LiftBlock({
       </div>
       {coachLine}
       {canShowStrength && bestE1rmValue > 0 && (
-        <div className="mx-4 mt-3 md:mx-5">
+        <div className="mx-3 mt-3 sm:mx-4 md:mx-5">
           <StrengthBar
             liftType={liftType}
             e1rmValue={bestE1rmValue}
@@ -808,7 +808,7 @@ export function LiftBlock({
         </div>
       )}
       {canShowStrength && bestE1rmValue > 0 && (
-        <div className="mx-4 mt-2 md:mx-5">
+        <div className="mx-3 mt-2 sm:mx-4 md:mx-5">
           <LiftPercentileLine
             liftType={liftType}
             e1rmValue={bestE1rmValue}
@@ -820,7 +820,7 @@ export function LiftBlock({
         </div>
       )}
       {shouldShowTonnage && (
-        <div className="mx-4 mt-3 md:mx-5">
+        <div className="mx-3 mt-3 sm:mx-4 md:mx-5">
           <LiftTonnageRow
             liftType={liftType}
             stats={optimisticTonnageStats}

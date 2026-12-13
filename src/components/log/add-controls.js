@@ -106,6 +106,8 @@ export function LiftTechniqueAssist({
   techniqueAssist,
   videoBesideHeader = false,
 }) {
+  const [showCues, setShowCues] = useState(false);
+  const cuesId = useId();
   const hasCues = techniqueAssist?.cues?.length > 0;
   if (!hasCues && !techniqueAssist?.videoAssist) return null;
   // On desktop the lift header carries the video as LiftVideoThumb, so the
@@ -114,30 +116,48 @@ export function LiftTechniqueAssist({
 
   return (
     <div
-      className={`mx-4 mt-2 space-y-3 md:mx-5 ${hasCues ? "" : desktopHiddenClass}`}
+      className={`mx-3 mt-2 space-y-3 sm:mx-4 md:mx-5 ${hasCues ? "" : desktopHiddenClass}`}
     >
-      {techniqueAssist?.cues?.length > 0 && (
-        <div className="space-y-2">
-          {/* What the lift is, for someone who only has the artwork to go on */}
-          {techniqueAssist.summary && (
-            <p className="text-foreground/80 pb-1 text-sm">
-              {techniqueAssist.summary}
-            </p>
-          )}
-          <p className="text-muted-foreground/70 text-[10px] font-semibold tracking-[0.22em] uppercase">
+      {hasCues && (
+        <div>
+          <button
+            type="button"
+            aria-expanded={showCues}
+            aria-controls={cuesId}
+            onClick={() => setShowCues((open) => !open)}
+            className="text-muted-foreground hover:text-foreground bg-muted/40 flex min-h-10 w-full items-center justify-between rounded-lg px-3 text-xs font-semibold sm:hidden"
+          >
             Form cues
-          </p>
-          <ul className="space-y-1.5">
-            {techniqueAssist.cues.map((cue) => (
-              <li
-                key={cue}
-                className="text-muted-foreground flex items-start gap-2 text-sm"
-              >
-                <span className="bg-primary/60 mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full" />
-                <span>{cue}</span>
-              </li>
-            ))}
-          </ul>
+            <ChevronDown
+              aria-hidden
+              className={`size-4 motion-safe:transition-transform ${showCues ? "rotate-180" : ""}`}
+            />
+          </button>
+          <div
+            id={cuesId}
+            className={`space-y-2 pt-2 sm:block sm:pt-0 ${showCues ? "" : "hidden"}`}
+          >
+            {/* What the lift is, for someone who only has the artwork to go on */}
+            {techniqueAssist.summary && (
+              <p className="text-foreground/80 pb-1 text-sm">
+                {techniqueAssist.summary}
+              </p>
+            )}
+            <p className="text-muted-foreground/70 hidden text-[10px] font-semibold tracking-[0.22em] uppercase sm:block">
+              Form cues
+            </p>
+            <ul className="space-y-1.5">
+              {techniqueAssist.cues.map((cue) => (
+                <li
+                  key={cue}
+                  className="text-muted-foreground flex items-start gap-2 text-sm"
+                >
+                  <span className="bg-primary/60 mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full" />
+                  <span>{cue}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
       )}
       {techniqueAssist?.videoAssist && (

@@ -39,6 +39,10 @@ import { clearSavedSession } from "@/components/ui-shell/resilient-session";
  *
  * @param {Object} props - No props; all data is sourced from session and lifting data context.
  */
+// Phone rows get a fuller touch target; desktop keeps the compact shadcn rhythm.
+const ITEM_CLASS = "py-2.5 sm:py-1.5";
+const SEPARATOR_CLASS = "my-1.5 sm:my-1";
+
 export function AvatarDropdown() {
   const { data: session, status: authStatus } = useSession();
   const { sheetInfo } = useUserLiftingData();
@@ -80,30 +84,34 @@ export function AvatarDropdown() {
           </TooltipContent>
         </Tooltip>
       </TooltipProvider>
-      <DropdownMenuContent className="w-56" align="end">
-        <DropdownMenuLabel className="font-normal">
-          <div className="flex flex-col space-y-1">
+      <DropdownMenuContent
+        className="w-[min(18rem,calc(100vw-1rem))] sm:w-60"
+        align="end"
+        collisionPadding={8}
+      >
+        <DropdownMenuLabel className="py-2 font-normal sm:py-1.5">
+          <div className="flex flex-col gap-1">
             <p className="font-bold">Athlete: </p>
-            <p className="text-muted-foreground pl-2 text-xs leading-none">
+            <p className="text-muted-foreground pl-2 text-xs leading-snug break-all">
               {session.user.email}
             </p>
             {sheetInfo?.filename && (
               <>
-                <p className="font-bold">Data source loaded: </p>
+                <p className="mt-1.5 font-bold">Data source loaded: </p>
                 {sheetInfo?.url ? (
                   <a
                     href={sheetInfo.url}
                     target="_blank"
                     rel="noreferrer"
                     title="Open in Google Sheets (new tab)"
-                    className="text-muted-foreground hover:text-foreground flex min-w-0 items-center gap-1 pl-2 text-xs leading-none underline-offset-2 hover:underline"
+                    className="text-muted-foreground hover:text-foreground flex min-w-0 items-center gap-1 py-0.5 pl-2 text-xs leading-snug underline-offset-2 hover:underline"
                   >
                     <span className="truncate">{sheetInfo.filename}</span>
                     <ExternalLink className="h-3 w-3 shrink-0" aria-hidden />
                     <span className="sr-only">(opens in a new tab)</span>
                   </a>
                 ) : (
-                  <p className="text-muted-foreground pl-2 text-xs leading-none">
+                  <p className="text-muted-foreground truncate pl-2 text-xs leading-snug">
                     {sheetInfo.filename}
                   </p>
                 )}
@@ -111,9 +119,10 @@ export function AvatarDropdown() {
             )}
           </div>
         </DropdownMenuLabel>
-        <DropdownMenuSeparator />
+        <DropdownMenuSeparator className={SEPARATOR_CLASS} />
         <DropdownMenuGroup>
           <DropdownMenuItem
+            className={ITEM_CLASS}
             onClick={() => {
               openSheetSetupDialog(
                 sheetInfo?.ssid ? "switch_sheet" : "bootstrap",
@@ -128,31 +137,32 @@ export function AvatarDropdown() {
             />
             {sheetInfo?.ssid ? "Select New Data Source" : "Set Up Google Sheet"}
           </DropdownMenuItem>
-          <DropdownMenuItem asChild>
+          <DropdownMenuItem asChild className={ITEM_CLASS}>
             <Link href="/import" prefetch={false}>
               <Upload className="mr-2 h-4 w-4" />
               Import / Export
             </Link>
           </DropdownMenuItem>
         </DropdownMenuGroup>
-        <DropdownMenuSeparator />
+        <DropdownMenuSeparator className={SEPARATOR_CLASS} />
         <DropdownMenuGroup>
-          <DropdownMenuItem asChild>
+          <DropdownMenuItem asChild className={ITEM_CLASS}>
             <Link href="/changelog" prefetch={false}>
               <Megaphone className="mr-2 h-4 w-4" />
               What&apos;s New
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem
+            className={ITEM_CLASS}
             onClick={() => window.dispatchEvent(new Event("open-feedback"))}
           >
             <MessageSquarePlus className="mr-2 h-4 w-4" />
             Send Feedback
           </DropdownMenuItem>
         </DropdownMenuGroup>
-        <DropdownMenuSeparator />
+        <DropdownMenuSeparator className={SEPARATOR_CLASS} />
         <DropdownMenuGroup>
-          <DropdownMenuItem asChild>
+          <DropdownMenuItem asChild className={ITEM_CLASS}>
             <a
               href="https://buymeacoffee.com/lrhvbjxzqr"
               target="_blank"
@@ -168,6 +178,7 @@ export function AvatarDropdown() {
             </a>
           </DropdownMenuItem>
           <DropdownMenuItem
+            className={ITEM_CLASS}
             onClick={() => {
               // Nothing of the lifter's log stays on a phone they signed out of.
               clearLocalLogData();

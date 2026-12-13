@@ -4,6 +4,16 @@
  */
 
 import { useId, useMemo, useRef, useState } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  DialogClose,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -745,6 +755,150 @@ function galleryIdeas(remaining, sessionDate, shuffle) {
   return [0, 1, 2].map((i) => pool[(start + i) % pool.length]);
 }
 
+function NewLiftTile({ className, disabled, findLift, onAdd }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const existing = findLift(name.trim());
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setName("");
+        setOpen(next);
+      }}
+    >
+      <DialogTrigger asChild>
+        <button
+          type="button"
+          disabled={disabled}
+          className={cn(
+            className,
+            "border-primary/40 col-span-full flex-row gap-3 border-dashed text-left sm:col-span-2",
+          )}
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 96 64"
+            className="w-20 shrink-0 motion-safe:transition-transform motion-safe:group-hover:-rotate-6"
+          >
+            <ellipse
+              cx="46"
+              cy="58"
+              rx="35"
+              ry="3"
+              fill="currentColor"
+              opacity=".1"
+            />
+            <g transform="rotate(-18 46 32)">
+              <rect x="2" y="29" width="88" height="6" rx="2" fill="#94a3b8" />
+              <path d="M3 33h86" stroke="#475569" strokeWidth="2" />
+              {[0, 1].map((side) => (
+                <g
+                  key={side}
+                  transform={side ? "translate(92 0) scale(-1 1)" : undefined}
+                >
+                  <rect
+                    x="15"
+                    y="12"
+                    width="12"
+                    height="40"
+                    rx="5"
+                    fill="#244a90"
+                  />
+                  <rect
+                    x="15"
+                    y="12"
+                    width="8"
+                    height="40"
+                    rx="4"
+                    fill="#3982df"
+                  />
+                  <rect
+                    x="8"
+                    y="19"
+                    width="7"
+                    height="26"
+                    rx="3"
+                    fill="#fbbf24"
+                  />
+                  <path
+                    d="M19 17v8"
+                    stroke="#93c5fd"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                  />
+                </g>
+              ))}
+            </g>
+            <circle
+              cx="70"
+              cy="44"
+              r="15"
+              fill="#0d9488"
+              strokeWidth="3"
+              className="stroke-card"
+            />
+            <path
+              d="M63 44h14m-7-7v14"
+              stroke="white"
+              strokeWidth="4"
+              strokeLinecap="round"
+            />
+          </svg>
+          <span className="text-sm font-semibold">
+            Add a new lift
+            <span className="text-muted-foreground block text-xs font-normal">
+              Give it any name
+            </span>
+          </span>
+        </button>
+      </DialogTrigger>
+      <DialogContent className="w-[calc(100%-2rem)] max-w-sm rounded-xl">
+        <form
+          className="grid gap-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (disabled || !name.trim()) return;
+            onAdd(name);
+            setOpen(false);
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>Add a new lift</DialogTitle>
+            <DialogDescription>
+              Type any name to log your first set. You can edit the reps and
+              weight next.
+            </DialogDescription>
+          </DialogHeader>
+          <Input
+            aria-label="Lift name"
+            placeholder="e.g. Paused front squat"
+            autoComplete="off"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+          {existing && (
+            <p role="status" className="text-muted-foreground text-sm">
+              {existing.name} already exists. This will add a set to it.
+            </p>
+          )}
+          <div className="flex justify-end gap-2">
+            <DialogClose asChild>
+              <Button variant="outline" type="button">
+                Cancel
+              </Button>
+            </DialogClose>
+            <Button type="submit" disabled={disabled || !name.trim()}>
+              {existing ? "Add set" : "Add lift"}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /**
  * A search over every lift, above a visible gallery of the illustrated ones.
  * Both empty and active sessions use this same catalogue. Tiles lead with what
@@ -833,14 +987,18 @@ export function AddLiftButton({
     searchInputRef.current?.blur();
   }
 
+  function findLift(name) {
+    return chips?.find(
+      (chip) => chip.name.toLowerCase() === name.toLowerCase(),
+    );
+  }
+
   function submit(name) {
     if (disabled) return;
     const raw = (name ?? liftType).trim();
     if (!raw) return;
     // Preserve existing spelling (including acronyms) when matching a lift.
-    const known = (chips ?? []).find(
-      (chip) => chip.name.toLowerCase() === raw.toLowerCase(),
-    );
+    const known = findLift(raw);
     const clean =
       known?.name ??
       raw.replace(
@@ -852,9 +1010,7 @@ export function AddLiftButton({
   }
 
   const typed = liftType.trim();
-  const hasExactMatch = (chips ?? []).some(
-    ({ name }) => name.toLowerCase() === typed.toLowerCase(),
-  );
+  const hasExactMatch = Boolean(findLift(typed));
   const tileClass =
     "group relative flex min-w-0 flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border border-border/60 bg-card/80 px-2 py-3 text-center shadow-sm transition-colors";
   const interactiveTileClass =
@@ -1126,6 +1282,14 @@ export function AddLiftButton({
             </div>
           )}
         </div>
+        {!readOnly && (
+          <NewLiftTile
+            className={cn(tileClass, interactiveTileClass)}
+            disabled={disabled}
+            findLift={findLift}
+            onAdd={submit}
+          />
+        )}
       </div>
       {disabled && (
         <p className="text-muted-foreground text-xs">

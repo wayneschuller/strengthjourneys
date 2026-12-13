@@ -83,7 +83,7 @@
     "react-colorful": "^5.8.1",
     "react-day-picker": "^10.0.1",
     "react-dom": "^19.3.0",
-    "recharts": "^3.9.2",
+    "recharts": "^3.11.3",
     "rehype-stringify": "^10.0.1",
     "remark-gfm": "^4.0.1",
     "remark-parse": "^11.0.0",

@@ -170,6 +170,7 @@ export const LOCAL_STORAGE_KEYS = {
   // clock always counts forward, so these are nudges along the way rather than
   // a rest period to obey.
   TIMER_PING_INTERVAL: "SJ_timerPingInterval",
+  LOG_REST_SECONDS: "SJ_logRestSeconds",
   TIMER_MUTED: "SJ_timerMuted",
 
   // Analytics flags

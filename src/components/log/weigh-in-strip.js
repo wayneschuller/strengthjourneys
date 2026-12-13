@@ -59,6 +59,7 @@ import { roundTenth } from "@/lib/format-utils";
  * @param {Function} props.onDelete () => void
  */
 export function WeighInStrip({
+  restControl,
   weighIn,
   bodyweightSeries,
   sessionDate,
@@ -275,6 +276,7 @@ export function WeighInStrip({
             </DropdownMenuContent>
           </DropdownMenu>
         )}
+        {restControl}
       </section>
       {canWrite && (
         <WeighInPasteDialog

@@ -56,6 +56,24 @@ const TICK_INTERVAL_MS = 250;
 // the next set.
 const PING_ALERT_SECONDS = 8;
 
+// Both the gym timer and the silent log stopwatch read wall time on each
+// refresh, including the instant the lifter returns from a locked screen.
+export function useStopwatchTicks(running, refresh) {
+  useEffect(() => {
+    if (!running) return;
+    const resync = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    refresh();
+    const interval = setInterval(refresh, TICK_INTERVAL_MS);
+    document.addEventListener("visibilitychange", resync);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", resync);
+    };
+  }, [running, refresh]);
+}
+
 export const TimerProvider = ({ children }) => {
   const [elapsedMs, setElapsedMs] = useState(0);
   const [isRunning, setIsRunning] = useState(false);
@@ -112,34 +130,18 @@ export const TimerProvider = ({ children }) => {
     setElapsedMs(0);
   }, []);
 
-  // Refresh the display while running. Throttling this interval costs us
-  // smoothness only, because every tick re-reads the wall clock.
+  // Repair a missing start timestamp before the first refresh so a
+  // running clock can never be stranded at zero.
   useEffect(() => {
-    if (!isRunning) return;
+    if (isRunning && startedAtRef.current === null)
+      startedAtRef.current = Date.now();
+  }, [isRunning]);
 
-    // A running clock always has a start timestamp. Enforcing the invariant here
-    // rather than trusting every caller means a lifter can never end up staring
-    // at a timer that says it is running while frozen on 00:00.
-    if (startedAtRef.current === null) startedAtRef.current = Date.now();
-
-    const tick = () => setElapsedMs(readElapsedMs());
-
-    tick();
-    const interval = setInterval(tick, TICK_INTERVAL_MS);
-
-    return () => clearInterval(interval);
-  }, [isRunning, readElapsedMs]);
-
-  // Coming back to a throttled tab, correct the display immediately rather than
-  // waiting for the next tick to land.
-  useEffect(() => {
-    const resync = () => {
-      if (document.visibilityState === "visible") setElapsedMs(readElapsedMs());
-    };
-
-    document.addEventListener("visibilitychange", resync);
-    return () => document.removeEventListener("visibilitychange", resync);
-  }, [readElapsedMs]);
+  const refreshClock = useCallback(
+    () => setElapsedMs(readElapsedMs()),
+    [readElapsedMs],
+  );
+  useStopwatchTicks(isRunning, refreshClock);
 
   // Keep the screen alive while the clock runs. Re-request on every return to
   // visibility because the browser drops the lock whenever the tab is hidden.

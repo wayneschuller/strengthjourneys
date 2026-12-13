@@ -54,6 +54,7 @@ function NavChevron({ disabled, icon: Icon, label, onClick, tooltip }) {
 }
 
 export function LogDateNav({
+  children,
   datePickerOpen,
   firstSessionDate,
   isToday,
@@ -184,6 +185,7 @@ export function LogDateNav({
           onClick={() => onNavigateToDate(todayIso)}
           tooltip={atToday ? "You're on today" : "Jump to today"}
         />
+        {children}
       </div>
     </TooltipProvider>
   );

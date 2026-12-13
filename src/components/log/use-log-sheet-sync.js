@@ -168,6 +168,7 @@ function installPageListeners() {
  *   own rows, not the demo and not an import preview.
  */
 export function useLogSheetSync({
+  onSetAdded,
   ssid,
   canWrite,
   parsedData,
@@ -400,8 +401,16 @@ export function useLogSheetSync({
           url: "",
         },
       });
+      onSetAdded?.();
     },
-    [isLive, sessionDate, defaultBarWeight, isMetric, hasNotesColumn],
+    [
+      isLive,
+      sessionDate,
+      defaultBarWeight,
+      isMetric,
+      hasNotesColumn,
+      onSetAdded,
+    ],
   );
 
   // Add a lift to the session: another set if the lift is already there,
@@ -430,28 +439,13 @@ export function useLogSheetSync({
         sessionDate,
         isMetric,
       });
-      store.addSet({
-        date: sessionDate,
-        liftType,
-        fields: {
-          reps: openingSet?.reps ?? 5,
-          weight: openingSet?.weight ?? defaultBarWeight,
-          unitType: openingSet?.unitType ?? (isMetric ? "kg" : "lb"),
-          notes: hasNotesColumn ? getAutoTimestampNotes() : "",
-          url: "",
-        },
+      addSet(liftType, {
+        reps: openingSet?.reps,
+        weight: openingSet?.weight,
+        unitType: openingSet?.unitType,
       });
     },
-    [
-      isLive,
-      sessionLifts,
-      addSet,
-      parsedData,
-      sessionDate,
-      isMetric,
-      defaultBarWeight,
-      hasNotesColumn,
-    ],
+    [isLive, sessionLifts, addSet, parsedData, sessionDate, isMetric],
   );
 
   /** @param {string} key The row's `_key`. @param {object} patch Changed fields. */

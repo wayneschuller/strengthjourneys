@@ -76,6 +76,7 @@ import {
   AppBannerMessage,
 } from "@/components/ui/app-banner";
 import { getSheetWriteColumns } from "@/lib/import/parsers/strength-journeys-parser";
+import { LogRestTimer, useLogRestTimer } from "@/components/log/log-rest-timer";
 import { LogDateNav } from "@/components/log/log-date-nav";
 import { WeighInStrip } from "@/components/log/weigh-in-strip";
 import { SessionNotes } from "@/components/log/session-notes";
@@ -300,6 +301,8 @@ export default function LogSessionPage({
         ? (sheetInfo?.ssid ?? null)
         : null;
 
+  const rest = useLogRestTimer(sessionDate, syncSsid);
+
   // The session as the lifter should see it: the sheet's rows with every
   // change still on its way there drawn on top.
   const {
@@ -319,6 +322,7 @@ export default function LogSessionPage({
     addLift,
     deleteSession,
   } = useLogSheetSync({
+    onSetAdded: sessionDate === todayIso ? rest.restart : undefined,
     ssid: syncSsid,
     canWrite: hasLinkedSheet,
     parsedData,
@@ -779,10 +783,12 @@ export default function LogSessionPage({
     anchorEl.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [router.asPath, sessionLiftsWithPending]);
 
+  const { stop: stopRest } = rest;
   const handleDeleteSession = useCallback(async () => {
+    if (isToday) stopRest();
     await deleteSession();
     setShowDeleteConfirm(false);
-  }, [deleteSession]);
+  }, [deleteSession, isToday, stopRest]);
 
   // --- Render ---
 
@@ -992,6 +998,11 @@ export default function LogSessionPage({
     />
   );
 
+  const restControl =
+    isToday && !previewMode && !isWriteBlocked && !isLoading ? (
+      <LogRestTimer {...rest} />
+    ) : null;
+
   return (
     <>
       <NextSeo
@@ -1073,7 +1084,9 @@ export default function LogSessionPage({
                 sessionDateObjects={sessionDateObjects}
                 syncState={syncState}
                 todayIso={todayIso}
-              />
+              >
+                {rest.seconds > 0 && restControl}
+              </LogDateNav>
 
               {hasUnsupportedLayout && !showSessionBootstrap && (
                 <AppBanner tint="amber" role="status" className="mt-3">
@@ -1111,6 +1124,7 @@ export default function LogSessionPage({
                       them (see WeighInStrip). */}
                   {!showSessionBootstrap && !isLoading && (
                     <WeighInStrip
+                      restControl={!rest.seconds && restControl}
                       weighIn={weighIn}
                       bodyweightSeries={bodyweightSeries}
                       sessionDate={sessionDate}

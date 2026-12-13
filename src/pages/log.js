@@ -999,10 +999,13 @@ export default function LogSessionPage({
     />
   );
 
-  const restControl =
-    isToday && !previewMode && !isWriteBlocked && !isLoading ? (
-      <LogRestTimer {...rest} />
-    ) : null;
+  const showRestControl =
+    isToday && !previewMode && !isWriteBlocked && !isLoading;
+  const pinTotals =
+    showRestControl && rest.seconds > 0 && hasSession && totals.setCount > 0;
+  const restControl = showRestControl ? (
+    <LogRestTimer {...rest} compact={pinTotals} />
+  ) : null;
 
   return (
     <>
@@ -1038,7 +1041,7 @@ export default function LogSessionPage({
       />
       {/* overflow-x-clip: a session dragged sideways must not widen the
           page. Clip, not hidden, so the sticky date header still sticks. */}
-      <div className="mx-auto max-w-[116rem] overflow-x-clip px-3 pb-24 sm:px-4">
+      <div className="mx-auto max-w-[116rem] overflow-x-clip px-2 pb-24 sm:px-4">
         <Head>
           <script type="application/ld+json">
             {JSON.stringify(LOG_PAGE_STRUCTURED_DATA)}
@@ -1086,7 +1089,13 @@ export default function LogSessionPage({
                 syncState={syncState}
                 todayIso={todayIso}
               >
-                {rest.seconds > 0 && restControl}
+                {pinTotals ? (
+                  <div className="col-span-full min-w-0">
+                    <SessionTotals totals={totals} restControl={restControl} />
+                  </div>
+                ) : (
+                  rest.seconds > 0 && restControl
+                )}
               </LogDateNav>
 
               {hasUnsupportedLayout && !showSessionBootstrap && (
@@ -1108,7 +1117,7 @@ export default function LogSessionPage({
                   new session arrives whole instead of its lift cards
                   collapsing and growing one by one. */}
               <motion.div style={sessionSwipe.style}>
-                <div key={sessionDate} className="pt-4">
+                <div key={sessionDate} className="pt-2 sm:pt-4">
                   {showSessionBootstrap && <LogSessionSkeleton />}
                   {isPresumedDemo && (
                     <div data-returning-visit="">
@@ -1116,11 +1125,14 @@ export default function LogSessionPage({
                     </div>
                   )}
 
-                  {!showSessionBootstrap && !isLoading && hasSession && (
-                    <div data-first-visit={isPresumedDemo ? "" : undefined}>
-                      <SessionTotals totals={totals} />
-                    </div>
-                  )}
+                  {!pinTotals &&
+                    !showSessionBootstrap &&
+                    !isLoading &&
+                    hasSession && (
+                      <div data-first-visit={isPresumedDemo ? "" : undefined}>
+                        <SessionTotals totals={totals} />
+                      </div>
+                    )}
                   {/* The day's weigh-in sits above its lifts, apart from
                       them (see WeighInStrip). */}
                   {!showSessionBootstrap && !isLoading && (
@@ -1187,7 +1199,7 @@ export default function LogSessionPage({
                               animate={liftCardAnimate}
                               exit={liftCardExit}
                               transition={liftCardTransition}
-                              className="scroll-mt-24 overflow-y-hidden md:mx-[-1rem] lg:mx-[-1.5rem]"
+                              className={`${pinTotals ? "scroll-mt-40" : "scroll-mt-24"} overflow-y-hidden md:mx-[-1rem] lg:mx-[-1.5rem]`}
                             >
                               <LiftBlock
                                 liftType={liftType}

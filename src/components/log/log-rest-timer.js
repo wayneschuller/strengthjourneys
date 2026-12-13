@@ -9,7 +9,14 @@ import { Button } from "@/components/ui/button";
 import { formatAlarmLabel, useTimer, REST_DURATIONS } from "@/hooks/use-timer";
 import { cn } from "@/lib/utils";
 
-export function LogRestTimer({ seconds, active, choose, restart, stop }) {
+export function LogRestTimer({
+  seconds,
+  active,
+  choose,
+  restart,
+  stop,
+  compact = false,
+}) {
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -20,11 +27,25 @@ export function LogRestTimer({ seconds, active, choose, restart, stop }) {
           title="Rest timer settings"
           className={cn(
             "text-muted-foreground hover:bg-muted focus-visible:ring-ring inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full text-xs font-medium focus-visible:ring-2",
-            seconds ? "col-span-full mx-auto min-h-8" : "ml-auto size-9 border",
+            compact
+              ? "min-h-11 w-[4.25rem] rounded-lg rounded-l-none border-l sm:w-20"
+              : seconds
+                ? "col-span-full mx-auto min-h-8"
+                : "ml-auto size-9 border",
           )}
         >
           {active ? (
-            <RunningRest seconds={seconds} />
+            <RunningRest seconds={seconds} compact={compact} />
+          ) : compact ? (
+            <span className="flex flex-col items-center tabular-nums">
+              <span className="text-[10px] font-semibold tracking-wider uppercase">
+                Rest
+              </span>
+              <span className="text-base font-bold">
+                {formatAlarmLabel(seconds)}
+              </span>
+              <span className="sr-only">Starts after next set</span>
+            </span>
           ) : (
             <>
               <Timer className="size-4" aria-hidden />
@@ -97,44 +118,65 @@ export function LogRestTimer({ seconds, active, choose, restart, stop }) {
   );
 }
 
-function RunningRest({ seconds }) {
+function RunningRest({ seconds, compact }) {
   const { time: elapsed, isRunning, restReady: ready } = useTimer();
   return (
     <span
       className={cn(
-        "flex items-center gap-2 rounded-full px-3 py-1.5 tabular-nums",
+        "flex items-center tabular-nums",
+        compact
+          ? "w-full flex-col rounded-lg py-0.5"
+          : "gap-2 rounded-full px-3 py-1.5",
         ready
           ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300"
           : "bg-muted/60",
       )}
     >
-      {ready ? (
-        <CheckCircle2 className="size-4" aria-hidden />
-      ) : (
-        <svg
-          viewBox="0 0 20 20"
-          className="size-4 -rotate-90"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="3"
-          aria-hidden
-        >
-          <circle cx="10" cy="10" r="8" opacity=".2" />
-          <circle
-            cx="10"
-            cy="10"
-            r="8"
-            pathLength="1"
-            strokeDasharray={`${elapsed / seconds} 1`}
-          />
-        </svg>
-      )}
-      <span role="status">
-        {!isRunning ? "Paused" : ready ? "Ready for next set" : "Rest"}
+      <span
+        className={
+          compact
+            ? "flex items-center gap-1 text-[10px] font-semibold uppercase [&>svg]:size-3"
+            : "contents"
+        }
+      >
+        {ready ? (
+          <CheckCircle2 className="size-4" aria-hidden />
+        ) : (
+          <svg
+            viewBox="0 0 20 20"
+            className="size-4 -rotate-90"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="3"
+            aria-hidden
+          >
+            <circle cx="10" cy="10" r="8" opacity=".2" />
+            <circle
+              cx="10"
+              cy="10"
+              r="8"
+              pathLength="1"
+              strokeDasharray={`${elapsed / seconds} 1`}
+            />
+          </svg>
+        )}
+        <span role="status">
+          {!isRunning ? "Paused" : ready ? "Ready" : "Rest"}
+          {isRunning && ready && (
+            <span className={compact ? "sr-only" : undefined}>
+              {" "}
+              for next set
+            </span>
+          )}
+        </span>
       </span>
-      <span aria-hidden>
+      <span className={compact ? "text-base font-bold" : undefined}>
         {formatAlarmLabel(elapsed)}
-        {!ready && ` / ${formatAlarmLabel(seconds)}`}
+        {!ready && (
+          <span
+            className={compact ? "sr-only" : undefined}
+          >{` / ${formatAlarmLabel(seconds)}`}</span>
+        )}
       </span>
     </span>
   );

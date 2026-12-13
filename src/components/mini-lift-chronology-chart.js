@@ -284,7 +284,6 @@ export function MiniLiftChronologyChart({
 }) {
   if (!liftType || !chronology?.bars?.length) return null;
 
-  const chartConfig = { reps: { label: "Reps", color } };
   const gradientId = `mlc-grad-${color.replace(/[^a-zA-Z0-9]/g, "")}`;
   const cadenceLabel = CADENCE_LABEL[chronology.cadence] ?? "Reps";
   const header = `${cadenceLabel} reps · ${chronology.startLabel} – ${chronology.endLabel}`;
@@ -292,7 +291,6 @@ export function MiniLiftChronologyChart({
   return (
     <div>
       <ChartContainer
-        config={chartConfig}
         className={cn(
           "mt-0 mb-0 !aspect-auto w-full select-none [&_.recharts-surface]:focus:outline-none [&_.recharts-surface]:focus-visible:outline-none",
           density === "dense" ? "h-[84px] xl:h-[96px]" : "h-[72px]",

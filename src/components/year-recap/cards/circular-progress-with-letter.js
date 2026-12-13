@@ -28,13 +28,6 @@ export function CircularProgressWithLetter({
   const { grade, color } = getGradeAndColor(displayProgress);
   const { minH, innerRadius, strokeWidth, textClass } = SIZES[size] ?? SIZES.sm;
 
-  const chartConfig = {
-    consistency: {
-      label: "consistency",
-      color: "blue",
-    },
-  };
-
   const chartData = [
     {
       consistency: progress,
@@ -48,7 +41,6 @@ export function CircularProgressWithLetter({
 
   return (
     <ChartContainer
-      config={chartConfig}
       className="mx-auto aspect-square"
       style={{ minHeight: minH }}
     >

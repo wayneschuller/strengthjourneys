@@ -412,7 +412,7 @@ export function StrengthPotentialBarChart({ liftType = "Bench Press" }) {
               onClick={handleChartClick}
               style={isCompact ? { marginInline: -COMPACT_BLEED } : undefined}
             >
-              <ChartContainer config={{}} className="!aspect-auto h-[280px]">
+              <ChartContainer className="!aspect-auto h-[280px]">
                 <BarChart
                   data={rows}
                   margin={CHART_MARGIN}

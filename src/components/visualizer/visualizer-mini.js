@@ -229,9 +229,6 @@ export function VisualizerMini({ liftType }) {
   const dataBasedMax = weightMax * (width > 1280 ? 1.15 : 1.35);
   const roundedMaxWeightValue = dataBasedMax;
 
-  // Shadcn charts needs this for theming but we just do custom colors anyway
-  const chartConfig = { [liftType]: { label: liftType } };
-
   // Dynamic tick spacing based on the data range so lighter lifts get
   // a readable Y-axis instead of 50kg jumps that compress everything.
   const dataRange = roundedMaxWeightValue - 0; // min is 0 in this chart
@@ -391,10 +388,7 @@ export function VisualizerMini({ liftType }) {
           <Skeleton className="h-[400px] w-full" />
         ) : (
           chartData && (
-            <ChartContainer
-              config={chartConfig}
-              className="!aspect-auto h-[400px] [&_.recharts-wrapper]:outline-none"
-            >
+            <ChartContainer className="!aspect-auto h-[400px] [&_.recharts-wrapper]:outline-none">
               <AreaChart
                 accessibilityLayer
                 data={chartData}

@@ -277,16 +277,6 @@ export const VisualizerShadcn = memo(function VisualizerShadcn({
 
   const roundedMaxWeightValue = weightMax * (width > 1280 ? 1.3 : 1.5);
 
-  // Shadcn charts needs this for theming but we just do custom colors anyway
-  const chartConfig = Object.fromEntries(
-    selectedLiftTypes.map((liftType, index) => [
-      liftType,
-      {
-        label: liftType,
-      },
-    ]),
-  );
-
   // Scale debounce with dataset size so small datasets feel instant while large datasets
   // avoid cascading TheLatestSessionCard re-renders during fast mouse scrubbing.
   // Formula: ~10ms at 120 pts, ~25ms at 300 pts, capped at 50ms at 600+ pts.
@@ -339,7 +329,7 @@ export const VisualizerShadcn = memo(function VisualizerShadcn({
       </CardHeader>
 
       <CardContent className="pr-2 pl-0">
-        <ChartContainer config={chartConfig} className="!aspect-auto h-[400px]">
+        <ChartContainer className="!aspect-auto h-[400px]">
           <AreaChart
             accessibilityLayer
             data={chartData}

@@ -10,6 +10,9 @@ const THEMES = {
 };
 
 const ChartContext = React.createContext(null);
+// Custom Recharts series can supply names and colours directly. Only pass
+// config for overrides. Colour keys become CSS variables and must be CSS-safe.
+const EMPTY_CONTEXT = { config: {} };
 
 function useChart() {
   const context = React.useContext(ChartContext);
@@ -27,7 +30,7 @@ const ChartContainer = React.forwardRef(
     const chartId = `chart-${id || uniqueId.replace(/:/g, "")}`;
 
     return (
-      <ChartContext.Provider value={{ config }}>
+      <ChartContext.Provider value={config ? { config } : EMPTY_CONTEXT}>
         <div
           data-chart={chartId}
           ref={ref}
@@ -37,7 +40,7 @@ const ChartContainer = React.forwardRef(
           )}
           {...props}
         >
-          <ChartStyle id={chartId} config={config} />
+          {config && <ChartStyle id={chartId} config={config} />}
           <RechartsPrimitive.ResponsiveContainer width="100%" height="100%">
             {children}
           </RechartsPrimitive.ResponsiveContainer>
@@ -266,7 +269,7 @@ const ChartLegendContent = React.forwardRef(
                   }}
                 />
               )}
-              {itemConfig?.label}
+              {itemConfig?.label ?? item.value}
             </div>
           );
         })}

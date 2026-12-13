@@ -249,7 +249,7 @@ export const TonnageChart = memo(function TonnageChart({
     </svg>
   );
 
-  const chartConfig = {
+  const legendItems = {
     tonnage: {
       label: liftType ? `${liftType} Tonnage` : "Session Tonnage",
       color: tonnageColor,
@@ -261,11 +261,11 @@ export const TonnageChart = memo(function TonnageChart({
     },
   };
 
-  const seriesKeys = Object.keys(chartConfig);
+  const seriesKeys = Object.keys(legendItems);
   const renderLegend = () => (
     <div className="flex items-center justify-center gap-4 pt-3">
       {seriesKeys.map((key) => {
-        const cfg = chartConfig[key];
+        const cfg = legendItems[key];
         const isHidden = hiddenSeries[key];
         return (
           <button
@@ -333,10 +333,7 @@ export const TonnageChart = memo(function TonnageChart({
         {isLoading || !parsedData || width == null || !chartData ? (
           <Skeleton className="h-[400px] w-full" />
         ) : liftType ? (
-          <ChartContainer
-            config={chartConfig}
-            className="!aspect-auto h-[400px] [&_.recharts-wrapper]:outline-none"
-          >
+          <ChartContainer className="!aspect-auto h-[400px] [&_.recharts-wrapper]:outline-none">
             <AreaChart data={chartData} margin={{ left: 5, right: 20 }}>
               <CartesianGrid {...CHART_GRID_PROPS} />
               <XAxis
@@ -432,10 +429,7 @@ export const TonnageChart = memo(function TonnageChart({
             </AreaChart>
           </ChartContainer>
         ) : (
-          <ChartContainer
-            config={chartConfig}
-            className="!aspect-auto h-[400px]"
-          >
+          <ChartContainer className="!aspect-auto h-[400px]">
             <AreaChart data={chartData} margin={{ left: 5, right: 20 }}>
               <CartesianGrid {...CHART_GRID_PROPS} />
               <XAxis

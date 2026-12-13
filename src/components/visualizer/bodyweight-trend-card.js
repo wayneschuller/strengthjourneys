@@ -97,12 +97,6 @@ export function BodyweightTrendCard({ series } = {}) {
   const last = weightPoints[weightPoints.length - 1];
   const change = round(last.bodyweight - first.bodyweight, 1);
   const weightAxis = getBodyweightAxis(weightPoints);
-  const ratioConfig = Object.fromEntries(
-    ratioLifts.map((liftType) => [
-      liftType,
-      { label: liftType, color: getColor(liftType) },
-    ]),
-  );
 
   return (
     <Card>
@@ -121,12 +115,7 @@ export function BodyweightTrendCard({ series } = {}) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-8 pr-2 pl-0">
-        <ChartContainer
-          config={{
-            bodyweight: { label: "Bodyweight", color: BODYWEIGHT_COLOR },
-          }}
-          className="!aspect-auto h-[240px] [&_.recharts-wrapper]:outline-none"
-        >
+        <ChartContainer className="!aspect-auto h-[240px] [&_.recharts-wrapper]:outline-none">
           <LineChart data={weightPoints} margin={{ left: 5, right: 20 }}>
             <CartesianGrid {...CHART_GRID_PROPS} />
             <XAxis
@@ -181,10 +170,7 @@ export function BodyweightTrendCard({ series } = {}) {
               Strength for your bodyweight: each month&apos;s best e1RM as a
               multiple of what you weighed that day.
             </p>
-            <ChartContainer
-              config={ratioConfig}
-              className="!aspect-auto h-[260px] [&_.recharts-wrapper]:outline-none"
-            >
+            <ChartContainer className="!aspect-auto h-[260px] [&_.recharts-wrapper]:outline-none">
               <LineChart data={ratioPoints} margin={{ left: 5, right: 20 }}>
                 <CartesianGrid {...CHART_GRID_PROPS} />
                 <XAxis
@@ -234,6 +220,7 @@ export function BodyweightTrendCard({ series } = {}) {
                   <Line
                     key={liftType}
                     type="monotone"
+                    name={liftType}
                     dataKey={liftType}
                     stroke={getColor(liftType)}
                     strokeWidth={2}

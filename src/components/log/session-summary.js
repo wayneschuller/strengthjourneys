@@ -76,19 +76,20 @@ export function SyncIndicator({ state }) {
 export function SessionTotals({ totals, restControl }) {
   const { setCount, reps, volume, records, unit } = totals;
   if (!setCount) return null;
+  const hasRecords = records > 0;
   return (
     <div
       className={`bg-card/80 flex items-center rounded-xl border py-1.5 text-center shadow-sm ${restControl ? "" : "mb-2 sm:mb-3 sm:py-2.5"}`}
     >
       <dl
         aria-label="Session totals"
-        className="divide-border/70 grid min-w-0 flex-1 grid-cols-[1fr_1fr_1.8fr_1fr] divide-x"
+        className={`divide-border/70 grid min-w-0 flex-1 divide-x ${hasRecords ? "grid-cols-[1fr_1fr_1.8fr_1fr]" : "grid-cols-[1fr_1fr_1.8fr]"}`}
       >
         {[
           ["Sets", setCount],
           ["Reps", reps],
           [`Volume (${unit})`, volume],
-          ["PRs", records],
+          ...(hasRecords ? [["PRs", records]] : []),
         ].map(([label, value]) => (
           <div
             key={label}
@@ -102,7 +103,7 @@ export function SessionTotals({ totals, restControl }) {
               {label}
             </dt>
             <dd
-              className={`mt-0.5 text-lg leading-tight font-bold tracking-tight tabular-nums sm:text-2xl ${label === "PRs" && records ? "text-amber-700 dark:text-amber-300" : ""}`}
+              className={`mt-0.5 text-lg leading-tight font-bold tracking-tight tabular-nums sm:text-2xl ${label === "PRs" ? "text-amber-700 dark:text-amber-300" : ""}`}
             >
               <CountUp
                 value={value}

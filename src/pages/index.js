@@ -10,8 +10,8 @@ import Head from "next/head";
 import Link from "next/link";
 import { NextSeo } from "next-seo";
 import { getFeaturedArticles } from "@/lib/articles";
-import { useSession } from "next-auth/react";
-import { useState, useEffect, useMemo } from "react";
+
+import { useMemo } from "react";
 import { useUserLiftingData, isOwnData } from "@/hooks/use-userlift-data";
 import { getDashboardStage } from "@/lib/home-dashboard/dashboard-stage";
 
@@ -259,9 +259,9 @@ export default function Home({ starterArticles = [] }) {
   const keywords =
     "strength training, barbell lifting, powerlifting, PR analyzer, strength visualizer, one rep max calculator, strength level calculator, lifting timer, gym playlist, strength articles, workout tracking, workout data import, fitness app export, Google Sheets integration, free tools, open source, strength progress, personal records, e1rm, relative strength, workout music, lifting motivation";
   const ogImageURL = "https://www.strengthjourneys.xyz/og/home.png";
-  const { status: authStatus } = useSession();
+
   const { dataSource, parsedData, rawRows, sheetInfo } = useUserLiftingData();
-  const [bigFourAnimated, setBigFourAnimated] = useState(false);
+
   const { dashboardStage } = useMemo(
     () =>
       getDashboardStage({
@@ -304,23 +304,6 @@ export default function Home({ starterArticles = [] }) {
 
   const showWelcome = surface === "welcome";
   const isLanding = surface === "hero";
-
-  // Delay the Big Four lift cards entrance until after the home dashboard intro
-  // (hero fade + row processing ~1.2s + top stat cards ~2.2s). For guests and
-  // signed-in demo mode, show them immediately.
-  useEffect(() => {
-    if (isOwnData(dataSource)) {
-      const totalIntroMs = 4000; // Row processing + section cards left-to-right stagger
-      const timeoutId = setTimeout(() => {
-        setBigFourAnimated(true);
-      }, totalIntroMs);
-      return () => clearTimeout(timeoutId);
-    }
-
-    if (!isOwnData(dataSource) && authStatus !== "loading") {
-      setBigFourAnimated(true);
-    }
-  }, [authStatus, dataSource]);
 
   return (
     <>
@@ -425,7 +408,6 @@ export default function Home({ starterArticles = [] }) {
             )}
 
             <BigFourLiftCards
-              animated={bigFourAnimated}
               enhancedStats={showEnhancedBigFourStats}
               compactOnPhones={isLanding}
             />

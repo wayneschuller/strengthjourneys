@@ -1,7 +1,7 @@
 /** @format */
 
 import Link from "next/link";
-import { useState, useEffect, useRef } from "react";
+
 import { useUserLiftingData, isOwnData } from "@/hooks/use-userlift-data";
 import {
   useAthleteBio,
@@ -18,7 +18,10 @@ import {
   getLiftVolumeMultiplier,
   getDisplayWeight,
 } from "@/lib/processing-utils";
-import { motion } from "motion/react";
+import { getReadableDateString } from "@/lib/date-utils";
+import { useLiftColors } from "@/hooks/use-lift-colors";
+import { ArrowUpRight } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 
 import { format } from "date-fns";
 import {
@@ -27,7 +30,6 @@ import {
   CardHeader,
   CardFooter,
   CardTitle,
-  CardAction,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -60,7 +62,7 @@ export const BIG_FOUR_CARD_LIFTS = BIG_FOUR_LIFTS.map(
  * @param {Object} props
  * @param {Array<{liftType: string, slug: string, liftDescription: string}>} [props.lifts] - Lift
  *   configs to render. Defaults to all four from the registry; pass a subset to narrow the row.
- * @param {boolean} [props.animated=true] - When true, stats and badges stagger in with a short
+ * @param {boolean} [props.animated=true] - When true, artwork and markers animate with a short
  *   delay per card after auth and data load. Set to false to skip the animation (e.g. when
  *   embedded elsewhere).
  * @param {boolean} [props.enhancedStats=true] - When false, always render the plain descriptive
@@ -97,59 +99,6 @@ export function BigFourLiftCards({
   const isMobile = useMediaQuery("(max-width: 1279px)", {
     initializeWithValue: false,
   });
-  const [statsVisibleCount, setStatsVisibleCount] = useState(0);
-  const todayBadgeLabelsRef = useRef({});
-  const favoriteBadgeLabelsRef = useRef({});
-  const leastFavoriteBadgeLabelsRef = useRef({});
-  const tonnageBadgeLabelsRef = useRef({});
-
-  const getTodayBadgeLabel = (liftType, allLiftTypes) => {
-    if (!todayBadgeLabelsRef.current[liftType]) {
-      const used = (allLiftTypes || [])
-        .filter((lt) => lt !== liftType)
-        .map((lt) => todayBadgeLabelsRef.current[lt])
-        .filter(Boolean);
-      const available = TODAY_BADGE_OPTIONS.filter((o) => !used.includes(o));
-      const options = available.length > 0 ? available : TODAY_BADGE_OPTIONS;
-      todayBadgeLabelsRef.current[liftType] =
-        options[Math.floor(Math.random() * options.length)];
-    }
-    return todayBadgeLabelsRef.current[liftType];
-  };
-
-  const getFavoriteBadgeLabel = (liftType) => {
-    if (!favoriteBadgeLabelsRef.current[liftType]) {
-      favoriteBadgeLabelsRef.current[liftType] =
-        FAVORITE_BADGE_OPTIONS[
-          Math.floor(Math.random() * FAVORITE_BADGE_OPTIONS.length)
-        ];
-    }
-    return favoriteBadgeLabelsRef.current[liftType];
-  };
-
-  const getLeastFavoriteBadgeLabel = (liftType) => {
-    if (!leastFavoriteBadgeLabelsRef.current[liftType]) {
-      leastFavoriteBadgeLabelsRef.current[liftType] =
-        LEAST_FAVORITE_BADGE_OPTIONS[
-          Math.floor(Math.random() * LEAST_FAVORITE_BADGE_OPTIONS.length)
-        ];
-    }
-    return leastFavoriteBadgeLabelsRef.current[liftType];
-  };
-
-  const getTonnageBadgeLabel = (liftType, allLiftTypes) => {
-    if (!tonnageBadgeLabelsRef.current[liftType]) {
-      const used = (allLiftTypes || [])
-        .filter((lt) => lt !== liftType)
-        .map((lt) => tonnageBadgeLabelsRef.current[lt])
-        .filter(Boolean);
-      const available = TONNAGE_BADGE_OPTIONS.filter((o) => !used.includes(o));
-      const options = available.length > 0 ? available : TONNAGE_BADGE_OPTIONS;
-      tonnageBadgeLabelsRef.current[liftType] =
-        options[Math.floor(Math.random() * options.length)];
-    }
-    return tonnageBadgeLabelsRef.current[liftType];
-  };
 
   const getStatsForLift = (liftType) => {
     if (!topLiftsByTypeAndReps || !topLiftsByTypeAndReps[liftType]) return null;
@@ -185,21 +134,6 @@ export function BigFourLiftCards({
       totalReps: liftTotals?.totalReps ?? 0,
     };
   };
-
-  // Stagger the description→stats fade per card, left to right.
-  // Only run when user has a connected sheet (real data), not demo.
-  useEffect(() => {
-    if (isOwnData(dataSource) && topLiftsByTypeAndReps && animated) {
-      const timeouts = [0, 1, 2, 3].map((i) =>
-        setTimeout(
-          () => setStatsVisibleCount((c) => Math.max(c, i + 1)),
-          i * STATS_STAGGER_MS,
-        ),
-      );
-      return () => timeouts.forEach(clearTimeout);
-    }
-    setStatsVisibleCount(0);
-  }, [dataSource, topLiftsByTypeAndReps, animated]);
 
   const { favoriteLiftType, leastFavoriteLiftType } = computeLiftTonnageMeta(
     sessionTonnageLookup,
@@ -251,24 +185,18 @@ export function BigFourLiftCards({
           topTonnageByTypeLast12Months,
           tonnageBadgeCutoffStr,
         );
-        const allLiftTypes = lifts.map((l) => l.liftType);
         const badges =
           isStatsMode && topLiftsByTypeAndReps
             ? buildBadgesForLiftType(lift.liftType, {
                 lastDateByLiftType: sessionTonnageLookup?.lastDateByLiftType,
                 favoriteLiftType,
                 leastFavoriteLiftType,
-                getTodayBadgeLabel,
-                getFavoriteBadgeLabel,
-                getLeastFavoriteBadgeLabel,
-                getTonnageBadgeLabel,
                 recentPRTier,
                 qualifiesTonnageBadge,
-                allLiftTypes,
+                index,
               })
             : [];
 
-        const showStats = statsVisibleCount > index;
         const isCompact = compactOnPhones && !isStatsMode;
 
         const miniBarData =
@@ -282,6 +210,22 @@ export function BigFourLiftCards({
               )
             : null;
 
+        if (isStatsMode) {
+          return (
+            <PersonalLiftCard
+              key={lift.slug}
+              lift={lift}
+              best={miniBarData}
+              badges={badges}
+              lastDate={
+                sessionTonnageLookup?.lastDateByLiftType?.[lift.liftType]
+              }
+              delay={animated ? index * 0.06 : 0}
+              animated={animated}
+            />
+          );
+        }
+
         return (
           // The same light shadow and small hover lift as the landing page's
           // tool cards, so the two rows read as one family.
@@ -293,97 +237,23 @@ export function BigFourLiftCards({
               <CardHeader
                 className={cn("pb-2", isCompact && "p-4 pb-1 sm:p-6 sm:pb-2")}
               >
-                <div className="flex items-start gap-3">
-                  {/* The two-line reserve only matters beside the stacked
-                        stats badges; without them it strands the description. */}
-                  <CardTitle
-                    className={cn(
-                      "min-w-0 flex-1 text-xl leading-tight sm:text-2xl",
-                      isStatsMode && "lg:min-h-[3.8rem]",
-                      isCompact && "text-lg",
-                    )}
-                  >
-                    {lift.liftType}
-                  </CardTitle>
-                  {isStatsMode && badges.length > 0 && (
-                    <CardAction className="static ml-auto flex flex-col items-end gap-1 text-[11px] leading-tight">
-                      <div className="flex flex-col items-end gap-1">
-                        {badges.map((badge, i) => (
-                          <motion.div
-                            key={badge.type}
-                            initial={{ opacity: 0, scale: 0.9 }}
-                            animate={
-                              showStats
-                                ? { opacity: 1, scale: 1 }
-                                : { opacity: 0, scale: 0.9 }
-                            }
-                            transition={{
-                              type: "spring",
-                              stiffness: 220,
-                              damping: 22,
-                              delay: showStats ? i * 0.06 : 0,
-                            }}
-                          >
-                            <Badge
-                              variant={badge.variant}
-                              className="pointer-events-none whitespace-nowrap"
-                            >
-                              {badge.label}
-                            </Badge>
-                          </motion.div>
-                        ))}
-                      </div>
-                    </CardAction>
-                  )}
-                </div>
-              </CardHeader>
-              {!isStatsMode && (
-                <CardContent
+                <CardTitle
                   className={cn(
-                    "px-6 pt-0 pb-2",
-                    isCompact && "hidden sm:block",
+                    "text-xl leading-tight sm:text-2xl",
+                    isCompact && "text-lg",
                   )}
                 >
-                  <p className="text-muted-foreground text-sm">
-                    {lift.liftDescription}
-                  </p>
-                </CardContent>
-              )}
-              {miniBarData && (
-                <motion.div
-                  className="px-6 pb-2"
-                  initial={{ opacity: 0 }}
-                  animate={showStats ? { opacity: 1 } : { opacity: 0 }}
-                  transition={{
-                    type: "spring",
-                    stiffness: 220,
-                    damping: 24,
-                    delay: showStats ? 0.1 : 0,
-                  }}
-                >
-                  {/* Mini gradient strength bar */}
-                  <div className="relative py-1">
-                    <div className="h-1.5 w-full rounded-full bg-gradient-to-r from-yellow-500 via-green-300 to-green-800" />
-                    <div
-                      className="bg-foreground absolute top-1/2 h-3.5 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full shadow"
-                      style={{ left: `${miniBarData.thumbPercent}%` }}
-                    />
-                  </div>
-                  <div className="text-muted-foreground mt-0.5 flex items-center justify-between text-xs">
-                    <span>
-                      {miniBarData.isSingle
-                        ? miniBarData.e1rmDisplay
-                        : `~${Math.round(miniBarData.e1rmDisplay)}`}
-                      {isMetric ? "kg" : "lb"} best{" "}
-                      {miniBarData.isSingle ? "1RM" : "E1RM"} this month
-                    </span>
-                    <span>
-                      {STRENGTH_LEVEL_EMOJI[miniBarData.strengthRating]}{" "}
-                      {miniBarData.strengthRating}
-                    </span>
-                  </div>
-                </motion.div>
-              )}
+                  {lift.liftType}
+                </CardTitle>
+              </CardHeader>
+
+              <CardContent
+                className={cn("px-6 pt-0 pb-2", isCompact && "hidden sm:block")}
+              >
+                <p className="text-muted-foreground text-sm">
+                  {lift.liftDescription}
+                </p>
+              </CardContent>
               <CardFooter
                 className={cn(
                   "flex justify-center px-2 pt-4 pb-6",
@@ -392,43 +262,31 @@ export function BigFourLiftCards({
               >
                 <motion.div
                   className="flex justify-center"
-                  initial={false}
-                  animate={{
-                    rotate: showStats ? [0, -8, 8, -4, 0] : 0,
-                  }}
+                  initial={isMobile ? { opacity: 0, y: 24 } : false}
+                  {...(isMobile
+                    ? {
+                        whileInView: { opacity: 1, y: 0 },
+                        viewport: {
+                          once: true,
+                          amount: 0.6,
+                          margin: "-40px",
+                        },
+                      }
+                    : { animate: { opacity: 1, y: 0 } })}
                   transition={{
-                    duration: 0.35,
-                    ease: "easeOut",
+                    type: "spring",
+                    stiffness: 300,
+                    damping: 24,
                   }}
                 >
-                  <motion.div
-                    className="flex justify-center"
-                    initial={isMobile ? { opacity: 0, y: 24 } : false}
-                    {...(isMobile
-                      ? {
-                          whileInView: { opacity: 1, y: 0 },
-                          viewport: {
-                            once: true,
-                            amount: 0.6,
-                            margin: "-40px",
-                          },
-                        }
-                      : { animate: { opacity: 1, y: 0 } })}
-                    transition={{
-                      type: "spring",
-                      stiffness: 300,
-                      damping: 24,
-                    }}
-                  >
-                    <LiftArtworkImage
-                      src={getLiftArtwork(lift.liftType)}
-                      alt={`${lift.liftType} diagram`}
-                      className={cn(
-                        "h-36 w-auto max-w-full object-contain transition-transform group-hover:scale-110",
-                        isCompact && "h-24 sm:h-36",
-                      )}
-                    />
-                  </motion.div>
+                  <LiftArtworkImage
+                    src={getLiftArtwork(lift.liftType)}
+                    alt={`${lift.liftType} diagram`}
+                    className={cn(
+                      "h-36 w-auto max-w-full object-contain transition-transform group-hover:scale-110",
+                      isCompact && "h-24 sm:h-36",
+                    )}
+                  />
                 </motion.div>
               </CardFooter>
             </Link>
@@ -439,9 +297,127 @@ export function BigFourLiftCards({
   );
 }
 
-// ——— Supporting constants and helpers ———
+// Keep the result visible while the illustration and marker settle into place.
+function PersonalLiftCard({ lift, best, badges, lastDate, delay, animated }) {
+  const { getColor } = useLiftColors();
+  const reduceMotion = useReducedMotion();
+  const animate = animated && !reduceMotion;
+  const color = getColor(lift.liftType);
+  return (
+    <Card
+      className="group relative overflow-hidden rounded-2xl transition-all duration-200 hover:shadow-md motion-safe:hover:-translate-y-0.5"
+      style={{ "--lift": color }}
+    >
+      <Link
+        href={`/${lift.slug}`}
+        prefetch={false}
+        className="relative flex h-full flex-col p-5 focus-visible:outline-2 focus-visible:-outline-offset-4"
+        style={{
+          background:
+            "radial-gradient(ellipse at 90% 35%, color-mix(in srgb, var(--lift) 15%, transparent), transparent 65%)",
+        }}
+      >
+        <div className="flex items-center gap-2.5">
+          <span className="size-3 rounded-full bg-[var(--lift)]" />
+          <CardTitle className="text-xl">{lift.liftType}</CardTitle>
+          <ArrowUpRight
+            aria-hidden="true"
+            className="text-muted-foreground ml-auto size-5 transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5"
+          />
+        </div>
+        <div
+          className={cn(
+            "grid min-h-32 grid-cols-[auto_1fr] items-center gap-1",
+            !best && "grow",
+          )}
+        >
+          <div className="space-y-1">
+            <p className="text-muted-foreground text-[11px] font-semibold tracking-wider uppercase">
+              {best
+                ? best.isSingle
+                  ? "Best 1RM"
+                  : "Best E1RM"
+                : "Last trained"}
+            </p>
+            {best ? (
+              <>
+                <p className="text-4xl leading-none font-bold tracking-tighter tabular-nums">
+                  {!best.isSingle && (
+                    <span className="text-muted-foreground text-2xl">~</span>
+                  )}
+                  {best.isSingle
+                    ? best.e1rmDisplay
+                    : Math.round(best.e1rmDisplay)}
+                  <span className="ml-1 text-lg font-medium tracking-normal">
+                    {best.unit}
+                  </span>
+                </p>
+                <p className="text-muted-foreground text-xs">
+                  {best.isSingle
+                    ? getReadableDateString(best.date)
+                    : `${best.reps} × ${best.load}${best.unit}`}
+                </p>
+              </>
+            ) : (
+              <p className="text-lg font-semibold">
+                {lastDate ? getReadableDateString(lastDate) : "No recent sets"}
+              </p>
+            )}
+          </div>
+          <motion.div
+            className="-mr-3 min-w-0"
+            initial={animate ? { x: 10 } : false}
+            whileInView={{ x: 0 }}
+            viewport={{ once: true }}
+            transition={{ delay, duration: 0.35 }}
+          >
+            <LiftArtworkImage
+              src={getLiftArtwork(lift.liftType)}
+              alt=""
+              className="h-32 w-full object-contain transition-transform motion-safe:group-hover:scale-105"
+            />
+          </motion.div>
+        </div>
+        {best && (
+          <div className="space-y-2.5 pb-2">
+            <div className="flex items-center justify-between gap-1 text-xs">
+              <span className="text-muted-foreground">Past month</span>
+              <span className="font-semibold">
+                {STRENGTH_LEVEL_EMOJI[best.strengthRating]}{" "}
+                {best.strengthRating}
+              </span>
+            </div>
+            <div className="relative h-1.5 rounded-full bg-gradient-to-r from-yellow-500 via-green-300 to-green-800">
+              <motion.span
+                className="border-foreground bg-card absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] shadow-sm"
+                initial={animate ? { left: "0%" } : false}
+                animate={{ left: `${best.thumbPercent}%` }}
+                transition={{ delay, duration: animate ? 0.45 : 0 }}
+              />
+            </div>
+          </div>
+        )}
+        {!!badges.length && (
+          <div className="pt-3">
+            <div className="flex flex-wrap gap-1.5 border-t pt-3">
+              {badges.map((badge) => (
+                <Badge
+                  key={badge.type}
+                  variant="secondary"
+                  className="bg-muted/80 px-2 text-[11px] font-medium"
+                >
+                  {badge.label}
+                </Badge>
+              ))}
+            </div>
+          </div>
+        )}
+      </Link>
+    </Card>
+  );
+}
 
-const STATS_STAGGER_MS = 520;
+// ——— Supporting constants and helpers ———
 
 const RECENT_PR_WINDOW_DAYS = 60;
 
@@ -717,24 +693,22 @@ function buildBadgesForLiftType(
     lastDateByLiftType,
     favoriteLiftType,
     leastFavoriteLiftType,
-    getTodayBadgeLabel,
-    getFavoriteBadgeLabel,
-    getLeastFavoriteBadgeLabel,
-    getTonnageBadgeLabel,
     recentPRTier,
     qualifiesTonnageBadge,
-    allLiftTypes,
+    index,
   },
 ) {
   const badges = [];
 
   const lastDate = lastDateByLiftType?.[liftType];
   const todayStr = format(new Date(), "yyyy-MM-dd"); // Use local date, not UTC
-  if (lastDate === todayStr && getTodayBadgeLabel) {
+  // Rotate once per local day and offset by card so badges stay distinct.
+  const offset = Date.parse(todayStr) / 86400000 + index;
+  const dailyLabel = (options) => options[offset % options.length];
+  if (lastDate === todayStr) {
     badges.push({
       type: "did-today",
-      label: getTodayBadgeLabel(liftType, allLiftTypes),
-      variant: "secondary",
+      label: dailyLabel(TODAY_BADGE_OPTIONS),
     });
   }
   // Neglected badge: only when they haven't done it today (reward for showing up)
@@ -749,7 +723,6 @@ function buildBadgesForLiftType(
       badges.push({
         type: "neglected",
         label: tier.label,
-        variant: "outline",
       });
     }
   }
@@ -758,56 +731,46 @@ function buildBadgesForLiftType(
     badges.push({
       type: "recent-pr",
       label: "🔥 Best ever recently",
-      variant: "secondary",
     });
   } else if (recentPRTier === "top5") {
     badges.push({
       type: "recent-pr-top5",
       label: "🔥 Top 5 recently",
-      variant: "secondary",
     });
   } else if (recentPRTier === "top10") {
     badges.push({
       type: "recent-pr-top10",
       label: "🔥 Top 10 recently",
-      variant: "secondary",
     });
   }
 
-  if (qualifiesTonnageBadge && getTonnageBadgeLabel) {
+  if (qualifiesTonnageBadge) {
     badges.push({
       type: "tonnage",
-      label: getTonnageBadgeLabel(liftType, allLiftTypes),
-      variant: "outline",
+      label: dailyLabel(TONNAGE_BADGE_OPTIONS),
     });
   }
 
-  if (
-    favoriteLiftType &&
-    liftType === favoriteLiftType &&
-    getFavoriteBadgeLabel
-  ) {
+  if (favoriteLiftType && liftType === favoriteLiftType) {
     badges.push({
       type: "favorite",
-      label: getFavoriteBadgeLabel(liftType),
-      variant: "secondary",
+      label: dailyLabel(FAVORITE_BADGE_OPTIONS),
     });
   }
 
   if (
     leastFavoriteLiftType &&
     liftType === leastFavoriteLiftType &&
-    getLeastFavoriteBadgeLabel &&
+    !badges.length &&
     lastDate !== todayStr
   ) {
     badges.push({
       type: "least-favorite",
-      label: getLeastFavoriteBadgeLabel(liftType),
-      variant: "destructive",
+      label: dailyLabel(LEAST_FAVORITE_BADGE_OPTIONS),
     });
   }
 
-  return badges;
+  return badges.slice(0, 2);
 }
 
 /**
@@ -877,5 +840,9 @@ function getMiniBarData(
     thumbPercent: Math.min(100, Math.max(0, thumbPercent)),
     e1rmDisplay,
     isSingle: bestSet.reps === 1,
+    date: bestSet.date,
+    reps: bestSet.reps,
+    load: getDisplayWeight(bestSet, isMetric).value,
+    unit: isMetric ? "kg" : "lb",
   };
 }

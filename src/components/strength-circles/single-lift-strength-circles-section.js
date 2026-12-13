@@ -218,8 +218,12 @@ export function SingleLiftStrengthCirclesSection({
       <CardHeader className="pb-3">
         <CardTitle className="text-base">{liftType} Strength Circles</CardTitle>
         <p className="text-muted-foreground text-sm">
-          See how your current {liftType.toLowerCase()} stacks up across four
-          comparison groups.
+          {e1rmKgOverride > 0
+            ? "Your selected estimate"
+            : isOwnData(dataSource) && parsedData?.length
+              ? "Your lifetime best estimated 1RM"
+              : "An example estimated 1RM"}{" "}
+          for {liftType.toLowerCase()}, compared across four groups.
         </p>
       </CardHeader>
       <CardContent

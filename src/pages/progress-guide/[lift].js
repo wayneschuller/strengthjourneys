@@ -15,6 +15,7 @@
  * get their numbers first, everyone else gets the movement first.
  */
 
+import { useEffect, useState } from "react";
 import Head from "next/head";
 import Link from "next/link";
 import { NextSeo } from "next-seo";
@@ -301,6 +302,7 @@ function CuratedLiftGuideMain({ page, relatedArticles, variations }) {
       prefix: navLiftLabel,
       label: "Progress",
     },
+    showAnalysis && { href: "#progress-chart", label: "Charts" },
     showAnalysis &&
       strengthLevelsPath && {
         href: "#strength-standards",
@@ -397,14 +399,18 @@ function CuratedLiftGuideMain({ page, relatedArticles, variations }) {
       <BackToLiftExplorer />
       <PageHeader>
         <PageHeaderHeading icon={HeaderIcon}>
-          {page.pageTitle ?? `${liftType} Guide & Progress Tracker`}
+          {lifterFirst
+            ? `${liftType} Progress`
+            : (page.pageTitle ?? `${liftType} Guide & Progress Tracker`)}
         </PageHeaderHeading>
         <PageHeaderDescription>
-          <p>
-            {page.description ??
-              coaching?.summary ??
-              `Every ${liftType} set you log, charted: your progress, your records, and how often you train it.`}
-          </p>
+          {!lifterFirst && (
+            <p>
+              {page.description ??
+                coaching?.summary ??
+                `Every ${liftType} set you log, charted: your progress, your records, and how often you train it.`}
+            </p>
+          )}
           <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3 [&>a:nth-child(2):last-child]:col-span-full">
             {/* Primary action: the same log entry point the rest of the app
                 uses, so a lifter reading their own numbers can act on them. */}
@@ -687,6 +693,43 @@ function BackToLiftExplorer() {
 
 // Let wrapped rows scroll away on phones so they leave room for the charts.
 function LiftSectionNav({ liftType, sections }) {
+  const [active, setActive] = useState(null);
+  useEffect(() => {
+    // The editorial sections move above the charts for visitors. Use actual
+    // positions, and honour the chosen link when two cards share a row.
+    const targets = sections.map(({ href }) => ({
+      href,
+      node: document.getElementById(href.slice(1)),
+    }));
+    let frame;
+    function update() {
+      frame = null;
+      let current = null;
+      let closest = -Infinity;
+      for (const { href, node } of targets) {
+        if (!node || !node.offsetHeight) continue;
+        const top = node.getBoundingClientRect().top;
+        if (top > 112 || top < closest) continue;
+        if (top === closest && location.hash !== href) continue;
+        closest = top;
+        current = href;
+      }
+      setActive(current);
+    }
+    function schedule() {
+      if (frame == null) frame = requestAnimationFrame(update);
+    }
+    schedule();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    window.addEventListener("hashchange", schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      window.removeEventListener("hashchange", schedule);
+    };
+  }, [sections]);
   if (sections.length < 2) return null;
 
   return (
@@ -699,10 +742,12 @@ function LiftSectionNav({ liftType, sections }) {
           <Link
             key={section.href}
             href={section.href}
-            className="hover:text-foreground max-sm:bg-muted max-sm:text-foreground transition-colors max-sm:inline-flex max-sm:min-h-9 max-sm:items-center max-sm:rounded-full max-sm:px-2.5 max-sm:text-[13px] max-sm:font-medium"
+            aria-current={active === section.href ? "location" : undefined}
+            onClick={() => setActive(section.href)}
+            className="sm:aria-[current=location]:text-foreground hover:text-foreground max-sm:bg-muted max-sm:text-foreground transition-colors max-sm:inline-flex max-sm:min-h-9 max-sm:items-center max-sm:rounded-full max-sm:px-2.5 max-sm:text-[13px] max-sm:font-medium sm:decoration-2 sm:underline-offset-8 sm:aria-[current=location]:underline"
           >
             {section.prefix && (
-              <span className="max-sm:sr-only">{section.prefix} </span>
+              <span className="sr-only">{section.prefix} </span>
             )}
             {section.label}
           </Link>

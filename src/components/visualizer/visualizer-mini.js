@@ -15,9 +15,9 @@ import {
 } from "@/components/visualizer/visualizer-utils";
 
 import { Skeleton } from "@/components/ui/skeleton";
-import { Label } from "@/components/ui/label";
+import { Check } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { ReferenceLine, ReferenceArea } from "recharts";
-import { Checkbox } from "@/components/ui/checkbox";
 
 import {
   CHART_AXIS_PROPS,
@@ -384,34 +384,43 @@ export function VisualizerMini({ liftType }) {
             ))}
           </div>
         )}
-        {width > 1280 && (
-          <div className="mr-4 flex flex-col gap-2" data-copy-exclude>
-            {/* Only lifts with published standards (the big four) can draw
-                them, so the option is hidden rather than offered and inert.
-                The stored preference is left alone for the lifts that do. */}
+        {width > 768 && (
+          <div
+            className="flex flex-col items-stretch gap-1 xl:flex-row"
+            data-copy-exclude
+          >
             {strengthRanges && (
-              <div className="flex items-center gap-1">
-                <Checkbox
-                  id="show-standards"
-                  value={showStandards}
-                  checked={showStandards}
-                  onCheckedChange={(show) => setShowStandards(show)}
-                />
-                <Label htmlFor="show-standards">Show Strength Standards</Label>
-              </div>
+              <Button
+                size="sm"
+                variant={showStandards ? "secondary" : "outline"}
+                aria-pressed={showStandards}
+                onClick={() => setShowStandards(!showStandards)}
+              >
+                <Check
+                  aria-hidden="true"
+                  className={showStandards ? "" : "invisible"}
+                />{" "}
+                Standards
+              </Button>
             )}
-            <div className="flex items-center gap-1">
-              <Checkbox
-                id="show-bodyweight-multiples"
-                checked={showBodyweightMultiples}
-                onCheckedChange={(checked) =>
-                  setShowBodyweightMultiples(checked)
+            {width >= 1280 && bodyWeight > 0 && (
+              <Button
+                size="sm"
+                variant={showBodyweightMultiples ? "secondary" : "outline"}
+                aria-pressed={showBodyweightMultiples}
+                aria-label="Bodyweight multiples"
+                title="Bodyweight multiples"
+                onClick={() =>
+                  setShowBodyweightMultiples(!showBodyweightMultiples)
                 }
-              />
-              <Label htmlFor="show-bodyweight-multiples">
-                Show Bodyweight Multiples
-              </Label>
-            </div>
+              >
+                <Check
+                  aria-hidden="true"
+                  className={showBodyweightMultiples ? "" : "invisible"}
+                />{" "}
+                × BW
+              </Button>
+            )}
           </div>
         )}
         <div data-copy-exclude>

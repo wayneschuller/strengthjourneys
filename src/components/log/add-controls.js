@@ -1237,9 +1237,7 @@ export function AddLiftButton({
             aria-controls={`${searchId}-more`}
             onClick={() => setShowAll((open) => !open)}
           >
-            {showAll
-              ? "Show fewer lifts"
-              : `Explore all ${drawnLifts.length} lifts`}
+            {showAll ? "Show fewer lift ideas" : "Show more lift ideas"}
             <ChevronDown
               aria-hidden
               className={cn(

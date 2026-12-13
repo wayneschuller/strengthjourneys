@@ -267,6 +267,7 @@ export function QuickLiftsEntry({ liftType, onRanked }) {
 export function QuickLiftsSavePrompt({
   className,
   cta = "quick_lifts_ranked",
+  showOriginalEntries = false,
 }) {
   const { status: authStatus } = useSession();
   const { parsedData, clearImportedData } = useUserLiftingData();
@@ -280,25 +281,52 @@ export function QuickLiftsSavePrompt({
       )}
     >
       <div className="space-y-1">
-        <h3 className="text-base font-semibold">Keep Your Lifts</h3>
-        <p className="text-muted-foreground text-sm">
-          Your {count === 1 ? "lift is" : `${count} lifts are`} ranked above.
-          Save {count === 1 ? "it" : "them"} to your own free training log, a
-          Google Sheet you own, and start tracking every session from here.
-        </p>
-        <p className="text-muted-foreground text-xs">
-          Google will ask to let Strength Journeys create one spreadsheet in
-          your Drive. Tick that box so your lifts can be saved.
-        </p>
+        <h3 className="text-base font-semibold">
+          {showOriginalEntries
+            ? "Save your original lifts"
+            : "Save your lifts to Google Sheets"}
+        </h3>
+        {showOriginalEntries ? (
+          <>
+            <p className="text-muted-foreground text-sm">
+              Slider changes only affect the calculator. Your log will use these
+              entries.
+            </p>
+            <ul className="space-y-1 py-2 text-sm">
+              {parsedData?.map(({ liftType, reps, weight, unitType }) => (
+                <li
+                  key={liftType}
+                  className="flex flex-wrap justify-between gap-x-2"
+                >
+                  <span>{liftType}</span>
+                  <strong className="tabular-nums">
+                    {reps} × {weight} {unitType}
+                  </strong>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p className="text-muted-foreground text-sm">
+            Start a free training log in your Google Drive with{" "}
+            {count === 1 ? "this lift" : `these ${count} lifts`}.
+          </p>
+        )}
+        {authStatus === "unauthenticated" && (
+          <p className="text-muted-foreground text-sm">
+            When Google asks, allow Strength Journeys to create your
+            spreadsheet.
+          </p>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-3">
         {authStatus === "unauthenticated" && (
           <GoogleSignInButton
             cta={cta}
-            className="flex items-center gap-2"
+            className="min-h-11 w-full sm:w-auto"
             iconSize={16}
           >
-            Save My Lifts
+            Continue with Google
           </GoogleSignInButton>
         )}
         {authStatus === "authenticated" && (
@@ -309,7 +337,7 @@ export function QuickLiftsSavePrompt({
               })
             }
           >
-            Save My Lifts
+            Set up my training log
           </Button>
         )}
         <button
@@ -317,7 +345,7 @@ export function QuickLiftsSavePrompt({
           onClick={clearImportedData}
           className="text-muted-foreground hover:text-foreground text-sm underline underline-offset-2"
         >
-          Edit my lifts
+          {showOriginalEntries ? "Clear preview" : "Edit my lifts"}
         </button>
       </div>
     </div>
@@ -357,7 +385,7 @@ export function QuickLiftsSaveStrip({
         className="flex shrink-0 items-center gap-2"
         iconSize={14}
       >
-        Save My Lifts
+        Continue with Google
       </GoogleSignInButton>
     </div>
   );

@@ -73,10 +73,7 @@ import { gaTrackShareCopy } from "@/lib/analytics/analytics";
 import { openSheetSetupDialog } from "@/lib/sheet/open-sheet-setup";
 import { PENDING_SHEET_ACTIONS } from "@/lib/sheet/pending-sheet-action";
 import { ShareCopyButton } from "@/components/share-copy-button";
-import {
-  GoogleLogo,
-  GoogleSignInButton,
-} from "@/components/onboarding/google-sign-in";
+import { GoogleSignInButton } from "@/components/onboarding/google-sign-in";
 import {
   QUICK_ENTRY_FORMAT_ID,
   QuickLiftsSavePrompt,
@@ -98,6 +95,7 @@ import {
   MotionLiftArtworkImage,
 } from "@/components/lift-artwork";
 const TARGET_TOTAL = 1000;
+const CLUB_ENTRY_NOTE = "Estimated max entered on the 1000lb Club Calculator";
 const roundTo5 = (v) => Math.round(v / 5) * 5;
 const clampLb = (v) => Math.min(700, Math.max(0, roundTo5(v)));
 const FAQ_ITEMS = [
@@ -739,20 +737,24 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
       ));
   const verdictRef = useRef(null);
 
-  const handleSaveLifts = () => {
+  // Only replace previews created by this calculator. Other quick entries
+  // can include different lifts, units and rep counts.
+  const clubPreview =
+    typedInLifts &&
+    parsedData?.length > 0 &&
+    parsedData.every((entry) => entry.notes === CLUB_ENTRY_NOTE);
+  const saveLifts = lifts.filter(({ value }) => value > 0);
+  const prepareClubPreview = () => {
+    journey("save", "lift_preview");
     const date = getLocalYmdDaysAgo(0);
     loadImportedEntries(
-      [
-        ["Back Squat", squat],
-        ["Bench Press", bench],
-        ["Deadlift", deadlift],
-      ].map(([liftType, weight]) => ({
+      saveLifts.map(({ liftType, value }) => ({
         date,
         liftType,
         reps: 1,
-        weight,
+        weight: value,
         unitType: "lb",
-        notes: "Estimated max entered on the 1000lb Club Calculator",
+        notes: CLUB_ENTRY_NOTE,
       })),
       {
         formatId: QUICK_ENTRY_FORMAT_ID,
@@ -1109,29 +1111,77 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
                 </div>
               </div>
 
-              {typedInLifts ? (
-                <QuickLiftsSavePrompt cta="1000lb_lifts_saved" />
+              {typedInLifts && !clubPreview ? (
+                <QuickLiftsSavePrompt
+                  cta="1000lb_lifts_saved"
+                  showOriginalEntries
+                />
               ) : (
-                authStatus === "unauthenticated" &&
-                liftsAreTheirs &&
-                !usingUserData && (
-                  <div className="rounded-xl border p-4">
-                    <p className="text-base font-semibold">Keep These Lifts</p>
-                    <p className="text-muted-foreground mt-1 text-sm leading-relaxed">
-                      Save your squat, bench and deadlift to your own free
-                      training log, a Google Sheet you own, and watch your total
-                      climb as you train.
-                    </p>
-                    <Button
-                      size="sm"
-                      className="mt-3 gap-2"
-                      data-journey="save"
-                      data-placement="lift_preview"
-                      onClick={handleSaveLifts}
-                    >
-                      <GoogleLogo size={14} />
-                      Save these lifts
-                    </Button>
+                (clubPreview ||
+                  (authStatus === "unauthenticated" &&
+                    dataSource === "demo" &&
+                    liftsAreTheirs &&
+                    !usingUserData)) &&
+                saveLifts.length > 0 && (
+                  <div className="bg-muted/20 space-y-3 rounded-xl border p-4">
+                    <div>
+                      <h3 className="font-semibold">
+                        Save today’s estimated maxes
+                      </h3>
+                      <p className="text-muted-foreground text-sm">
+                        Adjust the sliders above to change these weights.
+                      </p>
+                    </div>
+                    <dl className="space-y-1 text-sm">
+                      {saveLifts.map(({ liftType, value }) => (
+                        <div
+                          key={liftType}
+                          className="flex items-center justify-between gap-2"
+                        >
+                          <dt className="flex items-center gap-2">
+                            <span
+                              aria-hidden="true"
+                              className="size-2.5 rounded-full"
+                              style={{ backgroundColor: getColor(liftType) }}
+                            />
+                            {liftType}
+                          </dt>
+                          <dd className="font-semibold tabular-nums">
+                            {value} lb
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                    {authStatus === "unauthenticated" ? (
+                      <>
+                        <p className="text-muted-foreground text-sm">
+                          Sign in and allow Strength Journeys to create a free
+                          training log in your Google Drive.
+                        </p>
+                        <GoogleSignInButton
+                          cta="1000lb_lifts_saved"
+                          className="min-h-11 w-full"
+                          onClick={prepareClubPreview}
+                        >
+                          Continue with Google
+                        </GoogleSignInButton>
+                      </>
+                    ) : (
+                      authStatus === "authenticated" && (
+                        <Button
+                          className="min-h-11 w-full"
+                          onClick={() => {
+                            prepareClubPreview();
+                            openSheetSetupDialog("bootstrap", {
+                              action:
+                                PENDING_SHEET_ACTIONS.CREATE_SHEET_FROM_IMPORT,
+                            });
+                          }}
+                        >
+                          Set up my training log
+                        </Button>
+                      )
+                    )}
                   </div>
                 )
               )}
@@ -1235,7 +1285,9 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
         <TotalTimelineChart
           data={totalTimeline}
           target={TARGET_TOTAL}
-          showSavePrompt={dataSource === "import" && !hasLinkedSheet}
+          showSavePrompt={
+            dataSource === "import" && !typedInLifts && !hasLinkedSheet
+          }
         />
       ) : dataSource === "demo" || dataSource === "none" ? (
         <TotalTimelineCtaCard />

@@ -287,6 +287,16 @@ export function parseStrengthJourneysData(
   const labelCol = labelColumnIndex;
   const urlCol = urlColumnIndex;
 
+  // Reuse repeated cells only within this sheet read. Repairs, unit inference
+  // and row metadata still belong to each individual row.
+  const liftNames = new Map();
+  const weights = new Map();
+
+  function parseWeight(raw) {
+    if (!weights.has(raw)) weights.set(raw, convertWeightAndUnitType(raw));
+    return weights.get(raw);
+  }
+
   for (let i = firstDataRow; i < data.length; i++) {
     const row = data[i];
 
@@ -377,9 +387,7 @@ export function parseStrengthJourneysData(
       }
       obj.liftType = WEIGH_IN_LIFT_TYPE;
       previousLiftType = WEIGH_IN_LIFT_TYPE;
-      const { value, unitType, _explicitUnit } = convertWeightAndUnitType(
-        row[weightCol],
-      );
+      const { value, unitType, _explicitUnit } = parseWeight(row[weightCol]);
       if (!(value > 0)) continue;
       obj.reps = null;
       obj.rawReps = String(row[repsCol] ?? "");
@@ -396,7 +404,10 @@ export function parseStrengthJourneysData(
     // Process lift type next since it's used for previousLiftType
     if (row[liftTypeCol]) {
       obj.rawLiftType = row[liftTypeCol];
-      obj.liftType = normalizeLiftTypeNames(row[liftTypeCol]);
+      if (!liftNames.has(obj.rawLiftType)) {
+        liftNames.set(obj.rawLiftType, normalizeLiftTypeNames(obj.rawLiftType));
+      }
+      obj.liftType = liftNames.get(obj.rawLiftType);
       previousLiftType = obj.liftType; // Store normalized value so inherited rows get "Strict Press" not "Overhead Press"
       previousRawLiftType = obj.rawLiftType;
     } else {
@@ -420,8 +431,9 @@ export function parseStrengthJourneysData(
       obj.rawReps = String(row[repsCol]);
     }
     if (row[weightCol]) obj.rawWeight = row[weightCol]; // Store raw before normalization
-    const { value, unitType, _explicitUnit, repairs, skip } =
-      convertWeightAndUnitType(row[weightCol]);
+    const { value, unitType, _explicitUnit, repairs, skip } = parseWeight(
+      row[weightCol],
+    );
     if (skip) {
       repairLog.add(`${skip}, row skipped`, i + 1, row[weightCol]);
       continue;

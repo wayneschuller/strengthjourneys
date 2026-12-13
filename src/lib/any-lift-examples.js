@@ -26,8 +26,8 @@ const ROTATION_MS = 60 * 60 * 1000;
 /**
  * The examples line for the hour containing `now`. The hour is hashed rather
  * than used directly, so consecutive hours jump around the list instead of
- * stepping through it in order. Client only, like the gallery that shows it:
- * reading the clock in a server render would bake one line into the HTML.
+ * stepping through it in order. The log chooses the line in getStaticProps
+ * so it rotates with hourly regeneration and stays stable during hydration.
  *
  * @param {number} [now] - Epoch milliseconds.
  * @returns {string}

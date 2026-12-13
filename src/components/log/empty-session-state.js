@@ -10,6 +10,7 @@ import { BigFourNextUp } from "@/components/log/big-four-next-up";
 
 export function EmptySessionState({
   addLiftChips,
+  anyLiftExamples,
   nextLiftPlan,
   isAddBlocked,
   isToday,
@@ -34,6 +35,7 @@ export function EmptySessionState({
 
           <AddLiftButton
             readOnly
+            anyLiftExamples={anyLiftExamples}
             readOnlyCta={previewCta}
             chips={addLiftChips}
             sessionDate={sessionDate}

@@ -41,6 +41,7 @@ import { formatDateToYmdLocal, getDaysBetweenYmd } from "@/lib/date-utils";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { InspirationCard } from "@/components/log/inspiration-card";
+import { getAnyLiftExamples } from "@/lib/any-lift-examples";
 import { AddLiftButton } from "@/components/log/add-controls";
 import { LogSessionSkeleton } from "@/components/log/session-summary";
 import { getLiftAnchorId } from "@/components/log/utils";
@@ -196,6 +197,7 @@ const LOG_PAGE_STRUCTURED_DATA = [
 export default function LogSessionPage({
   staticContent = LOG_PAGE_STATIC_CONTENT,
   demoAnchorDate,
+  anyLiftExamples,
 }) {
   // Route-level orchestration lives here: user data, URL date state, optimistic
   // sheet writes, and the static SEO block all meet in this page component.
@@ -957,6 +959,7 @@ export default function LogSessionPage({
     <AddLiftButton
       key={sessionDate}
       readOnly
+      anyLiftExamples={anyLiftExamples}
       readOnlyCta={previewLogCta}
       chips={addLiftChips}
       sessionDate={sessionDate}
@@ -1138,6 +1141,7 @@ export default function LogSessionPage({
                         isToday={isToday}
                         onAddLift={handleAddLift}
                         previewMode={previewMode}
+                        anyLiftExamples={anyLiftExamples}
                         previewCta={previewLogCta}
                         sessionDate={sessionDate}
                       />
@@ -1306,6 +1310,8 @@ export async function getStaticProps() {
     props: {
       staticContent: LOG_PAGE_STATIC_CONTENT,
       demoAnchorDate: getDemoAnchorDate(),
+      // The cached HTML and its first client render must share the same hour.
+      anyLiftExamples: getAnyLiftExamples(),
     },
     revalidate: 3600,
   };

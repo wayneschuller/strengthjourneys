@@ -42,7 +42,6 @@ import { getDisplayWeight } from "@/lib/processing-utils";
 import { formatSetText, isMissedSet } from "@/lib/missed-sets";
 import { getDaysBetweenYmd, getReadableDateString } from "@/lib/date-utils";
 import { useLiftColors } from "@/hooks/use-lift-colors";
-import { getAnyLiftExamples } from "@/lib/any-lift-examples";
 import {
   getYouTubeThumbnailSrc,
   getYouTubeWatchHref,
@@ -718,6 +717,7 @@ export function AddLiftButton({
   disabled = false,
   readOnly = false,
   readOnlyCta = null,
+  anyLiftExamples,
   startCollapsed = false,
 }) {
   const [liftType, setLiftType] = useState("");
@@ -727,8 +727,6 @@ export function AddLiftButton({
   const searchId = useId();
   const searchInputRef = useRef(null);
   const { getColor } = useLiftColors();
-  // Read once per mount, so the line holds still if the hour turns mid-visit.
-  const [anyLiftExamples] = useState(() => getAnyLiftExamples());
   const { allLifts, drawnLifts, otherLifts } = useMemo(() => {
     const excluded = new Set(excludeLiftTypes ?? []);
     const chipsByName = new Map((chips ?? []).map((chip) => [chip.name, chip]));

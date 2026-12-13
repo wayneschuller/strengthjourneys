@@ -12,6 +12,7 @@ import {
   useInView,
   useReducedMotion,
 } from "motion/react";
+import { cn } from "@/lib/utils";
 import { defaultFilter } from "cmdk";
 import {
   ArrowDown,
@@ -23,6 +24,7 @@ import {
   PlayCircle,
   Plus,
   Repeat,
+  Shuffle,
   Sparkles,
 } from "lucide-react";
 import {
@@ -711,7 +713,7 @@ function GalleryArtwork({ liftType }) {
     <span
       ref={slot}
       aria-hidden="true"
-      className="flex h-20 w-full items-center justify-center sm:h-14"
+      className="flex h-16 w-full items-center justify-center sm:h-14"
     >
       {nearby && (
         <LiftArtwork
@@ -725,11 +727,29 @@ function GalleryArtwork({ liftType }) {
   );
 }
 
+// The catalogue is already ranked by recent training. Start at the
+// less-used end and rotate through it in groups of three. The session date
+// keeps the first picks identical on the server and during hydration.
+function galleryIdeas(remaining, sessionDate, shuffle) {
+  if (remaining.length <= 3) return remaining;
+  const day = sessionDate ? getDaysBetweenYmd("2000-01-01", sessionDate) : 0;
+  // Prefer movements outside the last month. Keep at least two rows
+  // available to shuffle when the lifter trains most of the catalogue.
+  const neglected = remaining.filter(
+    ({ lastDate }) =>
+      !lastDate ||
+      (sessionDate && getDaysBetweenYmd(lastDate, sessionDate) >= 30),
+  );
+  const pool = neglected.length >= 6 ? neglected : remaining.slice(-6);
+  const start = (Math.abs(day) + shuffle) * 3;
+  return [0, 1, 2].map((i) => pool[(start + i) % pool.length]);
+}
+
 /**
  * A search over every lift, above a visible gallery of the illustrated ones.
  * Both empty and active sessions use this same catalogue. Tiles lead with what
  * has been trained lately and say when each was last done. `readOnly` shows
- * the same gallery to preview visitors with nothing to tap or search, headed
+ * the gallery to preview visitors without add or search controls, headed
  * by `readOnlyCta` so the reason is plain.
  *
  * `startCollapsed` is for a session old enough that adding a lift is the
@@ -751,6 +771,8 @@ export function AddLiftButton({
 }) {
   const [liftType, setLiftType] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const [shuffle, setShuffle] = useState(0);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const prefersReducedMotion = useReducedMotion();
   const searchId = useId();
@@ -779,6 +801,7 @@ export function AddLiftButton({
         isDrawn: DRAWN_LIFT_TYPES.includes(name),
         // So "RDL" or "OHP" finds the drawn lift instead of a new lift type.
         synonyms: getCuratedLift(name)?.synonyms,
+        lastDate: chipsByName.get(name)?.lastDate,
         lastLiftedLabel: getLastLiftedLabel(
           chipsByName.get(name)?.lastDate,
           sessionDate,
@@ -791,6 +814,15 @@ export function AddLiftButton({
       otherLifts: lifts.filter((lift) => !lift.isDrawn),
     };
   }, [chips, excludeLiftTypes, sessionDate, isToday, getColor]);
+  const regulars = drawnLifts.slice(0, 6);
+  const remaining = drawnLifts.slice(6);
+  const ideas = galleryIdeas(remaining, sessionDate, shuffle);
+  const curated = remaining.length > ideas.length;
+  const regularsLabel =
+    regulars.every((lift) => lift.lastLiftedLabel) && !readOnly
+      ? "Your regulars"
+      : "Start here";
+
   // Keep a row's drawings level when only some tiles have a date under them,
   // without reserving the line for a lifter who has no history yet.
   const hasAnyLastLifted = drawnLifts.some((lift) => lift.lastLiftedLabel);
@@ -835,12 +867,62 @@ export function AddLiftButton({
       : `${interactiveTileClass} hover:border-[color:color-mix(in_srgb,var(--lift-color)_55%,transparent)]`
   }`;
   const TileElement = readOnly ? "div" : "button";
-  // With nothing typed the tiles already show the drawn lifts, so focus only
-  // has to offer the rest. Typed results outlive focus: dismissing a phone's
+  // Focus offers the lifts without drawings. Typing searches the full
+  // catalogue, including any tiles tucked behind the mobile expander.
+  // Typed results outlive focus: dismissing a phone's
   // keyboard to read them must not close them.
   const searchResults = typed ? allLifts : otherLifts;
   const showResults =
     Boolean(typed) || (searchFocused && otherLifts.length > 0);
+
+  function renderTile(
+    { name, color, lastLiftedLabel },
+    visibility = "",
+    prefix = "",
+  ) {
+    return (
+      <TileElement
+        key={prefix + name}
+        {...(readOnly
+          ? {}
+          : {
+              type: "button",
+              "aria-label": lastLiftedLabel
+                ? `Add ${name}. ${lastLiftedLabel}`
+                : `Add ${name}`,
+              disabled,
+              onClick: () => submit(name),
+            })}
+        className={cn(
+          liftTileClass,
+          "max-sm:gap-1 max-sm:px-1 max-sm:py-2",
+          visibility,
+        )}
+        style={{ "--lift-color": color }}
+      >
+        <span
+          aria-hidden="true"
+          className="absolute inset-x-0 top-0 h-1"
+          style={{ backgroundColor: color }}
+        />
+        <GalleryArtwork liftType={name} />
+        <span className="flex flex-col items-center">
+          <span className="flex min-h-10 items-center text-xs leading-snug font-medium wrap-anywhere sm:text-sm">
+            {name}
+          </span>
+          {hasAnyLastLifted && (
+            <span
+              className={`text-muted-foreground text-[11px] sm:text-xs ${
+                lastLiftedLabel ? "" : "invisible"
+              }`}
+            >
+              {lastLiftedLabel ?? "\u00a0"}
+            </span>
+          )}
+        </span>
+      </TileElement>
+    );
+  }
 
   const gallery = (
     <>
@@ -922,67 +1004,82 @@ export function AddLiftButton({
           )}
         </Command>
       )}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
-        {drawnLifts.map(({ name, color, lastLiftedLabel }) => (
-          <TileElement
-            key={name}
-            {...(readOnly
-              ? {}
-              : {
-                  type: "button",
-                  "aria-label": lastLiftedLabel
-                    ? `Add ${name}. ${lastLiftedLabel}`
-                    : `Add ${name}`,
-                  disabled,
-                  onClick: () => submit(name),
-                })}
-            className={liftTileClass}
-            style={{ "--lift-color": color }}
-          >
-            <span
-              aria-hidden="true"
-              className="absolute inset-x-0 top-0 h-1"
-              style={{ backgroundColor: color }}
-            />
-            <GalleryArtwork liftType={name} />
-            <span className="flex flex-col items-center">
-              <span className="flex min-h-10 items-center text-sm leading-snug font-medium">
-                {name}
-              </span>
-              {hasAnyLastLifted && (
-                <span
-                  className={`text-muted-foreground text-xs ${
-                    lastLiftedLabel ? "" : "invisible"
-                  }`}
-                >
-                  {lastLiftedLabel ?? "\u00a0"}
-                </span>
-              )}
-            </span>
-          </TileElement>
-        ))}
-        {readOnly && (
-          // Does the job of the signed-in search, so a visitor never reads the
-          // drawings as the whole catalogue.
-          <div
-            className={`${tileClass} bg-muted/20 col-span-2 border-dashed px-4`}
-          >
-            <span
-              aria-hidden="true"
-              className="flex h-12 items-center justify-center sm:h-14"
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+        {curated && (
+          <h3 className="col-span-full text-sm font-semibold sm:hidden">
+            {regularsLabel}
+          </h3>
+        )}
+        {regulars.map((lift) => renderTile(lift))}
+        {curated && (
+          <div className="col-span-full flex items-center justify-between sm:hidden">
+            <h3 className="text-sm font-semibold">Something different</h3>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="text-muted-foreground h-10 gap-1.5 px-2 text-xs"
+              onClick={() => setShuffle((n) => n + 1)}
             >
-              <span className="bg-primary/10 text-primary flex size-8 items-center justify-center rounded-full">
-                <Plus className="size-4" strokeWidth={1.5} />
-              </span>
-            </span>
-            <span className="text-sm leading-snug font-medium">
-              Plus anything with reps and a weight
-            </span>
-            <span className="text-muted-foreground text-xs text-pretty">
-              {anyLiftExamples}
-            </span>
+              <Shuffle className="size-3.5" aria-hidden /> Shuffle
+            </Button>
           </div>
         )}
+        {curated && ideas.map((lift) => renderTile(lift, "sm:hidden", "idea-"))}
+        {curated && (
+          <Button
+            type="button"
+            variant="outline"
+            className="col-span-full min-h-11 gap-2 sm:hidden"
+            aria-expanded={showAll}
+            aria-controls={`${searchId}-more`}
+            onClick={() => setShowAll((open) => !open)}
+          >
+            {showAll
+              ? "Show fewer lifts"
+              : `Explore all ${drawnLifts.length} lifts`}
+            <ChevronDown
+              aria-hidden
+              className={cn(
+                "size-4 motion-safe:transition-transform",
+                showAll && "rotate-180",
+              )}
+            />
+          </Button>
+        )}
+        <div
+          id={`${searchId}-more`}
+          className={curated && !showAll ? "hidden sm:contents" : "contents"}
+        >
+          {remaining.map((lift) =>
+            renderTile(
+              lift,
+              curated && ideas.includes(lift) ? "max-sm:hidden" : "",
+            ),
+          )}
+          {readOnly && (
+            // Does the job of the signed-in search, so a visitor never reads the
+            // drawings as the whole catalogue.
+            <div
+              className={`${tileClass} bg-muted/20 col-span-full border-dashed px-4 sm:col-span-2`}
+            >
+              <span
+                aria-hidden="true"
+                className="flex h-12 items-center justify-center sm:h-14"
+              >
+                <span className="bg-primary/10 text-primary flex size-8 items-center justify-center rounded-full">
+                  <Plus className="size-4" strokeWidth={1.5} />
+                </span>
+              </span>
+              <span className="text-sm leading-snug font-medium">
+                Plus anything with reps and a weight
+              </span>
+              <span className="text-muted-foreground text-xs text-pretty">
+                {anyLiftExamples}
+              </span>
+            </div>
+          )}
+        </div>
       </div>
       {disabled && (
         <p className="text-muted-foreground text-xs">

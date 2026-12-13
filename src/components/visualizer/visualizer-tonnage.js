@@ -3,6 +3,7 @@
  * average trend line. Shares its visual language with the E1RM charts via
  * chart-visuals so the two charts on a lift page read as a matched pair.
  */
+import { ChartShare } from "@/components/share-preview";
 import { memo, useMemo, useRef, useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import { useLiftColors } from "@/hooks/use-lift-colors";
@@ -559,6 +560,17 @@ export const TonnageChart = memo(function TonnageChart({
             </AreaChart>
           </ChartContainer>
         )}
+        <ChartShare
+          demo={dataSource === "demo"}
+          rows={plotData}
+          title={liftType || "All lifts"}
+          subtitle={"Session tonnage · " + displayUnit}
+          unit={displayUnit}
+          series={[
+            { key: "tonnage", label: "Tonnage" },
+            { key: "rollingAverageTonnage", label: "30-day average" },
+          ].filter((s) => !hiddenSeries[s.key])}
+        />{" "}
       </CardContent>
 
       <CardFooter>

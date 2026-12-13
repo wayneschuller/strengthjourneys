@@ -3,6 +3,7 @@
  * Mirrors the 1000lb calculator's user-data-aware slider markers so linked or imported
  * training history can drive PR and 90-day best notches inside the Pages Router.
  */
+import { SharePreview } from "@/components/share-preview";
 import Head from "next/head";
 import Link from "next/link";
 import { useRouter } from "next/router";
@@ -1036,17 +1037,37 @@ function StrengthClubMain({ relatedArticles }) {
                   page="/200-300-400-500-strength-club-calculator"
                   analyticsExtra={{ context: "strength_club_calculator_card" }}
                 />
-                <ShareCopyButton
-                  label="Copy my result"
-                  successLabel="Copied"
-                  isSuccess={isCopied}
-                  onPressAnalytics={() =>
-                    gaTrackShareCopy("strength_club", {
-                      page: "/200-300-400-500-strength-club-calculator",
-                    })
-                  }
-                  onClick={handleCopyResult}
-                />
+                <SharePreview
+                  getCard={() => ({
+                    title: "200 / 300 / 400 / 500 Club",
+                    headline:
+                      MILESTONES.filter((m) => values[m.key] >= m.target)
+                        .length + " of 4",
+                    subtitle: allAchieved
+                      ? "Club member"
+                      : "Milestones reached",
+                    lifts: MILESTONES.map((m) => ({
+                      name: m.liftType,
+                      value: values[m.key] + " lb",
+                      detail:
+                        (values[m.key] >= m.target ? "Reached " : "Target ") +
+                        m.target +
+                        " lb",
+                    })),
+                  })}
+                >
+                  <ShareCopyButton
+                    label="Copy my result"
+                    successLabel="Copied"
+                    isSuccess={isCopied}
+                    onPressAnalytics={() =>
+                      gaTrackShareCopy("strength_club", {
+                        page: "/200-300-400-500-strength-club-calculator",
+                      })
+                    }
+                    onClick={handleCopyResult}
+                  />
+                </SharePreview>
               </div>
             </div>
           </CardContent>

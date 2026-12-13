@@ -11,9 +11,11 @@ const lifts = [
   ["deadlift", "Deadlift", "DEADLIFT"],
 ];
 
-async function artwork(name) {
+export async function artwork(name) {
+  const src = getLiftArtwork(name);
+  if (!src) return null;
   const image = new Image();
-  image.src = getLiftArtwork(name);
+  image.src = src;
   try {
     await image.decode();
     return image;
@@ -56,6 +58,36 @@ export async function drawStrengthStory(
     }
   }
   text("MY STRENGTH", cx, 226, 68);
+  drawRings(ctx, percentiles, group, cx, cy);
+  const illustrated = images.every(Boolean);
+  lifts.forEach(([key, , label], i) => {
+    const x = 220 + i * 320;
+    ctx.fillStyle = "#f1f4fa";
+    ctx.beginPath();
+    ctx.roundRect(x - 149, 1238, 298, 280, 32);
+    ctx.fill();
+    if (illustrated) ctx.drawImage(images[i], x - 115, 1242, 230, 138);
+    text(label, x, illustrated ? 1416 : 1354, 27, "#48556b");
+    text(weights[key] + unit, x, illustrated ? 1483 : 1431, 53, "#111827", 900);
+  });
+  text("How strong are you?", cx, 1622, 54);
+  text("strengthjourneys.xyz", cx, 1686, 40, accent);
+  return new Promise((resolve, reject) =>
+    canvas.toBlob(
+      (blob) => (blob ? resolve(blob) : reject(new Error("PNG export failed"))),
+      "image/png",
+    ),
+  );
+}
+
+export function drawRings(ctx, percentiles, group, cx, cy) {
+  const accent = colors[UNIVERSES.indexOf(group)];
+  const text = (value, x, y, size, color = "#fff", weight = 700) => {
+    ctx.fillStyle = color;
+    ctx.textAlign = "center";
+    ctx.font = `${weight} ${size}px Arial, sans-serif`;
+    ctx.fillText(value, x, y);
+  };
   const start = -Math.PI / 2;
   const tau = Math.PI * 2;
   for (let i = 0; i < 120; i++) {
@@ -110,23 +142,4 @@ export async function drawStrengthStory(
     500,
   );
   text(group, cx, cy + 157, 34);
-  const illustrated = images.every(Boolean);
-  lifts.forEach(([key, , label], i) => {
-    const x = 220 + i * 320;
-    ctx.fillStyle = "#f1f4fa";
-    ctx.beginPath();
-    ctx.roundRect(x - 149, 1238, 298, 280, 32);
-    ctx.fill();
-    if (illustrated) ctx.drawImage(images[i], x - 115, 1242, 230, 138);
-    text(label, x, illustrated ? 1416 : 1354, 27, "#48556b");
-    text(weights[key] + unit, x, illustrated ? 1483 : 1431, 53, "#111827", 900);
-  });
-  text("How strong are you?", cx, 1622, 54);
-  text("strengthjourneys.xyz", cx, 1686, 40, accent);
-  return new Promise((resolve, reject) =>
-    canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error("PNG export failed"))),
-      "image/png",
-    ),
-  );
 }

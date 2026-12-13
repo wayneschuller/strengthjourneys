@@ -6,6 +6,7 @@
  * clicked to make it the target instead. A scope toggle projects from the
  * last 12 months, so an old lifetime best does not set every target.
  */
+import { ChartShare } from "@/components/share-preview";
 import { useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useLocalStorage, useResizeObserver } from "usehooks-ts";
@@ -461,6 +462,22 @@ export function StrengthPotentialBarChart({ liftType = "Bench Press" }) {
             </div>
           </>
         )}
+        <ChartShare
+          demo={dataSource === "demo"}
+          rows={bestLift ? rows : []}
+          byReps
+          title={liftType}
+          subtitle={
+            "Strength potential · " +
+            (scope === "yearly" ? "Last 12 months" : "All time")
+          }
+          unit={displayUnit}
+          highlight={bestSetLabel}
+          series={[
+            { key: "achieved", label: "Best by reps" },
+            { key: "potential", label: "Projected" },
+          ]}
+        />{" "}
       </CardContent>
     </Card>
   );

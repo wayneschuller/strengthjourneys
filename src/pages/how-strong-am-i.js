@@ -4,6 +4,7 @@
  * and crawlable FAQ answers. The right column is a first-person story the visitor
  * customizes (bio, then bench/squat/deadlift); the rings react live.
  */
+import { ChartShare } from "@/components/share-preview";
 import { journey } from "@/lib/analytics/journey";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Head from "next/head";
@@ -923,11 +924,30 @@ function StrengthStorySummary({
 
       {/* Percentile timeline chart */}
       {percentileTimeline && (
-        <PercentileTimelineChart
-          data={percentileTimeline}
-          currentPercentile={activePercentile}
-          activeUniverse={activeUniverse}
-        />
+        <>
+          <PercentileTimelineChart
+            data={percentileTimeline}
+            currentPercentile={activePercentile}
+            activeUniverse={activeUniverse}
+          />
+          <ChartShare
+            rows={percentileTimeline}
+            title="My strength journey"
+            subtitle={[
+              careerLabel,
+              totalSessions
+                ? totalSessions.toLocaleString() + " sessions"
+                : null,
+              threeLiftTotal ? threeLiftTotal + " estimated total" : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+            unit="%"
+            series={[{ key: activeUniverse, label: activeUniverse }]}
+            highlight={percentileTimeline.at(-1)[activeUniverse] + "%"}
+            footer="How strong are you?"
+          />
+        </>
       )}
     </div>
   );

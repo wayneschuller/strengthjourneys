@@ -4,6 +4,7 @@
  * so timeline previews can come from uploaded fitness-app exports without a separate flow.
  */
 import { journey } from "@/lib/analytics/journey";
+import { SharePreview } from "@/components/share-preview";
 import dynamic from "next/dynamic";
 import Head from "next/head";
 import Link from "next/link";
@@ -1215,17 +1216,37 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
                 page="/1000lb-club-calculator"
                 analyticsExtra={{ context: "1000lb_club_calculator_card" }}
               />
-              <ShareCopyButton
-                label="Copy my result"
-                successLabel="Copied"
-                isSuccess={isCopied}
-                onPressAnalytics={() =>
-                  gaTrackShareCopy("1000lb_club", {
-                    page: "/1000lb-club-calculator",
-                  })
-                }
-                onClick={handleCopyResult}
-              />
+              <SharePreview
+                getCard={() => ({
+                  title: "1000 lb Club",
+                  goal: 1000,
+                  total,
+                  headline: total.toLocaleString("en-US") + " lb",
+                  subtitle: inClub
+                    ? pastLbs
+                      ? pastLbs + " lb past goal"
+                      : "Goal reached"
+                    : awayLbs + " lb to go",
+                  lifts: lifts.map((l) => ({
+                    name: l.liftType,
+                    value: l.value + " lb",
+                    weight: l.value,
+                  })),
+                  footer: "What’s your total?",
+                })}
+              >
+                <ShareCopyButton
+                  label="Copy my result"
+                  successLabel="Copied"
+                  isSuccess={isCopied}
+                  onPressAnalytics={() =>
+                    gaTrackShareCopy("1000lb_club", {
+                      page: "/1000lb-club-calculator",
+                    })
+                  }
+                  onClick={handleCopyResult}
+                />
+              </SharePreview>
             </div>
           </div>
         </CardContent>

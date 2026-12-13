@@ -1,5 +1,6 @@
 /** @format */
 
+import { SharePreview } from "../share-preview";
 import Link from "next/link";
 
 import { useUserLiftingData, isOwnData } from "@/hooks/use-userlift-data";
@@ -216,6 +217,8 @@ export function BigFourLiftCards({
               key={lift.slug}
               lift={lift}
               best={miniBarData}
+              record={stats.bestLift}
+              isMetric={isMetric}
               badges={badges}
               lastDate={
                 sessionTonnageLookup?.lastDateByLiftType?.[lift.liftType]
@@ -298,7 +301,16 @@ export function BigFourLiftCards({
 }
 
 // Keep the result visible while the illustration and marker settle into place.
-function PersonalLiftCard({ lift, best, badges, lastDate, delay, animated }) {
+function PersonalLiftCard({
+  lift,
+  best,
+  record,
+  isMetric,
+  badges,
+  lastDate,
+  delay,
+  animated,
+}) {
   const { getColor } = useLiftColors();
   const reduceMotion = useReducedMotion();
   const animate = animated && !reduceMotion;
@@ -317,7 +329,7 @@ function PersonalLiftCard({ lift, best, badges, lastDate, delay, animated }) {
             "radial-gradient(ellipse at 90% 35%, color-mix(in srgb, var(--lift) 15%, transparent), transparent 65%)",
         }}
       >
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 pr-10">
           <span className="size-3 rounded-full bg-[var(--lift)]" />
           <CardTitle className="text-xl">{lift.liftType}</CardTitle>
           <ArrowUpRight
@@ -413,6 +425,32 @@ function PersonalLiftCard({ lift, best, badges, lastDate, delay, animated }) {
           </div>
         )}
       </Link>
+      {record && (
+        <SharePreview
+          label={"Share " + lift.liftType + " record"}
+          iconOnly
+          variant="ghost"
+          className="absolute top-4 right-3 rounded-full"
+          getCard={() => {
+            const { value, unit } = getDisplayWeight(record, isMetric);
+            return {
+              title: lift.liftType,
+              headline: value + " " + unit,
+              subtitle:
+                record.reps === 1
+                  ? "Best single"
+                  : "Best set of " + record.reps,
+              lifts: [
+                {
+                  name: lift.liftType,
+                  value: record.reps + " × " + value + unit,
+                },
+              ],
+              footer: record.date,
+            };
+          }}
+        />
+      )}
     </Card>
   );
 }

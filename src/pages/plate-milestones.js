@@ -7,6 +7,7 @@
  * "Plates", "wheels", "45s", "blues" — whatever you call them, this page
  * tracks your progress toward each tier across the big four lifts.
  */
+import { SharePreview } from "@/components/share-preview";
 import { journey } from "@/lib/analytics/journey";
 import Head from "next/head";
 import dynamic from "next/dynamic";
@@ -1792,17 +1793,42 @@ function PlateMilestonesMain({ relatedArticles }) {
                 page="/plate-milestones"
                 analyticsExtra={{ context: "plate_milestones_card" }}
               />
-              <ShareCopyButton
-                label="Copy my result"
-                successLabel="Copied"
-                isSuccess={isCopied}
-                onPressAnalytics={() =>
-                  gaTrackShareCopy("plate_milestones", {
-                    page: "/plate-milestones",
-                  })
-                }
-                onClick={handleCopyResult}
-              />
+              <SharePreview
+                getCard={() => ({
+                  title: "Plate milestones",
+                  plates: true,
+                  headline: totalTiersAchieved + " / " + totalTiersPossible,
+                  subtitle: classicClubAchieved
+                    ? "1 / 2 / 3 / 4 Plate Club"
+                    : "Plate tiers reached",
+                  lifts: MILESTONES.map((m) => {
+                    const value = effectiveAchievementValue(m.key);
+                    return {
+                      name: m.liftType,
+                      value: displayWeight(value, isMetric),
+                      detail:
+                        m.tiers.filter((n) =>
+                          meetsPlateTarget(value, n, isMetric),
+                        ).length +
+                        " of " +
+                        m.tiers.length +
+                        " tiers",
+                    };
+                  }),
+                })}
+              >
+                <ShareCopyButton
+                  label="Copy my result"
+                  successLabel="Copied"
+                  isSuccess={isCopied}
+                  onPressAnalytics={() =>
+                    gaTrackShareCopy("plate_milestones", {
+                      page: "/plate-milestones",
+                    })
+                  }
+                  onClick={handleCopyResult}
+                />
+              </SharePreview>
             </div>
           </div>
         </CardContent>

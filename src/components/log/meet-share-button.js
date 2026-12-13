@@ -13,21 +13,29 @@
  * their app. Only the gold is literal (and opacity modifiers are avoided),
  * because the canvas renderer cannot resolve every CSS colour function.
  */
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { useToast } from "@/hooks/use-toast";
-import { useTransientSuccess } from "@/hooks/use-transient-success";
+import dynamic from "next/dynamic";
 import { gaTrackShareCopy } from "@/lib/analytics/analytics";
 import { getDisplayWeight } from "@/lib/processing-utils";
-import {
-  canNativeShareFiles,
-  captureRecapSlideBlob,
-  downloadBlob,
-} from "@/lib/recap-share-image";
+import { captureRecapSlideBlob } from "@/lib/recap-share-image";
 import { MEET_LIFTS, formatMeetTotal } from "@/lib/meet-detection";
 import { MeetMedalGlyph } from "@/components/meet-medal";
 import { ShareCopyButton } from "@/components/share-copy-button";
+
+const ShareDialog = dynamic(() => import("../share-dialog"), { ssr: false });
+function trackMeet(action) {
+  if (
+    action === "story_native" ||
+    action === "copy_image" ||
+    action === "story_download"
+  )
+    gaTrackShareCopy("meet_day", {
+      page: "/log",
+      action: action === "story_native" ? "native_share" : action,
+    });
+}
 
 // The meet gold as literals for the capture. GOLD matches MEET_GOLD's
 // fallback; the wash is the same gold at low alpha.
@@ -44,92 +52,36 @@ const GOLD_WASH = "rgba(245, 158, 11, 0.16)";
 export function MeetShareButton({ meetDay, sessionDate, isMetric, className }) {
   const [isSharing, setIsSharing] = useState(false);
   const cardRef = useRef(null);
-  const { isSuccess, triggerSuccess } = useTransientSuccess();
-  const { toast } = useToast();
-
-  // Feature-detected on the client only: the server snapshot is false so the
-  // server and client markup agree on the first render.
-  const canNativeShare = useSyncExternalStore(
-    subscribeToNothing,
-    canNativeShareFiles,
-    () => false,
-  );
-
-  const fileName = `strength-journeys-meet-${sessionDate}.png`;
-
-  // The card mounts when isSharing flips on; wait for React to commit it and
-  // the browser to lay it out before handing it to html2canvas.
-  const captureCard = async () => {
-    for (let i = 0; i < 10 && !cardRef.current; i += 1) {
-      await nextFrame();
-    }
+  const captureCard = async (canvas) => {
     await nextFrame();
-    if (!cardRef.current) throw new Error("Meet card did not mount");
-    return captureRecapSlideBlob(cardRef.current);
+    const blob = await captureRecapSlideBlob(cardRef.current);
+    const image = await createImageBitmap(blob);
+    canvas.width = image.width;
+    canvas.height = image.height;
+    canvas.getContext("2d").drawImage(image, 0, 0);
+    image.close();
+    return blob;
   };
-
-  const saveImage = async (blob) => {
-    downloadBlob(blob, fileName);
-    toast({ title: "Meet image saved" });
-  };
-
-  const handleShare = async () => {
-    const action = canNativeShare ? "native_share" : "copy_image";
-    gaTrackShareCopy("meet_day", { page: "/log", action });
-    setIsSharing(true);
-    let blob = null;
-    try {
-      blob = await captureCard();
-      if (canNativeShare) {
-        const file = new File([blob], fileName, { type: "image/png" });
-        await navigator.share({
-          files: [file],
-          title: meetDay.name ?? "Meet day",
-        });
-      } else {
-        await navigator.clipboard.write([
-          new ClipboardItem({ "image/png": blob }),
-        ]);
-        triggerSuccess();
-      }
-    } catch (error) {
-      // The lifter dismissing the share sheet is not a failure.
-      if (error?.name === "AbortError") return;
-      // Safari can drop the user-gesture permission across the capture, and
-      // some browsers refuse image clipboard writes. Saving the file still
-      // gets the meet onto their device.
-      if (blob) {
-        try {
-          await saveImage(blob);
-          return;
-        } catch {
-          // fall through to the message below
-        }
-      }
-      console.error("Meet share error:", error);
-      toast({
-        variant: "destructive",
-        title: "Could not share this meet",
-        description: "Give it another go in a moment.",
-      });
-    } finally {
-      setIsSharing(false);
-    }
-  };
-
   return (
     <>
       <ShareCopyButton
         label="Share"
-        successLabel="Copied"
-        tooltip={
-          canNativeShare ? "Share this meet" : "Copy this meet as an image"
-        }
-        isLoading={isSharing}
-        isSuccess={isSuccess}
-        onClick={handleShare}
+        tooltip="Share this meet"
+        onClick={() => setIsSharing(true)}
         className={className}
       />
+      {isSharing && (
+        <ShareDialog
+          title="Share meet"
+          description="Check your meet name, date and results before sharing."
+          alt={meetDay.name ?? "Meet day"}
+          filename={`strength-journeys-meet-${sessionDate}.png`}
+          onClose={() => setIsSharing(false)}
+          copyImage
+          track={trackMeet}
+          renderImage={captureCard}
+        />
+      )}
       {isSharing &&
         createPortal(
           <div
@@ -247,11 +199,6 @@ function formatMeetDate(sessionDate) {
     year: "numeric",
     timeZone: "UTC",
   });
-}
-
-// Share support never changes during a visit, so there is nothing to watch.
-function subscribeToNothing() {
-  return () => {};
 }
 
 function nextFrame() {

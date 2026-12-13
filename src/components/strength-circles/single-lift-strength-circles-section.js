@@ -5,6 +5,7 @@
  * across both the historical guide view and the live calculator flow.
  */
 
+import { ChartShare, SharePreview } from "@/components/share-preview";
 import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { differenceInCalendarYears } from "date-fns";
@@ -16,10 +17,13 @@ import { useAthleteBio } from "@/hooks/use-athlete-biodata";
 import { bodyweightAt } from "@/lib/bodyweight";
 import { useUserLiftingData, isOwnData } from "@/hooks/use-userlift-data";
 import { findBestE1RMInWindow, sampleRollingBestE1RMs } from "@/lib/lift-bests";
-import { toKg, unitTypeFor } from "@/lib/weight-units";
+import { convertWeight, toKg, unitTypeFor } from "@/lib/weight-units";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import { cn } from "@/lib/utils";
-import { getLiftPercentiles } from "@/lib/strength-circles/universe-percentiles";
+import {
+  UNIVERSES,
+  getLiftPercentiles,
+} from "@/lib/strength-circles/universe-percentiles";
 import {
   LIFT_TYPE_TO_PERCENTILE_KEY,
   DEFAULT_E1RM_KG,
@@ -244,19 +248,49 @@ export function SingleLiftStrengthCirclesSection({
             showTrustLine={true}
             revealProgressively={revealProgressively}
           />
+          {showTimelinePanel && (
+            <div className="mt-3 flex justify-end">
+              <SharePreview
+                label="Share circles"
+                variant="ghost"
+                getCard={() => ({
+                  title: liftType,
+                  group: selectedUniverse,
+                  percentiles: currentPercentiles,
+                  subtitle:
+                    "Estimated 1RM · " +
+                    Math.round(
+                      convertWeight(bestE1rmKg, "kg", unitTypeFor(isMetric)),
+                    ) +
+                    unitTypeFor(isMetric),
+                })}
+              />
+            </div>
+          )}
         </div>
         {showTimelinePanel && (
           <div className="flex flex-col justify-start gap-4">
             {percentileTimeline ? (
-              <SingleLiftPercentileTimelineChart
-                data={percentileTimeline}
-                story={timelineStory}
-                activeUniverse={activeUniverse}
-                liftLabel={liftType}
-                isMetric={isMetric}
-                usesWeighIns={hasWeighIns}
-                windowDays={WINDOW_DAYS}
-              />
+              <>
+                <SingleLiftPercentileTimelineChart
+                  data={percentileTimeline}
+                  story={timelineStory}
+                  activeUniverse={activeUniverse}
+                  liftLabel={liftType}
+                  isMetric={isMetric}
+                  usesWeighIns={hasWeighIns}
+                  windowDays={WINDOW_DAYS}
+                />
+                <ChartShare
+                  rows={percentileTimeline}
+                  title={liftType}
+                  subtitle="Strength percentiles over time"
+                  unit="%"
+                  series={UNIVERSES.map((key) => ({ key, label: key }))}
+                  highlight={timelineStory.latestPercentile + "%"}
+                  footer={activeUniverse}
+                />
+              </>
             ) : (
               <div className="text-muted-foreground rounded-lg border border-dashed p-4 text-sm">
                 Log more {liftType.toLowerCase()} sessions to unlock the

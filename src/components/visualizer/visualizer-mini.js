@@ -2,6 +2,7 @@
  * Single-lift E1RM visualizer used inside lift-specific detail pages.
  * Shares chart processing with the full visualizer so estimates stay aligned.
  */
+import { ChartShare } from "@/components/share-preview";
 import { useMemo, useRef } from "react";
 import { useLiftColors } from "@/hooks/use-lift-colors";
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
@@ -650,6 +651,19 @@ export function VisualizerMini({ liftType, syncId }) {
             </ChartContainer>
           )
         )}
+        <ChartShare
+          demo={dataSource === "demo"}
+          rows={plotData}
+          title={liftType}
+          subtitle={"Estimated 1RM · " + e1rmFormula}
+          unit={chartData[0]?.displayUnit}
+          series={[
+            {
+              key: liftType,
+              label: "Estimated 1RM (" + chartData[0]?.displayUnit + ")",
+            },
+          ]}
+        />{" "}
       </CardContent>
       <CardFooter>
         {/* One row at every width. A phone drops the prompt and the

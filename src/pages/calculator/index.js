@@ -1,3 +1,4 @@
+import { SharePreview } from "@/components/share-preview";
 import Head from "next/head";
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/router";
@@ -778,16 +779,48 @@ export function E1RMCalculatorMain({
                   </motion.div>
                 )}
 
-                <ShareCopyButton
-                  label="Copy Text"
-                  successLabel="Copied"
-                  isSuccess={isTextCopied}
-                  className="min-w-[112px]"
-                  onPressAnalytics={() =>
-                    gaTrackCalcShareCopy("text", { page: router.asPath })
-                  }
-                  onClick={handleCopyToClipboard}
-                />
+                <SharePreview
+                  getCard={() => ({
+                    title: Number(reps) === 1 ? "One rep max" : "Estimated 1RM",
+                    headline: e1rmWeight + getUnitSuffix(isMetric),
+                    subtitle:
+                      reps +
+                      " × " +
+                      weight +
+                      getUnitSuffix(isMetric) +
+                      (Number(reps) === 1 ? "" : " · " + e1rmFormula),
+                    description:
+                      "The image shows the lift. Copied text can include your athlete details.",
+                    lifts: forceLift
+                      ? [
+                          {
+                            name: LIFT_SLUG_TO_BIG_FOUR[forceLift] ?? forceLift,
+                            value: e1rmWeight + getUnitSuffix(isMetric),
+                          },
+                        ]
+                      : [],
+                    plates: !forceLift,
+                    projections: forceLift
+                      ? null
+                      : [3, 5, 8].map((r) => ({
+                          reps: r,
+                          value:
+                            estimateWeightForReps(e1rmWeight, r, e1rmFormula) +
+                            getUnitSuffix(isMetric),
+                        })),
+                  })}
+                >
+                  <ShareCopyButton
+                    label="Copy Text"
+                    successLabel="Copied"
+                    isSuccess={isTextCopied}
+                    className="min-w-[112px]"
+                    onPressAnalytics={() =>
+                      gaTrackCalcShareCopy("text", { page: router.asPath })
+                    }
+                    onClick={handleCopyToClipboard}
+                  />
+                </SharePreview>
               </div>
             </div>
           </div>
@@ -2025,18 +2058,42 @@ function BigFourStrengthBars({
             </Popover>
           </div>
           {/* Copy button — immediately after the bar on all screen sizes */}
-          <LiftResultCopyButton
-            liftType={liftType}
-            onCopy={() =>
-              handleCopyLift(liftType, rating, emoji, nextTierInfo, diff)
-            }
-            onPressAnalytics={() =>
-              gaTrackCalcShareCopy("lift_bar", {
-                page: router.asPath,
-                liftType,
-              })
-            }
-          />
+          <SharePreview
+            iconOnly
+            size="icon"
+            className="h-7 w-7"
+            label={"Share " + liftType}
+            getCard={() => ({
+              title: Number(reps) === 1 ? "One rep max" : "Estimated 1RM",
+              headline: e1rmWeight + getUnitSuffix(isMetric),
+              subtitle:
+                reps +
+                " × " +
+                weight +
+                getUnitSuffix(isMetric) +
+                (Number(reps) === 1 ? "" : " · " + e1rmFormula),
+              description:
+                "The image shows the lift. Copied text can include your athlete details.",
+              lifts: [{ name: liftType, value: rating }],
+              footer: percentileLine,
+            })}
+          >
+            <LiftResultCopyButton
+              iconOnly={false}
+              className="text-foreground h-10 w-full"
+              label="Copy result"
+              liftType={liftType}
+              onCopy={() =>
+                handleCopyLift(liftType, rating, emoji, nextTierInfo, diff)
+              }
+              onPressAnalytics={() =>
+                gaTrackCalcShareCopy("lift_bar", {
+                  page: router.asPath,
+                  liftType,
+                })
+              }
+            />
+          </SharePreview>
         </div>
         {/* Rating at end — desktop only (shown in row 1 on mobile) */}
         <div

@@ -3,7 +3,7 @@
  * average trend line. Shares its visual language with the E1RM charts via
  * chart-visuals so the two charts on a lift page read as a matched pair.
  */
-import { useMemo, useRef, useEffect, useState } from "react";
+import { memo, useMemo, useRef, useEffect, useState } from "react";
 import { useRouter } from "next/router";
 import { useLiftColors } from "@/hooks/use-lift-colors";
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
@@ -11,7 +11,6 @@ import { useLocalStorage, useWindowSize } from "usehooks-ts";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import { logTiming, getDisplayWeight } from "@/lib/processing-utils";
 import { getReadableDateString } from "@/lib/date-utils";
-import { LiftTypeIndicator } from "@/components/lift-type-indicator";
 import {
   SessionRow,
   ChartTooltipMeetLine,
@@ -89,13 +88,12 @@ import {
  * @param {string} [props.liftType] - Display name of the lift to filter tonnage. When omitted,
  *   shows total tonnage across all lifts.
  */
-export function TonnageChart({ setHighlightDate, liftType }) {
+export const TonnageChart = memo(function TonnageChart({
+  setHighlightDate,
+  liftType,
+}) {
   const cardRef = useRef(null);
   const { parsedData, isLoading, dataSource, meetDays } = useUserLiftingData();
-  const [isMounted, setIsMounted] = useState(false);
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
   const { getColor } = useLiftColors();
   const { isMetric } = useAthleteBio();
   const liftColor = liftType ? getColor(liftType) : null;
@@ -149,15 +147,8 @@ export function TonnageChart({ setHighlightDate, liftType }) {
   // Always per-session so every data point is a hoverable session
   const chartData = useMemo(() => {
     if (!parsedData || parsedData.length === 0) return null;
-    return processTonnageData(
-      parsedData,
-      rangeFirstDate,
-      timeRange,
-      liftType,
-      "perSession",
-      isMetric,
-    );
-  }, [parsedData, rangeFirstDate, timeRange, liftType, isMetric]);
+    return processTonnageData(parsedData, rangeFirstDate, liftType, isMetric);
+  }, [parsedData, rangeFirstDate, liftType, isMetric]);
 
   // Calculate Y-axis values with nice round numbers
   const yAxisConfig = useMemo(() => {
@@ -339,7 +330,7 @@ export function TonnageChart({ setHighlightDate, liftType }) {
       </CardHeader>
 
       <CardContent className="pr-2 pl-0">
-        {isLoading || !parsedData || !isMounted || !chartData ? (
+        {isLoading || !parsedData || width == null || !chartData ? (
           <Skeleton className="h-[400px] w-full" />
         ) : liftType ? (
           <ChartContainer
@@ -371,7 +362,6 @@ export function TonnageChart({ setHighlightDate, liftType }) {
                   <TonnageTooltipContent
                     {...props}
                     liftType={liftType}
-                    parsedData={parsedData}
                     liftColor={liftColor}
                     setHighlightDate={setHighlightDate}
                     debounceMs={tooltipDebounceMs}
@@ -600,7 +590,7 @@ export function TonnageChart({ setHighlightDate, liftType }) {
       </CardFooter>
     </Card>
   );
-}
+});
 
 function buildTonnageChartSummary(chartData, displayUnit) {
   if (!chartData?.length) return [];
@@ -657,9 +647,7 @@ function calculateNiceYAxis(maxValue) {
 function processTonnageData(
   parsedData,
   thresholdDateStr,
-  timeRange,
   liftType,
-  _aggregationType = "perSession",
   isMetric = false,
 ) {
   const startTime = performance.now();
@@ -668,21 +656,24 @@ function processTonnageData(
   parsedData.forEach((tuple) => {
     if (liftType && tuple.liftType !== liftType) return;
 
-    const dateKey = tuple.date;
-    if (dateKey >= thresholdDateStr) {
-      const { value: displayWeight } = getDisplayWeight(tuple, isMetric);
-      const tonnage = displayWeight * tuple.reps;
-      tonnageMap.set(dateKey, (tonnageMap.get(dateKey) || 0) + tonnage);
+    const date = tuple.date;
+    if (!date || date < thresholdDateStr) return;
+    let point = tonnageMap.get(date);
+    if (!point) {
+      point = { date, rechartsDate: new Date(date).getTime(), tonnage: 0 };
+      // Only lift-specific tooltips show sets. Keep references in log order
+      // here so each pointer move can read its session without scanning the log.
+      if (liftType) point.sets = [];
+      tonnageMap.set(date, point);
     }
+    const { value: displayWeight } = getDisplayWeight(tuple, isMetric);
+    point.tonnage += displayWeight * tuple.reps;
+    point.sets?.push(tuple);
   });
 
-  const chartData = Array.from(tonnageMap.entries())
-    .map(([date, tonnage]) => ({
-      date,
-      rechartsDate: new Date(date).getTime(),
-      tonnage,
-    }))
-    .sort((a, b) => a.date.localeCompare(b.date));
+  const chartData = Array.from(tonnageMap.values()).sort((a, b) =>
+    a.date.localeCompare(b.date),
+  );
 
   // 30-day calendar rolling average for the trend line
   const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
@@ -732,36 +723,12 @@ const TonnageTooltipMinimal = ({
   );
 };
 
-// Helper function to get session lifts grouped by lift type
-function getSessionLiftsByType(parsedData, dateStr, chartLiftType) {
-  if (!parsedData || !dateStr) return {};
-
-  // Filter lifts for the given date
-  const sessionLifts = parsedData.filter(
-    (lift) =>
-      lift.date === dateStr &&
-      (!chartLiftType || lift.liftType === chartLiftType),
-  );
-
-  // Group by lift type
-  const liftsByType = {};
-  sessionLifts.forEach((lift) => {
-    if (!liftsByType[lift.liftType]) {
-      liftsByType[lift.liftType] = [];
-    }
-    liftsByType[lift.liftType].push(lift);
-  });
-
-  return liftsByType;
-}
-
 // Recharts tooltip for the tonnage chart; renders per-session details and
 // drives the session card highlight via setHighlightDate.
 const TonnageTooltipContent = ({
   payload,
   label,
   liftType,
-  parsedData,
   liftColor,
   setHighlightDate,
   debounceMs = 0,
@@ -778,17 +745,12 @@ const TonnageTooltipContent = ({
 
   if (!payload || payload.length === 0) return null;
 
-  const tonnage = payload[0].value;
+  const tonnage = payload[0].payload.tonnage;
   const rollingAverageTonnage = payload[0].payload?.rollingAverageTonnage;
   const dateLabel = getReadableDateString(dateStr ?? label, true);
 
   const unitType = isMetric ? "kg" : "lb";
   const seriesColor = liftColor || "var(--chart-1)";
-
-  const sessionLiftsByType =
-    parsedData && dateStr
-      ? getSessionLiftsByType(parsedData, dateStr, liftType)
-      : null;
 
   return (
     <div className="border-border/50 bg-background grid max-w-[17rem] min-w-[8rem] items-start gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs shadow-xl">
@@ -799,9 +761,7 @@ const TonnageTooltipContent = ({
           className="mr-1 h-2.5 w-2.5 shrink-0 rounded-[2px]"
           style={{ backgroundColor: seriesColor }}
         />
-        <div className="font-semibold">
-          {liftType ? `${liftType} Tonnage` : "Total Tonnage"}
-        </div>
+        <div className="font-semibold">{liftType} Tonnage</div>
         <div className="ml-2">{`${tonnage.toFixed(0)}${unitType}`}</div>
       </div>
       {rollingAverageTonnage != null && (
@@ -828,23 +788,14 @@ const TonnageTooltipContent = ({
         </div>
       )}
 
-      {sessionLiftsByType && Object.keys(sessionLiftsByType).length > 0 && (
-        <div className="mt-2">
-          {Object.entries(sessionLiftsByType).map(([liftTypeName, lifts]) => (
-            <div key={liftTypeName} className="mb-2 text-xs last:mb-0">
-              {!liftType && <LiftTypeIndicator liftType={liftTypeName} />}
-              <div className={liftType ? "" : "mt-1 ml-6"}>
-                <SessionRow
-                  date={dateStr}
-                  lifts={lifts}
-                  isMetric={isMetric}
-                  showDate={false}
-                />
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      <div className="mt-2">
+        <SessionRow
+          date={dateStr}
+          lifts={payload[0].payload?.sets}
+          isMetric={isMetric}
+          showDate={false}
+        />
+      </div>
     </div>
   );
 };

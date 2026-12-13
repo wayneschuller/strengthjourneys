@@ -415,18 +415,22 @@ export function LiftJourneyCard({
   const tier = computeTier(totalReps, yearsTraining);
 
   // ── Reps chronology ──────────────────────────────────────────────────────
-  const chronology = buildLiftChronology(
-    parsedData,
-    liftType,
-    chartDensity === "dense"
-      ? {
-          targetBars: 24,
-          minBars: 18,
-          maxBars: 52,
-          preferHigherResolution: true,
-        }
-      : 10,
-    isMetric,
+  const chronology = useMemo(
+    () =>
+      buildLiftChronology(
+        parsedData,
+        liftType,
+        chartDensity === "dense"
+          ? {
+              targetBars: 24,
+              minBars: 18,
+              maxBars: 52,
+              preferHigherResolution: true,
+            }
+          : 10,
+        isMetric,
+      ),
+    [parsedData, liftType, chartDensity, isMetric],
   );
 
   // ── Highlights ───────────────────────────────────────────────────────────

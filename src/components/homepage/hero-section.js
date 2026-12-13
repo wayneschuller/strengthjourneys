@@ -28,6 +28,7 @@ import { gaEvent, GA_EVENT_TAGS } from "@/lib/analytics/analytics";
 import { Button } from "@/components/ui/button";
 import { motion, useReducedMotion } from "motion/react";
 import { cn } from "@/lib/utils";
+import styles from "./hero-section.module.css";
 
 // Plain facts a stranger weighs before signing in, each one true today. The
 // apps are named because a lifter recognising their own app is what makes the
@@ -66,9 +67,28 @@ export function HeroSection() {
               <ArrowRight className="h-3 w-3" aria-hidden />
             </a>
           </div>
-          <h1 className="mt-5 mb-5 text-center text-4xl leading-[1.08] font-extrabold tracking-tight text-balance md:text-5xl xl:text-left">
-            Every Barbell Set You&rsquo;ve Ever Lifted, in One Place
-            You&rsquo;ll Never Lose.
+          <h1 className="mt-5 mb-5 text-center text-[min(9vw,2.25rem)] leading-[1.08] font-extrabold tracking-tight text-balance md:text-5xl xl:text-left">
+            Every Barbell Set You&rsquo;ve Ever Lifted, in One Place{" "}
+            <span className="relative inline-block whitespace-nowrap">
+              You&rsquo;ll Never Lose.
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 100 12"
+                preserveAspectRatio="none"
+                className="text-chart-2 pointer-events-none absolute -bottom-[0.18em] left-0 h-[0.23em] w-full overflow-visible"
+              >
+                <path
+                  className={styles.underline}
+                  pathLength="1"
+                  d="M2 8.5 C 20 5.5, 45 4, 62 5.2 S 90 6.5, 98 3.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="4"
+                  strokeLinecap="round"
+                  vectorEffect="non-scaling-stroke"
+                />
+              </svg>
+            </span>
           </h1>
           <p className="text-muted-foreground mx-auto mb-6 max-w-xl text-center text-base leading-relaxed text-pretty md:text-lg xl:mx-0 xl:text-left">
             Log today&rsquo;s session in seconds, watch your estimated one rep
@@ -101,19 +121,30 @@ function HeroLifterQuote() {
     <div className="mt-10 flex justify-center xl:justify-start">
       <a
         href="#what-lifters-say"
-        className="group focus-visible:ring-ring -m-2 flex items-center gap-3 rounded-lg p-2 focus-visible:ring-2 focus-visible:outline-none"
+        className="group focus-visible:ring-ring -m-2 flex items-center gap-3 rounded-2xl border border-amber-500/15 bg-amber-50/80 p-3 shadow-sm transition-colors hover:bg-amber-100/80 focus-visible:ring-2 focus-visible:outline-none dark:bg-amber-400/5 dark:hover:bg-amber-400/10"
       >
         <Image
           src="/avatars/avatar_stacey.jpg"
           alt=""
-          width={40}
-          height={40}
-          className="ring-background h-10 w-10 shrink-0 rounded-full object-cover ring-2"
+          width={48}
+          height={48}
+          className="ring-background size-12 shrink-0 rounded-full object-cover ring-2"
         />
         <figure className="text-left text-sm leading-snug">
           <blockquote className="text-foreground decoration-foreground/30 font-medium underline-offset-4 group-hover:underline">
-            &ldquo;I feel like I&rsquo;m getting rewarded for going to the
-            gym.&rdquo;
+            <span
+              aria-hidden="true"
+              className="mr-0.5 align-middle font-serif text-2xl leading-none text-amber-600 dark:text-amber-400"
+            >
+              &ldquo;
+            </span>
+            I feel like I&rsquo;m getting rewarded for going to the gym.
+            <span
+              aria-hidden="true"
+              className="ml-0.5 align-middle font-serif text-2xl leading-none text-amber-600 dark:text-amber-400"
+            >
+              &rdquo;
+            </span>
           </blockquote>
           <figcaption className="text-muted-foreground group-hover:text-foreground inline-flex items-center gap-1 transition-colors">
             Stacey, 32, gym enthusiast
@@ -212,6 +243,7 @@ const SLIDE_DURATION = 5000; // ms per slide
 const SHOWCASE_SLIDES = [
   {
     src: "/hero-log.webp",
+    glow: "bg-emerald-500/30",
     alt: "Workout log in the Evergreen theme showing a deadlift session building to a lifetime best single of 463 pounds, with the lifter's notes and personal record badges",
     caption: "More time lifting, less time logging",
     tabLabel: "Log",
@@ -221,6 +253,7 @@ const SHOWCASE_SLIDES = [
   },
   {
     src: "/hero-all-time-chart.webp",
+    glow: "bg-sky-500/30",
     alt: "Blueprint Dark theme chart of estimated one rep max for squat, bench and deadlift from 2014 to 2026, with five meets marked by gold medals",
     caption: "Twelve years of lifting, every meet marked in gold",
     tabLabel: "Progress",
@@ -230,6 +263,7 @@ const SHOWCASE_SLIDES = [
   },
   {
     src: "/hero-how-strong.webp",
+    glow: "bg-indigo-500/30",
     alt: "How Strong Am I page in the Starry Night Dark theme, with four percentile rings and a strength story beside them",
     caption: "See how strong you really are. Free, no sign-in",
     tabLabel: "Strength",
@@ -239,6 +273,7 @@ const SHOWCASE_SLIDES = [
   },
   {
     src: "/hero-plate-milestones.webp",
+    glow: "bg-amber-500/30",
     alt: "Plate Milestones page in the Neo Brutalism theme, showing one to four plates earned across press, bench, squat and deadlift, with the date of each",
     caption: "Plates get dates. Free, no sign-in",
     tabLabel: "Plates",
@@ -248,6 +283,7 @@ const SHOWCASE_SLIDES = [
   },
   {
     src: "/hero-lift-explorer.webp",
+    glow: "bg-rose-500/30",
     alt: "Lift Explorer in the Retro Arcade theme, with an illustrated tile for each barbell lift",
     caption: "Every lift you train, with a guide of its own",
     tabLabel: "Lifts",
@@ -257,6 +293,7 @@ const SHOWCASE_SLIDES = [
   },
   {
     src: "/hero-ai-coach.webp",
+    glow: "bg-violet-500/30",
     alt: "AI Lifting Assistant in the Retro Arcade Dark theme, with a robot coach greeting the athlete above a message box and suggested questions",
     caption: "An AI coach who reads your training",
     tabLabel: "Coach",
@@ -317,25 +354,23 @@ export default function ProductShowcase() {
 
   return (
     <div className="relative isolate flex flex-col items-center gap-3 md:py-4">
-      {/* A soft colour wash behind the frame lifts the screenshots off the page,
-          the same glow the getting started card uses further down. */}
-      <div
-        className="pointer-events-none absolute inset-0 -z-10 overflow-visible"
-        aria-hidden
-      >
-        <div className="from-chart-1/20 absolute -top-10 -left-10 h-64 w-64 rounded-full bg-gradient-to-br to-transparent blur-3xl" />
-        <div className="from-chart-2/20 absolute -right-10 bottom-0 h-72 w-72 rounded-full bg-gradient-to-tl to-transparent blur-3xl" />
-      </div>
       <Link
         href={slide.href}
         onClick={() => handleSlideClick(slide.href)}
         aria-label={`${slide.linkLabel}: ${slide.caption}`}
-        className="ring-primary/60 block w-full max-w-2xl rounded-2xl transition hover:ring-2 focus-visible:ring-2 focus-visible:outline-none"
+        className="ring-primary/60 relative isolate block w-full max-w-2xl rounded-2xl transition hover:ring-2 focus-visible:ring-2 focus-visible:outline-none"
         onMouseEnter={() => setIsPaused(true)}
         onMouseLeave={() => setIsPaused(false)}
         onFocus={() => setIsPaused(true)}
         onBlur={() => setIsPaused(false)}
       >
+        <div
+          aria-hidden="true"
+          className={cn(
+            "pointer-events-none absolute inset-1 -z-10 rounded-3xl blur-2xl motion-safe:transition-colors motion-safe:duration-700 md:blur-3xl",
+            slide.glow,
+          )}
+        />
         <div className="border-border/60 bg-card relative aspect-video w-full overflow-hidden rounded-2xl border shadow-lg">
           {SHOWCASE_SLIDES.map(
             (item, i) =>

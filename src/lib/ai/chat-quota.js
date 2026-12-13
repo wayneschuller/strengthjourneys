@@ -13,7 +13,7 @@
  */
 
 import { createHash, randomUUID } from "crypto";
-import { kv } from "@/lib/kv";
+import { incrementWindowLua, kv } from "@/lib/kv";
 import { devLog } from "@/lib/processing-utils";
 import {
   AI_CHAT_ANON_LIMIT,
@@ -23,13 +23,13 @@ import {
   buildAiChatQuota,
 } from "@/lib/ai/chat-quota-limits";
 
+export { incrementWindow as incrementUsage } from "@/lib/kv";
 export * from "@/lib/ai/chat-quota-limits";
 
 export const AI_CHAT_ANON_COOKIE = "sj_ai_anon";
 
 const ANON_COOKIE_TTL_SECONDS = 60 * 60 * 24 * 365;
-const ANON_USAGE_TTL_SECONDS = 60 * 60 * 48;
-const AUTH_TTL_SECONDS = 60 * 60 * 48;
+const USAGE_TTL_SECONDS = 60 * 60 * 48;
 
 export function getUtcDateKey(date = new Date()) {
   return date.toISOString().slice(0, 10);
@@ -54,18 +54,20 @@ function getAnonIdFromRequest(req) {
   return req.cookies?.[AI_CHAT_ANON_COOKIE] || null;
 }
 
-async function readUsage(kvKey) {
-  const existing = await kv.get(kvKey);
-  return typeof existing === "number" ? existing : Number(existing) || 0;
-}
-
-export async function incrementUsage(kvKey, ttlSeconds) {
-  const used = await kv.incr(kvKey);
-  if (used === 1) {
-    await kv.expire(kvKey, ttlSeconds);
-  }
-  return used;
-}
+// Reserve both anonymous counters together. Concurrent requests must not
+// take the last IP allowance twice or charge only one of the two buckets.
+// ARGV contains the TTL followed by one limit per key.
+const reserveTurn = `${incrementWindowLua}
+local counts = redis.call('MGET', unpack(KEYS))
+local allowed = true
+for i = 1, #KEYS do
+  counts[i] = tonumber(counts[i] or '0')
+  if counts[i] >= tonumber(ARGV[i + 1]) then allowed = false end
+end
+if allowed then
+  for i = 1, #KEYS do counts[i] = incrementWindow(KEYS[i], ARGV[1]) end
+end
+return counts`;
 
 export function getForwardedIp(req) {
   const forwardedFor =
@@ -118,29 +120,19 @@ export async function resolveAiChatQuota({
     if (session?.user?.email) {
       const email = session.user.email.trim().toLowerCase();
       const kvKey = `sj:ai:auth:${email}:${getUtcDateKey()}`;
-      const current = await readUsage(kvKey);
-
-      if (increment) {
-        if (current >= AI_CHAT_AUTH_DAILY_LIMIT) {
-          return buildAiChatQuota({
-            tier: "authenticated",
-            limit: AI_CHAT_AUTH_DAILY_LIMIT,
-            used: current,
-          });
-        }
-
-        const used = await incrementUsage(kvKey, AUTH_TTL_SECONDS);
-        return buildAiChatQuota({
-          tier: "authenticated",
-          limit: AI_CHAT_AUTH_DAILY_LIMIT,
-          used,
-        });
-      }
-
+      const used = increment
+        ? (
+            await kv.eval(
+              reserveTurn,
+              [kvKey],
+              [USAGE_TTL_SECONDS, AI_CHAT_AUTH_DAILY_LIMIT],
+            )
+          )[0]
+        : await kv.get(kvKey);
       return buildAiChatQuota({
         tier: "authenticated",
         limit: AI_CHAT_AUTH_DAILY_LIMIT,
-        used: current,
+        used,
       });
     }
 
@@ -154,34 +146,18 @@ export async function resolveAiChatQuota({
     const kvKey = `sj:ai:anon:${anonId}:${dateKey}`;
     const ipHash = hashRateLimitIdentity(getForwardedIp(req));
     const ipKvKey = `sj:ai:anon-ip:${ipHash}:${dateKey}`;
-    const current = await readUsage(kvKey);
-    const currentIp = await readUsage(ipKvKey);
+    const [current, currentIp] = increment
+      ? await kv.eval(
+          reserveTurn,
+          [kvKey, ipKvKey],
+          [USAGE_TTL_SECONDS, AI_CHAT_ANON_LIMIT, AI_CHAT_ANON_IP_LIMIT],
+        )
+      : await kv.mget(kvKey, ipKvKey);
     const cookieQuota = buildAiChatQuota({
       tier: "anonymous",
       limit: AI_CHAT_ANON_LIMIT,
       used: current,
     });
-
-    if (increment) {
-      if (current >= AI_CHAT_ANON_LIMIT || currentIp >= AI_CHAT_ANON_IP_LIMIT) {
-        return mergeAnonymousQuota(cookieQuota, currentIp);
-      }
-
-      const [used, usedIp] = await Promise.all([
-        incrementUsage(kvKey, ANON_USAGE_TTL_SECONDS),
-        incrementUsage(ipKvKey, ANON_USAGE_TTL_SECONDS),
-      ]);
-
-      return mergeAnonymousQuota(
-        buildAiChatQuota({
-          tier: "anonymous",
-          limit: AI_CHAT_ANON_LIMIT,
-          used,
-        }),
-        usedIp,
-      );
-    }
-
     return mergeAnonymousQuota(cookieQuota, currentIp);
   } catch (error) {
     devLog("AI chat quota KV error:", error);

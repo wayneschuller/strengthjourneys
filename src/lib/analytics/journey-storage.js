@@ -1,5 +1,15 @@
 import { storedEventNames } from "@/lib/analytics/journey-schema";
 
+// Old tabs and stored sessions labelled Rank My Lifts as Save. Only this
+// placement is unambiguous. Daily totals have no placement, so leave them alone.
+export function invitationName(name, detail) {
+  if (detail === "quick_entry") {
+    if (name === "save_seen") return "rank_seen";
+    if (name === "save_click") return "rank_click";
+  }
+  return name;
+}
+
 // Keep the browser payload compatible with open tabs across deployments.
 export function sessionForStorage({ id, start, source, device, events }) {
   return {
@@ -29,7 +39,14 @@ const browserCodes = new Map(
   Object.entries(storedEventNames).map(([code, name]) => [name, code]),
 );
 export function sessionForReport(record) {
-  if (record.schemaVersion == null) return record;
+  if (record.schemaVersion == null)
+    return {
+      ...record,
+      events: record.events.map((e) => ({
+        ...e,
+        name: invitationName(e.name, e.detail),
+      })),
+    };
   if (record.schemaVersion !== 2)
     throw Error("Unsupported journey schema version");
   return {
@@ -38,7 +55,7 @@ export function sessionForReport(record) {
     source: record.acquisitionChannel,
     device: record.viewportCategory,
     events: record.events.map((e) => ({
-      name: browserCodes.get(e.name) ?? e.name,
+      name: invitationName(browserCodes.get(e.name) ?? e.name, e.ctaPlacement),
       page: e.pagePath,
       ms: e.elapsedMs,
       detail:

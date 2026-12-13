@@ -14,7 +14,11 @@ function cta(node) {
   ];
 }
 
-// Only count an invitation after half of it has stayed visible for a second.
+// Results are visibility milestones only. Clicking a ring within a chart
+// must still record the ring choice, not another CTA.
+const visibleSelector = selector + ", [data-journey-result]";
+
+// Only count an invitation or result after half of it has stayed visible for a second.
 // Dialogs, mobile variants and the preview banner can mount after page load.
 function observeInvitations() {
   if (!window.IntersectionObserver) return;
@@ -37,8 +41,12 @@ function observeInvitations() {
             node,
             setTimeout(() => {
               if (node.isConnected && !document.hidden) {
-                const [kind, placement] = cta(node);
-                journey(kind + "_seen", placement);
+                if (node.dataset.journeyResult)
+                  journey(node.dataset.journeyResult);
+                else if (node.matches(selector)) {
+                  const [kind, placement] = cta(node);
+                  journey(kind + "_seen", placement);
+                }
               }
               observer.unobserve(node);
               timers.delete(node);
@@ -50,16 +58,30 @@ function observeInvitations() {
     { threshold: 0.5 },
   );
   function watch(root) {
-    if (root.matches?.(selector)) observer.observe(root);
-    root.querySelectorAll?.(selector).forEach((node) => observer.observe(node));
+    if (root.matches?.(visibleSelector)) observer.observe(root);
+    root
+      .querySelectorAll?.(visibleSelector)
+      .forEach((node) => observer.observe(node));
   }
   watch(document);
   const mutations = new MutationObserver((records) => {
-    for (const record of records)
+    for (const record of records) {
+      // The chart can already be visible when the first slider changes.
+      if (record.type === "attributes") {
+        stop(record.target);
+        observer.unobserve(record.target);
+        if (record.target.matches(visibleSelector))
+          observer.observe(record.target);
+      }
       for (const node of record.addedNodes)
         if (node.nodeType === 1) watch(node);
+    }
   });
-  mutations.observe(document.body, { childList: true, subtree: true });
+  mutations.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributeFilter: ["data-journey-result"],
+  });
   return () => {
     observer.disconnect();
     mutations.disconnect();

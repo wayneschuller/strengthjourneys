@@ -1,5 +1,8 @@
 import { createHash } from "node:crypto";
-import { sessionForStorage } from "@/lib/analytics/journey-storage";
+import {
+  invitationName,
+  sessionForStorage,
+} from "@/lib/analytics/journey-storage";
 import { incrementWindowLua, kv } from "@/lib/kv";
 import { getRequestClientIp } from "@/lib/playlists/playlist-security";
 import {
@@ -93,9 +96,18 @@ export function cleanJourney(body, now = Date.now()) {
     let category = "";
     if (["imported", "import_source"].includes(name))
       category = allowedSources.has(detail) ? detail : "external";
-    if (/^(signin_|save_|import_seen|import_click|primer|google)/.test(name))
+    if (
+      /^(signin_|save_|rank_seen|rank_click|import_seen|import_click|primer|google)/.test(
+        name,
+      )
+    )
       category = detail;
-    clean.push({ name, page, ms, detail: category });
+    clean.push({
+      name: invitationName(name, category),
+      page,
+      ms,
+      detail: category,
+    });
   }
   // The newest event was generated shortly before this batch arrived.
   const lastMs = clean.at(-1).ms;

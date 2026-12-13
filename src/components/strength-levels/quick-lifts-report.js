@@ -197,7 +197,10 @@ export function QuickLiftsReport({ liftType, className }) {
             <p className="text-muted-foreground text-sm">
               Your {main.liftType}
             </p>
-            <p className="text-2xl font-bold sm:text-3xl">
+            <p
+              data-journey-result="rank_result_seen"
+              className="text-2xl font-bold sm:text-3xl"
+            >
               {headlineFor(main, unit)}
             </p>
             {profile && (

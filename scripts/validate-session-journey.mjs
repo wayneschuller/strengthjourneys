@@ -175,6 +175,65 @@ assert.deepEqual(
   { newAccount: true, drive: null, internal: false },
 );
 assert.throws(() => sessionForReport({ schemaVersion: 3 }));
+// Historical Rank My Lifts impressions and taps were tagged as saves.
+// Keep real saves and placement-free daily counts unchanged.
+const oldRank = {
+  ...row,
+  events: [
+    row.events[0],
+    ...["save_seen", "save_click"].map((name) => ({
+      ...row.events[0],
+      name,
+      detail: "quick_entry",
+    })),
+    { ...row.events[0], name: "save_click", detail: "how_strong" },
+  ],
+};
+for (const decoded of [
+  cleanJourney(oldRank),
+  sessionForReport(oldRank),
+  sessionForReport(sessionForStorage(oldRank)),
+]) {
+  assert.deepEqual(
+    decoded.events.map((e) => e.name),
+    ["page", "rank_seen", "rank_click", "save_click"],
+  );
+}
+assert.deepEqual(
+  dailyForReport(["save_cta_clicked", "3", "rank_lifts_cta_clicked", "2"]),
+  { save_cta_clicked: 3, rank_lifts_cta_clicked: 2 },
+);
+const steps = [
+  "rank_seen",
+  "rank_click",
+  "rank_invalid",
+  "rank_result_seen",
+  "circles_result_seen",
+  "club_result_seen",
+  "preview_edit",
+  "preview_clear",
+  "primer_dismissed",
+];
+const instrumented = cleanJourney({
+  ...row,
+  events: [
+    row.events[0],
+    ...steps.map((name) => ({
+      ...row.events[0],
+      name,
+      detail:
+        name === "primer_dismissed" ? "quick_lifts_ranked" : "quick_entry",
+    })),
+  ],
+});
+assert.deepEqual(
+  sessionForReport(sessionForStorage(instrumented)),
+  instrumented,
+);
+assert.deepEqual(
+  instrumented.events.slice(1).map((e) => e.detail),
+  ["quick_entry", "quick_entry", "", "", "", "", "", "", "quick_lifts_ranked"],
+);
 const names = Object.values(storedEventNames);
 assert.equal(names.length, new Set(names).size);
 assert.ok(names.every((name) => /^[a-z]+(_[a-z]+)+$/.test(name)));

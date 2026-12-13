@@ -276,6 +276,7 @@ function HowStrongAmIPageMain() {
     deadlift: toKg(265, "lb"),
   }));
   const [queryHydrated, setQueryHydrated] = useState(false);
+  const [editedLift, setEditedLift] = useState(false);
   const [hasInteracted, setHasInteracted] = useState(false);
   const [selectedUniverse, setSelectedUniverse] =
     useState("General Population");
@@ -512,6 +513,7 @@ function HowStrongAmIPageMain() {
 
   const handleLiftChange = (key, value) => {
     setHasInteracted(true);
+    setEditedLift(true);
     journey(key);
     setLiftWeightsKg((prev) => ({
       ...prev,
@@ -719,7 +721,15 @@ function HowStrongAmIPageMain() {
         <CardContent className="px-3 pt-0 pb-4 sm:p-6 sm:pt-5">
           <div className="flex flex-col items-center gap-3 lg:flex-row lg:items-start lg:gap-10">
             <div className="flex w-full max-w-md flex-col items-center gap-4 lg:order-1 lg:max-w-none lg:flex-1">
-              <div ref={chartRef} className="w-full max-w-xl xl:max-w-2xl">
+              <div
+                ref={chartRef}
+                data-journey-result={
+                  editedLift && pillPercentile != null
+                    ? "circles_result_seen"
+                    : undefined
+                }
+                className="w-full max-w-xl xl:max-w-2xl"
+              >
                 <StrengthCirclesChart
                   percentiles={chartPercentiles}
                   activeUniverse={activeUniverse}

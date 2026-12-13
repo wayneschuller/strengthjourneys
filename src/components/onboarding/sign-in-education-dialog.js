@@ -11,6 +11,7 @@
  */
 
 import { useEffect, useRef } from "react";
+import { journey } from "@/lib/analytics/journey";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/router";
 import { ShieldCheck, FileText, EyeOff, Sparkles } from "lucide-react";
@@ -107,6 +108,7 @@ export function SignInEducationDialog({
 
   const handleOpenChange = (nextOpen) => {
     if (!nextOpen && open && !didContinueRef.current) {
+      journey("primer_dismissed", cta);
       gaTrackSignInPrimerDismissed(router.pathname, cta);
     }
     onOpenChange(nextOpen);

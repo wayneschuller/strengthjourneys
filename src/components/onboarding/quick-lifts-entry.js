@@ -136,6 +136,7 @@ export function QuickLiftsEntry({ liftType, onRanked }) {
       const w = parseWeight(weight);
       const r = parseReps(reps);
       if (!w || !r) {
+        journey("rank_invalid");
         setError(`Check your ${lift}: a weight, and 1 to 20 reps.`);
         return;
       }
@@ -150,6 +151,7 @@ export function QuickLiftsEntry({ liftType, onRanked }) {
     }
 
     if (!entries.length) {
+      journey("rank_invalid");
       setError(`Enter your best ${liftType} to see where it ranks.`);
       return;
     }
@@ -248,7 +250,7 @@ export function QuickLiftsEntry({ liftType, onRanked }) {
       )}
 
       <Button
-        data-journey="save"
+        data-journey="rank"
         data-placement="quick_entry"
         type="submit"
         className="w-full sm:w-auto"
@@ -342,7 +344,10 @@ export function QuickLiftsSavePrompt({
         )}
         <button
           type="button"
-          onClick={clearImportedData}
+          onClick={() => {
+            journey(showOriginalEntries ? "preview_clear" : "preview_edit");
+            clearImportedData();
+          }}
           className="text-muted-foreground hover:text-foreground text-sm underline underline-offset-2"
         >
           {showOriginalEntries ? "Clear preview" : "Edit my lifts"}

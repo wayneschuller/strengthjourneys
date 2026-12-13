@@ -754,7 +754,7 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
     parsedData.every((entry) => entry.notes === CLUB_ENTRY_NOTE);
   const saveLifts = lifts.filter(({ value }) => value > 0);
   const prepareClubPreview = () => {
-    journey("save", "lift_preview");
+    journey("save_click", "lift_preview");
     const date = getLocalYmdDaysAgo(0);
     loadImportedEntries(
       saveLifts.map(({ liftType, value }) => ({
@@ -1098,6 +1098,9 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
                 </div>
                 <div
                   ref={verdictRef}
+                  data-journey-result={
+                    liftsAreTheirs ? "club_result_seen" : undefined
+                  }
                   className={cn("text-base font-semibold", {
                     "text-green-600": inClub && liftsAreTheirs,
                     "text-muted-foreground": !inClub || !liftsAreTheirs,

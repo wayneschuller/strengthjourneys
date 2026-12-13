@@ -93,7 +93,11 @@ function append(name, detail, now) {
       "google",
       "import_click",
       "signin_click",
+      "primer",
+      "primer_dismissed",
       "save_click",
+      "rank_click",
+      "rank_invalid",
     ].includes(name) &&
     events.some(
       (e) => e.name === name && e.page === page && e.detail === detail,

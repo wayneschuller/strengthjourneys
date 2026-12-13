@@ -433,7 +433,10 @@ export const TonnageChart = memo(function TonnageChart({
                 />
               )}
               {renderYearDividers(yearLabels, !dateTickProps.axisShowsYears)}
-              {renderMeetMarkers(meetDays, { liftTypes: liftType })}
+              {renderMeetMarkers(meetDays, {
+                liftTypes: liftType,
+                compact: true,
+              })}
 
               {/* The best sessions in range, ranked — see selectTopPoints. */}
               {!hiddenSeries.tonnage && (

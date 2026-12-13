@@ -1034,10 +1034,8 @@ export function renderYearDividers(yearLabels, showLabels = true) {
 const MEET_MARKER_COLOR = MEET_GOLD;
 
 /**
- * A gold hairline at each powerlifting meet, topped by a small medal badge.
- * Solid where the year dividers are dashed and grey, so a meet reads as an
- * event on the timeline rather than another gridline. The chart's own hover
- * tooltip names the meet (ChartTooltipMeetLine in visualizer-utils.js).
+ * Progress guides keep just the medal above each meet. The full charts
+ * also draw a vertical guide. Both use the same date anchor and tooltip.
  *
  * Returned as an array for the same reason as renderYearDividers: Recharts
  * only recognises ReferenceLine as a direct child of the chart. Meets outside
@@ -1048,7 +1046,7 @@ const MEET_MARKER_COLOR = MEET_GOLD;
  * @param {string|string[]} [options.liftTypes] - Only mark meets where one of
  *   these lifts was lifted (a squat chart skips a bench-only meet). Omit to
  *   mark every meet.
- * @param {boolean} [options.compact] - Smaller badge for the mini charts.
+ * @param {boolean} [options.compact] - Small standalone medal for progress guides.
  */
 export function renderMeetMarkers(
   meetDays,
@@ -1072,7 +1070,7 @@ export function renderMeetMarkers(
       <ReferenceLine
         key={`meet-${date}`}
         x={Date.UTC(y, m - 1, d)}
-        stroke={MEET_MARKER_COLOR}
+        stroke={compact ? "none" : MEET_MARKER_COLOR}
         strokeOpacity={0.55}
         strokeWidth={1.25}
         ifOverflow="discard"
@@ -1087,8 +1085,8 @@ export function renderMeetMarkers(
   return markers;
 }
 
-// A medal on a ribbon inside a ringed disc, sitting at the top of the meet's
-// hairline. Drawn in SVG so it scales with the chart and takes the theme's
+// A medal on a ribbon inside a ringed disc, at the top of the plot.
+// Drawn in SVG so it scales with the chart and takes the theme's
 // background, and fades in after the series has drawn.
 function MeetBadge({ x, y, compact }) {
   const radius = compact ? 7 : 9;

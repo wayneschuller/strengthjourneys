@@ -26,6 +26,7 @@
  * afternoon.
  */
 
+import { intervalToDuration, parseISO } from "date-fns";
 import { estimateE1RM } from "@/lib/estimate-e1rm";
 import { getDisplayWeight } from "@/lib/processing-utils";
 import {
@@ -139,6 +140,7 @@ export function buildLiftHighlights({
   // Standings are always against the athlete's whole history for this lift,
   // never against the window — "best ever" has to mean ever.
   const repHistory = buildRepHistory(sets);
+  const singles = buildSingleHistory(repHistory.get(1)?.byDate);
   const sessionBests = buildSessionBests(sets);
   const bestPoolE1RM = pool.reduce((best, set) => Math.max(best, set.e1rm), 0);
 
@@ -146,15 +148,10 @@ export function buildLiftHighlights({
     ...set,
     ...describeSet(set, {
       repHistory,
+      singles,
+      windowLabel,
       sessionBests,
       bestPoolE1RM,
-      // "Top estimated 1RM" on its own is ambiguous in a list whose period
-      // changes: the row has to name the span it won, not leave the reader to
-      // find it in the heading above.
-      periodNote:
-        scope === "recent"
-          ? `Top est. 1RM, ${windowLabel}`
-          : "Best est. 1RM ever",
     }),
   }));
 
@@ -186,13 +183,12 @@ export function buildLiftHighlights({
  *      the span it actually won
  *   2  equalled a personal best rather than setting one
  *   3  second through fifth best ever at this rep count
- *   4  heaviest at this rep count in a year or more — a comeback, which E1RM
- *      alone would never surface
+ *   4  heaviest single in at least a month, or other rep best in a year
  *   5  no claim beyond being heavy; the row shows its estimate instead
  */
 function describeSet(
   set,
-  { repHistory, sessionBests, bestPoolE1RM, periodNote },
+  { repHistory, singles, windowLabel, sessionBests, bestPoolE1RM },
 ) {
   const sessionBest = sessionBests.get(set.date) ?? set.e1rm;
   if (set.e1rm < sessionBest * SERIOUS_SET_FRACTION) return PLAIN;
@@ -200,14 +196,54 @@ function describeSet(
   const history = repHistory.get(set.reps);
   const rank = history ? history.weights.indexOf(set.weight) : -1;
   const isBestEver = rank === 0;
+  const repLabel = set.reps === 1 ? "single" : `${set.reps}RM`;
   const firstAchieved = history?.firstDateByWeight.get(set.weight);
 
   if (isBestEver && firstAchieved === set.date) {
-    return { priority: 0, emoji: "🥇", note: `Best ${set.reps}RM ever` };
+    return {
+      priority: 0,
+      emoji: "🥇",
+      note: `Best ${repLabel} ever`,
+    };
+  }
+
+  // A completed single is a measured lift. Keep the window winner's
+  // priority, but describe the time since the last comparable single.
+  if (set.reps === 1) {
+    const single = singles.get(set.date);
+    if (set.weight !== single.weight) return PLAIN;
+    const priority =
+      set.e1rm === bestPoolE1RM ? 1 : isBestEver ? 2 : rank < PR_DEPTH ? 3 : 4;
+    if (single.previousDate) {
+      const { years, months } = intervalToDuration({
+        start: parseISO(single.previousDate),
+        end: parseISO(set.date),
+      });
+      if (years || months) {
+        const span = [
+          years && `${years} year${years === 1 ? "" : "s"}`,
+          months && `${months} month${months === 1 ? "" : "s"}`,
+        ]
+          .filter(Boolean)
+          .join(" ");
+        return { priority, emoji: "⏳", note: `Best single in ${span}` };
+      }
+    }
+    if (isBestEver)
+      return { priority, emoji: "🔁", note: "Matched your best single" };
+    if (priority === 1)
+      return { priority, emoji: "📈", note: `Top single, ${windowLabel}` };
   }
 
   if (set.e1rm === bestPoolE1RM) {
-    return { priority: 1, emoji: "📈", note: periodNote };
+    return {
+      priority: 1,
+      emoji: "📈",
+      note:
+        windowLabel === "all time"
+          ? "Best est. 1RM ever"
+          : `Top est. 1RM, ${windowLabel}`,
+    };
   }
 
   if (isBestEver) {
@@ -222,7 +258,7 @@ function describeSet(
     return {
       priority: 3,
       emoji: RANK_EMOJI[rank],
-      note: `#${rank + 1} best ${set.reps}RM ever`,
+      note: `#${rank + 1} best ${repLabel} ever`,
     };
   }
 
@@ -262,6 +298,25 @@ export function getRepStanding(set, sets) {
     isFirstTime: history?.firstDateByWeight.get(set.weight) === set.date,
     daysSinceEqualled: daysSinceEqualled(set, history),
   };
+}
+
+// Keep only the heaviest single per day. Once a heavier single appears,
+// lighter ones can never be the most recent match for a future lift.
+// Equal weights stay in the stack so matching a single resets the clock.
+function buildSingleHistory(byDate = []) {
+  const days = new Map();
+  for (const set of byDate) {
+    if (!days.has(set.date) || set.weight > days.get(set.date).weight) {
+      days.set(set.date, { weight: set.weight });
+    }
+  }
+  const stack = [];
+  for (const [date, day] of days) {
+    while (stack.length && stack.at(-1).weight < day.weight) stack.pop();
+    day.previousDate = stack.at(-1)?.date;
+    stack.push({ date, weight: day.weight });
+  }
+  return days;
 }
 
 /** Best estimate of each training day, for the ramp-up test above. */

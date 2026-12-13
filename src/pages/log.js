@@ -42,17 +42,14 @@ import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { InspirationCard } from "@/components/log/inspiration-card";
 import { AddLiftButton } from "@/components/log/add-controls";
-import {
-  LogSessionSkeleton,
-  SessionTotals,
-} from "@/components/log/session-summary";
+import { LogSessionSkeleton } from "@/components/log/session-summary";
 import { getLiftAnchorId } from "@/components/log/utils";
 import { BIG_FOUR_LIFTS, COACHED_LIFTS } from "@/lib/lifts/lift-registry";
 import {
   getLiftHistoryBeforeDate,
   getNextSessionDate,
   getPerLiftTonnageStats,
-  getSessionTotals,
+  getSessionRankings,
   getPrevSessionDate,
   getSessionDates,
   getUsedSessionUrls,
@@ -399,9 +396,9 @@ export default function LogSessionPage({
       return next;
     });
   }, []);
-  const totals = useMemo(
+  const rankings = useMemo(
     () =>
-      getSessionTotals({
+      getSessionRankings({
         lifts: sessionLiftsWithPending,
         isMetric,
         topLiftsByTypeAndReps,
@@ -1001,11 +998,7 @@ export default function LogSessionPage({
 
   const showRestControl =
     isToday && !previewMode && !isWriteBlocked && !isLoading;
-  const pinTotals =
-    showRestControl && rest.seconds > 0 && hasSession && totals.setCount > 0;
-  const restControl = showRestControl ? (
-    <LogRestTimer {...rest} compact={pinTotals} />
-  ) : null;
+  const restControl = showRestControl ? <LogRestTimer {...rest} /> : null;
 
   return (
     <>
@@ -1089,13 +1082,7 @@ export default function LogSessionPage({
                 syncState={syncState}
                 todayIso={todayIso}
               >
-                {pinTotals ? (
-                  <div className="col-span-full min-w-0">
-                    <SessionTotals totals={totals} restControl={restControl} />
-                  </div>
-                ) : (
-                  rest.seconds > 0 && restControl
-                )}
+                {rest.seconds > 0 && restControl}
               </LogDateNav>
 
               {hasUnsupportedLayout && !showSessionBootstrap && (
@@ -1125,14 +1112,6 @@ export default function LogSessionPage({
                     </div>
                   )}
 
-                  {!pinTotals &&
-                    !showSessionBootstrap &&
-                    !isLoading &&
-                    hasSession && (
-                      <div data-first-visit={isPresumedDemo ? "" : undefined}>
-                        <SessionTotals totals={totals} />
-                      </div>
-                    )}
                   {/* The day's weigh-in sits above its lifts, apart from
                       them (see WeighInStrip). */}
                   {!showSessionBootstrap && !isLoading && (
@@ -1199,12 +1178,12 @@ export default function LogSessionPage({
                               animate={liftCardAnimate}
                               exit={liftCardExit}
                               transition={liftCardTransition}
-                              className={`${pinTotals ? "scroll-mt-40" : "scroll-mt-24"} overflow-y-hidden md:mx-[-1rem] lg:mx-[-1.5rem]`}
+                              className={`${restControl && rest.seconds ? "scroll-mt-32" : "scroll-mt-24"} overflow-y-hidden md:mx-[-1rem] lg:mx-[-1.5rem]`}
                             >
                               <LiftBlock
                                 liftType={liftType}
                                 sets={sets}
-                                rankings={totals.rankings.get(liftType)}
+                                rankings={rankings.get(liftType)}
                                 aiNextSet={liveCoach.nextSets[liftType] ?? null}
                                 coachGoal={
                                   <CoachGoalLine

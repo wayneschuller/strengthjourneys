@@ -1,6 +1,5 @@
 import { motion, useReducedMotion } from "motion/react";
 import { Check, CloudOff, Loader2, X } from "lucide-react";
-import { CountUp, formatCountUpInteger } from "@/components/count-up";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export function LogSessionSkeleton() {
@@ -70,51 +69,5 @@ export function SyncIndicator({ state }) {
       )}
       {state === "error" && <X className="text-destructive h-4 w-4" />}
     </span>
-  );
-}
-
-export function SessionTotals({ totals, restControl }) {
-  const { setCount, reps, volume, records, unit } = totals;
-  if (!setCount) return null;
-  const hasRecords = records > 0;
-  return (
-    <div
-      className={`bg-card/80 flex items-center rounded-xl border py-1.5 text-center shadow-sm ${restControl ? "" : "mb-2 sm:mb-3 sm:py-2.5"}`}
-    >
-      <dl
-        aria-label="Session totals"
-        className={`divide-border/70 grid min-w-0 flex-1 divide-x ${hasRecords ? "grid-cols-[1fr_1fr_1.8fr_1fr]" : "grid-cols-[1fr_1fr_1.8fr]"}`}
-      >
-        {[
-          ["Sets", setCount],
-          ["Reps", reps],
-          [`Volume (${unit})`, volume],
-          ...(hasRecords ? [["PRs", records]] : []),
-        ].map(([label, value]) => (
-          <div
-            key={label}
-            title={
-              label === "PRs"
-                ? "Sets ranked first for their reps, lifetime or last 12 months"
-                : undefined
-            }
-          >
-            <dt className="text-muted-foreground text-[10px] font-semibold tracking-wider uppercase sm:text-xs">
-              {label}
-            </dt>
-            <dd
-              className={`mt-0.5 text-lg leading-tight font-bold tracking-tight tabular-nums sm:text-2xl ${label === "PRs" ? "text-amber-700 dark:text-amber-300" : ""}`}
-            >
-              <CountUp
-                value={value}
-                format={formatCountUpInteger}
-                duration={0.4}
-              />
-            </dd>
-          </div>
-        ))}
-      </dl>
-      {restControl}
-    </div>
   );
 }

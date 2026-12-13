@@ -371,8 +371,11 @@ export function BigFourLiftCards({
                   </div>
                   <div className="text-muted-foreground mt-0.5 flex items-center justify-between text-xs">
                     <span>
-                      ~{Math.round(miniBarData.e1rmDisplay)}
-                      {isMetric ? "kg" : "lb"} best E1RM this month
+                      {miniBarData.isSingle
+                        ? miniBarData.e1rmDisplay
+                        : `~${Math.round(miniBarData.e1rmDisplay)}`}
+                      {isMetric ? "kg" : "lb"} best{" "}
+                      {miniBarData.isSingle ? "1RM" : "E1RM"} this month
                     </span>
                     <span>
                       {STRENGTH_LEVEL_EMOJI[miniBarData.strengthRating]}{" "}
@@ -810,7 +813,7 @@ function buildBadgesForLiftType(
 /**
  * Computes the data needed to render the mini strength bar on each BigFour card.
  * Shows where the user's best E1RM from the last month sits on the standards scale.
- * Returns { strengthRating, thumbPercent } or null if no data in the last month.
+ * Returns the rating, position, display weight and single flag or null if no data in the last month.
  */
 function getMiniBarData(
   liftType,
@@ -828,26 +831,30 @@ function getMiniBarData(
   const cutoffStr = format(cutoff, "yyyy-MM-dd");
 
   // Find the best E1RM for this lift type in the last month
-  let best1ME1RM = 0;
+  let bestSet = null;
   let best1ME1RMKg = 0;
-  let best1MNativeUnit = isMetric ? "kg" : "lb";
   for (const entry of parsedData) {
     if (entry.liftType !== liftType || !entry.reps || !entry.weight) continue;
     if (!entry.date || entry.date < cutoffStr) continue;
-    const e1rm = estimateE1RM(entry.reps, entry.weight, e1rmFormula);
     const e1rmKg = estimateEntryE1RM(entry, e1rmFormula, "kg");
-    if (e1rmKg > best1ME1RMKg) {
+    // Prefer a completed single when a calculated estimate ties it.
+    if (
+      e1rmKg > best1ME1RMKg ||
+      (e1rmKg === best1ME1RMKg && entry.reps === 1)
+    ) {
       best1ME1RMKg = e1rmKg;
-      best1ME1RM = e1rm;
-      best1MNativeUnit = entry.unitType || best1MNativeUnit;
+      bestSet = entry;
     }
   }
 
-  if (best1ME1RM === 0) return null;
+  if (!bestSet) return null;
 
   // Convert to display unit — standards are already in display unit
   const e1rmDisplay = getDisplayWeight(
-    { weight: best1ME1RM, unitType: best1MNativeUnit },
+    {
+      weight: estimateE1RM(bestSet.reps, bestSet.weight, e1rmFormula),
+      unitType: bestSet.unitType ?? (isMetric ? "kg" : "lb"),
+    },
     isMetric ?? false,
   ).value;
 
@@ -869,5 +876,6 @@ function getMiniBarData(
     strengthRating,
     thumbPercent: Math.min(100, Math.max(0, thumbPercent)),
     e1rmDisplay,
+    isSingle: bestSet.reps === 1,
   };
 }

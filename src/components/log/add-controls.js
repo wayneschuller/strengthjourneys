@@ -6,7 +6,12 @@
 import { useId, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import {
+  AnimatePresence,
+  motion,
+  useInView,
+  useReducedMotion,
+} from "motion/react";
 import { defaultFilter } from "cmdk";
 import {
   ArrowDown,
@@ -696,6 +701,30 @@ function scoreLiftSearch(value, search, keywords) {
   return score >= MIN_LIFT_SEARCH_SCORE ? score : 0;
 }
 
+// Themed drawings use SVG <use>, so native image lazy loading cannot
+// defer them. Reserve the tile height and mount each drawing just ahead
+// of the scroll, keeping it mounted for the trip back up.
+function GalleryArtwork({ liftType }) {
+  const slot = useRef(null);
+  const nearby = useInView(slot, { once: true, margin: "400px 0px" });
+  return (
+    <span
+      ref={slot}
+      aria-hidden="true"
+      className="flex h-20 w-full items-center justify-center sm:h-14"
+    >
+      {nearby && (
+        <LiftArtwork
+          liftType={liftType}
+          size="md"
+          animate={false}
+          className="h-full max-h-full w-auto"
+        />
+      )}
+    </span>
+  );
+}
+
 /**
  * A search over every lift, above a visible gallery of the illustrated ones.
  * Both empty and active sessions use this same catalogue. Tiles lead with what
@@ -915,19 +944,7 @@ export function AddLiftButton({
               className="absolute inset-x-0 top-0 h-1"
               style={{ backgroundColor: color }}
             />
-            <span
-              aria-hidden="true"
-              // Two tiles across on a phone leave room for a taller drawing
-              // than the four and six across layouts do.
-              className="flex h-20 w-full items-center justify-center sm:h-14"
-            >
-              <LiftArtwork
-                liftType={name}
-                size="md"
-                animate={false}
-                className="h-full max-h-full w-auto md:h-full"
-              />
-            </span>
+            <GalleryArtwork liftType={name} />
             <span className="flex flex-col items-center">
               <span className="flex min-h-10 items-center text-sm leading-snug font-medium">
                 {name}

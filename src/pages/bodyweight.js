@@ -59,16 +59,16 @@ const FEW_WEIGH_INS = 10;
 export default function BodyweightPage() {
   const canonicalURL = "https://www.strengthjourneys.xyz/bodyweight";
   const description =
-    "Compare strength-to-bodyweight ratios with a free calculator. Track weigh-ins alongside your lifts and learn how to read weight changes during a bulk or cut.";
+    "Find your IPF weight class in kg or lb. Track your bodyweight trend and compare strength before and after a bulk or cut.";
   return (
     <>
       <NextSeo
-        title="Bodyweight Tracker & Strength-to-Weight Calculator"
+        title="Bodyweight Tracker & IPF Powerlifting Weight Classes"
         description={description}
         canonical={canonicalURL}
         openGraph={{
           url: canonicalURL,
-          title: "Bodyweight Tracker & Strength-to-Weight Calculator",
+          title: "Bodyweight Tracker & IPF Powerlifting Weight Classes",
           description,
           type: "website",
           site_name: "Strength Journeys",
@@ -122,13 +122,13 @@ function BodyweightMain() {
           Bodyweight tracker for lifters
         </PageHeaderHeading>
         <PageHeaderDescription>
-          Compare how much you lift with how much you weigh. Track weigh-ins
-          alongside your lifts in your own Google Sheet.
+          Find your powerlifting class and see how your strength changes as you
+          gain or lose weight.
         </PageHeaderDescription>
       </PageHeader>
 
       <div className="space-y-6 pb-10">
-        {!hasLinkedSheet && <RelativeStrengthCalculator key="calculator" />}
+        {!hasLinkedSheet && <WeightClasses />}
         {dataSource === "loading" ||
         dataSource === "restoring" ? null : dataSource === "none" ? (
           <StartLiftingLogCard payoff="Your bodyweight chart" />
@@ -156,7 +156,7 @@ function BodyweightMain() {
             </p>
           </div>
         )}
-        {hasLinkedSheet && <RelativeStrengthCalculator key="calculator" />}
+        {hasLinkedSheet && <WeightClasses latest={series?.at(-1)} />}
         <BodyweightFaq />
       </div>
     </PageContainer>
@@ -531,93 +531,147 @@ function SignInNotice({ isAuthenticated }) {
   );
 }
 
-// The ratio is unitless, so visitors can use either unit without changing
-// the athlete profile or writing example weigh-ins to their log.
-function RelativeStrengthCalculator() {
-  const [values, setValues] = useState(["80", "120", "85", "125"]);
-  const [before, liftBefore, after, liftAfter] = values.map((value) =>
-    Number(value.replace(",", ".")),
-  );
-  const valid = [before, liftBefore, after, liftAfter].every(
-    (value) => Number.isFinite(value) && value > 0,
-  );
-  const first = liftBefore / before;
-  const last = liftAfter / after;
-  const change = (last / first - 1) * 100;
+// IPF Open limits are inclusive. Junior-only classes are excluded.
+const OPEN_CLASSES = {
+  male: [59, 66, 74, 83, 93, 105, 120],
+  female: [47, 52, 57, 63, 69, 76, 84],
+};
+
+function WeightClasses({ latest }) {
+  const { sex, isMetric } = useAthleteBio();
+  const [division, setDivision] = useState(null);
+  const [input, setInput] = useState(null);
+  const category = division ?? (sex === "female" ? "female" : "male");
+  const unit = input?.unit ?? unitTypeFor(isMetric);
+  const kg = input ? input.kg : (latest?.kg ?? 80);
+  const limits = OPEN_CLASSES[category];
+  const index = limits.filter((limit) => kg > limit).length;
+  const lower = limits[index - 1];
+  const upper = limits[index];
+  const valid = Number.isFinite(kg) && kg > 0;
+  const display = (value) =>
+    Number(convertWeight(value, "kg", unit).toFixed(2));
+  const label = (i) => (i === limits.length ? limits.at(-1) + "+" : limits[i]);
+  const distance = (value) => {
+    const amount = display(value);
+    return (amount === 0 && value > 0 ? "<0.01" : amount) + " " + unit;
+  };
   return (
     <Card className="mx-auto max-w-2xl">
       <CardHeader>
         <h2 className="text-xl font-semibold">
-          Strength-to-bodyweight calculator
+          IPF powerlifting weight classes
         </h2>
         <CardDescription>
-          Compare the same lift for the same number of reps. Replace the example
-          weights with yours, using either kg or lb throughout. No sign-in
-          needed.
+          Find your Open class at weigh-in. Try a different weight or division
+          without changing your log.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="grid grid-cols-[auto_1fr_1fr] items-center gap-3 text-sm">
-          <span />
-          <span className="font-medium">Earlier</span>
-          <span className="font-medium">Now</span>
-          {["Bodyweight", "Weight lifted"].map((label, row) => (
-            <div className="contents" key={label}>
-              <span>{label}</span>
-              {["Earlier", "Current"].map((period, column) => {
-                const index = row + column * 2;
-                return (
-                  <Input
-                    key={period}
-                    inputMode="decimal"
-                    aria-label={period + " " + label.toLowerCase()}
-                    value={values[index]}
-                    onChange={(event) => {
-                      const next = [...values];
-                      next[index] = event.target.value;
-                      setValues(next);
-                    }}
-                  />
-                );
-              })}
-            </div>
-          ))}
-          <span>Lift ÷ weight</span>
-          {[first, last].map((ratio, index) => (
-            <strong key={index} className="text-primary text-xl tabular-nums">
-              {valid ? ratio.toFixed(2) + "×" : "—"}
-            </strong>
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-1 items-end gap-2">
+            <label className="flex-1 text-sm font-medium">
+              Bodyweight
+              <Input
+                className="mt-1 min-w-24"
+                inputMode="decimal"
+                value={input?.text ?? display(kg)}
+                onChange={(e) => {
+                  const text = e.target.value;
+                  setInput({
+                    text,
+                    unit,
+                    kg: convertWeight(
+                      Number(text.replace(",", ".")),
+                      unit,
+                      "kg",
+                    ),
+                  });
+                }}
+              />
+            </label>
+            <select
+              aria-label="Weight unit"
+              className="bg-background h-10 rounded-md border px-2 text-sm"
+              value={unit}
+              onChange={(e) => {
+                const next = e.target.value;
+                setInput({
+                  unit: next,
+                  kg,
+                  text: valid
+                    ? String(Number(convertWeight(kg, "kg", next).toFixed(2)))
+                    : "",
+                });
+              }}
+            >
+              <option>kg</option>
+              <option>lb</option>
+            </select>
+          </div>
+          <div className="bg-muted flex rounded-lg p-1">
+            {Object.keys(OPEN_CLASSES).map((key) => (
+              <Button
+                key={key}
+                size="sm"
+                variant={category === key ? "default" : "ghost"}
+                aria-pressed={category === key}
+                onClick={() => setDivision(key)}
+              >
+                {key === "male" ? "Men" : "Women"}
+              </Button>
+            ))}
+          </div>
+        </div>
+        <div className="grid grid-cols-4 gap-1 sm:grid-cols-8">
+          {[...limits, Infinity].map((limit, i) => (
+            <span
+              key={limit}
+              className={
+                valid && i === index
+                  ? "bg-primary text-primary-foreground rounded-md py-2 text-center text-sm font-bold"
+                  : "bg-muted rounded-md py-2 text-center text-sm"
+              }
+            >
+              {label(i)} kg
+            </span>
           ))}
         </div>
-        <div role="status" className="bg-muted/60 rounded-lg p-4 text-sm">
+        <div role="status" className="bg-primary/5 rounded-lg p-4">
           {valid ? (
             <>
-              <p className="font-semibold">
-                Relative strength{" "}
-                {Math.abs(change) < 0.05
-                  ? "held steady"
-                  : (change > 0 ? "rose " : "fell ") +
-                    Math.abs(change).toFixed(1) +
-                    "%"}
-                .
+              <p className="text-primary text-2xl font-bold">
+                {label(index)} kg class
               </p>
-              <p className="mt-1">
-                At your current bodyweight, lifting {(first * after).toFixed(1)}{" "}
-                would match your earlier ratio.
+              <p className="mt-1 text-sm">
+                {upper
+                  ? kg === upper
+                    ? "Right at the class limit."
+                    : distance(upper - kg) + " below the class limit."
+                  : "This class has no upper limit."}{" "}
+                {lower &&
+                  distance(kg - lower) + " above the " + lower + " kg cutoff."}
               </p>
             </>
           ) : (
-            "Enter four weights greater than zero to compare your lifts."
+            "Enter a positive bodyweight."
           )}
         </div>
-        <p className="text-muted-foreground text-sm">
-          For a comparison with other lifters, try{" "}
-          <Link
-            href="/how-strong-am-i"
-            className="text-primary underline underline-offset-2"
+        {latest && input && (
+          <Button variant="outline" size="sm" onClick={() => setInput(null)}>
+            Use weigh-in from {latest.date}
+          </Button>
+        )}
+        <p className="text-muted-foreground text-xs leading-relaxed">
+          The{" "}
+          <a
+            className="underline"
+            href="https://www.powerlifting.sport/fileadmin/ipf/data/rules/technical-rules/english/IPF_Technical_Rules_Book_2026_1_January_2026.pdf#page=6"
           >
-            How Strong Am I?
-          </Link>
+            IPF Open rules
+          </a>{" "}
+          use kilograms. Each limit is inclusive. The 53 kg men’s and 43 kg
+          women’s classes are for juniors and sub-juniors only.
         </p>
       </CardContent>
     </Card>
@@ -630,6 +684,13 @@ function BodyweightFaq() {
       <h2 className="mb-2 text-xl font-semibold">
         Bodyweight, muscle gain and fat loss
       </h2>
+      <WeightQuestion question="What are the men’s and women’s IPF Open weight classes?">
+        Men compete at {OPEN_CLASSES.male.join(", ")} and{" "}
+        {OPEN_CLASSES.male.at(-1)}+ kg. Women compete at{" "}
+        {OPEN_CLASSES.female.join(", ")} and {OPEN_CLASSES.female.at(-1)}+ kg.
+        For example, a woman weighing 69 kg competes in the 69 kg class. At
+        69.01 kg she’s in the 76 kg class.
+      </WeightQuestion>
       <WeightQuestion question="Can I lift more and still get weaker for my bodyweight?">
         Yes. A 120 kg squat at 80 kg is 1.50 times bodyweight. Squatting 125 kg
         at 85 kg is about 1.47 times bodyweight. You added 5 kg to the bar, but

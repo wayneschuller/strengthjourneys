@@ -22,7 +22,7 @@
 import { useMemo } from "react";
 import Link from "next/link";
 import { useReadLocalStorage } from "usehooks-ts";
-import { ArrowRight, Check, Sparkles } from "lucide-react";
+import { ArrowRight, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LiftArtwork } from "@/components/lift-artwork";
 import { useLiftColors } from "@/hooks/use-lift-colors";
@@ -87,16 +87,23 @@ export function BigFourNextUp({
   const lifts = isNovice
     ? plan.lifts
     : isCoach
-      ? plan.lifts.slice(0, plan.coachLiftCount)
+      ? plan.lifts
+          .slice(0, plan.coachLiftCount)
+          .filter((lift) => !lift.doneToday)
       : (plan?.lifts ?? []).filter(
           ({ liftType }) => !excludeLiftTypes.includes(liftType),
         );
   if (!lifts.length) return null;
 
+  // The session note can mention a target the lifter has already moved past.
+  const coachNote =
+    isCoach && lifts.length === plan.coachLiftCount ? plan.coachNote : null;
+
   if (variant === "compact" && isCoach) {
     return (
       <CoachPlanCompact
-        plan={plan}
+        lifts={lifts}
+        note={coachNote}
         onStart={onStart}
         getHref={getHref}
         disabled={disabled}
@@ -163,7 +170,7 @@ export function BigFourNextUp({
       <CoachPlanStatus plan={plan} />
       {isCoach ? (
         <>
-          <CoachPlanHeading note={plan.coachNote} />
+          <CoachPlanHeading note={coachNote} />
           {/* Offers, not orders: the session is still the athlete's. */}
           <h3 className="pt-1 text-base font-semibold">
             {lifts.length === 1
@@ -300,15 +307,14 @@ function CoachPlanHeading({ note }) {
  * chose, in its order, each with the target and its reason. Shown whatever
  * was trained earlier in the week, since the coach already weighed that.
  */
-function CoachPlanCompact({ plan, onStart, getHref, disabled }) {
+function CoachPlanCompact({ lifts, note, onStart, getHref, disabled }) {
   const { getColor } = useLiftColors();
-  const lifts = plan.lifts.slice(0, plan.coachLiftCount);
   return (
     <section
       aria-labelledby="big-four-next-up-heading"
       className="w-full space-y-3"
     >
-      <CoachPlanHeading note={plan.coachNote} />
+      <CoachPlanHeading note={note} />
       <h3 className="text-sm font-semibold">
         {lifts.length === 1
           ? "A lift you might try"
@@ -348,17 +354,10 @@ function CoachPlanCompact({ plan, onStart, getHref, disabled }) {
                   </span>
                 )}
               </span>
-              {lift.doneToday ? (
-                <span className="text-primary flex shrink-0 items-center gap-1 text-xs font-medium">
-                  <Check className="size-4" aria-hidden="true" />
-                  Logged
-                </span>
-              ) : (
-                <ArrowRight
-                  aria-hidden="true"
-                  className="text-muted-foreground group-hover:text-foreground size-4 shrink-0 transition-colors"
-                />
-              )}
+              <ArrowRight
+                aria-hidden="true"
+                className="text-muted-foreground group-hover:text-foreground size-4 shrink-0 transition-colors"
+              />
             </NextUpAction>
           </li>
         ))}

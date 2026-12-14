@@ -660,6 +660,7 @@ export function TheWeekInIronCard({
             </div>
             <div className="ml-auto flex shrink-0 items-center gap-2">
               <AiReviewActions
+                shareTitle={title}
                 aiReviewLink={aiReviewLink}
                 contentRef={cardRef}
                 copyText={buildCardCopyText({

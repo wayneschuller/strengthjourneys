@@ -22,6 +22,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Bot, Check, Copy, ImageIcon, LoaderCircle } from "lucide-react";
 
+import ShareDialog from "@/components/share-dialog";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { stashAiAssistantPrompt } from "@/lib/ai/review-prompts";
@@ -45,7 +46,9 @@ export function AiReviewActions({
   aiReviewLink,
   copyText,
   contentRef,
-  onCopyImage,
+  shareTitle,
+  captureImage,
+  trackShare,
   className,
   showText = true,
   stackOnMobile = false,
@@ -58,6 +61,7 @@ export function AiReviewActions({
   const [isPinnedOpen, setIsPinnedOpen] = useState(false);
   const [copyState, setCopyState] = useState(null);
   const [isCopyingImage, setIsCopyingImage] = useState(false);
+  const [preview, setPreview] = useState(null);
   const isOpen = isHovered || isFocused || isPinnedOpen;
 
   useEffect(() => {
@@ -96,10 +100,13 @@ export function AiReviewActions({
     if (!contentRef?.current || isCopyingImage) return;
     setIsCopyingImage(true);
     try {
-      if (onCopyImage) {
-        const copied = await onCopyImage();
-        if (copied === false) throw new Error("Image copy failed");
-        showCopySuccess("image");
+      if (shareTitle) {
+        const blob = await (captureImage || captureCardAsPng)(
+          contentRef.current,
+        );
+        if (!blob) throw new Error("Card capture failed");
+        setPreview({ blob, title: shareTitle });
+        setIsPinnedOpen(false);
         return;
       }
       const blobPromise = captureCardAsPng(contentRef.current);
@@ -118,7 +125,12 @@ export function AiReviewActions({
         toast({ title: "Image saved" });
       }
     } catch {
-      toast({ variant: "destructive", title: "Could not copy the image" });
+      toast({
+        variant: "destructive",
+        title: shareTitle
+          ? "Could not prepare the image"
+          : "Could not copy the image",
+      });
     } finally {
       setIsCopyingImage(false);
     }
@@ -131,102 +143,129 @@ export function AiReviewActions({
   );
 
   return (
-    <div
-      ref={rootRef}
-      className={cn("relative h-8 w-8 shrink-0", className)}
-      data-copy-exclude
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      onFocusCapture={() => setIsFocused(true)}
-      onBlurCapture={(event) => {
-        if (!rootRef.current?.contains(event.relatedTarget))
-          setIsFocused(false);
-      }}
-    >
-      <Button
-        type="button"
-        variant="outline"
-        size="icon"
-        className={cn(
-          "absolute right-0 h-8 w-8 transition-opacity",
-          isOpen &&
-            (stackOnMobile
-              ? "sm:pointer-events-none sm:opacity-0"
-              : "pointer-events-none opacity-0"),
-        )}
-        aria-label="AI review and copy options"
-        aria-expanded={isOpen}
-        onClick={() => setIsPinnedOpen((open) => !open)}
-      >
-        <Bot className="h-4 w-4" />
-      </Button>
-
+    <>
       <div
-        className={cn(
-          "bg-card absolute z-20 flex gap-1 rounded-md border p-0.5 transition-all duration-150",
-          stackOnMobile
-            ? "right-0 bottom-full mb-1.5 flex-col items-stretch shadow-md sm:top-0 sm:bottom-auto sm:mb-0 sm:h-8 sm:flex-row sm:items-center sm:shadow-sm"
-            : "top-0 right-0 h-8 items-center shadow-sm",
-          isOpen
-            ? "pointer-events-auto opacity-100"
-            : "pointer-events-none opacity-0",
-          stackOnMobile
-            ? isOpen
-              ? "sm:translate-x-0"
-              : "sm:translate-x-1"
-            : isOpen
-              ? "translate-x-0"
-              : "translate-x-1",
-        )}
-        aria-hidden={!isOpen}
+        ref={rootRef}
+        className={cn("relative h-8 w-8 shrink-0", className)}
+        data-copy-exclude
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
+        onFocusCapture={() => setIsFocused(true)}
+        onBlurCapture={(event) => {
+          if (!rootRef.current?.contains(event.relatedTarget))
+            setIsFocused(false);
+        }}
       >
-        <Button asChild variant="ghost" size="sm" className={actionClassName}>
-          <Link
-            href={aiReviewLink.href}
-            tabIndex={isOpen ? 0 : -1}
-            onClick={() => stashAiAssistantPrompt(aiReviewLink)}
-          >
-            <Bot className="h-4 w-4" />
-            <span>AI review</span>
-          </Link>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className={cn(
+            "absolute right-0 h-8 w-8 transition-opacity",
+            isOpen &&
+              (stackOnMobile
+                ? "sm:pointer-events-none sm:opacity-0"
+                : "pointer-events-none opacity-0"),
+          )}
+          aria-label="AI review and copy options"
+          aria-expanded={isOpen}
+          onClick={() => setIsPinnedOpen((open) => !open)}
+        >
+          <Bot className="h-4 w-4" />
         </Button>
-        {showText && (
+
+        <div
+          className={cn(
+            "bg-card absolute z-20 flex gap-1 rounded-md border p-0.5 transition-all duration-150",
+            stackOnMobile
+              ? "right-0 bottom-full mb-1.5 flex-col items-stretch shadow-md sm:top-0 sm:bottom-auto sm:mb-0 sm:h-8 sm:flex-row sm:items-center sm:shadow-sm"
+              : "top-0 right-0 h-8 items-center shadow-sm",
+            isOpen
+              ? "pointer-events-auto opacity-100"
+              : "pointer-events-none opacity-0",
+            stackOnMobile
+              ? isOpen
+                ? "sm:translate-x-0"
+                : "sm:translate-x-1"
+              : isOpen
+                ? "translate-x-0"
+                : "translate-x-1",
+          )}
+          aria-hidden={!isOpen}
+        >
+          <Button asChild variant="ghost" size="sm" className={actionClassName}>
+            <Link
+              href={aiReviewLink.href}
+              tabIndex={isOpen ? 0 : -1}
+              onClick={() => stashAiAssistantPrompt(aiReviewLink)}
+            >
+              <Bot className="h-4 w-4" />
+              <span>AI review</span>
+            </Link>
+          </Button>
+          {showText && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className={actionClassName}
+              tabIndex={isOpen ? 0 : -1}
+              onClick={handleCopyText}
+            >
+              {copyState === "text" ? (
+                <Check className="h-4 w-4" />
+              ) : (
+                <Copy className="h-4 w-4" />
+              )}
+              <span>{copyState === "text" ? "Text copied" : "Copy text"}</span>
+            </Button>
+          )}
           <Button
             type="button"
             variant="ghost"
             size="sm"
             className={actionClassName}
             tabIndex={isOpen ? 0 : -1}
-            onClick={handleCopyText}
+            disabled={isCopyingImage}
+            onClick={handleCopyImage}
           >
-            {copyState === "text" ? (
+            {isCopyingImage ? (
+              <LoaderCircle className="h-4 w-4 animate-spin" />
+            ) : copyState === "image" ? (
               <Check className="h-4 w-4" />
             ) : (
-              <Copy className="h-4 w-4" />
+              <ImageIcon className="h-4 w-4" />
             )}
-            <span>{copyState === "text" ? "Text copied" : "Copy text"}</span>
+            <span>
+              {shareTitle
+                ? "Share image"
+                : copyState === "image"
+                  ? "Image copied"
+                  : "Copy image"}
+            </span>
           </Button>
-        )}
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className={actionClassName}
-          tabIndex={isOpen ? 0 : -1}
-          disabled={isCopyingImage}
-          onClick={handleCopyImage}
-        >
-          {isCopyingImage ? (
-            <LoaderCircle className="h-4 w-4 animate-spin" />
-          ) : copyState === "image" ? (
-            <Check className="h-4 w-4" />
-          ) : (
-            <ImageIcon className="h-4 w-4" />
-          )}
-          <span>{copyState === "image" ? "Image copied" : "Copy image"}</span>
-        </Button>
+        </div>
       </div>
-    </div>
+      {preview && (
+        <ShareDialog
+          title={`Share ${preview.title}`}
+          description="Check your training details before sharing."
+          alt={preview.title}
+          filename="strength-journeys-card.png"
+          copyImage
+          track={trackShare}
+          onClose={() => setPreview(null)}
+          renderImage={async (canvas) => {
+            const bitmap = await createImageBitmap(preview.blob);
+            canvas.width = bitmap.width;
+            canvas.height = bitmap.height;
+            canvas.getContext("2d").drawImage(bitmap, 0, 0);
+            bitmap.close();
+            return preview.blob;
+          }}
+        />
+      )}
+    </>
   );
 }
 

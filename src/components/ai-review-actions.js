@@ -28,6 +28,7 @@ import ShareDialog from "@/components/share-dialog";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { stashAiAssistantPrompt } from "@/lib/ai/review-prompts";
+import { inlineExternalSvgs } from "@/lib/recap-share-image";
 import { cn } from "@/lib/utils";
 
 const COPY_RESET_DELAY_MS = 2500;
@@ -317,6 +318,7 @@ async function captureCardAsPng(node) {
         clonedNode.querySelectorAll("[data-copy-only]").forEach((element) => {
           element.style.display = "block";
         });
+        return inlineExternalSvgs(clonedNode, getComputedStyle(node));
       },
       scale: Math.min(window.devicePixelRatio || 1, 2),
       useCORS: true,

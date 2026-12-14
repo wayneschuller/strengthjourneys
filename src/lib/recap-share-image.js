@@ -158,7 +158,7 @@ export function canNativeShareFiles() {
 // Replace every <use href="/file.svg#id"> in the clone with a local copy of
 // that symbol, and hand each SVG the theme's colours. A drawing that fails to
 // load is left alone: a card without its drawing still beats no card.
-async function inlineExternalSvgs(clonedSlide, sourceStyle) {
+export async function inlineExternalSvgs(clonedSlide, sourceStyle) {
   const colors = LIFT_COLOR_VARIABLES.map((name) => [
     name,
     sourceStyle.getPropertyValue(name).trim(),

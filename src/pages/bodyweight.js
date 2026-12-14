@@ -18,6 +18,7 @@ import { useSession } from "next-auth/react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   Check,
+  ChevronDown,
   ClipboardPaste,
   Loader2,
   Pencil,
@@ -58,16 +59,16 @@ const FEW_WEIGH_INS = 10;
 export default function BodyweightPage() {
   const canonicalURL = "https://www.strengthjourneys.xyz/bodyweight";
   const description =
-    "Track your bodyweight beside your lifts. Chart every weigh-in and see your strength for your bodyweight, from your own Google Sheet.";
+    "Compare strength-to-bodyweight ratios with a free calculator. Track weigh-ins alongside your lifts and learn how to read weight changes during a bulk or cut.";
   return (
     <>
       <NextSeo
-        title="Bodyweight Tracker for Lifters"
+        title="Bodyweight Tracker & Strength-to-Weight Calculator"
         description={description}
         canonical={canonicalURL}
         openGraph={{
           url: canonicalURL,
-          title: "Bodyweight Tracker for Lifters",
+          title: "Bodyweight Tracker & Strength-to-Weight Calculator",
           description,
           type: "website",
           site_name: "Strength Journeys",
@@ -117,40 +118,47 @@ function BodyweightMain() {
   return (
     <PageContainer>
       <PageHeader>
-        <PageHeaderHeading icon={Scale}>Bodyweight</PageHeaderHeading>
+        <PageHeaderHeading icon={Scale}>
+          Bodyweight tracker for lifters
+        </PageHeaderHeading>
         <PageHeaderDescription>
-          Your weigh-ins over time, and your strength for your bodyweight. Each
-          weigh-in is a row in your own sheet, beside your lifts.
+          Compare how much you lift with how much you weigh. Track weigh-ins
+          alongside your lifts in your own Google Sheet.
         </PageHeaderDescription>
       </PageHeader>
 
-      {dataSource === "loading" ||
-      dataSource === "restoring" ? null : dataSource === "none" ? (
-        <StartLiftingLogCard payoff="Your bodyweight chart" />
-      ) : !hasLinkedSheet ? (
-        <SignInNotice isAuthenticated={authStatus === "authenticated"} />
-      ) : (
-        <div className="space-y-5">
-          {isEarly && entry}
-          {count >= 2 ? (
-            <BodyweightTrendCard series={series} />
-          ) : (
+      <div className="space-y-6 pb-10">
+        {!hasLinkedSheet && <RelativeStrengthCalculator key="calculator" />}
+        {dataSource === "loading" ||
+        dataSource === "restoring" ? null : dataSource === "none" ? (
+          <StartLiftingLogCard payoff="Your bodyweight chart" />
+        ) : !hasLinkedSheet ? (
+          <SignInNotice isAuthenticated={authStatus === "authenticated"} />
+        ) : (
+          <div className="space-y-5">
+            {isEarly && entry}
+            {count >= 2 ? (
+              <BodyweightTrendCard series={series} />
+            ) : (
+              <p className="text-muted-foreground px-1 text-sm">
+                {count === 1
+                  ? "One weigh-in so far. Your chart starts with the next one."
+                  : "Your chart starts once you have two weigh-ins."}
+              </p>
+            )}
+            {!isEarly && entry}
             <p className="text-muted-foreground px-1 text-sm">
-              {count === 1
-                ? "One weigh-in so far. Your chart starts with the next one."
-                : "Your chart starts once you have two weigh-ins."}
+              You can also add the day&apos;s weigh-in from the{" "}
+              <Link href="/log" className="underline underline-offset-2">
+                log
+              </Link>
+              , right above your lifts.
             </p>
-          )}
-          {!isEarly && entry}
-          <p className="text-muted-foreground px-1 text-sm">
-            You can also add the day&apos;s weigh-in from the{" "}
-            <Link href="/log" className="underline underline-offset-2">
-              log
-            </Link>
-            , right above your lifts.
-          </p>
-        </div>
-      )}
+          </div>
+        )}
+        {hasLinkedSheet && <RelativeStrengthCalculator key="calculator" />}
+        <BodyweightFaq />
+      </div>
     </PageContainer>
   );
 }
@@ -520,5 +528,175 @@ function SignInNotice({ isAuthenticated }) {
         </CardContent>
       )}
     </Card>
+  );
+}
+
+// The ratio is unitless, so visitors can use either unit without changing
+// the athlete profile or writing example weigh-ins to their log.
+function RelativeStrengthCalculator() {
+  const [values, setValues] = useState(["80", "120", "85", "125"]);
+  const [before, liftBefore, after, liftAfter] = values.map((value) =>
+    Number(value.replace(",", ".")),
+  );
+  const valid = [before, liftBefore, after, liftAfter].every(
+    (value) => Number.isFinite(value) && value > 0,
+  );
+  const first = liftBefore / before;
+  const last = liftAfter / after;
+  const change = (last / first - 1) * 100;
+  return (
+    <Card className="mx-auto max-w-2xl">
+      <CardHeader>
+        <h2 className="text-xl font-semibold">
+          Strength-to-bodyweight calculator
+        </h2>
+        <CardDescription>
+          Compare the same lift for the same number of reps. Replace the example
+          weights with yours, using either kg or lb throughout. No sign-in
+          needed.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid grid-cols-[auto_1fr_1fr] items-center gap-3 text-sm">
+          <span />
+          <span className="font-medium">Earlier</span>
+          <span className="font-medium">Now</span>
+          {["Bodyweight", "Weight lifted"].map((label, row) => (
+            <div className="contents" key={label}>
+              <span>{label}</span>
+              {["Earlier", "Current"].map((period, column) => {
+                const index = row + column * 2;
+                return (
+                  <Input
+                    key={period}
+                    inputMode="decimal"
+                    aria-label={period + " " + label.toLowerCase()}
+                    value={values[index]}
+                    onChange={(event) => {
+                      const next = [...values];
+                      next[index] = event.target.value;
+                      setValues(next);
+                    }}
+                  />
+                );
+              })}
+            </div>
+          ))}
+          <span>Lift ÷ weight</span>
+          {[first, last].map((ratio, index) => (
+            <strong key={index} className="text-primary text-xl tabular-nums">
+              {valid ? ratio.toFixed(2) + "×" : "—"}
+            </strong>
+          ))}
+        </div>
+        <div role="status" className="bg-muted/60 rounded-lg p-4 text-sm">
+          {valid ? (
+            <>
+              <p className="font-semibold">
+                Relative strength{" "}
+                {Math.abs(change) < 0.05
+                  ? "held steady"
+                  : (change > 0 ? "rose " : "fell ") +
+                    Math.abs(change).toFixed(1) +
+                    "%"}
+                .
+              </p>
+              <p className="mt-1">
+                At your current bodyweight, lifting {(first * after).toFixed(1)}{" "}
+                would match your earlier ratio.
+              </p>
+            </>
+          ) : (
+            "Enter four weights greater than zero to compare your lifts."
+          )}
+        </div>
+        <p className="text-muted-foreground text-sm">
+          For a comparison with other lifters, try{" "}
+          <Link
+            href="/how-strong-am-i"
+            className="text-primary underline underline-offset-2"
+          >
+            How Strong Am I?
+          </Link>
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
+function BodyweightFaq() {
+  return (
+    <section className="mx-auto max-w-2xl">
+      <h2 className="mb-2 text-xl font-semibold">
+        Bodyweight, muscle gain and fat loss
+      </h2>
+      <WeightQuestion question="Can I lift more and still get weaker for my bodyweight?">
+        Yes. A 120 kg squat at 80 kg is 1.50 times bodyweight. Squatting 125 kg
+        at 85 kg is about 1.47 times bodyweight. You added 5 kg to the bar, but
+        your bodyweight grew faster in percentage terms. For an absolute
+        strength goal, the heavier squat still counts as progress.
+      </WeightQuestion>
+      <WeightQuestion question="How can I tell if I’m gaining muscle on a bulk?">
+        A scale alone can’t tell you how much of a gain is muscle. Look back
+        over several weeks of training. Can you do more reps with the same
+        weight, depth and effort? Are your waist measurements changing? Keep
+        those observations beside your weigh-ins so you can judge whether the
+        bulk is helping your training.
+      </WeightQuestion>
+      <WeightQuestion question="How much protein helps build muscle?">
+        For healthy adults lifting weights, about 1.6 g of protein per kg of
+        bodyweight per day is a useful reference. At 80 kg that’s about 128 g
+        from all food and supplements combined. A{" "}
+        <a href="https://pubmed.ncbi.nlm.nih.gov/28698222/">
+          review of 49 trials
+        </a>{" "}
+        found that above this intake, extra protein offered little further
+        benefit for lean mass on average. Individual needs vary.
+      </WeightQuestion>
+      <WeightQuestion question="Should I keep lifting while trying to lose fat?">
+        Yes. In a{" "}
+        <a href="https://pubmed.ncbi.nlm.nih.gov/40909191/">
+          review of weight loss studies
+        </a>
+        , adults with overweight or obesity who lifted while dieting lost more
+        fat and retained more lean mass than those who only dieted. The groups
+        lost similar amounts of weight overall. That’s one reason to follow your
+        lifts alongside the scale.
+      </WeightQuestion>
+      <WeightQuestion question="Why did my weight jump overnight?">
+        A salty meal or extra carbohydrates can temporarily increase{" "}
+        <a href="https://health.clevelandclinic.org/weight-fluctuations">
+          water retention
+        </a>
+        . Food and drink still being digested also weigh something. Before
+        changing your plan, compare several weigh-ins taken under similar
+        conditions.
+      </WeightQuestion>
+      <WeightQuestion question="When and how often should I weigh myself?">
+        A weekly morning weigh-in is a simple starting point.{" "}
+        <a href="https://www.england.nhs.uk/long-read/how-to-record-your-weight/">
+          NHS England
+        </a>{" "}
+        recommends using the same scales on a firm, level surface at a
+        consistent time of day. If you weigh more often, compare weekly averages
+        so one unusual morning has less influence.
+      </WeightQuestion>
+    </section>
+  );
+}
+
+// Native disclosures keep the answers in the initial HTML for visitors
+// who arrive before the lifting data or JavaScript has loaded.
+function WeightQuestion({ question, children }) {
+  return (
+    <details className="group border-b">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-4 font-medium [&::-webkit-details-marker]:hidden">
+        {question}
+        <ChevronDown className="text-muted-foreground size-4 shrink-0 group-open:rotate-180" />
+      </summary>
+      <p className="text-muted-foreground [&_a]:text-primary pb-4 text-sm leading-relaxed [&_a]:underline [&_a]:underline-offset-2">
+        {children}
+      </p>
+    </details>
   );
 }

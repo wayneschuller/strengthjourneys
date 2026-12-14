@@ -29,6 +29,7 @@ import {
   getHeaviestByLift,
   mergeCoachPlan,
 } from "@/lib/ai/coach-plan";
+import { reachedCoachGoal } from "@/lib/ai/coach-session";
 import { formatDateToYmdLocal } from "@/lib/date-utils";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import { devLog } from "@/lib/processing-utils";
@@ -45,12 +46,14 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
   const ssid = sheetInfo?.ssid;
 
   const { trainedToday, liftsDoneToday, lastSessionDate } = useMemo(() => {
-    const done = new Set();
+    const done = new Map();
     let last = null;
     for (const entry of parsedData ?? []) {
       if (!entry?.date || NOT_TRAINING.has(entry.liftType)) continue;
-      if (entry.date === today) done.add(entry.liftType);
-      else if (entry.date < today && (!last || entry.date > last)) {
+      if (entry.date === today) {
+        if (!done.has(entry.liftType)) done.set(entry.liftType, []);
+        done.get(entry.liftType).push(entry);
+      } else if (entry.date < today && (!last || entry.date > last)) {
         last = entry.date;
       }
     }
@@ -127,7 +130,16 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
     return {
       ...merged,
       lifts: merged.lifts.map((lift) =>
-        liftsDoneToday.has(lift.liftType) ? { ...lift, doneToday: true } : lift,
+        liftsDoneToday.has(lift.liftType)
+          ? {
+              ...lift,
+              doneToday: true,
+              targetReached: reachedCoachGoal(
+                lift,
+                liftsDoneToday.get(lift.liftType),
+              ),
+            }
+          : lift,
       ),
     };
   }, [

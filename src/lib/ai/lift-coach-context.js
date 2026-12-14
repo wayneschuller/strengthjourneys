@@ -266,11 +266,17 @@ function describeJustLogged({
 
 /**
  * A short fingerprint of a lift's sets today: the live line asks again only
- * when it changes.
+ * when it changes. Escape the delimiter so an edited note cannot look
+ * like another set appended to the previous signature.
  */
 export function getLiftSetsSignature(sets) {
   return (sets ?? [])
     .filter(isRealSet)
-    .map((set) => `${set.reps}@${set.weight}${set.unitType}:${set.notes ?? ""}`)
+    .map(
+      (set) =>
+        `${set.reps}@${set.weight}${set.unitType}:${String(set.notes ?? "")
+          .replaceAll("%", "%25")
+          .replaceAll("|", "%7C")}`,
+    )
     .join("|");
 }

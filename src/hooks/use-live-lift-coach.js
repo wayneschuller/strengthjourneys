@@ -24,8 +24,8 @@
  * @param {Object} args
  * @param {string|null} args.coachKey Sheet, day and units, or null when inactive.
  * @param {Record<string, string>} args.signatures liftType -> getLiftSetsSignature.
- * @param {(liftType: string, storedGoal: Object|null) => { context: string, liftingContext?: string, wantGoal?: boolean } | null} args.buildContext
- *   storedGoal is the goal an earlier line set for this lift today, if any.
+ * @param {(liftType: string, previous: Object) => { context: string, liftingContext?: string, wantGoal?: boolean } | null} args.buildContext
+ *   previous holds today's goal and the last comment when sets were appended.
  * @param {(liftType: string, goal: Object) => Object|null} [args.checkGoal]
  *   Turns a goal from the server into { nextTopSet, coachReason, unit }, or
  *   null when it doesn't hold up.
@@ -78,10 +78,12 @@ export function useLiveLiftCoach({
   const seenRef = useRef({});
   const timersRef = useRef({});
   const abortsRef = useRef({});
+  const linesRef = useRef(lines);
   const buildContextRef = useRef(buildContext);
   const checkGoalRef = useRef(checkGoal);
   const checkNextSetRef = useRef(checkNextSet);
   useEffect(() => {
+    linesRef.current = lines;
     buildContextRef.current = buildContext;
     checkGoalRef.current = checkGoal;
     checkNextSetRef.current = checkNextSet;
@@ -107,8 +109,15 @@ export function useLiveLiftCoach({
 
   const ask = useCallback(
     async (liftType, sig) => {
-      const storedGoal = readStore(coachKey)[liftType]?.goal ?? null;
-      const payload = buildContextRef.current(liftType, storedGoal);
+      const previous = linesRef.current[liftType];
+      // Edits and deletions can invalidate the old advice. Carry it forward
+      // only when the old sets are still the start of this lift's log.
+      const appended = previous?.sig && sig.startsWith(previous.sig + "|");
+      const payload = buildContextRef.current(liftType, {
+        goal: previous?.goal,
+        text: appended ? previous.text : null,
+        nextSet: appended ? previous.nextSet : null,
+      });
       if (!payload) {
         setLoading((prev) => ({ ...prev, [liftType]: false }));
         return;

@@ -9,6 +9,7 @@
  */
 import { ChevronDown, ChevronUp, Sparkles } from "lucide-react";
 
+import { reachedCoachGoal } from "@/lib/ai/coach-session";
 import { cn } from "@/lib/utils";
 import { formatNextUpSet } from "@/components/log/big-four-next-up-utils";
 
@@ -17,9 +18,10 @@ import { formatNextUpSet } from "@/components/log/big-four-next-up-utils";
  * top set to work up to, asked as a question, and its reason. It stays all
  * session; the live line under the sets coaches toward it.
  */
-export function CoachGoalLine({ goal }) {
+export function CoachGoalLine({ goal, sets }) {
   const target = goal ? formatNextUpSet(goal.nextTopSet, goal.unit) : null;
   if (!target) return null;
+  const reached = reachedCoachGoal(goal, sets);
   return (
     <p className="bg-muted/50 mx-3 mt-3 flex items-start gap-2 rounded-lg px-3 py-2 text-sm sm:mx-4 md:mx-5">
       <Sparkles
@@ -28,9 +30,11 @@ export function CoachGoalLine({ goal }) {
       />
       <span className="flex-1">
         <span className="font-medium">
-          AI suggestion: maybe work up to {target} today?
+          {reached
+            ? `AI target reached · ${target}`
+            : `AI suggestion: maybe work up to ${target} today?`}
         </span>
-        {goal.coachReason && (
+        {!reached && goal.coachReason && (
           <span className="text-muted-foreground"> {goal.coachReason}</span>
         )}
       </span>

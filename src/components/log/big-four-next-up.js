@@ -290,7 +290,12 @@ function CoachPlanHeading({ note, logged }) {
       </h2>
       {logged.length > 0 && (
         <p className="text-muted-foreground text-sm">
-          Logged today · {logged.map(({ liftType }) => liftType).join(", ")}
+          Logged today ·{" "}
+          {logged
+            .map(({ liftType, targetReached }) =>
+              targetReached ? `${liftType} (target reached)` : liftType,
+            )
+            .join(", ")}
         </p>
       )}
       {note && (

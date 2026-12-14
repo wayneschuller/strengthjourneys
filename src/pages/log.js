@@ -971,7 +971,7 @@ export default function LogSessionPage({
       key={sessionDate}
       onAddLift={handleAddLift}
       chips={addLiftChips}
-      excludeLiftTypes={sessionLiftTypes}
+      sessionLiftTypes={sessionLiftTypes}
       sessionDate={sessionDate}
       isToday={isToday}
       disabled={isWriteBlocked}

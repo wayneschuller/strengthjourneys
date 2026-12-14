@@ -4,16 +4,6 @@
  */
 
 import { useId, useMemo, useRef, useState } from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-  DialogClose,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -39,7 +29,6 @@ import {
 } from "lucide-react";
 import {
   Command,
-  CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
@@ -755,147 +744,79 @@ function galleryIdeas(remaining, sessionDate, shuffle) {
   return [0, 1, 2].map((i) => pool[(start + i) % pool.length]);
 }
 
-function NewLiftTile({ className, disabled, findLift, onAdd }) {
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState("");
-  const existing = findLift(name.trim());
-
+function NewLiftTile({ className, disabled, onClick }) {
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (next) setName("");
-        setOpen(next);
-      }}
+    <button
+      onClick={onClick}
+      type="button"
+      disabled={disabled}
+      className={cn(
+        className,
+        "border-primary/40 col-span-full flex-row gap-3 border-dashed text-left sm:col-span-2",
+      )}
     >
-      <DialogTrigger asChild>
-        <button
-          type="button"
-          disabled={disabled}
-          className={cn(
-            className,
-            "border-primary/40 col-span-full flex-row gap-3 border-dashed text-left sm:col-span-2",
-          )}
-        >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 96 64"
-            className="w-20 shrink-0 motion-safe:transition-transform motion-safe:group-hover:-rotate-6"
-          >
-            <ellipse
-              cx="46"
-              cy="58"
-              rx="35"
-              ry="3"
-              fill="currentColor"
-              opacity=".1"
-            />
-            <g transform="rotate(-18 46 32)">
-              <rect x="2" y="29" width="88" height="6" rx="2" fill="#94a3b8" />
-              <path d="M3 33h86" stroke="#475569" strokeWidth="2" />
-              {[0, 1].map((side) => (
-                <g
-                  key={side}
-                  transform={side ? "translate(92 0) scale(-1 1)" : undefined}
-                >
-                  <rect
-                    x="15"
-                    y="12"
-                    width="12"
-                    height="40"
-                    rx="5"
-                    fill="#244a90"
-                  />
-                  <rect
-                    x="15"
-                    y="12"
-                    width="8"
-                    height="40"
-                    rx="4"
-                    fill="#3982df"
-                  />
-                  <rect
-                    x="8"
-                    y="19"
-                    width="7"
-                    height="26"
-                    rx="3"
-                    fill="#fbbf24"
-                  />
-                  <path
-                    d="M19 17v8"
-                    stroke="#93c5fd"
-                    strokeWidth="3"
-                    strokeLinecap="round"
-                  />
-                </g>
-              ))}
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 96 64"
+        className="w-20 shrink-0 motion-safe:transition-transform motion-safe:group-hover:-rotate-6"
+      >
+        <ellipse
+          cx="46"
+          cy="58"
+          rx="35"
+          ry="3"
+          fill="currentColor"
+          opacity=".1"
+        />
+        <g transform="rotate(-18 46 32)">
+          <rect x="2" y="29" width="88" height="6" rx="2" fill="#94a3b8" />
+          <path d="M3 33h86" stroke="#475569" strokeWidth="2" />
+          {[0, 1].map((side) => (
+            <g
+              key={side}
+              transform={side ? "translate(92 0) scale(-1 1)" : undefined}
+            >
+              <rect
+                x="15"
+                y="12"
+                width="12"
+                height="40"
+                rx="5"
+                fill="#244a90"
+              />
+              <rect x="15" y="12" width="8" height="40" rx="4" fill="#3982df" />
+              <rect x="8" y="19" width="7" height="26" rx="3" fill="#fbbf24" />
+              <path
+                d="M19 17v8"
+                stroke="#93c5fd"
+                strokeWidth="3"
+                strokeLinecap="round"
+              />
             </g>
-            <circle
-              cx="70"
-              cy="44"
-              r="15"
-              fill="#0d9488"
-              strokeWidth="3"
-              className="stroke-card"
-            />
-            <path
-              d="M63 44h14m-7-7v14"
-              stroke="white"
-              strokeWidth="4"
-              strokeLinecap="round"
-            />
-          </svg>
-          <span className="text-sm font-semibold">
-            Add a new lift
-            <span className="text-muted-foreground block text-xs font-normal">
-              Give it any name
-            </span>
-          </span>
-        </button>
-      </DialogTrigger>
-      <DialogContent className="w-[calc(100%-2rem)] max-w-sm rounded-xl">
-        <form
-          className="grid gap-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (disabled || !name.trim()) return;
-            onAdd(name);
-            setOpen(false);
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>Add a new lift</DialogTitle>
-            <DialogDescription>
-              Type any name to log your first set. You can edit the reps and
-              weight next.
-            </DialogDescription>
-          </DialogHeader>
-          <Input
-            aria-label="Lift name"
-            placeholder="e.g. Paused front squat"
-            autoComplete="off"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-          {existing && (
-            <p role="status" className="text-muted-foreground text-sm">
-              {existing.name} already exists. This will add a set to it.
-            </p>
-          )}
-          <div className="flex justify-end gap-2">
-            <DialogClose asChild>
-              <Button variant="outline" type="button">
-                Cancel
-              </Button>
-            </DialogClose>
-            <Button type="submit" disabled={disabled || !name.trim()}>
-              {existing ? "Add set" : "Add lift"}
-            </Button>
-          </div>
-        </form>
-      </DialogContent>
-    </Dialog>
+          ))}
+        </g>
+        <circle
+          cx="70"
+          cy="44"
+          r="15"
+          fill="#0d9488"
+          strokeWidth="3"
+          className="stroke-card"
+        />
+        <path
+          d="M63 44h14m-7-7v14"
+          stroke="white"
+          strokeWidth="4"
+          strokeLinecap="round"
+        />
+      </svg>
+      <span className="text-sm font-semibold">
+        Add a new lift
+        <span className="text-muted-foreground block text-xs font-normal">
+          Search or name your own
+        </span>
+      </span>
+    </button>
   );
 }
 
@@ -914,6 +835,7 @@ export function AddLiftButton({
   onAddLift,
   chips,
   excludeLiftTypes,
+  sessionLiftTypes,
   sessionDate,
   isToday = false,
   label,
@@ -934,6 +856,7 @@ export function AddLiftButton({
   const { getColor } = useLiftColors();
   const { allLifts, drawnLifts, otherLifts } = useMemo(() => {
     const excluded = new Set(excludeLiftTypes ?? []);
+    const inSession = new Set(sessionLiftTypes ?? []);
     const chipsByName = new Map((chips ?? []).map((chip) => [chip.name, chip]));
     const recentSets = (name) => chipsByName.get(name)?.recentSets ?? 0;
     const frequency = (name) => chipsByName.get(name)?.frequency ?? 0;
@@ -942,15 +865,16 @@ export function AddLiftButton({
     const lifts = [
       ...new Set([
         ...DRAWN_LIFT_TYPES,
+        ...inSession,
         ...(chips ?? []).map(({ name }) => name),
       ]),
     ]
-      .filter((name) => !excluded.has(name))
       .sort(
         (a, b) => recentSets(b) - recentSets(a) || frequency(b) - frequency(a),
       )
       .map((name) => ({
         name,
+        inSession: inSession.has(name),
         color: getColor(name),
         isDrawn: DRAWN_LIFT_TYPES.includes(name),
         // So "RDL" or "OHP" finds the drawn lift instead of a new lift type.
@@ -962,12 +886,23 @@ export function AddLiftButton({
           isToday,
         ),
       }));
+    // A lift already on the page only needs a row when someone searches for it.
+    const available = lifts.filter(
+      (lift) => !lift.inSession && !excluded.has(lift.name),
+    );
     return {
       allLifts: lifts,
-      drawnLifts: lifts.filter((lift) => lift.isDrawn),
-      otherLifts: lifts.filter((lift) => !lift.isDrawn),
+      drawnLifts: available.filter((lift) => lift.isDrawn),
+      otherLifts: available.filter((lift) => !lift.isDrawn),
     };
-  }, [chips, excludeLiftTypes, sessionDate, isToday, getColor]);
+  }, [
+    chips,
+    excludeLiftTypes,
+    sessionLiftTypes,
+    sessionDate,
+    isToday,
+    getColor,
+  ]);
   const regulars = drawnLifts.slice(0, 6);
   const remaining = drawnLifts.slice(6);
   const ideas = galleryIdeas(remaining, sessionDate, shuffle);
@@ -988,8 +923,8 @@ export function AddLiftButton({
   }
 
   function findLift(name) {
-    return chips?.find(
-      (chip) => chip.name.toLowerCase() === name.toLowerCase(),
+    return allLifts.find(
+      (lift) => lift.name.toLowerCase() === name.toLowerCase(),
     );
   }
 
@@ -1116,10 +1051,9 @@ export function AddLiftButton({
               // than blurring the input and closing the list first.
               onMouseDown={(event) => event.preventDefault()}
             >
-              <CommandEmpty>That lift is already here.</CommandEmpty>
               <CommandGroup heading={typed ? "Lift types" : "Your other lifts"}>
                 {searchResults.map(
-                  ({ name, isDrawn, synonyms, lastLiftedLabel }) => (
+                  ({ name, isDrawn, synonyms, lastLiftedLabel, inSession }) => (
                     <CommandItem
                       key={name}
                       value={name}
@@ -1139,9 +1073,9 @@ export function AddLiftButton({
                         typed && <span className="size-10 shrink-0" />
                       )}
                       <span className="min-w-0">{name}</span>
-                      {lastLiftedLabel && (
+                      {(inSession || lastLiftedLabel) && (
                         <span className="text-muted-foreground ml-auto shrink-0 pl-2 text-xs">
-                          {lastLiftedLabel}
+                          {inSession ? "In session · Add set" : lastLiftedLabel}
                         </span>
                       )}
                     </CommandItem>
@@ -1284,8 +1218,11 @@ export function AddLiftButton({
           <NewLiftTile
             className={cn(tileClass, interactiveTileClass)}
             disabled={disabled}
-            findLift={findLift}
-            onAdd={submit}
+            onClick={() => {
+              const input = searchInputRef.current;
+              input?.focus({ preventScroll: true });
+              input?.scrollIntoView({ block: "center" });
+            }}
           />
         )}
       </div>

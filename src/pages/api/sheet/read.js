@@ -74,7 +74,7 @@ export default async function handler(req, res) {
 
   try {
     const t0 = Date.now();
-    const sheetsUrl = `https://sheets.googleapis.com/v4/spreadsheets/${ssid}/values/A:Z?dateTimeRenderOption=FORMATTED_STRING`;
+    const sheetsUrl = `https://sheets.googleapis.com/v4/spreadsheets/${ssid}/values/A:Z?dateTimeRenderOption=FORMATTED_STRING&prettyPrint=false`;
     const driveUrl = `https://www.googleapis.com/drive/v3/files/${ssid}?fields=name,trashed,webViewLink,modifiedTime,modifiedByMeTime`;
 
     // The browser may say "I have read these rows in full, and nothing I know
@@ -94,7 +94,14 @@ export default async function handler(req, res) {
 
     const startSheetsFetch = () => {
       const startedAt = Date.now();
-      return fetch(sheetsUrl, { method: "GET", headers }).then((res) => {
+      // Google requires gzip in both headers. Node decodes the body for json().
+      return fetch(sheetsUrl, {
+        headers: {
+          ...headers,
+          "Accept-Encoding": "gzip",
+          "User-Agent": "StrengthJourneys (gzip)",
+        },
+      }).then((res) => {
         sheetsMs = Date.now() - startedAt;
         return res;
       });
@@ -202,6 +209,7 @@ export default async function handler(req, res) {
             : "browser had no copy",
       driveMs,
       sheetsMs,
+      encoding: sheetsRes.headers.get("content-encoding") ?? "identity",
       bodyMs,
       sendMs,
       totalMs: Date.now() - t0,
@@ -327,6 +335,7 @@ function logRead({
   rowsState,
   driveMs,
   sheetsMs,
+  encoding,
   bodyMs,
   sendMs,
   totalMs,
@@ -340,7 +349,7 @@ function logRead({
     return;
   }
 
-  const handling = `This server then spent ${bodyMs}ms downloading and parsing the rows from Google and ${sendMs}ms fingerprinting them for the browser. Whole request ${totalMs}ms.`;
+  const handling = `This server then spent ${bodyMs}ms downloading and parsing the rows from Google (encoding: ${encoding}) and ${sendMs}ms fingerprinting them for the browser. Whole request ${totalMs}ms.`;
   // The response carries modifiedTime, so once that has changed the response
   // differs from the browser's copy whether or not a single row does.
   const rowsNote =

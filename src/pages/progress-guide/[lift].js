@@ -404,13 +404,11 @@ function CuratedLiftGuideMain({ page, relatedArticles, variations }) {
             : (page.pageTitle ?? `${liftType} Guide & Progress Tracker`)}
         </PageHeaderHeading>
         <PageHeaderDescription>
-          {!lifterFirst && (
-            <p>
-              {page.description ??
-                coaching?.summary ??
-                `Every ${liftType} set you log, charted: your progress, your records, and how often you train it.`}
-            </p>
-          )}
+          <p className={lifterFirst ? "max-lg:hidden" : undefined}>
+            {page.description ??
+              coaching?.summary ??
+              `Every ${liftType} set you log, charted: your progress, your records, and how often you train it.`}
+          </p>
           <div className="mt-5 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3 [&>a:nth-child(2):last-child]:col-span-full">
             {/* Primary action: the same log entry point the rest of the app
                 uses, so a lifter reading their own numbers can act on them. */}

@@ -1,6 +1,6 @@
 /**
  * Today's plan from the SJ AI Coach, laid over the rules plan (see
- * lib/ai/coach-plan.js). One request a day: the answer is kept in
+ * lib/ai/coach-plan.js). One usable plan per day, sheet and unit, kept in
  * localStorage for the date, so /log and the home dashboard share it, and a
  * second surface mounting while the first asks waits for the same request.
  *
@@ -16,7 +16,9 @@
  * @returns {Object|null} The coach's plan, or rulesPlan.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
+
+import useSWR from "swr";
 
 import { useLogCoachAccess } from "@/hooks/use-log-coach-access";
 import { useCoachLiftingSummaryInputs } from "@/hooks/use-coach-lifting-summary";
@@ -29,70 +31,18 @@ import {
 } from "@/lib/ai/coach-plan";
 import { formatDateToYmdLocal } from "@/lib/date-utils";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
+import { devLog } from "@/lib/processing-utils";
 
 // Rows that are not training: a day with only these is still untrained.
 const NOT_TRAINING = new Set(["Session Note", "Bodyweight"]);
 
-// Fired when a plan is stored, so a lift block already on screen picks it up.
-const PLAN_STORED_EVENT = "sj-coach-plan-stored";
-
-// date -> the request on its way, shared by every mounted surface.
-const inflight = new Map();
-
-function readStored(date) {
-  try {
-    const raw = JSON.parse(
-      localStorage.getItem(LOCAL_STORAGE_KEYS.LOG_COACH_PLAN) ?? "null",
-    );
-    return raw?.date === date && raw.plan ? raw.plan : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeStored(date, plan) {
-  try {
-    localStorage.setItem(
-      LOCAL_STORAGE_KEYS.LOG_COACH_PLAN,
-      JSON.stringify({ date, plan }),
-    );
-  } catch {
-    // A full or blocked storage only costs another request on reload.
-  }
-  window.dispatchEvent(new Event(PLAN_STORED_EVENT));
-}
-
-// The summary builder is loaded only when a plan is asked for, so the home
-// dashboard carries none of it for anyone else.
-function requestPlan(date, buildBody) {
-  if (!inflight.has(date)) {
-    const promise = import("@/lib/ai/coach-lifting-summary")
-      .then(({ buildCoachLiftingSummary }) =>
-        fetch("/api/log-coach/plan", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(buildBody(buildCoachLiftingSummary)),
-        }),
-      )
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data) => {
-        const plan = data?.plan ?? null;
-        if (plan) writeStored(date, plan);
-        return plan;
-      })
-      .catch(() => null);
-    inflight.set(date, promise);
-  }
-  return inflight.get(date);
-}
-
 export function useCoachPlan({ rulesPlan, referenceDate }) {
   const hasLogCoach = useLogCoachAccess();
-  const { parsedData, dataSource } = useUserLiftingData();
+  const { parsedData, dataSource, sheetInfo } = useUserLiftingData();
   const { isMetric } = useAthleteBio();
   const today = formatDateToYmdLocal(new Date());
   const summaryInputs = useCoachLiftingSummaryInputs({ today });
-  const [coach, setCoach] = useState(null);
+  const ssid = sheetInfo?.ssid;
 
   const { trainedToday, liftsDoneToday, lastSessionDate } = useMemo(() => {
     const done = new Set();
@@ -113,55 +63,67 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
 
   const eligible =
     hasLogCoach &&
+    ssid &&
     dataSource === "sheet" &&
     referenceDate === today &&
     rulesPlan?.mode === "pattern";
 
-  useEffect(() => {
-    if (!eligible) return undefined;
-    const stored = readStored(today);
-    if (stored) {
-      // Read after mount: localStorage is not there during server render.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setCoach({ date: today, plan: stored });
-      return undefined;
-    }
-    // A plan for a day already trained is no use; the rules plan stays.
-    if (trainedToday) return undefined;
-    let cancelled = false;
-    requestPlan(today, (buildCoachLiftingSummary) => ({
-      request: buildCoachPlanRequest({
-        plan: rulesPlan,
-        today,
-        isMetric,
-        lastSessionDate,
-        parsedData,
-      }),
-      liftingContext: buildCoachLiftingSummary(summaryInputs),
-      today,
-    })).then((plan) => {
-      if (!cancelled && plan) setCoach({ date: today, plan });
-    });
-    return () => {
-      cancelled = true;
-    };
-    // Asks once per day: the rules plan and summary are read when it asks.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [eligible, today, trainedToday]);
-
   const heaviestByLift = useMemo(
-    () => getHeaviestByLift(parsedData, isMetric),
-    [parsedData, isMetric],
+    () => (eligible ? getHeaviestByLift(parsedData, isMetric) : null),
+    [eligible, parsedData, isMetric],
+  );
+
+  // Share pending and successful requests across the dashboard and /log.
+  // A failed generation costs a model call too. Only retry on user action
+  // or a new visit, never in a background loop.
+  const {
+    data: coach,
+    isValidating,
+    mutate,
+  } = useSWR(
+    eligible ? ["/api/log-coach/plan", ssid, today, isMetric] : null,
+    () =>
+      loadPlan({
+        today,
+        ssid,
+        isMetric,
+        trainedToday,
+        valid: (plan) =>
+          mergeCoachPlan(rulesPlan, plan, { heaviestByLift, isMetric }),
+        buildBody: (buildCoachLiftingSummary) => ({
+          request: buildCoachPlanRequest({
+            plan: rulesPlan,
+            today,
+            isMetric,
+            lastSessionDate,
+            parsedData,
+          }),
+          liftingContext: buildCoachLiftingSummary(summaryInputs),
+          today,
+        }),
+      }),
+    {
+      revalidateIfStale: false,
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+      shouldRetryOnError: false,
+    },
   );
 
   return useMemo(() => {
-    // The plan stays all day; lifts already logged today are marked done.
-    if (!eligible || coach?.date !== today) return rulesPlan;
-    const merged = mergeCoachPlan(rulesPlan, coach.plan, {
+    if (!eligible) return rulesPlan;
+    const merged = mergeCoachPlan(rulesPlan, coach, {
       heaviestByLift,
       isMetric,
     });
-    if (!merged) return rulesPlan;
+    if (!merged) {
+      if (trainedToday) return rulesPlan;
+      return {
+        ...rulesPlan,
+        coachPending: isValidating,
+        retryCoach: isValidating ? null : () => mutate(),
+      };
+    }
     return {
       ...merged,
       lifts: merged.lifts.map((lift) =>
@@ -172,58 +134,91 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
     eligible,
     liftsDoneToday,
     coach,
-    today,
     rulesPlan,
     heaviestByLift,
     isMetric,
+    trainedToday,
+    isValidating,
+    mutate,
   ]);
 }
 
-/**
- * Today's coach plan for each lift it chose, for the lift blocks on /log, so
- * the target and reason stay in sight once the lift is started (the plan
- * cards only show before anything is logged). Never asks for a plan: it
- * reads the one stored today, checked against the rules plan the same way.
- *
- * @param {Object} args
- * @param {Object|null} args.rulesPlan Today's plan from useNextLiftPlan.
- * @param {boolean} args.enabled The coach is on and this is today's log.
- * @returns {{ byLift: Map<string, { nextTopSet: { reps: number, weight: number },
- *   coachReason: string|null, unit: string }>, note: string|null }} The
- *   lifts it chose, and its note on the day as a whole (which a lift it left
- *   out still hears, so its goal fits the day).
- */
+// Only keep answers that produce at least one usable target. A rejected
+// answer must not block another attempt for the rest of the day.
+async function loadPlan({
+  today,
+  ssid,
+  isMetric,
+  trainedToday,
+  valid,
+  buildBody,
+}) {
+  const key = LOCAL_STORAGE_KEYS.LOG_COACH_PLAN;
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? "null");
+    if (
+      saved?.date === today &&
+      saved.ssid === ssid &&
+      saved.isMetric === isMetric
+    ) {
+      if (valid(saved.plan)) {
+        devLog("[coach-plan] Using today's saved suggestion");
+        return saved.plan;
+      }
+      devLog("[coach-plan] No usable targets in saved suggestion");
+      localStorage.removeItem(key);
+    }
+  } catch {
+    devLog("[coach-plan] Could not read saved suggestion");
+  }
+  if (trainedToday) return null;
+
+  let stage = "building training summary";
+  try {
+    const { buildCoachLiftingSummary } =
+      await import("@/lib/ai/coach-lifting-summary");
+    const body = JSON.stringify(buildBody(buildCoachLiftingSummary));
+    stage = "requesting suggestion";
+    const response = await fetch("/api/log-coach/plan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body,
+      signal: AbortSignal.timeout(60000),
+    });
+    if (!response.ok) {
+      stage = "HTTP " + response.status;
+      throw new Error(stage);
+    }
+    stage = "reading suggestion";
+    const { plan } = await response.json();
+    stage = "validating targets";
+    if (!valid(plan)) throw new Error("No usable targets");
+    try {
+      localStorage.setItem(
+        key,
+        JSON.stringify({ date: today, ssid, isMetric, plan }),
+      );
+    } catch {
+      devLog("[coach-plan] Could not save suggestion on this device");
+    }
+    devLog("[coach-plan] Received a usable suggestion");
+    return plan;
+  } catch (error) {
+    devLog("[coach-plan] Failed while", stage, error?.name);
+    throw error;
+  }
+}
+
+/** The log's lift blocks follow the same validated plan as the cards, even
+ * when the browser can't persist it. Never request a second plan here. */
 export function useTodaysCoachPlanByLift({ rulesPlan, enabled }) {
-  const { parsedData } = useUserLiftingData();
-  const { isMetric } = useAthleteBio();
-  const today = formatDateToYmdLocal(new Date());
-  const [stored, setStored] = useState(null);
-
-  useEffect(() => {
-    if (!enabled) return undefined;
-    const read = () => setStored({ date: today, plan: readStored(today) });
-    read();
-    window.addEventListener(PLAN_STORED_EVENT, read);
-    return () => window.removeEventListener(PLAN_STORED_EVENT, read);
-  }, [enabled, today]);
-
-  const heaviestByLift = useMemo(
-    () => getHeaviestByLift(parsedData, isMetric),
-    [parsedData, isMetric],
-  );
-
   return useMemo(() => {
     const byLift = new Map();
-    if (!enabled || stored?.date !== today || !stored.plan) {
+    if (!enabled || rulesPlan?.source !== "coach")
       return { byLift, note: null };
-    }
-    const merged = mergeCoachPlan(rulesPlan, stored.plan, {
-      heaviestByLift,
-      isMetric,
-    });
-    for (const lift of merged?.lifts.slice(0, merged.coachLiftCount) ?? []) {
+    for (const lift of rulesPlan.lifts.slice(0, rulesPlan.coachLiftCount)) {
       byLift.set(lift.liftType, lift);
     }
-    return { byLift, note: merged?.coachNote ?? null };
-  }, [enabled, stored, today, rulesPlan, heaviestByLift, isMetric]);
+    return { byLift, note: rulesPlan.coachNote };
+  }, [enabled, rulesPlan]);
 }

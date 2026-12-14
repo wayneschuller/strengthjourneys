@@ -160,6 +160,7 @@ export function BigFourNextUp({
       aria-labelledby="big-four-next-up-heading"
       className="w-full space-y-3"
     >
+      <CoachPlanStatus plan={plan} />
       {isCoach ? (
         <>
           <CoachPlanHeading note={plan.coachNote} />
@@ -239,6 +240,35 @@ export function BigFourNextUp({
         })}
       </div>
     </section>
+  );
+}
+
+/** Keep the lift shortcuts usable while the coach works or is offline. */
+export function CoachPlanStatus({ plan }) {
+  if (!plan?.coachPending && !plan?.retryCoach) return null;
+  return (
+    <div
+      role="status"
+      className="text-muted-foreground flex flex-wrap items-center gap-x-2 text-sm"
+    >
+      <Sparkles className="size-4" aria-hidden />
+      {plan.coachPending ? (
+        "Preparing today’s AI suggestion…"
+      ) : (
+        <>
+          Today’s AI suggestion is unavailable.
+          <Button
+            type="button"
+            variant="link"
+            size="sm"
+            className="px-0"
+            onClick={plan.retryCoach}
+          >
+            Try again
+          </Button>
+        </>
+      )}
+    </div>
   );
 }
 

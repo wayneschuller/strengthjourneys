@@ -54,6 +54,7 @@ import { BIG_FOUR_LIFT_TYPES, getDisplayWeight } from "@/lib/processing-utils";
 import { getLiftArtwork, LiftArtworkImage } from "@/components/lift-artwork";
 import {
   BigFourNextUp,
+  CoachPlanStatus,
   useNextLiftPlan,
 } from "@/components/log/big-four-next-up";
 import {
@@ -1400,6 +1401,7 @@ function StartLiftPrompt({
           </p>
         </div>
       )}
+      {!showLiftCoaching && <CoachPlanStatus plan={nextLiftPlan} />}
       {/* A lifter with no sessions yet still needs to learn which lift is
           which, so the described starter tiles stay until the first log. */}
       {/* Today's AI suggestion (the coach plan) shows whatever the week holds:

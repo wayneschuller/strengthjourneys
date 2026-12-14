@@ -1401,16 +1401,7 @@ function StartLiftPrompt({
           </p>
         </div>
       )}
-      {!showLiftCoaching &&
-        (nextLiftPlan?.coachPending ? (
-          <div role="status" className="space-y-2">
-            <span className="sr-only">Preparing today’s AI suggestion…</span>
-            <Skeleton className="h-5 w-48 max-w-full animate-none" />
-            <Skeleton className="h-3 w-5/6 animate-none" />
-          </div>
-        ) : (
-          <CoachPlanStatus plan={nextLiftPlan} />
-        ))}
+      {!showLiftCoaching && <CoachPlanStatus plan={nextLiftPlan} />}
       {/* A lifter with no sessions yet still needs to learn which lift is
           which, so the described starter tiles stay until the first log. */}
       {/* Today's AI suggestion (the coach plan) shows whatever the week holds:

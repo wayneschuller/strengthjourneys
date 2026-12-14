@@ -22,8 +22,7 @@
  * for, and holds the tile's place while a new one is on its way.
  *
  * @param {Object} args
- * @param {boolean} args.enabled The coach is on and this is today's session.
- * @param {string} args.sessionDate
+ * @param {string|null} args.coachKey Sheet, day and units, or null when inactive.
  * @param {Record<string, string>} args.signatures liftType -> getLiftSetsSignature.
  * @param {(liftType: string, storedGoal: Object|null) => { context: string, liftingContext?: string, wantGoal?: boolean } | null} args.buildContext
  *   storedGoal is the goal an earlier line set for this lift today, if any.
@@ -43,22 +42,22 @@ import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 
 const SETTLE_MS = 3000;
 
-function readStore(date) {
+function readStore(coachKey) {
   try {
     const raw = JSON.parse(
       localStorage.getItem(LOCAL_STORAGE_KEYS.LOG_COACH_LINES) ?? "null",
     );
-    return raw?.date === date && raw.lines ? raw.lines : {};
+    return raw?.coachKey === coachKey && raw.lines ? raw.lines : {};
   } catch {
     return {};
   }
 }
 
-function writeStore(date, lines) {
+function writeStore(coachKey, lines) {
   try {
     localStorage.setItem(
       LOCAL_STORAGE_KEYS.LOG_COACH_LINES,
-      JSON.stringify({ date, lines }),
+      JSON.stringify({ coachKey, lines }),
     );
   } catch {
     // A full or blocked storage only costs the line after a reload.
@@ -66,14 +65,14 @@ function writeStore(date, lines) {
 }
 
 export function useLiveLiftCoach({
-  enabled,
-  sessionDate,
+  coachKey,
   signatures,
   buildContext,
   checkGoal,
   checkNextSet,
 }) {
   // liftType -> { sig, text, dismissed } as stored, plus loading in memory.
+  const [loadedKey, setLoadedKey] = useState(null);
   const [lines, setLines] = useState({});
   const [loading, setLoading] = useState({});
   const seenRef = useRef({});
@@ -90,10 +89,11 @@ export function useLiveLiftCoach({
 
   // A new day (or the coach switching on): start from that day's store.
   useEffect(() => {
-    if (!enabled) return undefined;
+    if (!coachKey) return undefined;
     seenRef.current = {};
     // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is the external source for the day's lines
-    setLines(readStore(sessionDate));
+    setLines(readStore(coachKey));
+    setLoadedKey(coachKey);
     setLoading({});
     const timers = timersRef.current;
     const aborts = abortsRef.current;
@@ -103,11 +103,11 @@ export function useLiveLiftCoach({
       timersRef.current = {};
       abortsRef.current = {};
     };
-  }, [enabled, sessionDate]);
+  }, [coachKey]);
 
   const ask = useCallback(
     async (liftType, sig) => {
-      const storedGoal = readStore(sessionDate)[liftType]?.goal ?? null;
+      const storedGoal = readStore(coachKey)[liftType]?.goal ?? null;
       const payload = buildContextRef.current(liftType, storedGoal);
       if (!payload) {
         setLoading((prev) => ({ ...prev, [liftType]: false }));
@@ -129,6 +129,7 @@ export function useLiveLiftCoach({
         });
         if (!response.ok) return;
         const { text, goal, nextSet } = await response.json();
+        if (controller.signal.aborted) return;
         const checkedNext =
           nextSet && checkNextSetRef.current
             ? checkNextSetRef.current(liftType, nextSet)
@@ -148,7 +149,7 @@ export function useLiveLiftCoach({
               hidden: isHidden(prev[liftType]),
             },
           };
-          writeStore(sessionDate, next);
+          writeStore(coachKey, next);
           return next;
         });
       } catch {
@@ -160,15 +161,15 @@ export function useLiveLiftCoach({
         }
       }
     },
-    [sessionDate],
+    [coachKey],
   );
 
   const signatureKey = JSON.stringify(signatures ?? {});
   useEffect(() => {
-    if (!enabled) return;
+    if (!coachKey) return;
     const current = JSON.parse(signatureKey);
     // Read the day's store directly: state may not hold it yet this render.
-    const stored = readStore(sessionDate);
+    const stored = readStore(coachKey);
     for (const [liftType, sig] of Object.entries(current)) {
       const seen = seenRef.current[liftType];
       seenRef.current[liftType] = sig;
@@ -184,7 +185,7 @@ export function useLiveLiftCoach({
         ask(liftType, sig);
       }, SETTLE_MS);
     }
-  }, [enabled, signatureKey, ask, sessionDate]);
+  }, [signatureKey, ask, coachKey]);
 
   // Fold or unfold a lift's line. Lines keep coming either way.
   const setHidden = useCallback(
@@ -195,11 +196,11 @@ export function useLiveLiftCoach({
           [liftType]: { sig: "", text: "", ...prev[liftType], hidden },
         };
         delete next[liftType].dismissed;
-        writeStore(sessionDate, next);
+        writeStore(coachKey, next);
         return next;
       });
     },
-    [sessionDate],
+    [coachKey],
   );
 
   // Only a line made for exactly the sets on screen is shown. A goal stays
@@ -207,7 +208,7 @@ export function useLiveLiftCoach({
   const visible = {};
   const goals = {};
   const nextSets = {};
-  if (enabled) {
+  if (coachKey && loadedKey === coachKey) {
     for (const [liftType, line] of Object.entries(lines)) {
       if (line?.goal) goals[liftType] = line.goal;
     }

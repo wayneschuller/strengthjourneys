@@ -839,12 +839,17 @@ export default function LogSessionPage({
   // review; a past day's note leads the session instead (sessionNotesOnTop).
   const notesInFooter = hasSession && !sessionNotesOnTop;
 
+  // The same date can belong to different logs. A unit switch also
+  // invalidates suggested loads, which the tiles display in the active unit.
+  const coachKey =
+    hasLogCoach && hasLinkedSheet && sheetInfo?.ssid
+      ? JSON.stringify([sheetInfo.ssid, sessionDate, isMetric])
+      : null;
   const coachReview = useCoachReview({
     buildRequest: buildCoachReviewRequest,
-    resetKey: sessionDate,
+    resetKey: coachKey,
   });
-  const showCoach =
-    hasLogCoach && hasLinkedSheet && Boolean(aiSessionReviewLink);
+  const showCoach = Boolean(coachKey && aiSessionReviewLink);
 
   // The live line under each lift: today only, since it coaches a session in
   // progress.
@@ -935,8 +940,7 @@ export default function LogSessionPage({
     ],
   );
   const liveCoach = useLiveLiftCoach({
-    enabled: hasLogCoach && hasLinkedSheet && isToday,
-    sessionDate,
+    coachKey: isToday ? coachKey : null,
     signatures: liftSignatures,
     buildContext: buildLiftCoachRequest,
     checkGoal: checkLiftGoal,

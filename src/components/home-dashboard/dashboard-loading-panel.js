@@ -43,12 +43,13 @@ export function DashboardCardSkeletons() {
             className="flex items-center gap-4 rounded-xl border p-3"
           >
             <Line className="h-8 flex-1" />
-            <Line className="size-16 rounded-full" />
+            <Line className="size-16 rounded-full xl:size-20" />
             <Line className="h-8 flex-1" />
           </div>
         ))}
         <Line className="mx-auto w-2/3" />
         <Line className="h-20 rounded-xl" />
+        <FeedbackSkeleton />
       </CardShell>
       <TrainingHistorySkeleton />
     </>
@@ -74,9 +75,12 @@ export function TrainingHistorySkeleton() {
         <Line className="ml-auto h-6 w-1/2" />
       </div>
       <Line className="w-3/4" />
-      {["w-full", "w-11/12", "w-10/12", "w-3/4", "w-2/3", "w-3/5"].map(
-        (width) => (
-          <div key={width} className="flex items-center gap-3">
+      {["w-full", "w-11/12", "w-10/12", "w-3/4", "w-2/3", "w-3/5", "w-1/2"].map(
+        (width, index) => (
+          <div
+            key={width}
+            className={`items-center gap-3 ${index === 6 ? "hidden xl:flex" : "flex"}`}
+          >
             <Line className="w-1/5" />
             <div className="flex-1">
               <Line className={`h-7 ${width}`} />
@@ -84,13 +88,24 @@ export function TrainingHistorySkeleton() {
           </div>
         ),
       )}
+      <FeedbackSkeleton />
     </CardShell>
+  );
+}
+
+function FeedbackSkeleton() {
+  return (
+    <div className="mt-auto hidden items-center gap-2 pt-5 xl:flex">
+      <Line className="w-14" />
+      <Line className="size-9" />
+      <Line className="size-9" />
+    </div>
   );
 }
 
 function CardShell({ title, children }) {
   return (
-    <Card aria-hidden="true" className="h-full">
+    <Card aria-hidden="true" className="flex h-full flex-col xl:min-h-[47rem]">
       <CardHeader className="from-primary/5 rounded-t-[inherit] bg-linear-to-b to-transparent pt-5 pb-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-[1_1_11rem]">
@@ -107,7 +122,9 @@ function CardShell({ title, children }) {
           </div>
         </div>
       </CardHeader>
-      <CardContent className="space-y-4">{children}</CardContent>
+      <CardContent className="flex flex-1 flex-col gap-4">
+        {children}
+      </CardContent>
     </Card>
   );
 }

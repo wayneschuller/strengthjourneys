@@ -78,7 +78,10 @@ const GettingStartedCard = dynamic(
   },
 );
 import { HeroSection } from "@/components/homepage/hero-section";
-import { HomeDashboard } from "@/components/home-dashboard/home-dashboard";
+import {
+  DashboardLayout,
+  HomeDashboard,
+} from "@/components/home-dashboard/home-dashboard";
 import { HomeWelcome } from "@/components/homepage/home-welcome";
 import { BigFourLiftCards } from "@/components/homepage/big-four-lift-cards";
 import { BigFourSubtitle } from "@/components/homepage/big-four-subtitle";
@@ -345,11 +348,19 @@ export default function Home({ starterArticles = [] }) {
       />
       <main className="mb-4 px-3 md:px-0">
         <div className="flex min-h-[480px] flex-col items-center justify-center">
-          {/* A returning lifter's sheet is still resolving, so we hold the slot empty rather than
-              flashing a surface we are about to replace. AnimatePresence is unmounted entirely
-              here on purpose: were it merely childless it would run an exit animation, which
-              would paint the very hero this guard exists to suppress. */}
-          {dataSource === "restoring" ? null : (
+          {/* Before hydration the document's saved-sheet marker picks the
+              dashboard skeleton instead of the landing page. Keep it outside
+              AnimatePresence so the hero cannot linger during restoration. */}
+          {dataSource === "loading" && (
+            <div data-returning-visit="" className="w-full">
+              <DashboardLayout />
+            </div>
+          )}
+          {dataSource === "restoring" ? (
+            <div className="w-full">
+              <DashboardLayout />
+            </div>
+          ) : (
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={surface}

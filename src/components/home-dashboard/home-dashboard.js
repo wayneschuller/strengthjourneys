@@ -1,23 +1,17 @@
+/** Home dashboard layout, shared from the first paint through the live sheet read. */
 import { useState, useEffect, useMemo, useRef } from "react";
 import { CalendarDays, CalendarRange, TrendingUp } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useUserLiftingData, isOwnData } from "@/hooks/use-userlift-data";
 import { StoryOfTheDay } from "@/components/home-dashboard/story-of-the-day-line";
 import { DashboardGreeting } from "@/components/home-dashboard/dashboard-greeting";
-import {
-  DashboardHeaderStatus,
-  DataSheetStatus,
-  RowProcessingIndicator,
-} from "@/components/home-dashboard/row-processing-indicator";
-import {
-  DashboardLoadingPanel,
-  LoadingBarbell,
-} from "@/components/home-dashboard/dashboard-loading-panel";
+import { DataSheetStatus } from "@/components/home-dashboard/row-processing-indicator";
+import { DashboardCardSkeletons } from "@/components/home-dashboard/dashboard-loading-panel";
 import { TheWeekInIronCard } from "@/components/home-dashboard/the-week-in-iron-card";
 import { TheMonthInIronCard } from "@/components/home-dashboard/the-month-in-iron-card";
 import { TheLongGameCard } from "@/components/home-dashboard/the-long-game-card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+
 import {
   gaTrackHomeDashboardFirstView,
   gaTrackHomeDashboardStageEntered,
@@ -115,56 +109,14 @@ export function HomeDashboard() {
     rawRows,
     dataSyncedAt,
     isValidating,
+    isShowingSavedCopy,
     mutate,
     dataSource,
   } = useUserLiftingData();
-  const [isProgressDone, setIsProgressDone] = useState(false);
-  // The cards wait on the data, not on the header's row count animation. That animation used to
-  // gate them too, holding parsed data back for 1.2s; now it rolls on while the cards arrive.
   const hasDataLoaded =
     isOwnData(dataSource) &&
     Array.isArray(parsedData) &&
     (dataSource === "import" || rawRows !== null);
-  const previewEntryCount = useMemo(
-    () => (Array.isArray(parsedData) ? parsedData.length : null),
-    [parsedData],
-  );
-  // Each sheet's last row count, remembered on this device so the header's odometer has a
-  // number to roll towards during the next read. Read once per sheet: the fresh count saved
-  // below must not restart a roll that is already under way.
-  const sheetSsid = sheetInfo?.ssid ?? null;
-  const expectedRowCount = useMemo(() => {
-    if (typeof window === "undefined" || !sheetSsid) return null;
-    try {
-      const stored = Number(
-        window.localStorage.getItem(
-          getSheetScopedStorageKey(
-            LOCAL_STORAGE_KEYS.HOME_DASHBOARD_LAST_ROW_COUNT,
-            sheetSsid,
-          ),
-        ),
-      );
-      return stored > 0 ? stored : null;
-    } catch {
-      return null;
-    }
-  }, [sheetSsid]);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    if (dataSource === "import" || !sheetSsid || rawRows === null) return;
-    try {
-      window.localStorage.setItem(
-        getSheetScopedStorageKey(
-          LOCAL_STORAGE_KEYS.HOME_DASHBOARD_LAST_ROW_COUNT,
-          sheetSsid,
-        ),
-        String(rawRows),
-      );
-    } catch {
-      // Storage can be full or blocked. The pill then creeps without a number, which is fine.
-    }
-  }, [dataSource, sheetSsid, rawRows]);
   // `dashboardStage` drives onboarding vs mature behavior. Keep all stage
   // branching anchored here so child cards receive one consistent signal.
   const { dashboardStage, starterSheetState, sessionCount, dataMaturityStage } =
@@ -270,191 +222,101 @@ export function HomeDashboard() {
   );
 
   return (
-    <div>
-      {isOwnData(dataSource) && (
-        <div className="relative mb-4 text-xl 2xl:mb-6">
-          {/* Greeting and story of the day share one row from lg. At 2xl the status
-              joins that row in the right fifth; below that it stacks. The status slot holds the load
-              indicator first and the synced-sheet line afterwards, so hydration never
-              pushes the dashboard down and back up. */}
-          <div className="flex flex-col items-center gap-3 2xl:flex-row 2xl:items-center 2xl:justify-between 2xl:gap-8">
-            <div className="flex w-full min-w-0 justify-center 2xl:w-auto 2xl:flex-1 2xl:justify-start">
-              {/* Always through the greeting, which owns the story's delayed
-                  reveal. Rendering the story bare while the session was still
-                  loading let cached sheet data show it at once. The countdown
-                  waits for the session to settle too. */}
-              <DashboardGreeting
-                quip={welcomeQuip}
-                firstName={session?.user?.name?.split(" ")[0] ?? null}
-                isStoryReady={hasDataLoaded && authStatus !== "loading"}
-              >
-                {headerStory}
-              </DashboardGreeting>
-            </div>
-            <div className="w-full 2xl:w-1/5 2xl:min-w-fit">
-              <DashboardHeaderStatus
-                isProgressDone={isProgressDone}
-                indicator={
-                  <RowProcessingIndicator
-                    mode={dataSource === "import" ? "preview" : "sheet"}
-                    count={
-                      dataSource === "import" ? previewEntryCount : rawRows
-                    }
-                    expectedCount={
-                      dataSource === "import" ? null : expectedRowCount
-                    }
-                    isProgressDone={isProgressDone}
-                    setIsProgressDone={setIsProgressDone}
-                  />
-                }
-                status={
-                  dataSource === "import" ? null : (
-                    <DataSheetStatus
-                      rawRows={rawRows}
-                      parsedData={parsedData}
-                      dataSyncedAt={dataSyncedAt}
-                      isValidating={isValidating}
-                      sheetURL={sheetInfo?.url}
-                      sheetFilename={sheetInfo?.filename}
-                      mutate={mutate}
-                    />
-                  )
-                }
-              />
-            </div>
-          </div>
-        </div>
-      )}
-      {isOwnData(dataSource) && !hasDataLoaded && (
-        <>
-          <DashboardLoadingPanel
-            className="lg:hidden"
-            mode={dataSource === "import" ? "preview" : "sheet"}
-            sheetFilename={sheetInfo?.filename}
-          />
-          <HomeDashboardCardsSkeleton />
-        </>
-      )}
-      {isOwnData(dataSource) && hasDataLoaded && (
-        <>
-          <nav
-            aria-label="Jump to training summary"
-            className="bg-card mb-4 flex rounded-2xl border p-1 shadow-sm lg:hidden"
+    <DashboardLayout
+      greeting={
+        session?.user?.name || hasDataLoaded ? (
+          <DashboardGreeting
+            quip={welcomeQuip}
+            firstName={session?.user?.name?.split(" ")[0] ?? null}
+            isStoryReady={hasDataLoaded && authStatus !== "loading"}
           >
-            {DASHBOARD_SECTIONS.map(({ id, label, icon: Icon }) => (
-              <a
-                key={id}
-                href={`#${id}`}
-                className="text-card-foreground hover:bg-muted focus-visible:ring-ring active:bg-muted flex min-h-11 flex-auto items-center justify-center gap-1.5 rounded-xl text-sm font-semibold transition-colors focus-visible:ring-2"
-              >
-                <Icon
-                  aria-hidden="true"
-                  className="text-muted-foreground size-4"
-                />
-                {label}
-              </a>
-            ))}
-          </nav>
-          <section className="grid grid-cols-1 gap-6 lg:mt-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.3fr)] lg:[&>*:last-child]:col-span-2 xl:[&>*:last-child]:col-span-1">
-            {/* Three headline cards intentionally begin with "The" and widen chronology:
-                The Week in Iron -> The Month in Iron -> The Long Game. The columns widen
-                with it: the Long Game holds grades, streak bars and heatmaps, so it gets
-                the most room (the full row at two columns, the widest column at three).
-                Together they make the app experience feel badass and motivating, like chapters in an ongoing strength story. */}
-            {/* Each card sits in an anchor the AI coach can link to. */}
-            <div id="the-week-in-iron" className="h-full scroll-mt-24">
-              <TheWeekInIronCard
-                dashboardStage={dashboardStage}
-                dataMaturityStage={dataMaturityStage}
-                sessionCount={sessionCount}
-              />
-            </div>
-            <div id="the-month-in-iron" className="h-full scroll-mt-24">
-              <TheMonthInIronCard
-                dashboardStage={dashboardStage}
-                dataMaturityStage={dataMaturityStage}
-                sessionCount={sessionCount}
-              />
-            </div>
-            <div id="the-long-game" className="h-full scroll-mt-24">
-              <TheLongGameCard
-                dashboardStage={dashboardStage}
-                dataMaturityStage={dataMaturityStage}
-                sessionCount={sessionCount}
-              />
-            </div>
-          </section>
+            {headerStory}
+          </DashboardGreeting>
+        ) : null
+      }
+      status={
+        dataSource === "sheet" && hasDataLoaded ? (
+          <DataSheetStatus
+            rawRows={rawRows}
+            dataSyncedAt={dataSyncedAt}
+            isShowingSavedCopy={isShowingSavedCopy}
+            isValidating={isValidating}
+            sheetURL={sheetInfo?.url}
+            sheetFilename={sheetInfo?.filename}
+            mutate={mutate}
+          />
+        ) : null
+      }
+    >
+      {hasDataLoaded && (
+        <>
+          {/* Each card sits in an anchor the AI coach can link to. */}
+          <div id="the-week-in-iron" className="h-full scroll-mt-24">
+            <TheWeekInIronCard
+              dashboardStage={dashboardStage}
+              dataMaturityStage={dataMaturityStage}
+              sessionCount={sessionCount}
+            />
+          </div>
+          <div id="the-month-in-iron" className="h-full scroll-mt-24">
+            <TheMonthInIronCard
+              dashboardStage={dashboardStage}
+              dataMaturityStage={dataMaturityStage}
+              sessionCount={sessionCount}
+            />
+          </div>
+          <div id="the-long-game" className="h-full scroll-mt-24">
+            <TheLongGameCard
+              dashboardStage={dashboardStage}
+              dataMaturityStage={dataMaturityStage}
+              sessionCount={sessionCount}
+            />
+          </div>
         </>
       )}
-    </div>
+    </DashboardLayout>
   );
 }
 
-// One entry per headline card: The Week in Iron, The Month in Iron, The Long Game. At three
-// columns the grid stretches them level, so these shapes only show themselves at two columns,
-// where The Long Game wraps onto a full-width row of its own. Below lg the dashboard shows DashboardLoadingPanel instead.
-const HOME_CARD_SKELETON_SHAPES = [
-  {
-    minHeight: "min-h-[42rem]",
-    title: "The Week in Iron",
-    blocks: [
-      "h-10 w-full rounded-lg",
-      "h-10 w-full rounded-lg",
-      "h-10 w-11/12 rounded-lg",
-      "h-36 w-full rounded-xl",
-      "h-20 w-full rounded-xl",
-    ],
-  },
-  {
-    minHeight: "min-h-[34rem]",
-    title: "The Month in Iron",
-    blocks: [
-      "h-10 w-full rounded-lg",
-      "h-36 w-full rounded-xl",
-      "h-20 w-full rounded-xl",
-      "h-10 w-11/12 rounded-lg",
-    ],
-  },
-  // Reserve space for the Long Game heatmap.
-  {
-    minHeight: "min-h-[22rem]",
-    title: "The Long Game",
-    blocks: ["h-64 w-full rounded-xl"],
-  },
-];
-
-function HomeDashboardCardsSkeleton() {
+// With no children this also renders before hydration for a returning lifter.
+// Keep the header, mobile navigation and card breakpoints in one place.
+export function DashboardLayout({ greeting, status, children }) {
+  const pending = !children;
   return (
-    <section
-      aria-hidden="true"
-      className="mt-4 hidden gap-6 lg:grid lg:grid-cols-2 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.3fr)] lg:[&>*:last-child]:col-span-2 xl:[&>*:last-child]:col-span-1"
-    >
-      {HOME_CARD_SKELETON_SHAPES.map((shape, index) => (
-        // Built from the same Card primitives as the real cards, so the swap only changes the
-        // contents: radius, border, shadow and theme treatment all carry over untouched.
-        <Card
-          key={`home-dashboard-card-skeleton-${index}`}
-          className={`flex h-full flex-1 flex-col ${shape.minHeight}`}
-        >
-          <CardHeader className="from-primary/5 rounded-t-[inherit] bg-linear-to-b to-transparent pt-5 pb-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-2xl leading-none font-semibold tracking-tight">
-                {shape.title}
-              </span>
-              <LoadingBarbell className="w-20" />
-            </div>
-            <Skeleton className="h-4 w-3/4 motion-reduce:animate-none" />
-          </CardHeader>
-          <CardContent className="flex flex-1 flex-col space-y-4">
-            {shape.blocks.map((block, blockIndex) => (
-              <Skeleton
-                key={`${index}-${blockIndex}`}
-                className={`${block} motion-reduce:animate-none`}
-              />
-            ))}
-          </CardContent>
-        </Card>
-      ))}
-    </section>
+    <div aria-busy={pending}>
+      <div className="relative mb-4 flex flex-col items-center gap-3 text-xl 2xl:mb-6 2xl:flex-row 2xl:justify-between 2xl:gap-8">
+        <div className="flex w-full min-w-0 justify-center 2xl:w-auto 2xl:flex-1 2xl:justify-start">
+          {greeting ?? (
+            <Skeleton className="h-7 w-64 max-w-full animate-none sm:h-8" />
+          )}
+        </div>
+        {(pending || status) && (
+          <div className="flex min-h-6 w-full items-center justify-center 2xl:w-1/5 2xl:min-w-fit 2xl:justify-end">
+            {status ?? (
+              <Skeleton className="h-3 w-56 max-w-full animate-none" />
+            )}
+          </div>
+        )}
+      </div>
+      <nav
+        inert={pending}
+        aria-label="Jump to training summary"
+        className="bg-card mb-4 flex rounded-2xl border p-1 shadow-sm lg:hidden"
+      >
+        {DASHBOARD_SECTIONS.map(({ id, label, icon: Icon }) => (
+          <a
+            key={id}
+            href={`#${id}`}
+            className="text-card-foreground hover:bg-muted focus-visible:ring-ring active:bg-muted flex min-h-11 flex-auto items-center justify-center gap-1.5 rounded-xl text-sm font-semibold transition-colors focus-visible:ring-2"
+          >
+            <Icon aria-hidden="true" className="text-muted-foreground size-4" />
+            {label}
+          </a>
+        ))}
+      </nav>
+      <section className="grid grid-cols-1 gap-6 lg:mt-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.3fr)] lg:[&>*:last-child]:col-span-2 xl:[&>*:last-child]:col-span-1">
+        {pending ? <DashboardCardSkeletons /> : children}
+      </section>
+    </div>
   );
 }

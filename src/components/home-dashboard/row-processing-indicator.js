@@ -1,11 +1,7 @@
-/*
- * Home dashboard loading/status indicators for linked-sheet sync and initial data hydration.
- * Keep source-specific wording accurate so imported preview mode never looks sheet-backed.
- * The load indicator and the synced-sheet line share one fixed-height header slot, so handing
- * over from one to the other never shifts the dashboard underneath.
- */
+/** Sheet freshness and manual refresh. A saved copy can populate the cards
+ * immediately, but only a live read can confirm that it is current. */
 import { useState, useEffect, useRef } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { useReducedMotion } from "motion/react";
 import {
   format,
   differenceInSeconds,
@@ -13,14 +9,8 @@ import {
   differenceInHours,
   isToday,
 } from "date-fns";
-import { FileUp, RefreshCw, Loader2 } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { GOOGLE_SHEETS_ICON_URL } from "@/lib/sheet/google-sheets-icon";
-import {
-  CountUp,
-  COUNT_UP_EASE,
-  formatCountUpInteger,
-} from "@/components/count-up";
-
 function formatSyncTime(timestamp) {
   if (!timestamp) return null;
   const date = new Date(timestamp);
@@ -234,7 +224,7 @@ function useRollingCount(target, durationMs = ROW_COUNT_ROLL_MS) {
  *
  * @param {Object} props
  * @param {number|null} props.rawRows - Total raw rows from the sheet.
- * @param {Array} props.parsedData - Parsed workout entries.
+ * @param {boolean} props.isShowingSavedCopy - Still showing this device’s saved rows.
  * @param {number|null} props.dataSyncedAt - Timestamp of last sync.
  * @param {boolean} props.isValidating - Whether SWR is revalidating.
  * @param {string|null} props.sheetURL - URL of the linked sheet.
@@ -243,7 +233,7 @@ function useRollingCount(target, durationMs = ROW_COUNT_ROLL_MS) {
  */
 export function DataSheetStatus({
   rawRows,
-  parsedData,
+  isShowingSavedCopy,
   dataSyncedAt,
   isValidating,
   sheetURL,
@@ -262,11 +252,11 @@ export function DataSheetStatus({
     ) : null;
 
   const sheetLabel = (sheetFilename || "Your Google Sheet").trim();
-  const timeSuffix = formatSyncTime(dataSyncedAt);
-  const freshnessColor = isValidating
+  const timeSuffix = isShowingSavedCopy ? null : formatSyncTime(dataSyncedAt);
+  const freshnessColor = !timeSuffix
     ? "text-muted-foreground"
     : getFreshnessColor(dataSyncedAt);
-  const tooltipText = dataSyncedAt
+  const tooltipText = timeSuffix
     ? `Last synced: ${format(new Date(dataSyncedAt), "MMM d, h:mm a")}${rowText ? ` • ${rowText}` : ""}`
     : rowText || null;
 
@@ -295,14 +285,12 @@ export function DataSheetStatus({
 
   const syncLabel = (
     <span title={tooltipText} className={freshnessColor}>
-      {isValidating ? (
-        "Reading your workout data…"
-      ) : timeSuffix ? (
+      {timeSuffix ? (
         <>
           ✓ Synced with {sheetLink} {timeSuffix}
         </>
       ) : (
-        <>✓ Up to date with {sheetLink}</>
+        <>Saved copy of {sheetLink}</>
       )}
     </span>
   );
@@ -335,230 +323,9 @@ export function DataSheetStatus({
           className="text-muted-foreground hover:bg-muted hover:text-foreground rounded-sm p-1 disabled:cursor-not-allowed disabled:opacity-50"
           aria-label="Sync now"
         >
-          {isValidating ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <RefreshCw className="h-3.5 w-3.5" />
-          )}
+          <RefreshCw className="h-3.5 w-3.5" />
         </button>
       )}
-    </div>
-  );
-}
-
-// A sheet read waits on the Google Sheets API for two seconds or more, then parses in about
-// 200ms, so this pill exists to fill the API wait. The dashboard remembers each sheet's last row
-// count on the device, and the pill counts towards it while the read is out. The count is only
-// a stand-in, and that is fine: the real one takes over the moment it lands. Fill and count
-// share CountUp's ease and head for READ_CEILING, so a slow read settles short of done rather
-// than claiming it. With nothing remembered (a first read, a new device) the fill runs with no
-// number. The cards never wait on any of this: they render as soon as their data is parsed.
-//
-// Both move through motion values rather than per-frame React state, so the pill stays smooth
-// while the dashboard cards mount beside it.
-const READ_CEILING = 0.9;
-const READ_SECONDS = 4;
-// About as long as the parse, so the pill lands as the cards arrive.
-const FINISH_SECONDS = 0.3;
-// A count ready at mount (an imported preview, or a read SWR already held) had no wait to fill,
-// so it counts up at the usual pace instead of flickering past.
-const FULL_COUNT_SECONDS = 1.2;
-
-/**
- * Compact progress pill for the initial data load. It starts the moment the dashboard mounts,
- * counting towards the remembered row count while the sheet is read, then lands on the real
- * count. Sized to sit in the dashboard header slot beside the greeting, so it never occupies a
- * row of its own. Supports sheet rows and imported preview entries so one visual treatment
- * works without implying every source is Google Sheets.
- *
- * @param {Object} props
- * @param {"sheet"|"preview"} [props.mode] - Source type powering the load indicator.
- * @param {number|null} props.count - Total rows/entries to process; null while the read is out.
- * @param {number|null} [props.expectedCount] - Remembered count to count towards during the read.
- * @param {boolean} props.isProgressDone - Whether the count has landed.
- * @param {function(boolean)} props.setIsProgressDone - Callback to mark progress complete.
- */
-export function RowProcessingIndicator({
-  mode = "sheet",
-  count,
-  expectedCount = null,
-  isProgressDone,
-  setIsProgressDone,
-}) {
-  const prefersReducedMotion = useReducedMotion();
-  const isPreviewMode = mode === "preview";
-  const isCountKnown = count !== null && count !== undefined;
-  const hasExpectedCount = Number.isFinite(expectedCount) && expectedCount > 0;
-  // What "/ total" shows: the real count once it is known, the remembered one until then.
-  const displayTotal = isCountKnown
-    ? count
-    : hasExpectedCount
-      ? expectedCount
-      : null;
-  const hasTotal = displayTotal !== null;
-  const countLabel = isPreviewMode ? "entries" : "rows";
-  // One label from start to finish. Swapping in a shorter word at the end narrowed the pill
-  // under its own fill.
-  const loadingLabel = isPreviewMode
-    ? "Preparing imported preview"
-    : "Reading your workout data";
-
-  // Mounting before the count was known means a read was waited through, so the finish only
-  // has to catch up the last stretch.
-  const [waitedForRead] = useState(!isCountKnown);
-  const finishSeconds = waitedForRead ? FINISH_SECONDS : FULL_COUNT_SECONDS;
-
-  useEffect(() => {
-    if (!isCountKnown) return;
-    const delayMs =
-      count > 0 && !prefersReducedMotion ? finishSeconds * 1000 : 0;
-    const timer = setTimeout(() => setIsProgressDone(true), delayMs);
-    return () => clearTimeout(timer);
-  }, [
-    count,
-    isCountKnown,
-    finishSeconds,
-    prefersReducedMotion,
-    setIsProgressDone,
-  ]);
-
-  const fillPercent = isCountKnown ? 100 : READ_CEILING * 100;
-  const phaseSeconds = isCountKnown ? finishSeconds : READ_SECONDS;
-  const countTarget = isCountKnown
-    ? count
-    : Math.round((expectedCount ?? 0) * READ_CEILING);
-
-  return (
-    <div
-      className={`border-border/60 bg-muted/40 relative flex items-center gap-2 overflow-hidden rounded-full border px-2 py-0.5 text-xs whitespace-nowrap ${
-        hasTotal ? "" : "min-w-40"
-      }`}
-      role="progressbar"
-      aria-label={
-        hasTotal
-          ? `${loadingLabel}: ${displayTotal.toLocaleString()} ${countLabel}`
-          : loadingLabel
-      }
-    >
-      {/* The fill sweeps behind the text instead of sitting above it as its own bar, so the
-          pill stays the same height as the synced-sheet line it hands over to. */}
-      <motion.span
-        aria-hidden
-        className="bg-primary/15 absolute inset-y-0 left-0"
-        initial={{ width: "0%" }}
-        animate={{ width: `${fillPercent}%` }}
-        transition={{
-          duration: prefersReducedMotion ? 0 : phaseSeconds,
-          ease: COUNT_UP_EASE,
-        }}
-      />
-      <span className="relative flex items-center gap-2">
-        {isPreviewMode ? (
-          <FileUp className="h-3.5 w-3.5 shrink-0" aria-hidden />
-        ) : (
-          <img
-            src={GOOGLE_SHEETS_ICON_URL}
-            alt=""
-            className="h-3.5 w-3.5 shrink-0"
-            aria-hidden
-          />
-        )}
-        {hasTotal ? (
-          <>
-            <span className="text-muted-foreground hidden sm:inline">
-              {loadingLabel}:
-            </span>
-            <span className="flex items-center gap-1 tabular-nums">
-              {/* Room for the whole total up front, so the pill does not widen as digits arrive. */}
-              <span
-                className="inline-block text-right"
-                style={{
-                  minWidth: `${displayTotal.toLocaleString().length}ch`,
-                }}
-              >
-                <CountUp
-                  value={countTarget}
-                  format={formatCountUpInteger}
-                  duration={phaseSeconds}
-                  start
-                />
-              </span>
-              <span className="text-muted-foreground">
-                / {displayTotal.toLocaleString()} {countLabel}
-              </span>
-            </span>
-          </>
-        ) : (
-          // Below lg the loading panel under the header already says this in words.
-          <span className="text-muted-foreground hidden lg:inline">
-            {loadingLabel}
-          </span>
-        )}
-        <motion.span
-          className={`shrink-0 ${isProgressDone ? "text-green-500" : "text-amber-400"}`}
-          animate={
-            isProgressDone
-              ? {}
-              : {
-                  opacity: [1, 0.4, 1],
-                  scale: [1, 1.1, 1],
-                }
-          }
-          transition={{
-            duration: 1.8,
-            repeat: Infinity,
-            ease: "easeInOut",
-          }}
-        >
-          ●
-        </motion.span>
-      </span>
-    </div>
-  );
-}
-
-// Beat between the count landing and the synced-sheet line taking over, so the finished
-// count is readable rather than flashing past.
-const STATUS_HANDOVER_MS = 700;
-
-/**
- * Fixed-height header slot holding the load indicator and then the synced-sheet line.
- * Both render into the same grid cell, so the handover is a crossfade in place and the
- * dashboard below never moves.
- *
- * @param {Object} props
- * @param {boolean} props.isProgressDone - Whether the initial count has finished.
- * @param {React.ReactNode} props.indicator - Load indicator shown first.
- * @param {React.ReactNode} [props.status] - Sheet status line; omit for sources without one.
- */
-export function DashboardHeaderStatus({ isProgressDone, indicator, status }) {
-  const [hasHandedOver, setHasHandedOver] = useState(false);
-
-  useEffect(() => {
-    if (!isProgressDone) {
-      setHasHandedOver(false);
-      return;
-    }
-    const timer = setTimeout(() => setHasHandedOver(true), STATUS_HANDOVER_MS);
-    return () => clearTimeout(timer);
-  }, [isProgressDone]);
-
-  const handedOver = isProgressDone && hasHandedOver;
-
-  return (
-    <div className="grid min-h-6 w-full items-center 2xl:ml-auto 2xl:w-auto">
-      <AnimatePresence initial={false}>
-        <motion.div
-          key={handedOver ? "status" : "indicator"}
-          className="col-start-1 row-start-1 flex items-center justify-center 2xl:justify-end"
-          initial={{ opacity: 0, y: 4 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -4 }}
-          transition={{ duration: 0.3, ease: "easeOut" }}
-        >
-          {handedOver ? status : indicator}
-        </motion.div>
-      </AnimatePresence>
     </div>
   );
 }

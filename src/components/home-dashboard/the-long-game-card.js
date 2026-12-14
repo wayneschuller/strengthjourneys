@@ -22,7 +22,7 @@ import {
   LOCAL_STORAGE_KEYS,
   getSheetScopedStorageKey,
 } from "@/lib/localStorage-keys";
-import { Skeleton } from "@/components/ui/skeleton";
+import { TrainingHistorySkeleton } from "@/components/home-dashboard/dashboard-loading-panel";
 import { useScrollToLatestYear } from "@/hooks/use-scroll-to-latest-year";
 import { StreaksLeaderboard } from "@/components/home-dashboard/streaks-leaderboard";
 import {
@@ -359,6 +359,8 @@ export function TheLongGameCard({
     }
   }, []);
 
+  if (!intervals && !isFirstWeekIntroState) return <TrainingHistorySkeleton />;
+
   return (
     <div className="relative h-full">
       <Card
@@ -442,9 +444,6 @@ export function TheLongGameCard({
               milestone={milestone}
               dashboardStage={dashboardStage}
             />
-          )}
-          {!intervals && !isFirstWeekIntroState && (
-            <Skeleton className="h-64 w-11/12 flex-1" />
           )}
           {intervals && !isFirstWeekIntroState && (
             <>

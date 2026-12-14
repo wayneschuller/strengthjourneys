@@ -36,6 +36,7 @@ import {
 } from "@/lib/analytics/analytics";
 import { rdtTrackSheetLinked } from "@/lib/analytics/reddit-pixel";
 import {
+  devLog,
   flushTimings,
   processTopLiftsByTypeAndReps,
   processTopTonnageByType,
@@ -897,11 +898,17 @@ export const UserLiftingDataProvider = ({ children, demoAnchorDate }) => {
     if (
       previous.ok &&
       sheetData &&
-      previous.source !== sheetData &&
       authStatus === "authenticated" &&
       dataSource !== "demo" &&
-      haveSameCells(previous.source.values, sheetData.values)
+      // Opening or closing an import preview reruns this effect with the
+      // very same sheet. Only a new snapshot needs a cell comparison.
+      (previous.source === sheetData ||
+        haveSameCells(previous.source.values, sheetData.values))
     ) {
+      devLog(
+        "Reusing parsed sheet",
+        previous.source === sheetData ? "same snapshot" : "identical cells",
+      );
       lastParseRef.current = { source: sheetData, ok: true };
       setParsedFrom(sheetData);
       if (data?.values) setUnreadableSsid(null);
@@ -1186,16 +1193,25 @@ export const UserLiftingDataProvider = ({ children, demoAnchorDate }) => {
 
 /** True when two sheet reads hold the same cells, row by row. */
 function haveSameCells(a, b) {
-  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
+  if (!Array.isArray(a) || !Array.isArray(b)) return false;
+  if (a.length !== b.length) {
+    devLog("Reparsing sheet because the row count changed");
     return false;
   }
   for (let i = 0; i < a.length; i++) {
     const rowA = a[i];
     const rowB = b[i];
     if (rowA === rowB) continue;
-    if (!rowA || !rowB || rowA.length !== rowB.length) return false;
+    if (!rowA || !rowB || rowA.length !== rowB.length) {
+      devLog(`Reparsing sheet because row ${i + 1} changed width`);
+      return false;
+    }
     for (let j = 0; j < rowA.length; j++) {
-      if (rowA[j] !== rowB[j]) return false;
+      if (rowA[j] !== rowB[j]) {
+        // Log only the position. A formula can change without a new row.
+        devLog(`Reparsing sheet because row ${i + 1}, column ${j + 1} changed`);
+        return false;
+      }
     }
   }
   return true;

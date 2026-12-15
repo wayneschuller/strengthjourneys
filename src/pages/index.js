@@ -426,14 +426,6 @@ export default function Home({ starterArticles = [] }) {
           </section>
         )}
 
-        {/* Arnold on tracking reps, as the bridge from the lifts to the tools
-            that track them. Strangers only, like the rest of the pitch. */}
-        {isLanding && (
-          <div data-first-visit="">
-            <ArnoldQuote className="mx-4 mt-24 md:mt-32" />
-          </div>
-        )}
-
         <section className={isLanding ? "mt-24 md:mt-32" : "mt-14"}>
           {/* The free tools are half of what a stranger came for, so say so before
               the first tier. A lifter with their own data already knows. */}
@@ -501,6 +493,14 @@ export default function Home({ starterArticles = [] }) {
             </Link>
           ))}
         </div>
+
+        {/* Arnold on tracking reps leads into the lifters' own words below.
+            Strangers only, like the rest of the pitch. */}
+        {isLanding && (
+          <div data-first-visit="">
+            <ArnoldQuote className="mx-4 mt-24 md:mt-32" />
+          </div>
+        )}
 
         {/* The hero's lifter quote links here. The anchor sits on this wrapper
             rather than inside Testimonials, which loads on the client, so the

@@ -1,6 +1,6 @@
 /**
  * A pull quote from Arnold Schwarzenegger's "Be Useful" (2023, p. 80), shown
- * between the Big Four and the free tools on the landing page. It makes the
+ * just above the lifter testimonials on the landing page. It makes the
  * case for logging in a lifter's own hero's words: the work is reps, and the
  * reps are worth tracking. The closing words are bolded because they are the
  * whole pitch of the app.

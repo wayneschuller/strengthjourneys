@@ -35,10 +35,8 @@ import React, {
   useState,
 } from "react";
 
-import { format } from "date-fns";
 import { useLocalStorage } from "usehooks-ts";
 
-import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { gaEvent, GA_EVENT_TAGS } from "@/lib/analytics/analytics";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import { devLog } from "@/lib/processing-utils";
@@ -94,15 +92,12 @@ export const TimerProvider = ({ children }) => {
   const startedAtRef = useRef(null);
   const bankedMsRef = useRef(0);
 
-  const entriesForTodayRef = useRef(0);
-  const hasSeenTodaysEntriesRef = useRef(false);
   // How many pings have already sounded on this run, so each one lands once.
   const soundedPingsRef = useRef(0);
-  const { parsedData } = useUserLiftingData();
 
   const [duration, setDuration] = useLocalStorage(
     LOCAL_STORAGE_KEYS.LOG_REST_SECONDS,
-    0,
+    300,
     { initializeWithValue: false },
   );
   const restSeconds = timerPreset(duration);
@@ -135,19 +130,9 @@ export const TimerProvider = ({ children }) => {
     return bankedMsRef.current + runningLegMs;
   }, []);
 
-  /**
-   * Sends the clock back to zero. Whether it keeps counting is read from the
-   * timestamp ref rather than from `isRunning`, because an effect that closes
-   * over a stale `isRunning` would otherwise clear the running leg and leave the
-   * clock frozen at 00:00.
-   *
-   * @param {boolean} [run] - Force running or stopped. Omit to keep as-is.
-   */
   const resetClock = useCallback((run) => {
-    const shouldRun = run === undefined ? startedAtRef.current !== null : run;
-
     bankedMsRef.current = 0;
-    startedAtRef.current = shouldRun ? Date.now() : null;
+    startedAtRef.current = run ? Date.now() : null;
     soundedPingsRef.current = 0;
     setElapsedMs(0);
   }, []);
@@ -202,32 +187,6 @@ export const TimerProvider = ({ children }) => {
       sentinel?.release().catch(() => {});
     };
   }, [isRunning]);
-
-  // Logging a set is the clearest possible signal that rest just started. The
-  // count lives in a ref rather than state because nothing renders it: it exists
-  // only to spot the moment a new entry lands.
-  useEffect(() => {
-    if (parsedData === null) return; // Still pending data
-
-    const todayString = format(new Date(), "yyyy-MM-dd"); // Local date, not UTC
-    const newEntriesForToday = parsedData.filter(
-      (item) => item.date === todayString,
-    ).length;
-
-    // The first load only establishes the baseline. Without that guard, simply
-    // arriving with sets already logged today reads as a brand new set and
-    // sends the clock back to zero a moment after the page appears.
-    if (
-      !restActive && // A local add already restarted the clock before sync.
-      hasSeenTodaysEntriesRef.current &&
-      newEntriesForToday > entriesForTodayRef.current
-    ) {
-      resetClock();
-    }
-
-    hasSeenTodaysEntriesRef.current = true;
-    entriesForTodayRef.current = newEntriesForToday;
-  }, [parsedData, resetClock, restActive]);
 
   const elapsedSeconds = Math.floor(elapsedMs / 1000);
 
@@ -327,6 +286,8 @@ export const TimerProvider = ({ children }) => {
     [readElapsedMs, setPingIntervalSeconds],
   );
 
+  // Only an explicit add on /log or a manual restart starts a rest.
+  // Sheet row counts can change during edits and sync retries.
   const restartRest = useCallback(() => {
     if (!restSeconds) return;
     resetClock(true);

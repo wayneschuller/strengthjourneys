@@ -15,6 +15,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { differenceInCalendarDays, format, parseISO } from "date-fns";
+import { ChevronDown } from "lucide-react";
 import {
   AnimatePresence,
   motion,
@@ -27,18 +28,11 @@ import {
   formatCountUpInteger,
 } from "@/components/count-up";
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import {
   MeetMedalGlyph,
   MeetTooltipLine,
   getMeetLogHref,
 } from "@/components/meet-medal";
 import { useAthleteBio } from "@/hooks/use-athlete-biodata";
-import { useHasCoarsePointer } from "@/hooks/use-has-coarse-pointer";
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { getDisplayWeight } from "@/lib/processing-utils";
 import {
@@ -179,7 +173,6 @@ export function StreaksLeaderboard({
   const { isMetric } = useAthleteBio();
   const { meetDays } = useUserLiftingData();
   const prefersReducedMotion = useReducedMotion();
-  const hasCoarsePointer = useHasCoarsePointer();
   const [showAll, setShowAll] = useState(false);
   // One open row at a time — several expanded details would shunt the list around.
   const [expandedKey, setExpandedKey] = useState(null);
@@ -312,7 +305,6 @@ export function StreaksLeaderboard({
         animationIndex={Math.min(index, MAX_VISIBLE_STREAKS)}
         shouldAnimate={shouldAnimate}
         isRevealed={isRevealed}
-        hasCoarsePointer={hasCoarsePointer}
         isExpanded={expandedKey === key}
         onToggle={() =>
           setExpandedKey((previous) => (previous === key ? null : key))
@@ -322,60 +314,58 @@ export function StreaksLeaderboard({
   };
 
   return (
-    <TooltipProvider delayDuration={120}>
-      <div ref={boardRef} className="flex flex-col gap-2 px-1 pb-2">
-        {isSharing && (
-          <div className="mb-1 flex items-baseline justify-between gap-2 border-b pb-1">
-            <h3 className="text-foreground text-sm font-semibold">
-              Training Streaks
-            </h3>
-            <span className="text-muted-foreground text-[10px]">
-              {MIN_STREAK_WEEKS}+ weeks · {MIN_SESSIONS_PER_WEEK}+ sessions/week
-            </span>
+    <div ref={boardRef} className="flex flex-col gap-2 px-1 pb-2">
+      {isSharing && (
+        <div className="mb-1 flex items-baseline justify-between gap-2 border-b pb-1">
+          <h3 className="text-foreground text-sm font-semibold">
+            Training Streaks
+          </h3>
+          <span className="text-muted-foreground text-[10px]">
+            {MIN_STREAK_WEEKS}+ weeks · {MIN_SESSIONS_PER_WEEK}+ sessions/week
+          </span>
+        </div>
+      )}
+
+      <StreakSummaryLine
+        streakCount={ranked.length}
+        longestWeeks={stats.maxWeeks}
+        weeksOnStreak={stats.weeksOnStreak}
+        trainingWeeks={stats.trainingWeeks}
+        streakShare={stats.streakShare}
+        shouldAnimate={shouldAnimate}
+        isRevealed={isRevealed}
+      />
+
+      {visible.map((s, index) => renderStreakBar(s, index))}
+
+      {!isSharing && (hidden > 0 || showAll) && (
+        <button
+          type="button"
+          onClick={() => setShowAll((previous) => !previous)}
+          className="text-muted-foreground/70 hover:text-foreground focus-visible:ring-ring rounded-sm pt-1 text-center text-[10px] transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        >
+          {showAll
+            ? "Show fewer"
+            : `+${hidden} more ${hidden === 1 ? "streak" : "streaks"}`}
+        </button>
+      )}
+      {isSharing && hidden > 0 && (
+        <div className="text-muted-foreground/70 pt-1 text-center text-[10px]">
+          +{hidden} more {hidden === 1 ? "streak" : "streaks"}
+        </div>
+      )}
+
+      {pinnedActive && (
+        <div className="border-border/50 mt-2 flex flex-col gap-1.5 border-t pt-3">
+          <div className="text-foreground/80 text-[10px] leading-none font-medium">
+            Current streak
           </div>
-        )}
+          {renderStreakBar(pinnedActive, MAX_VISIBLE_STREAKS)}
+        </div>
+      )}
 
-        <StreakSummaryLine
-          streakCount={ranked.length}
-          longestWeeks={stats.maxWeeks}
-          weeksOnStreak={stats.weeksOnStreak}
-          trainingWeeks={stats.trainingWeeks}
-          streakShare={stats.streakShare}
-          shouldAnimate={shouldAnimate}
-          isRevealed={isRevealed}
-        />
-
-        {visible.map((s, index) => renderStreakBar(s, index))}
-
-        {!isSharing && (hidden > 0 || showAll) && (
-          <button
-            type="button"
-            onClick={() => setShowAll((previous) => !previous)}
-            className="text-muted-foreground/70 hover:text-foreground focus-visible:ring-ring rounded-sm pt-1 text-center text-[10px] transition-colors focus-visible:ring-2 focus-visible:outline-none"
-          >
-            {showAll
-              ? "Show fewer"
-              : `+${hidden} more ${hidden === 1 ? "streak" : "streaks"}`}
-          </button>
-        )}
-        {isSharing && hidden > 0 && (
-          <div className="text-muted-foreground/70 pt-1 text-center text-[10px]">
-            +{hidden} more {hidden === 1 ? "streak" : "streaks"}
-          </div>
-        )}
-
-        {pinnedActive && (
-          <div className="border-border/50 mt-2 flex flex-col gap-1.5 border-t pt-3">
-            <div className="text-foreground/80 text-[10px] leading-none font-medium">
-              Current streak
-            </div>
-            {renderStreakBar(pinnedActive, MAX_VISIBLE_STREAKS)}
-          </div>
-        )}
-
-        <StreakLegend hasMeets={meetsByStreak.size > 0} />
-      </div>
-    </TooltipProvider>
+      <StreakLegend hasMeets={meetsByStreak.size > 0} />
+    </div>
   );
 }
 
@@ -500,7 +490,6 @@ function StreakBar({
   animationIndex,
   shouldAnimate,
   isRevealed,
-  hasCoarsePointer,
   isExpanded,
   onToggle,
 }) {
@@ -584,7 +573,7 @@ function StreakBar({
         "flex w-full items-center gap-2 rounded-sm text-left",
         isSharing
           ? "cursor-default"
-          : "focus-visible:ring-ring cursor-pointer focus-visible:ring-2 focus-visible:outline-none",
+          : "group/streak hover:bg-muted/60 aria-expanded:bg-muted focus-visible:ring-ring min-h-8 cursor-pointer transition-colors focus-visible:ring-2 focus-visible:outline-none",
       )}
       initial={shouldAnimate ? { opacity: 0, y: 6 } : false}
       animate={
@@ -770,6 +759,12 @@ function StreakBar({
           wk
         </span>
       </span>
+      {!isSharing && (
+        <ChevronDown
+          aria-hidden="true"
+          className="text-muted-foreground group-hover/streak:text-foreground group-focus-visible/streak:text-foreground group-aria-expanded/streak:text-foreground size-4 shrink-0 group-aria-expanded/streak:rotate-180 motion-safe:transition-[color,rotate]"
+        />
+      )}
     </RowTag>
   );
 
@@ -786,23 +781,9 @@ function StreakBar({
     );
   }
 
-  const detailProps = { streak, meets, dateLabel, isMetric };
-
   return (
     <div className="flex flex-col">
-      {/* Hover gets a tooltip because it must not disturb the list while the
-          pointer travels down it. A tap has no hover to fall back on, so the same
-          detail opens inline underneath — and clicking pins it open on desktop too. */}
-      {hasCoarsePointer ? (
-        row
-      ) : (
-        <Tooltip>
-          <TooltipTrigger asChild>{row}</TooltipTrigger>
-          <TooltipContent side="top" align="start" className="max-w-[18rem]">
-            <StreakDetail {...detailProps} />
-          </TooltipContent>
-        </Tooltip>
-      )}
+      {row}
 
       <AnimatePresence initial={false}>
         {isExpanded && (
@@ -815,9 +796,12 @@ function StreakBar({
             transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
           >
             <div className="border-border/50 mt-2 ml-1 border-l pb-1 pl-3">
-              {/* Only the pinned-open copy can be clicked, so it is the one
-                  whose meets open the log. */}
-              <StreakDetail {...detailProps} linkMeets />
+              <StreakDetail
+                streak={streak}
+                meets={meets}
+                dateLabel={dateLabel}
+                isMetric={isMetric}
+              />
             </div>
           </motion.div>
         )}
@@ -865,14 +849,7 @@ function StreakInlineSummary({ streak, meets, isMetric }) {
   );
 }
 
-// Shared by the desktop hover tooltip and the inline tap disclosure.
-function StreakDetail({
-  streak,
-  meets,
-  dateLabel,
-  isMetric,
-  linkMeets = false,
-}) {
+function StreakDetail({ streak, meets, dateLabel, isMetric }) {
   const avgWeekly = Math.round((streak.avgWeeklyTonnage || 0) / 1000);
   const bestWeek = streak.weekCounts?.length
     ? Math.max(...streak.weekCounts)
@@ -890,20 +867,16 @@ function StreakDetail({
         Avg weekly tonnage: ~{avgWeekly.toLocaleString()}k
         {bestWeek !== null && ` · best week: ${bestWeek} sessions`}
       </div>
-      {meets?.map((meet) =>
-        linkMeets ? (
-          <Link
-            key={meet.date}
-            href={getMeetLogHref(meet)}
-            className="block rounded-sm hover:underline"
-            aria-label={`${meet.name ?? "Meet day"}, open ${meet.date} in the log`}
-          >
-            <MeetTooltipLine meet={meet} />
-          </Link>
-        ) : (
-          <MeetTooltipLine key={meet.date} meet={meet} />
-        ),
-      )}
+      {meets?.map((meet) => (
+        <Link
+          key={meet.date}
+          href={getMeetLogHref(meet)}
+          className="block rounded-sm hover:underline"
+          aria-label={`${meet.name ?? "Meet day"}, open ${meet.date} in the log`}
+        >
+          <MeetTooltipLine meet={meet} />
+        </Link>
+      ))}
       {streak.prs?.length > 0 ? (
         <ul className="space-y-0.5">
           {streak.prs.map((pr, idx) => {

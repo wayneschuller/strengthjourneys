@@ -86,6 +86,7 @@ import { HomeWelcome } from "@/components/homepage/home-welcome";
 import { BigFourLiftCards } from "@/components/homepage/big-four-lift-cards";
 import { BigFourSubtitle } from "@/components/homepage/big-four-subtitle";
 import { RotatingSlogan } from "@/components/homepage/rotating-slogan";
+import { ArnoldQuote } from "@/components/homepage/arnold-quote";
 import { GorillaIcon } from "@/components/gorilla-icon";
 import { cn } from "@/lib/utils";
 
@@ -423,6 +424,14 @@ export default function Home({ starterArticles = [] }) {
               compactOnPhones={isLanding}
             />
           </section>
+        )}
+
+        {/* Arnold on tracking reps, as the bridge from the lifts to the tools
+            that track them. Strangers only, like the rest of the pitch. */}
+        {isLanding && (
+          <div data-first-visit="">
+            <ArnoldQuote className="mx-4 mt-24 md:mt-32" />
+          </div>
         )}
 
         <section className={isLanding ? "mt-24 md:mt-32" : "mt-14"}>

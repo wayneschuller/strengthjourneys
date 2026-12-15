@@ -15,7 +15,7 @@
  * Each lift also has a goal for the day: the top set to work up to. The page
  * passes one from today's AI suggestion when that chose the lift; otherwise
  * the first line asks for one, and it is kept with the lift's lines. Every
- * later line is told the goal, so the lines coach toward it.
+ * later line gets that suggestion as context. The lifter’s notes take priority.
  *
  * A line also names the next set it suggests. The page offers that as one of
  * the add-set tiles, only while the sets on screen are the ones it was made

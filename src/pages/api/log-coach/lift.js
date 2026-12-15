@@ -145,11 +145,14 @@ export default async function handler(req, res) {
 
   const stored = await getLogCoachPrompt("lift");
   const { instructions, messages } = buildLogCoachPrompt({
-    promptText: stored?.text || LOG_COACH_BASELINE_PROMPTS.lift,
+    promptText: [
+      stored?.text || LOG_COACH_BASELINE_PROMPTS.lift,
+      "Earlier AI targets, plans and advice are optional. Base the line and nextSet on today's logged work and the lifter's latest stated intent for this lift. A newer set note overrides earlier plans. If they want to repeat the last set, keep its reps and weight unless they specify a change. If they settle on a working weight, respect it until they change their mind. Never push a heavier set just to reach an AI target. Respect pain, fatigue and requests to stop. Apply the same guidance to any new goal.",
+    ].join("\n\n"),
     today: readLifterToday(today),
     liftingContext: summary,
     request: wantGoal
-      ? `${context}\n\nThis lift has no goal for today yet. Along with the line, suggest one: the top set to work up to today.`
+      ? `${context}\n\nThere is no earlier AI suggestion for this lift. If appropriate, suggest a tentative top set consistent with the lifter’s notes, even if already logged.`
       : context,
     // The page sends the summary without today's sets, the same for every
     // set of a session, so after the first line it is read from the cache.

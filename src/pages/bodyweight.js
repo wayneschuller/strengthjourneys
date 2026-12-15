@@ -50,6 +50,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Slider } from "@/components/ui/slider";
 import { Input } from "@/components/ui/input";
 import { roundTenth } from "@/lib/format-utils";
 
@@ -116,7 +117,7 @@ function BodyweightMain() {
   ) : null;
 
   return (
-    <PageContainer>
+    <PageContainer wide>
       <PageHeader>
         <PageHeaderHeading icon={Scale}>
           Bodyweight tracker for lifters
@@ -131,7 +132,9 @@ function BodyweightMain() {
         {!hasLinkedSheet && <WeightClasses />}
         {dataSource === "loading" ||
         dataSource === "restoring" ? null : dataSource === "none" ? (
-          <StartLiftingLogCard payoff="Your bodyweight chart" />
+          <div className="[&>div]:max-w-none">
+            <StartLiftingLogCard payoff="Your bodyweight chart" />
+          </div>
         ) : !hasLinkedSheet ? (
           <SignInNotice isAuthenticated={authStatus === "authenticated"} />
         ) : (
@@ -505,7 +508,7 @@ function WeighInRow({ weighIn, unit, todayIso, takenDates, onSave, onDelete }) {
 
 function SignInNotice({ isAuthenticated }) {
   return (
-    <Card className="mx-auto w-full max-w-2xl">
+    <Card className="md:flex md:items-center md:justify-between md:[&>div:last-child]:pt-6">
       <CardHeader>
         <CardTitle className="text-xl">
           Your weigh-ins, beside your lifts
@@ -552,12 +555,21 @@ function WeightClasses({ latest }) {
   const display = (value) =>
     Number(convertWeight(value, "kg", unit).toFixed(2));
   const label = (i) => (i === limits.length ? limits.at(-1) + "+" : limits[i]);
+  const min = unit === "kg" ? 30 : 65;
+  const max = unit === "kg" ? 180 : 400;
+  const sliderValue = valid ? Math.min(max, Math.max(min, display(kg))) : min;
+  const updateWeight = (text) =>
+    setInput({
+      text,
+      unit,
+      kg: convertWeight(Number(text.replace(",", ".")), unit, "kg"),
+    });
   const distance = (value) => {
     const amount = display(value);
     return (amount === 0 && value > 0 ? "<0.01" : amount) + " " + unit;
   };
   return (
-    <Card className="mx-auto max-w-2xl">
+    <Card>
       <CardHeader>
         <h2 className="text-xl font-semibold">
           IPF powerlifting weight classes
@@ -568,94 +580,115 @@ function WeightClasses({ latest }) {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="flex flex-1 items-end gap-2">
-            <label className="flex-1 text-sm font-medium">
-              Bodyweight
-              <Input
-                className="mt-1 min-w-24"
-                inputMode="decimal"
-                value={input?.text ?? display(kg)}
-                onChange={(e) => {
-                  const text = e.target.value;
-                  setInput({
-                    text,
-                    unit,
-                    kg: convertWeight(
-                      Number(text.replace(",", ".")),
-                      unit,
-                      "kg",
-                    ),
-                  });
-                }}
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div className="flex items-end gap-2">
+                <label className="flex-1 text-sm font-medium">
+                  Bodyweight
+                  <Input
+                    className="mt-1 w-24 text-lg font-semibold tabular-nums"
+                    inputMode="decimal"
+                    value={input?.text ?? display(kg)}
+                    onChange={(e) => updateWeight(e.target.value)}
+                  />
+                </label>
+                <select
+                  aria-label="Weight unit"
+                  className="bg-background h-10 rounded-md border px-2 text-sm"
+                  value={unit}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setInput({
+                      unit: next,
+                      kg,
+                      text: valid
+                        ? String(
+                            Number(convertWeight(kg, "kg", next).toFixed(2)),
+                          )
+                        : "",
+                    });
+                  }}
+                >
+                  <option>kg</option>
+                  <option>lb</option>
+                </select>
+              </div>
+              <div className="bg-muted flex rounded-lg p-1">
+                {Object.keys(OPEN_CLASSES).map((key) => (
+                  <Button
+                    key={key}
+                    size="sm"
+                    variant={category === key ? "default" : "ghost"}
+                    aria-pressed={category === key}
+                    onClick={() => setDivision(key)}
+                  >
+                    {key === "male" ? "Men" : "Women"}
+                  </Button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <Slider
+                aria-label={`Explore bodyweight in ${unit}`}
+                className="h-9"
+                min={min}
+                max={max}
+                step={0.1}
+                value={[sliderValue]}
+                onValueChange={([value]) => updateWeight(String(value))}
+                tooltip={`${sliderValue} ${unit}`}
               />
-            </label>
-            <select
-              aria-label="Weight unit"
-              className="bg-background h-10 rounded-md border px-2 text-sm"
-              value={unit}
-              onChange={(e) => {
-                const next = e.target.value;
-                setInput({
-                  unit: next,
-                  kg,
-                  text: valid
-                    ? String(Number(convertWeight(kg, "kg", next).toFixed(2)))
-                    : "",
-                });
-              }}
-            >
-              <option>kg</option>
-              <option>lb</option>
-            </select>
+              <div className="text-muted-foreground flex justify-between text-xs tabular-nums">
+                <span>
+                  {min} {unit}
+                </span>
+                <span>
+                  {max} {unit}
+                </span>
+              </div>
+            </div>
+            <div className="grid grid-cols-4 gap-1 sm:grid-cols-8">
+              {[...limits, Infinity].map((limit, i) => (
+                <span
+                  key={limit}
+                  className={
+                    valid && i === index
+                      ? "bg-primary text-primary-foreground rounded-md py-2 text-center text-sm font-bold"
+                      : "bg-muted rounded-md py-2 text-center text-sm"
+                  }
+                >
+                  {label(i)} kg
+                </span>
+              ))}
+            </div>
           </div>
-          <div className="bg-muted flex rounded-lg p-1">
-            {Object.keys(OPEN_CLASSES).map((key) => (
-              <Button
-                key={key}
-                size="sm"
-                variant={category === key ? "default" : "ghost"}
-                aria-pressed={category === key}
-                onClick={() => setDivision(key)}
-              >
-                {key === "male" ? "Men" : "Women"}
-              </Button>
-            ))}
+          <div
+            role="status"
+            className="bg-primary/5 flex flex-col justify-center rounded-lg p-5 lg:p-7"
+          >
+            {valid ? (
+              <>
+                <p className="text-primary text-2xl font-bold lg:text-4xl">
+                  {label(index)} kg class
+                </p>
+                <p className="mt-1 text-sm">
+                  {upper
+                    ? kg === upper
+                      ? "Right at the class limit."
+                      : distance(upper - kg) + " below the class limit."
+                    : "This class has no upper limit."}{" "}
+                  {lower &&
+                    distance(kg - lower) +
+                      " above the " +
+                      lower +
+                      " kg cutoff."}
+                </p>
+              </>
+            ) : (
+              "Enter a positive bodyweight."
+            )}
           </div>
-        </div>
-        <div className="grid grid-cols-4 gap-1 sm:grid-cols-8">
-          {[...limits, Infinity].map((limit, i) => (
-            <span
-              key={limit}
-              className={
-                valid && i === index
-                  ? "bg-primary text-primary-foreground rounded-md py-2 text-center text-sm font-bold"
-                  : "bg-muted rounded-md py-2 text-center text-sm"
-              }
-            >
-              {label(i)} kg
-            </span>
-          ))}
-        </div>
-        <div role="status" className="bg-primary/5 rounded-lg p-4">
-          {valid ? (
-            <>
-              <p className="text-primary text-2xl font-bold">
-                {label(index)} kg class
-              </p>
-              <p className="mt-1 text-sm">
-                {upper
-                  ? kg === upper
-                    ? "Right at the class limit."
-                    : distance(upper - kg) + " below the class limit."
-                  : "This class has no upper limit."}{" "}
-                {lower &&
-                  distance(kg - lower) + " above the " + lower + " kg cutoff."}
-              </p>
-            </>
-          ) : (
-            "Enter a positive bodyweight."
-          )}
         </div>
         {latest && input && (
           <Button variant="outline" size="sm" onClick={() => setInput(null)}>
@@ -680,68 +713,70 @@ function WeightClasses({ latest }) {
 
 function BodyweightFaq() {
   return (
-    <section className="mx-auto max-w-2xl">
+    <section>
       <h2 className="mb-2 text-xl font-semibold">
         Bodyweight, muscle gain and fat loss
       </h2>
-      <WeightQuestion question="What are the men’s and women’s IPF Open weight classes?">
-        Men compete at {OPEN_CLASSES.male.join(", ")} and{" "}
-        {OPEN_CLASSES.male.at(-1)}+ kg. Women compete at{" "}
-        {OPEN_CLASSES.female.join(", ")} and {OPEN_CLASSES.female.at(-1)}+ kg.
-        For example, a woman weighing 69 kg competes in the 69 kg class. At
-        69.01 kg she’s in the 76 kg class.
-      </WeightQuestion>
-      <WeightQuestion question="Can I lift more and still get weaker for my bodyweight?">
-        Yes. A 120 kg squat at 80 kg is 1.50 times bodyweight. Squatting 125 kg
-        at 85 kg is about 1.47 times bodyweight. You added 5 kg to the bar, but
-        your bodyweight grew faster in percentage terms. For an absolute
-        strength goal, the heavier squat still counts as progress.
-      </WeightQuestion>
-      <WeightQuestion question="How can I tell if I’m gaining muscle on a bulk?">
-        A scale alone can’t tell you how much of a gain is muscle. Look back
-        over several weeks of training. Can you do more reps with the same
-        weight, depth and effort? Are your waist measurements changing? Keep
-        those observations beside your weigh-ins so you can judge whether the
-        bulk is helping your training.
-      </WeightQuestion>
-      <WeightQuestion question="How much protein helps build muscle?">
-        For healthy adults lifting weights, about 1.6 g of protein per kg of
-        bodyweight per day is a useful reference. At 80 kg that’s about 128 g
-        from all food and supplements combined. A{" "}
-        <a href="https://pubmed.ncbi.nlm.nih.gov/28698222/">
-          review of 49 trials
-        </a>{" "}
-        found that above this intake, extra protein offered little further
-        benefit for lean mass on average. Individual needs vary.
-      </WeightQuestion>
-      <WeightQuestion question="Should I keep lifting while trying to lose fat?">
-        Yes. In a{" "}
-        <a href="https://pubmed.ncbi.nlm.nih.gov/40909191/">
-          review of weight loss studies
-        </a>
-        , adults with overweight or obesity who lifted while dieting lost more
-        fat and retained more lean mass than those who only dieted. The groups
-        lost similar amounts of weight overall. That’s one reason to follow your
-        lifts alongside the scale.
-      </WeightQuestion>
-      <WeightQuestion question="Why did my weight jump overnight?">
-        A salty meal or extra carbohydrates can temporarily increase{" "}
-        <a href="https://health.clevelandclinic.org/weight-fluctuations">
-          water retention
-        </a>
-        . Food and drink still being digested also weigh something. Before
-        changing your plan, compare several weigh-ins taken under similar
-        conditions.
-      </WeightQuestion>
-      <WeightQuestion question="When and how often should I weigh myself?">
-        A weekly morning weigh-in is a simple starting point.{" "}
-        <a href="https://www.england.nhs.uk/long-read/how-to-record-your-weight/">
-          NHS England
-        </a>{" "}
-        recommends using the same scales on a firm, level surface at a
-        consistent time of day. If you weigh more often, compare weekly averages
-        so one unusual morning has less influence.
-      </WeightQuestion>
+      <div className="grid items-start gap-x-10 lg:grid-cols-2">
+        <WeightQuestion question="What are the men’s and women’s IPF Open weight classes?">
+          Men compete at {OPEN_CLASSES.male.join(", ")} and{" "}
+          {OPEN_CLASSES.male.at(-1)}+ kg. Women compete at{" "}
+          {OPEN_CLASSES.female.join(", ")} and {OPEN_CLASSES.female.at(-1)}+ kg.
+          For example, a woman weighing 69 kg competes in the 69 kg class. At
+          69.01 kg she’s in the 76 kg class.
+        </WeightQuestion>
+        <WeightQuestion question="Can I lift more and still get weaker for my bodyweight?">
+          Yes. A 120 kg squat at 80 kg is 1.50 times bodyweight. Squatting 125
+          kg at 85 kg is about 1.47 times bodyweight. You added 5 kg to the bar,
+          but your bodyweight grew faster in percentage terms. For an absolute
+          strength goal, the heavier squat still counts as progress.
+        </WeightQuestion>
+        <WeightQuestion question="How can I tell if I’m gaining muscle on a bulk?">
+          A scale alone can’t tell you how much of a gain is muscle. Look back
+          over several weeks of training. Can you do more reps with the same
+          weight, depth and effort? Are your waist measurements changing? Keep
+          those observations beside your weigh-ins so you can judge whether the
+          bulk is helping your training.
+        </WeightQuestion>
+        <WeightQuestion question="How much protein helps build muscle?">
+          For healthy adults lifting weights, about 1.6 g of protein per kg of
+          bodyweight per day is a useful reference. At 80 kg that’s about 128 g
+          from all food and supplements combined. A{" "}
+          <a href="https://pubmed.ncbi.nlm.nih.gov/28698222/">
+            review of 49 trials
+          </a>{" "}
+          found that above this intake, extra protein offered little further
+          benefit for lean mass on average. Individual needs vary.
+        </WeightQuestion>
+        <WeightQuestion question="Should I keep lifting while trying to lose fat?">
+          Yes. In a{" "}
+          <a href="https://pubmed.ncbi.nlm.nih.gov/40909191/">
+            review of weight loss studies
+          </a>
+          , adults with overweight or obesity who lifted while dieting lost more
+          fat and retained more lean mass than those who only dieted. The groups
+          lost similar amounts of weight overall. That’s one reason to follow
+          your lifts alongside the scale.
+        </WeightQuestion>
+        <WeightQuestion question="Why did my weight jump overnight?">
+          A salty meal or extra carbohydrates can temporarily increase{" "}
+          <a href="https://health.clevelandclinic.org/weight-fluctuations">
+            water retention
+          </a>
+          . Food and drink still being digested also weigh something. Before
+          changing your plan, compare several weigh-ins taken under similar
+          conditions.
+        </WeightQuestion>
+        <WeightQuestion question="When and how often should I weigh myself?">
+          A weekly morning weigh-in is a simple starting point.{" "}
+          <a href="https://www.england.nhs.uk/long-read/how-to-record-your-weight/">
+            NHS England
+          </a>{" "}
+          recommends using the same scales on a firm, level surface at a
+          consistent time of day. If you weigh more often, compare weekly
+          averages so one unusual morning has less influence.
+        </WeightQuestion>
+      </div>
     </section>
   );
 }

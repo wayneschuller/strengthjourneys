@@ -7,12 +7,12 @@
  * by session count, which looked good but promised a per-week explanation the UI
  * never gave — every marked-out block asked a question nothing answered. The bar is
  * a single solid form again; older runs simply fade back so the list reads as a
- * timeline, which the date beside each bar already explains.
+ * timeline, which the date written on each bar already explains.
  *
  * A powerlifting meet that fell inside a run, or in the week that ended it, sits
  * on the bar as a gold medal at the week it happened. It is a mark laid over the bar, not a property of it.
  */
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { differenceInCalendarDays, format, parseISO } from "date-fns";
 import {
@@ -60,8 +60,12 @@ const TIER_META = {
 };
 
 const MAX_VISIBLE_STREAKS = 8;
-const MIN_BAR_HEIGHT_PX = 20;
-const MAX_BAR_HEIGHT_PX = 34;
+const MIN_BAR_HEIGHT_PX = 24;
+const MAX_BAR_HEIGHT_PX = 36;
+// Gap between the start of a bar and the date written inside it.
+const LABEL_INSET_PX = 10;
+const DARK_LABEL = "rgba(15, 23, 42, 0.88)";
+const LIGHT_LABEL = "rgba(255, 255, 255, 0.96)";
 
 // Opening sequence, in seconds. Each bar grows for a time scaled to its length,
 // so the longer runs keep building after the shorter ones have landed and the
@@ -90,13 +94,58 @@ function getRecencyFraction(endWeek, oldestEnd, newestEnd) {
   return (parseISO(endWeek) - parseISO(oldestEnd)) / span;
 }
 
-function formatStreakRange(startWeek, endWeek) {
+function formatStreakRange(startWeek, endWeek, isActive = false) {
   const s = parseISO(startWeek);
   const e = parseISO(endWeek);
+  if (isActive) return `${format(s, "MMM yyyy")} → now`;
   if (s.getFullYear() === e.getFullYear()) {
     return `${format(s, "MMM")} → ${format(e, "MMM yyyy")}`;
   }
   return `${format(s, "MMM yyyy")} → ${format(e, "MMM yyyy")}`;
+}
+
+function getRelativeLuminance(r, g, b) {
+  const [lr, lg, lb] = [r, g, b].map((channel) => {
+    const c = channel / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+}
+
+/*
+ * The date sits on the bar, and the bar colour is a theme variable that runs
+ * from deep green to bright yellow, so the text colour is chosen from the
+ * resolved colour rather than fixed. Re-read whenever the theme class changes.
+ */
+function useLabelColorOnBar(containerRef) {
+  const [labelColor, setLabelColor] = useState(DARK_LABEL);
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return undefined;
+    const read = () => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--heatmap-2)";
+      container.appendChild(probe);
+      const resolved = getComputedStyle(probe).color;
+      probe.remove();
+      const channels = resolved.match(/[\d.]+/g)?.map(Number);
+      if (!channels || channels.length < 3) return;
+      const luminance = getRelativeLuminance(...channels.slice(0, 3));
+      const contrastWithWhite = 1.05 / (luminance + 0.05);
+      const contrastWithDark = (luminance + 0.05) / 0.06;
+      setLabelColor(
+        contrastWithWhite >= contrastWithDark ? LIGHT_LABEL : DARK_LABEL,
+      );
+    };
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class", "style", "data-theme"],
+    });
+    return () => observer.disconnect();
+  }, [containerRef]);
+  return labelColor;
 }
 
 // The meets that belong to a streak, oldest first, each with the week of the
@@ -143,6 +192,7 @@ export function StreaksLeaderboard({
   // canStart hands the card control of the running order: the consistency rings
   // above open first, and the bars grow on the back of that wave.
   const isRevealed = !shouldAnimate || (isBoardInView && canStart);
+  const labelColorOnBar = useLabelColorOnBar(boardRef);
 
   const ranked = useMemo(() => {
     if (!streaks?.length) return [];
@@ -254,6 +304,7 @@ export function StreaksLeaderboard({
         isMetric={isMetric}
         isSharing={isSharing}
         isLongest={s === ranked[0]}
+        labelColorOnBar={labelColorOnBar}
         timing={getBarTiming(
           Math.min(index, MAX_VISIBLE_STREAKS),
           s.weeks / stats.maxWeeks,
@@ -444,6 +495,7 @@ function StreakBar({
   isMetric,
   isSharing,
   isLongest,
+  labelColorOnBar,
   timing,
   animationIndex,
   shouldAnimate,
@@ -452,7 +504,28 @@ function StreakBar({
   isExpanded,
   onToggle,
 }) {
-  const dateLabel = formatStreakRange(streak.startWeek, streak.endWeek);
+  const dateLabel = formatStreakRange(
+    streak.startWeek,
+    streak.endWeek,
+    streak.isActive,
+  );
+  // The date is written twice: once inside the bar in a colour that reads on
+  // it, once in the space after the bar in the page's text colour. Each copy is
+  // laid out against the full track width and clipped to its own side, so a
+  // label longer than a short bar carries on past the bar's end without being
+  // measured, and the growing bar uncovers its half as it arrives.
+  // A short live run spills its date past the bar, so the live dot goes after
+  // whichever ends later: the bar or the words.
+  const labelTextRef = useRef(null);
+  const [labelWidthPx, setLabelWidthPx] = useState(0);
+  useLayoutEffect(() => {
+    if (!streak.isActive || !labelTextRef.current) return;
+    setLabelWidthPx(labelTextRef.current.offsetWidth);
+  }, [streak.isActive, dateLabel]);
+  const labelTextClass = cn(
+    "absolute inset-y-0 flex items-center whitespace-nowrap text-[11px] leading-none tabular-nums",
+    streak.isActive ? "font-semibold" : "font-medium",
+  );
 
   // mask-image is unsupported by html2canvas-pro, so skip the active-streak
   // fade-trail during capture — the bar would otherwise still get the mask
@@ -463,7 +536,7 @@ function StreakBar({
     overflow: "hidden",
     width: `${lengthPct}%`,
     height: `${heightPx}px`,
-    borderRadius: "5px",
+    borderRadius: "7px",
     // Every bar is the same heatmap green so the board reads as one material.
     // The run in progress used to be painted in --primary, which is near-black
     // in the default theme and landed like a hole punched in the list. It now
@@ -481,7 +554,8 @@ function StreakBar({
       ? "inset 0 0 0 1px rgba(255,255,255,0.40), 0 1px 4px rgba(0,0,0,0.18)"
       : "0 1px 2px rgba(0,0,0,0.08)",
     // Oldest run on the board sits furthest back; the date beside it says why.
-    opacity: streak.isActive ? 1 : 0.45 + 0.55 * recency,
+    // Kept gentle now the date is written on the bar and has to stay legible.
+    opacity: streak.isActive ? 1 : 0.72 + 0.28 * recency,
     ...(streak.isActive && !isSharing
       ? {
           maskImage: "linear-gradient(to right, black 88%, transparent 100%)",
@@ -530,17 +604,6 @@ function StreakBar({
           : undefined
       }
     >
-      <span
-        className={cn(
-          "w-[86px] shrink-0 truncate text-[10px] leading-none sm:w-[104px]",
-          streak.isActive
-            ? "text-foreground font-semibold"
-            : "text-muted-foreground",
-        )}
-      >
-        {dateLabel}
-      </span>
-
       <div className="relative min-w-0 flex-1">
         {/* Clip-wipe rather than a width tween so the bar's lit surface keeps
             its shape while it reveals. */}
@@ -568,6 +631,17 @@ function StreakBar({
               : undefined
           }
         >
+          <span
+            aria-hidden
+            className={cn(labelTextClass, "left-0")}
+            style={{
+              width: `${10000 / lengthPct}%`,
+              paddingLeft: LABEL_INSET_PX,
+              color: labelColorOnBar,
+            }}
+          >
+            <span ref={labelTextRef}>{dateLabel}</span>
+          </span>
           {/* One pass of light across the longest run as it lands: the record
               on the board gets its moment, once, and then the board goes still. */}
           {isLongest && shouldAnimate && (
@@ -588,6 +662,26 @@ function StreakBar({
             />
           )}
         </motion.div>
+        {lengthPct < 100 && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 right-0 overflow-hidden"
+            style={{ left: `${lengthPct}%` }}
+          >
+            <span
+              className={cn(
+                labelTextClass,
+                streak.isActive ? "text-foreground" : "text-muted-foreground",
+              )}
+              style={{
+                left: `${(-lengthPct / (100 - lengthPct)) * 100}%`,
+                paddingLeft: LABEL_INSET_PX,
+              }}
+            >
+              {dateLabel}
+            </span>
+          </span>
+        )}
         {/* Meet medals are siblings of the bar for the same reason as the live
             dot below: the bar clips, masks and fades, and a medal should do
             none of those. Each one sits over the week its meet happened and
@@ -629,7 +723,11 @@ function StreakBar({
           <motion.span
             aria-hidden
             className="pointer-events-none absolute top-1/2 -translate-y-1/2"
-            style={{ left: `calc(${Math.min(lengthPct, 98)}% + 6px)` }}
+            style={{
+              left: `max(calc(${Math.min(lengthPct, 98)}% + 6px), ${
+                LABEL_INSET_PX + labelWidthPx + 6
+              }px)`,
+            }}
             initial={shouldAnimate ? { scale: 0 } : false}
             animate={{ scale: isRevealed ? 1 : 0 }}
             transition={
@@ -716,7 +814,7 @@ function StreakBar({
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
           >
-            <div className="border-border/50 mt-2 ml-[94px] border-l pb-1 pl-3 sm:ml-[112px]">
+            <div className="border-border/50 mt-2 ml-1 border-l pb-1 pl-3">
               {/* Only the pinned-open copy can be clicked, so it is the one
                   whose meets open the log. */}
               <StreakDetail {...detailProps} linkMeets />

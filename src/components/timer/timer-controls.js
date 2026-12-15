@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { formatAlarmLabel, useTimer } from "@/hooks/use-timer";
+import { formatAlarmLabel, REST_DURATIONS, useTimer } from "@/hooks/use-timer";
 import { cn } from "@/lib/utils";
 
 // A repeating ping rather than a one-shot alarm: a lifter who misses one still
@@ -31,11 +31,11 @@ import { cn } from "@/lib/utils";
 // runs. The clock never stops at any of them.
 export const PING_INTERVALS = [
   { label: "Off", shortLabel: "Off", seconds: 0 },
-  { label: "2 min", shortLabel: "2m", seconds: 120 },
-  { label: "3 min", shortLabel: "3m", seconds: 180 },
-  { label: "5 min", shortLabel: "5m", seconds: 300 },
-  { label: "7 min", shortLabel: "7m", seconds: 420 },
-  { label: "10 min", shortLabel: "10m", seconds: 600 },
+  ...REST_DURATIONS.map((seconds) => ({
+    label: `${seconds / 60} min`,
+    shortLabel: `${seconds / 60}m`,
+    seconds,
+  })),
 ];
 
 /**

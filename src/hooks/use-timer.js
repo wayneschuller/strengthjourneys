@@ -48,7 +48,13 @@ const TimerContext = createContext();
 // needs the ticking context.
 const LogRestContext = createContext();
 export const useLogRestTimer = () => useContext(LogRestContext);
-export const REST_DURATIONS = [60, 90, 120, 180, 300];
+export const REST_DURATIONS = [180, 300, 420, 600, 900];
+
+// Keep existing timers enabled when their old short preset is retired.
+function timerPreset(seconds) {
+  if ([60, 90, 120].includes(seconds)) return REST_DURATIONS[0];
+  return REST_DURATIONS.includes(seconds) ? seconds : 0;
+}
 
 export const useTimer = () => useContext(TimerContext);
 
@@ -99,7 +105,7 @@ export const TimerProvider = ({ children }) => {
     0,
     { initializeWithValue: false },
   );
-  const restSeconds = REST_DURATIONS.includes(duration) ? duration : 0;
+  const restSeconds = timerPreset(duration);
   const [restActive, setRestActive] = useState(false);
   const [savedPingInterval, setPingIntervalSeconds] = useLocalStorage(
     LOCAL_STORAGE_KEYS.TIMER_PING_INTERVAL,
@@ -109,7 +115,7 @@ export const TimerProvider = ({ children }) => {
 
   // A log rest is visual only. Keep the regular timer's sound and interval
   // preferences intact for when the user resets the clock.
-  const pingIntervalSeconds = restActive ? 0 : savedPingInterval;
+  const pingIntervalSeconds = restActive ? 0 : timerPreset(savedPingInterval);
 
   // Seeds the rotating nudge phrases. Lazily initialised once per session so the
   // wording varies between workouts while staying stable across every render of

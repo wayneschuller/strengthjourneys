@@ -498,7 +498,7 @@ function StreakBar({
     streak.endWeek,
     streak.isActive,
   );
-  // The date is written twice: once inside the bar in a colour that reads on
+  // The label is written twice: once inside the bar in a colour that reads on
   // it, once in the space after the bar in the page's text colour. Each copy is
   // laid out against the full track width and clipped to its own side, so a
   // label longer than a short bar carries on past the bar's end without being
@@ -508,17 +508,44 @@ function StreakBar({
   const labelTextRef = useRef(null);
   const [labelWidthPx, setLabelWidthPx] = useState(0);
   useLayoutEffect(() => {
-    if (!streak.isActive || !labelTextRef.current) return;
+    if (!(streak.isActive || meets?.length) || !labelTextRef.current) return;
     setLabelWidthPx(labelTextRef.current.offsetWidth);
-  }, [streak.isActive, dateLabel]);
+  }, [streak.isActive, dateLabel, meets, isSharing, streak.weeks]);
   const labelTextClass = cn(
     "absolute inset-y-0 flex items-center whitespace-nowrap text-[11px] leading-none tabular-nums",
     streak.isActive ? "font-semibold" : "font-medium",
   );
 
+  // Reserve the final digit width so the date stays still as the weeks tick up.
+  const label = isSharing ? (
+    dateLabel
+  ) : (
+    <span className="inline-flex items-center gap-1.5">
+      <span className="inline-flex items-baseline text-sm font-bold">
+        <span style={{ minWidth: `${String(streak.weeks).length}ch` }}>
+          <StreakCount
+            value={streak.weeks}
+            shouldAnimate={shouldAnimate}
+            isRevealed={isRevealed}
+            duration={timing.duration}
+            delay={timing.delay}
+          />
+        </span>
+        w
+      </span>
+      {dateLabel}
+      <ChevronDown
+        aria-hidden="true"
+        className="size-3.5 shrink-0 opacity-80 group-hover/streak:opacity-100 group-aria-expanded/streak:rotate-180 group-aria-expanded/streak:opacity-100 motion-safe:transition-[opacity,rotate]"
+      />
+    </span>
+  );
+
   // mask-image is unsupported by html2canvas-pro, so skip the active-streak
   // fade-trail during capture — the bar would otherwise still get the mask
   // computed-style and the captured image would clip the right edge.
+  // A short active bar can end mid-label. Keep the text opaque up to the cut.
+  const activeMask = `linear-gradient(to right, black max(88%, ${LABEL_INSET_PX + labelWidthPx}px), transparent 100%)`;
   const barStyle = {
     position: "relative",
     // Keeps the opening sheen inside the bar's rounded corners.
@@ -547,9 +574,8 @@ function StreakBar({
     opacity: streak.isActive ? 1 : 0.72 + 0.28 * recency,
     ...(streak.isActive && !isSharing
       ? {
-          maskImage: "linear-gradient(to right, black 88%, transparent 100%)",
-          WebkitMaskImage:
-            "linear-gradient(to right, black 88%, transparent 100%)",
+          maskImage: activeMask,
+          WebkitMaskImage: activeMask,
         }
       : null),
   };
@@ -573,7 +599,7 @@ function StreakBar({
         "flex w-full items-center gap-2 rounded-sm text-left",
         isSharing
           ? "cursor-default"
-          : "group/streak hover:bg-muted/60 aria-expanded:bg-muted focus-visible:ring-ring min-h-8 cursor-pointer transition-colors focus-visible:ring-2 focus-visible:outline-none",
+          : "group/streak min-h-8 cursor-pointer focus-visible:outline-none",
       )}
       initial={shouldAnimate ? { opacity: 0, y: 6 } : false}
       animate={
@@ -597,6 +623,7 @@ function StreakBar({
         {/* Clip-wipe rather than a width tween so the bar's lit surface keeps
             its shape while it reveals. */}
         <motion.div
+          className="group-hover/streak:brightness-110 group-aria-expanded/streak:brightness-110 motion-safe:transition-[filter]"
           style={barStyle}
           initial={shouldAnimate ? { clipPath: "inset(0 100% 0 0)" } : false}
           // Left unset when not animating so the share capture, which does not
@@ -629,7 +656,9 @@ function StreakBar({
               color: labelColorOnBar,
             }}
           >
-            <span ref={labelTextRef}>{dateLabel}</span>
+            <span ref={labelTextRef} className="flex">
+              {label}
+            </span>
           </span>
           {/* One pass of light across the longest run as it lands: the record
               on the board gets its moment, once, and then the board goes still. */}
@@ -651,6 +680,13 @@ function StreakBar({
             />
           )}
         </motion.div>
+        {!isSharing && (
+          <span
+            aria-hidden
+            className="group-focus-visible/streak:ring-ring group-aria-expanded/streak:inset-ring-foreground/25 pointer-events-none absolute inset-y-0 left-0 rounded-[7px] group-focus-visible/streak:ring-2 group-focus-visible/streak:ring-offset-2 group-aria-expanded/streak:inset-ring-2"
+            style={{ width: `${lengthPct}%` }}
+          />
+        )}
         {lengthPct < 100 && (
           <span
             aria-hidden
@@ -667,7 +703,7 @@ function StreakBar({
                 paddingLeft: LABEL_INSET_PX,
               }}
             >
-              {dateLabel}
+              {label}
             </span>
           </span>
         )}
@@ -675,14 +711,19 @@ function StreakBar({
             dot below: the bar clips, masks and fades, and a medal should do
             none of those. Each one sits over the week its meet happened and
             pops in as the growing bar gets there. */}
-        {meets?.map((meet) => {
+        {meets?.map((meet, index) => {
           const along = (meet.weekIndex + 0.5) / streak.weeks;
           return (
             <motion.span
               key={meet.date}
               aria-hidden
               className="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2"
-              style={{ left: `${lengthPct * along}%` }}
+              // Keep early meets clear of the longer inline label on narrow screens.
+              style={{
+                left: isSharing
+                  ? `${lengthPct * along}%`
+                  : `max(${lengthPct * along}%, ${LABEL_INSET_PX + labelWidthPx + 10 + index * 15}px)`,
+              }}
               initial={shouldAnimate ? { scale: 0 } : false}
               animate={
                 shouldAnimate ? { scale: isRevealed ? 1 : 0 } : undefined
@@ -714,7 +755,7 @@ function StreakBar({
             className="pointer-events-none absolute top-1/2 -translate-y-1/2"
             style={{
               left: `max(calc(${Math.min(lengthPct, 98)}% + 6px), ${
-                LABEL_INSET_PX + labelWidthPx + 6
+                LABEL_INSET_PX + labelWidthPx + 6 + (meets?.length ?? 0) * 15
               }px)`,
             }}
             initial={shouldAnimate ? { scale: 0 } : false}
@@ -741,29 +782,18 @@ function StreakBar({
         )}
       </div>
 
-      {/* Fixed width so every bar ends at the same x and lengths stay comparable. */}
-      <span
-        className={cn(
-          "w-[38px] shrink-0 text-right text-sm leading-none font-semibold tabular-nums",
-          streak.isActive ? "text-primary" : "text-foreground",
-        )}
-      >
-        <StreakCount
-          value={streak.weeks}
-          shouldAnimate={shouldAnimate}
-          isRevealed={isRevealed}
-          duration={timing.duration}
-          delay={timing.delay}
-        />
-        <span className="text-muted-foreground ml-0.5 text-[10px] font-normal">
-          wk
+      {isSharing && (
+        <span
+          className={cn(
+            "w-[38px] shrink-0 text-right text-sm leading-none font-semibold tabular-nums",
+            streak.isActive ? "text-primary" : "text-foreground",
+          )}
+        >
+          {streak.weeks}
+          <span className="text-muted-foreground ml-0.5 text-[10px] font-normal">
+            wk
+          </span>
         </span>
-      </span>
-      {!isSharing && (
-        <ChevronDown
-          aria-hidden="true"
-          className="text-muted-foreground group-hover/streak:text-foreground group-focus-visible/streak:text-foreground group-aria-expanded/streak:text-foreground size-4 shrink-0 group-aria-expanded/streak:rotate-180 motion-safe:transition-[color,rotate]"
-        />
       )}
     </RowTag>
   );

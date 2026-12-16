@@ -628,6 +628,43 @@ function UncuratedLiftGuide({ slug }) {
 function LiftAnalysisSections({ liftType, isBigFour, strengthLevelsPath }) {
   // The E1RM chart can omit light sessions, so sync by date, never array index.
   const syncId = useId();
+  const [dismissed, setDismissed] = useState(false);
+
+  // A touch selection can linger on both synced charts after a swipe.
+  // Leave the plots mounted so dismissing it preserves the range and series.
+  useEffect(() => {
+    const onPointerDown = (event) => {
+      const plot = event.target.closest?.(
+        "#progress-chart .recharts-wrapper, #tonnage-chart .recharts-wrapper",
+      );
+      setDismissed(!plot);
+    };
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setDismissed(true);
+    };
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
+
+  const resumeSelection = dismissed
+    ? {
+        onPointerMove: (event) => {
+          if (
+            event.pointerType === "mouse" &&
+            event.target.closest?.(".recharts-wrapper")
+          )
+            setDismissed(false);
+        },
+        onKeyDown: (event) => {
+          if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key))
+            setDismissed(false);
+        },
+      }
+    : {};
   return (
     <>
       {/* Even halves: the journey card is dense enough to hold its own against
@@ -649,11 +686,19 @@ function LiftAnalysisSections({ liftType, isBigFour, strengthLevelsPath }) {
         </div>
       </SectionReveal>
       {/* The log's progression badge deep links here. */}
-      <SectionReveal id="progress-chart">
-        <VisualizerMini syncId={syncId} liftType={liftType} />
+      <SectionReveal id="progress-chart" {...resumeSelection}>
+        <VisualizerMini
+          syncId={syncId}
+          dismissed={dismissed}
+          liftType={liftType}
+        />
       </SectionReveal>
-      <SectionReveal id="tonnage-chart">
-        <TonnageChart syncId={syncId} liftType={liftType} />
+      <SectionReveal id="tonnage-chart" {...resumeSelection}>
+        <TonnageChart
+          syncId={syncId}
+          dismissed={dismissed}
+          liftType={liftType}
+        />
       </SectionReveal>
       {strengthLevelsPath && (
         <SectionReveal id="strength-standards">

@@ -528,8 +528,15 @@ function PastSessionSmartAddButtons({
     : { duration: 0.18, ease: "easeOut" };
 
   return (
+    // Collapsed, this is a small pill sized to its label, so a past session's
+    // card is not crossed by a full-width strip. It widens into the full
+    // suggestion grid only once opened.
     <div
-      className="border-border bg-muted/20 mt-2 overflow-hidden rounded-b-xl border-t"
+      className={
+        isExpanded
+          ? "border-border bg-muted/20 mt-2 overflow-hidden rounded-b-xl border-t"
+          : "mt-2 mb-3 ml-4 w-fit"
+      }
       onMouseEnter={() => setIsExpanded(true)}
       onMouseLeave={() => setIsExpanded(false)}
       onFocusCapture={() => setIsExpanded(true)}
@@ -542,7 +549,11 @@ function PastSessionSmartAddButtons({
       <button
         type="button"
         disabled={disabled}
-        className={`text-muted-foreground flex w-full items-center justify-between px-4 py-2.5 text-left text-xs transition-colors ${
+        className={`text-muted-foreground flex items-center text-left text-xs transition-colors ${
+          isExpanded
+            ? "w-full justify-between px-4 py-2.5"
+            : "border-border bg-muted/20 gap-1.5 rounded-full border py-1.5 pr-2 pl-3"
+        } ${
           disabled
             ? "cursor-not-allowed opacity-50"
             : "hover:bg-accent/30 hover:text-foreground"

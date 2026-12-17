@@ -59,12 +59,12 @@ export function DashboardGreeting({
   }, [isStoryReady, hasStory]);
 
   return (
-    <div className="flex w-full min-w-0 flex-col items-start gap-2.5">
+    <div className="flex w-full min-w-0 flex-col items-start gap-2.5 lg:flex-row lg:items-center lg:gap-5">
       {/* No name (anonymous import, or the session still loading): no
           greeting, but the story below keeps its delayed reveal. */}
       {firstName && (
         <motion.h1
-          className="max-w-full text-2xl leading-tight font-semibold tracking-tight text-balance wrap-anywhere sm:text-3xl lg:text-[2rem]"
+          className="max-w-full shrink-0 text-2xl leading-tight font-semibold tracking-tight text-balance wrap-anywhere sm:text-3xl lg:text-[2rem]"
           initial={{ opacity: 0, y: prefersReducedMotion ? 0 : 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, ease: "easeOut" }}
@@ -77,7 +77,7 @@ export function DashboardGreeting({
 
       {isStoryReady && children && (
         <motion.div
-          className="hidden w-full min-w-0 has-[[data-story-line]]:block"
+          className="hidden w-full min-w-0 has-[[data-story-line]]:block lg:flex-1"
           inert={!isRevealed}
           initial={false}
           animate={{

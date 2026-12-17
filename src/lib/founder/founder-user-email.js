@@ -1,21 +1,92 @@
-// A single display word can just as easily be a handle. Even Google's
-// given_name can be the first word of a nickname like "The Tortoise".
+// Google can split a nickname into given and family names just like a real name.
+const unlikelyName =
+  /^(the|an|mr|mrs|ms|dr|coach|user|unknown|admin|test|big|little|lil|strong|mighty|huge|super|king|captain|anonymous|guest)$/i;
+
+function plausibleName(name) {
+  return (
+    name.length >= 2 &&
+    name.length <= 40 &&
+    !unlikelyName.test(name) &&
+    /^\p{L}[\p{L}\p{M}]*(?:['’-]\p{L}[\p{L}\p{M}]*)*$/u.test(name) &&
+    !/\p{Ll}\p{Lu}.*\p{Ll}\p{Lu}/u.test(name)
+  );
+}
+
+// Never print a mailbox handle. For an alias, allow a name corroborated by
+// a separate profile word, or a familiar first name at the start of the
+// address. Keep short names out of prefix matching (e.g. "sam" in "sample").
+const emailNames = [
+  "Alexander",
+  "Alexandra",
+  "Andrew",
+  "Anthony",
+  "Benjamin",
+  "Charlotte",
+  "Christopher",
+  "Daniel",
+  "David",
+  "Elizabeth",
+  "Emily",
+  "Hannah",
+  "James",
+  "Jennifer",
+  "Jessica",
+  "Jonathan",
+  "Joseph",
+  "Joshua",
+  "Matthew",
+  "Michael",
+  "Nathan",
+  "Nicholas",
+  "Olivia",
+  "Patrick",
+  "Rebecca",
+  "Richard",
+  "Robert",
+  "Samuel",
+  "Sarah",
+  "Sophie",
+  "Thomas",
+  "William",
+];
+
+function nameFromEmail(email, words) {
+  if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+$/.test(email))
+    return null;
+  const [local] = email.toLowerCase().split(/[@+]/);
+  const [first] = local.split(/[._\d-]/);
+  // A title can precede a real name. An alias repeated in the email
+  // (e.g. "The Tortoise" and tortoise42) gives us no extra evidence.
+  if (
+    /^(coach|dr|mr|mrs|ms)\.?$/i.test(words[0]) &&
+    words[1]?.toLowerCase() === first &&
+    plausibleName(words[1])
+  )
+    return words[1];
+  const matches = emailNames.filter((name) => {
+    const prefix = name.toLowerCase();
+    if (first === prefix) return true;
+    // Longer names can also lead a joined handle. Avoid common extensions
+    // such as Daniel/Danielle and David/Davidson.
+    return (
+      prefix.length >= 6 &&
+      first.startsWith(prefix) &&
+      /^[a-z]{4,}$/.test(first.slice(prefix.length))
+    );
+  });
+  return matches.length === 1 ? matches[0] : null;
+}
+
 function greeting(user) {
   const display = typeof user?.name === "string" ? user.name.trim() : "";
   const given =
     typeof user?.firstName === "string" ? user.firstName.trim() : "";
   const words = display.split(/\s+/u);
   const name = given || words[0];
-  if (
-    (words.length < 2 && (!given || display === given)) ||
-    name.length < 2 ||
-    name.length > 40 ||
-    /^(the|an|mr|mrs|ms|dr|coach|user|unknown|admin|test)$/i.test(name) ||
-    !/^\p{L}[\p{L}\p{M}]*(?:['’-]\p{L}[\p{L}\p{M}]*)*$/u.test(name) ||
-    /\p{Ll}\p{Lu}.*\p{Ll}\p{Lu}/u.test(name)
-  )
-    return "Hi there,";
-  return `Hi ${name},`;
+  const hasContext = words.length >= 2 || (given && display !== given);
+  if (hasContext && plausibleName(name)) return `Hi ${name},`;
+  const fallback = nameFromEmail(user?.email, words);
+  return fallback ? `Hi ${fallback},` : "Hi there,";
 }
 
 // Only use known entry points. Setup can change before Resend delivers

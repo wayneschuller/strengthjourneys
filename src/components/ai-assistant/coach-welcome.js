@@ -83,7 +83,7 @@ function useTypeIntoComposer() {
 }
 
 /**
- * A suggested question as a pill that fades up in turn, with a hover arrow.
+ * A suggested question as a button that fades up in turn, with a hover arrow.
  * @param {Object} props
  * @param {string} props.question
  * @param {React.ReactNode} [props.label] Shown in place of the question.
@@ -105,7 +105,7 @@ export function SuggestionChip({
   return (
     <Suggestion
       className={cn(
-        "group border-border/70 bg-background text-foreground hover:border-primary/50 hover:bg-primary/5 hover:text-foreground disabled:text-muted-foreground animate-in fade-in slide-in-from-bottom-2 fill-mode-both h-auto min-h-9 gap-2 py-2 pr-3 pl-3.5 text-left whitespace-normal shadow-xs duration-500 hover:-translate-y-px hover:shadow-sm",
+        "group border-border/70 bg-background text-foreground hover:border-primary/50 hover:bg-primary/5 hover:text-foreground disabled:text-muted-foreground animate-in fade-in slide-in-from-bottom-2 fill-mode-both h-auto min-h-11 max-w-full gap-2 py-2 pr-3 pl-3.5 text-left whitespace-normal shadow-xs duration-500 hover:-translate-y-px hover:shadow-sm",
         className,
       )}
       style={{ animationDelay: `${index * 70}ms` }}
@@ -115,8 +115,8 @@ export function SuggestionChip({
       {...props}
     >
       <Icon className="text-primary/70 group-hover:text-primary size-3.5 shrink-0 transition-colors" />
-      <span>{label ?? question}</span>
-      <ArrowRight className="text-primary size-3.5 shrink-0 -translate-x-1 opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100" />
+      <span className="min-w-0 wrap-anywhere">{label ?? question}</span>
+      <ArrowRight className="text-primary ml-auto size-3.5 shrink-0 -translate-x-1 opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100" />
     </Suggestion>
   );
 }
@@ -214,12 +214,12 @@ export function CoachWelcome({
       {/* A soft glow behind the greeting */}
       <div
         aria-hidden
-        className="bg-primary/10 pointer-events-none absolute top-1/4 left-1/2 size-72 -translate-x-1/2 rounded-full blur-3xl"
+        className="bg-primary/5 pointer-events-none absolute top-0 left-1/2 size-48 -translate-x-1/2 rounded-full blur-3xl"
       />
       <div className="relative flex w-full max-w-3xl flex-col items-center gap-3">
         <div
           ref={robotRef}
-          className="animate-in fade-in zoom-in-75 border-primary/20 from-primary/15 to-primary/5 text-primary bg-background/60 flex size-16 items-center justify-center rounded-2xl border bg-gradient-to-br shadow-sm backdrop-blur-sm duration-700"
+          className="animate-in fade-in zoom-in-75 border-primary/20 from-primary/15 to-primary/5 text-primary bg-background/60 flex size-14 items-center justify-center rounded-2xl border bg-gradient-to-br shadow-sm backdrop-blur-sm duration-700"
         >
           <CoachRobot
             look={look}
@@ -228,9 +228,9 @@ export function CoachWelcome({
             move={move}
           />
         </div>
-        <h3 className="animate-in fade-in slide-in-from-bottom-1 text-center text-xl font-semibold tracking-tight duration-700 sm:text-2xl">
+        <h2 className="animate-in fade-in slide-in-from-bottom-1 text-center text-2xl font-semibold tracking-tight text-balance duration-700 sm:text-4xl">
           {greeting}
-        </h3>
+        </h2>
         {celebration && (
           <SuggestionChip
             question={celebration.prompt}
@@ -246,48 +246,49 @@ export function CoachWelcome({
             className="border-primary/40 bg-primary/10 hover:bg-primary/15 my-1 font-semibold"
           />
         )}
-        <p className="text-muted-foreground animate-in fade-in max-w-md text-center text-sm duration-1000">
+        <p className="text-muted-foreground animate-in fade-in max-w-lg text-center text-sm text-balance duration-1000 sm:text-base">
           {description}
         </p>
         <div className="animate-in fade-in slide-in-from-bottom-2 mt-4 w-full duration-700">
           {composer}
         </div>
         {suggestions && (
-          <Suggestions className="mt-4 justify-center gap-2.5">
-            {suggestions.map(({ text, icon }, i) => (
-              <SuggestionChip
-                key={text}
-                question={text}
-                index={i + 3}
-                icon={icon}
-                disabled={disabled}
-                onSelect={pick}
-                onPointerEnter={(event) => lookAt(event, text)}
-                onPointerLeave={lookAway}
-                onFocus={(event) => lookAt(event, text)}
-                onBlur={lookAway}
-              />
-            ))}
-            {/* Its own centred row under the chips, however they wrap */}
-            {onShuffle && (
-              <div className="flex basis-full justify-center">
+          <div className="mt-2 w-full">
+            <div className="mb-2 flex items-center justify-between px-1">
+              <h3 className="text-sm font-medium">Try asking</h3>
+              {onShuffle && (
                 <Suggestion
                   suggestion="More ideas"
+                  variant="ghost"
                   onClick={() => {
                     playMove("coach-bot-nod");
                     onShuffle();
                   }}
-                  className="group text-muted-foreground hover:text-foreground hover:border-primary/50 border-border/70 animate-in fade-in fill-mode-both h-auto min-h-9 gap-2 border-dashed bg-transparent py-2 pr-3.5 pl-3 duration-500"
-                  style={{
-                    animationDelay: `${(suggestions.length + 3) * 70}ms`,
-                  }}
+                  className="group text-muted-foreground hover:text-foreground gap-2 px-2 text-xs"
                 >
-                  <Shuffle className="size-3.5 shrink-0 transition-transform group-hover:rotate-12" />
-                  <span>More ideas</span>
+                  <Shuffle className="size-3.5 transition-transform group-hover:rotate-12" />
+                  More ideas
                 </Suggestion>
-              </div>
-            )}
-          </Suggestions>
+              )}
+            </div>
+            <Suggestions className="grid grid-cols-1 items-stretch gap-2 sm:grid-cols-2">
+              {suggestions.map(({ text, icon }, i) => (
+                <SuggestionChip
+                  key={text}
+                  className="justify-start rounded-2xl py-3 font-normal"
+                  question={text}
+                  index={i + 3}
+                  icon={icon}
+                  disabled={disabled}
+                  onSelect={pick}
+                  onPointerEnter={(event) => lookAt(event, text)}
+                  onPointerLeave={lookAway}
+                  onFocus={(event) => lookAt(event, text)}
+                  onBlur={lookAway}
+                />
+              ))}
+            </Suggestions>
+          </div>
         )}
       </div>
     </div>

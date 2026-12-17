@@ -64,6 +64,15 @@
  * turn reasoning off, and on "low" took 1.3-6.4s to the first word and
  * 7.0-11.6s in full, against 0.7-1.3s and 3.6-4.6s.
  *
+ * Dec 17 2026: Muse Ember 1.1 (Meta) joined for everyone. It cannot turn
+ * reasoning off, so its entry sets `reasoning` to its lowest level; entries
+ * without one run on "none". The hidden reasoning is billed as output and
+ * counts against the answer's token cap.
+ * On the 2026-12-09b edition with a synthetic log it passed 21 of 22 eval
+ * cases to Haiku's 17, and both passed all 12 under-18 runs. Answers took
+ * 1.0-4.6s in full. Weak spots: a muddled 12-week program and one garbled
+ * phrase, so it is an option and not the default.
+ *
  * `access` gates a model: "everyone", or "signed-in", which doubles as a
  * sign-in nudge in the switcher. The server enforces it (lib/ai/models.js);
  * the page only uses it to show the lock. A future supporter level would be
@@ -78,7 +87,7 @@ export const DEFAULT_CHAT_MODEL_ID = "claude-haiku-5.5";
 export const FALLBACK_CHAT_MODEL_ID = "gpt-6-luna";
 
 /**
- * @type {{ id: string, label: string, provider: "xai"|"openai"|"anthropic"|"deepseek", blurb: string, openWeights: boolean, cost: string, access: "everyone"|"signed-in", gatewayId?: string }[]}
+ * @type {{ id: string, label: string, provider: "xai"|"openai"|"anthropic"|"deepseek"|"meta", blurb: string, openWeights: boolean, cost: string, access: "everyone"|"signed-in", gatewayId?: string, reasoning?: string }[]}
  */
 export const CHAT_MODELS = [
   {
@@ -147,6 +156,17 @@ export const CHAT_MODELS = [
     cost: "Low cost",
     access: "everyone",
   },
+  {
+    id: "muse-ember-1.1",
+    label: "Muse Ember 1.1",
+    provider: "meta",
+    gatewayId: "meta/muse-ember-1.1",
+    reasoning: "minimal",
+    blurb: "Thinks briefly first, then answers quickly",
+    openWeights: false,
+    cost: "Low cost",
+    access: "everyone",
+  },
 ];
 
 export const PROVIDER_NAMES = {
@@ -154,6 +174,7 @@ export const PROVIDER_NAMES = {
   openai: "OpenAI",
   anthropic: "Anthropic",
   deepseek: "DeepSeek",
+  meta: "Meta",
 };
 
 /**

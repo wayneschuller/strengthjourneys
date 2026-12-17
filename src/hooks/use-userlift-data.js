@@ -45,6 +45,7 @@ import {
   calculateLiftTypes,
 } from "@/lib/processing-utils";
 import { processStreakLeaderboard } from "@/lib/home-dashboard/streak-leaderboard-metrics";
+import { processSessionHighlights } from "@/lib/session-highlights";
 import { processMeetDays } from "@/lib/meet-detection";
 import {
   applyDateOutlierPreviewFix,
@@ -278,6 +279,7 @@ export const useUserLiftingData = () => useContext(UserLiftingDataContext);
  * @context topTonnageByType {Object|null} - All-time heaviest tonnage session per lift type.
  * @context topTonnageByTypeLast12Months {Object|null} - Same, last 12 months only.
  * @context sessionTonnageLookup {Object|null} - date → per-lift and total tonnage; powers tonnage chart.
+ * @context sessionHighlights {Map|null} - Top-set PRs and six-month placings by date for commentary.
  * @context meetDays {Map|null} - date → { name, topSets } for every powerlifting meet in the log; see lib/meet-detection.js.
  * @context sheetInfo {Object|null} - { ssid, url, filename, modifiedTime, modifiedByMeTime } from localStorage.
  * @context selectSheet {(ssid: string) => void} - Link a Google Sheet by spreadsheet ID.
@@ -1110,6 +1112,14 @@ export const UserLiftingDataProvider = ({ children, demoAnchorDate }) => {
     return processTopTonnageByType(sessionTonnageLookup, liftTypes);
   }, [sessionTonnageLookup, liftTypes]);
 
+  const sessionHighlights = useMemo(
+    () =>
+      activeParsedData && topLiftsByTypeAndReps
+        ? processSessionHighlights(activeParsedData, topLiftsByTypeAndReps)
+        : null,
+    [activeParsedData, topLiftsByTypeAndReps],
+  );
+
   // Meet days: date -> { name, topSets }, from notes that name a competition
   // or carry attempt numbers. See lib/meet-detection.js.
   const meetDays = useMemo(() => {
@@ -1164,6 +1174,7 @@ export const UserLiftingDataProvider = ({ children, demoAnchorDate }) => {
         topTonnageByTypeLast12Months,
         sessionTonnageLookup,
         meetDays,
+        sessionHighlights,
         streakLeaderboard,
         rawRows,
         hasCachedSheetData,

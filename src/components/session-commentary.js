@@ -19,7 +19,6 @@ import {
   getSheetScopedStorageKey,
 } from "@/lib/localStorage-keys";
 import { MEET_LIFTS } from "@/lib/meet-detection";
-import { getAnalyzedSessionLifts } from "@/lib/processing-utils";
 
 export function SessionCommentary({
   sessionDate,
@@ -29,47 +28,22 @@ export function SessionCommentary({
   isLastDate,
   strengthContext,
 }) {
-  const {
-    dataSource,
-    sheetInfo,
-    meetDays,
-    topLiftsByTypeAndReps,
-    topLiftsByTypeAndRepsLast12Months,
-  } = useUserLiftingData();
+  const { dataSource, sheetInfo, meetDays, sessionHighlights } =
+    useUserLiftingData();
 
   // A session has a date but no finish time. Leave today's workout open.
   const eligible =
     isOwnData(dataSource) && sessionDate && sessionDate < getLocalYmdDaysAgo();
   const meetDay = meetDays?.get(sessionDate);
+  const highlight = sessionHighlights?.get(sessionDate);
   const description = useMemo(() => {
     if (!eligible) return null;
-    if (workouts) return describeSession(workouts, meetDay);
-    if (
-      !entries?.length ||
-      !topLiftsByTypeAndReps ||
-      !topLiftsByTypeAndRepsLast12Months
-    )
-      return null;
-    return describeSession(
-      getAnalyzedSessionLifts(
-        sessionDate,
-        entries,
-        topLiftsByTypeAndReps,
-        topLiftsByTypeAndRepsLast12Months,
-      ),
-      meetDay,
-    );
-  }, [
-    eligible,
-    sessionDate,
-    workouts,
-    entries,
-    meetDay,
-    topLiftsByTypeAndReps,
-    topLiftsByTypeAndRepsLast12Months,
-  ]);
+    const sets = entries ?? Object.values(workouts ?? {}).flat();
+    if (!sets.length) return null;
+    return describeSession(sets, meetDay, highlight, compact);
+  }, [eligible, workouts, entries, meetDay, highlight, compact]);
 
-  if (!description?.tupleCount) return null;
+  if (!description) return null;
   const storageKey = getSheetScopedStorageKey(
     LOCAL_STORAGE_KEYS.SESSION_RATING_CACHE,
     dataSource === "sheet" ? sheetInfo?.ssid : "import",
@@ -109,15 +83,9 @@ function CommentaryLine({
       : pickVariant(comments[category], sessionDate);
 
   if (compact) {
-    // Counts already sit above the tooltip, and the weekly row lists the lifts.
-    const showFact =
-      highlight ||
-      category === "meetPR" ||
-      category === "meet" ||
-      category === "meetAttempt";
     return (
       <span className="text-muted-foreground block text-xs leading-snug wrap-anywhere italic">
-        {showFact ? `${fact} ${comment}` : comment}
+        {`${fact} ${comment}`}
       </span>
     );
   }
@@ -129,11 +97,42 @@ function CommentaryLine({
   return isLastDate ? ` · ${line}` : line;
 }
 
-function describeSession(workouts, meetDay) {
-  const sets = Object.values(workouts).flat();
-  const completed = sets.filter((set) => set.reps > 0);
+function describeSession(sets, meetDay, performance, compact) {
   const tupleCount = sets.length;
   if (meetDay) return describeMeet(meetDay, tupleCount);
+
+  // A filtered import preview or an edited log can omit the ranked set.
+  const highlight = performance?.set;
+  if (
+    highlight &&
+    sets.some(
+      (set) =>
+        set.liftType === highlight.liftType &&
+        set.reps === highlight.reps &&
+        set.weight === highlight.weight &&
+        set.unitType === highlight.unitType,
+    )
+  ) {
+    const { allTime, historical, rank } = performance;
+    const result = allTime
+      ? "all-time best"
+      : historical
+        ? "a PR on the day"
+        : rank === 1
+          ? "best in the last 6 months"
+          : `#${rank} in the last 6 months`;
+    return {
+      tupleCount,
+      highlight,
+      category:
+        allTime || rank === 1 ? "best" : historical ? "historical" : "ranked",
+      fact: `${highlight.liftType} × ${highlight.reps} — ${result}.`,
+    };
+  }
+
+  // Compact surfaces already list the work. Leave ordinary days alone.
+  if (compact) return null;
+  const completed = sets.filter((set) => set.reps > 0);
   if (!completed.length) {
     return {
       tupleCount,
@@ -144,37 +143,6 @@ function describeSession(workouts, meetDay) {
       category: "attempt",
     };
   }
-
-  // Ranks are zero-based within each lift and rep count. A set can have
-  // been a PR on the day even if it has since fallen out of both lists.
-  const lifetime = bestRankedSet(completed, "lifetimeRanking");
-  const recent = bestRankedSet(completed, "yearlyRanking");
-  // A ramp up to a record can include several PRs for the same rep count.
-  const historical = completed.findLast((set) => set.isHistoricalPR);
-  const best = (highlight, result, category) => ({
-    tupleCount,
-    highlight,
-    category,
-    fact: `${highlight.liftType} × ${highlight.reps} — ${result}.`,
-  });
-
-  if (lifetime?.lifetimeRanking === 0)
-    return best(lifetime, "all-time best", "best");
-  if (recent?.yearlyRanking === 0)
-    return best(recent, "best in the last 12 months", "best");
-  if (historical) return best(historical, "a PR on the day", "historical");
-  if (lifetime)
-    return best(
-      lifetime,
-      `#${lifetime.lifetimeRanking + 1} all-time`,
-      "ranked",
-    );
-  if (recent)
-    return best(
-      recent,
-      `#${recent.yearlyRanking + 1} in the last 12 months`,
-      "ranked",
-    );
 
   const count = completed.length;
   const lifts = new Set(completed.map((set) => set.liftType));
@@ -212,14 +180,6 @@ function describeMeet({ topSets }, tupleCount) {
     fact: "Meet day.",
     category: Object.keys(topSets).length ? "meet" : "meetAttempt",
   };
-}
-
-function bestRankedSet(sets, field) {
-  return sets.reduce((best, set) => {
-    const rank = set[field];
-    if (!Number.isInteger(rank) || rank < 0 || rank >= 20) return best;
-    return !best || rank < best[field] ? set : best;
-  }, null);
 }
 
 // Only describe the strength of the featured set, even if another lift

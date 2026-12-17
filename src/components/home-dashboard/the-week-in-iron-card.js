@@ -30,7 +30,7 @@ import {
   AiReviewActions,
   buildCardCopyText,
 } from "@/components/ai-review-actions";
-import { estimateEntryE1RM } from "@/lib/estimate-e1rm";
+import { getSessionTopSets } from "@/lib/session-highlights";
 import { GOOGLE_SHEETS_ICON_URL } from "@/lib/sheet/google-sheets-icon";
 import { calculateStreakFromDates } from "@/lib/home-dashboard/inspiration-card-metrics";
 import { openSheetSetupDialog } from "@/lib/sheet/open-sheet-setup";
@@ -392,19 +392,6 @@ function formatTopSetGroup(sets, group, isMetric) {
   return group.length > 1 ? `${group.length}x${baseSummary}` : baseSummary;
 }
 
-function getLiftTopSetSummaries(sets, isMetric) {
-  if (!Array.isArray(sets) || sets.length === 0) return [];
-
-  // In kg, so sets logged in different units still compare.
-  const e1rms = sets.map((set) => estimateEntryE1RM(set, "Brzycki", "kg"));
-  const bestE1rm = Math.max(...e1rms);
-  const groups = getConsecutiveWorkoutGroups(sets);
-
-  return groups
-    .filter((group) => group.some((index) => e1rms[index] >= bestE1rm - 1e-6))
-    .map((group) => formatTopSetGroup(sets, group, isMetric));
-}
-
 function getSessionLiftDetails(entries, isMetric) {
   if (!Array.isArray(entries) || entries.length === 0) {
     return [];
@@ -428,12 +415,17 @@ function getSessionLiftDetails(entries, isMetric) {
   const liftSummaries = orderedLiftTypes
     .map((liftType) => {
       const sets = entriesByLiftType[liftType];
-      const topSets = getLiftTopSetSummaries(sets, isMetric);
+      const best = new Set(getSessionTopSets(sets));
+      const topSets = getConsecutiveWorkoutGroups(sets)
+        .filter((group) => group.some((index) => best.has(sets[index])))
+        .map((group) => formatTopSetGroup(sets, group, isMetric));
       if (topSets.length === 0) return null;
       return {
         liftType,
         topSets,
-        hasHistoricalPR: sets.some((set) => set.isHistoricalPR),
+        hasHistoricalPR: sets.some(
+          (set) => best.has(set) && set.isHistoricalPR,
+        ),
       };
     })
     .filter(Boolean);

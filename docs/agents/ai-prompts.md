@@ -176,6 +176,13 @@ lift's lines in `SJ_LogCoachLines`). Every later line is told the goal. A lift
 never logged before gets no goal. A lift the coach hasn't spoken about today
 is asked about on first sight; one it has (a reload) is not.
 
+When sets are appended, the next live request includes the last comment and
+suggested set for that lift. Edits invalidate that advice. Today's review
+receives targets for lifts logged, the session plan note and current comments
+that match the reviewed sets. Past reviews never receive today's suggestions.
+The log and dashboard count a target as reached only when one set meets both
+the rep and load targets. See `src/lib/ai/coach-session.js`.
+
 Every live line is structured (`line`, `nextSet`, `goal`), one shape so all
 calls share the prompt cache. `nextSet` (checked by `checkCoachNextSet`)
 becomes one of the add-set tiles via `withAiNextSetTile` in lift-block.js:

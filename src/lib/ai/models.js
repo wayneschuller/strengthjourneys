@@ -22,13 +22,14 @@ import {
   resolveChatModelId,
 } from "@/lib/ai/chat-model-catalog";
 
-// Anthropic and DeepSeek have no key of their own: they are reached through
-// the Vercel AI Gateway, which bills every provider to one credit balance.
+// Anthropic, DeepSeek and Meta have no key of their own: they are reached
+// through the Vercel AI Gateway, which bills every provider to one credit balance.
 const PROVIDER_KEYS = {
   xai: "XAI_API_KEY",
   openai: "OPENAI_API_KEY",
   anthropic: "AI_GATEWAY_API_KEY",
   deepseek: "AI_GATEWAY_API_KEY",
+  meta: "AI_GATEWAY_API_KEY",
 };
 
 /**
@@ -49,8 +50,9 @@ export function getAvailableChatModelIds() {
  * grok-4.20-non-reasoning rejects reasoningEffort outright (any value is a
  * 400), so xAI gets no options. The OpenAI models reason by default, which
  * is slow, so they are told not to. Gateway models take the SDK's own
- * `reasoning` setting instead of provider options, and are all told not to
- * reason: left alone, Claude Sonnet 5.5 took 5.2s to its first word instead
+ * `reasoning` setting instead of provider options, and are told not to
+ * reason unless their catalog entry names a level (Muse Ember cannot turn
+ * it off): left alone, Claude Sonnet 5.5 took 5.2s to its first word instead
  * of 2.0s, and DeepSeek V4.1 Flash, since dropped, 4.9s instead of 1.1s
  * (Oct 2 2026).
  *
@@ -78,7 +80,7 @@ export function getChatModel(requestedId, { isSignedIn = false } = {}) {
     return {
       id,
       model: gateway(entry.gatewayId),
-      reasoning: "none",
+      reasoning: entry.reasoning ?? "none",
     };
   }
   if (entry.provider === "xai") {

@@ -38,10 +38,23 @@ function isRealSet(set) {
   return ((set.reps ?? 0) > 0 || isMissedSet(set)) && (set.weight ?? 0) > 0;
 }
 
-function describeSets(sets, isMetric) {
+function clipLiveNote(text) {
+  const clean = String(text ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return clean.length > 400
+    ? clean.slice(0, 197) + "..." + clean.slice(-200)
+    : clean;
+}
+
+function describeSets(sets, isMetric, live = false) {
   return sets
-    .map((set) => {
-      const note = set.notes ? clip(set.notes) : "";
+    .map((set, index) => {
+      // Decisions about the next set often come at the end of a long note.
+      const note =
+        live && index === sets.length - 1
+          ? clipLiveNote(set.notes)
+          : clip(set.notes);
       return `${setText(set, isMetric)}${note ? ` ("${note}")` : ""}`;
     })
     .join(", ");
@@ -76,7 +89,7 @@ export function buildLiftCoachContext({
 
   lines.push(
     today.length
-      ? `Sets so far today, in order: ${describeSets(today, isMetric)}`
+      ? `Sets so far today, in order: ${describeSets(today, isMetric, true)}`
       : "No sets yet today.",
   );
   if (otherLiftsToday.length) {
@@ -266,11 +279,17 @@ function describeJustLogged({
 
 /**
  * A short fingerprint of a lift's sets today: the live line asks again only
- * when it changes.
+ * when it changes. Escape the delimiter so an edited note cannot look
+ * like another set appended to the previous signature.
  */
 export function getLiftSetsSignature(sets) {
   return (sets ?? [])
     .filter(isRealSet)
-    .map((set) => `${set.reps}@${set.weight}${set.unitType}:${set.notes ?? ""}`)
+    .map(
+      (set) =>
+        `${set.reps}@${set.weight}${set.unitType}:${String(set.notes ?? "")
+          .replaceAll("%", "%25")
+          .replaceAll("|", "%7C")}`,
+    )
     .join("|");
 }

@@ -19,10 +19,7 @@ import {
   SheetConnectionNotice,
   isRetryableSheetError,
 } from "@/components/ui-shell/sheet-connection-notice";
-import {
-  GoogleSignInButton,
-  GoogleSignInToastAction,
-} from "@/components/onboarding/google-sign-in";
+import { GoogleSignInButton } from "@/components/onboarding/google-sign-in";
 import { SheetSetupDialogLoader } from "@/components/onboarding/sheet-setup-dialog-loader";
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { useImportMerge } from "@/hooks/use-import-merge";
@@ -95,7 +92,6 @@ export function Layout({ children }) {
   const { status: authStatus } = useSession();
   const router = useRouter();
   const { toast } = useToast();
-  const missingDemoLiftName = useMissingDemoLiftName();
   const feedbackLabels =
     router.pathname === "/log"
       ? {
@@ -123,7 +119,6 @@ export function Layout({ children }) {
   const prevRawRowsRef = useRef(null);
   const parseErrorShown = useRef(false);
   const inferredHeadersShown = useRef("");
-  const demoShown = useRef(false);
 
   // Sheet fetch error — uses fetchFailed from useSWR's onErrorRetry callback,
   // which only fires after retries are exhausted (not during transient gaps
@@ -274,47 +269,6 @@ export function Layout({ children }) {
       })
       .catch(showGuidance);
   }, [dataSource, sheetInfo?.ssid, sheetLayout, toast, mutate]);
-
-  // Sign-in nudge — delayed prompt on data pages when unauthenticated
-  useEffect(() => {
-    if (demoShown.current) return;
-    if (authStatus === "loading") return;
-    if (dataSource !== "demo" || authStatus !== "unauthenticated") return;
-
-    if (!PERSONALIZED_DATA_CTA_PATHS.includes(router.pathname)) return;
-
-    const timeoutId = setTimeout(() => {
-      if (demoShown.current) return;
-      demoShown.current = true;
-      // On a guide the demo data does not cover, speak to that lift rather
-      // than to sample data the visitor cannot see.
-      const nudgeMessage = missingDemoLiftName
-        ? {
-            title: `Your ${missingDemoLiftName} Progress`,
-            description: `Sign in to see your own ${missingDemoLiftName} history here.`,
-          }
-        : getRandomDemoModeNudgeMessage();
-      toast({
-        title: nudgeMessage.title,
-        description: nudgeMessage.description,
-        duration: DEMO_MODE_NUDGE_TOAST_DURATION_MS,
-        action: (
-          <GoogleSignInToastAction altText="Google Login" cta="demo_toast">
-            Google Sign in
-          </GoogleSignInToastAction>
-        ),
-      });
-    }, getRandomDemoModeNudgeDelayMs());
-
-    return () => clearTimeout(timeoutId);
-  }, [
-    authStatus,
-    dataSource,
-    missingDemoLiftName,
-    router.asPath,
-    router.pathname,
-    toast,
-  ]);
 
   return (
     <div className="bg-background relative min-h-screen w-full overflow-x-clip">
@@ -527,7 +481,8 @@ function getTodayInviteMessage(now = new Date()) {
 // Routes where demo mode needs explicit context plus the primary next-step CTAs.
 // Keep this limited to core analysis pages that interpret a user's lifting data,
 // so demo visitors understand they are seeing sample output and can either sign
-// in or jump straight to preview-mode import.
+// in or jump straight to preview-mode import. This page banner is the persistent
+// prompt on these routes; a second timed toast would interrupt the same task.
 const PERSONALIZED_DATA_CTA_PATHS = [
   "/log",
   "/visualizer",
@@ -537,51 +492,6 @@ const PERSONALIZED_DATA_CTA_PATHS = [
   "/strength-year-in-review",
 ];
 const START_LOG_CARD_PATHS = ["/visualizer", "/lift-explorer", "/tonnage"];
-const DEMO_MODE_NUDGE_DELAY_MIN_MS = 20000;
-const DEMO_MODE_NUDGE_DELAY_MAX_MS = 30000;
-const DEMO_MODE_NUDGE_TOAST_DURATION_MS = 12000;
-const DEMO_MODE_NUDGE_MESSAGES = [
-  {
-    title: "Demo Data",
-    description:
-      "You are exploring demo data. Sign in to see your own lifting history here.",
-  },
-  {
-    title: "Sample Lifts",
-    description:
-      "This chart is using sample lifts. Connect your data to make it personal.",
-  },
-  {
-    title: "Your Numbers",
-    description:
-      "Most lifters want to see their numbers here. Sign in when you are ready.",
-  },
-  {
-    title: "Make It Yours",
-    description: "This gets more interesting once it is your training history.",
-  },
-  {
-    title: "Strength Over Time",
-    description:
-      "See how your strength has changed over time. Sign in to unlock it.",
-  },
-  {
-    title: "Best With Your Data",
-    description: "These insights work best with your own lifts behind them.",
-  },
-  {
-    title: "How Would Yours Look?",
-    description: "Wondering how this would look with your data?",
-  },
-  {
-    title: "Personal Best Sessions",
-    description: "Curious what your best sessions would look like here?",
-  },
-  {
-    title: "Viewing Demo Data",
-    description: "Viewing demo data. Sign in to personalize.",
-  },
-];
 
 /**
  * The lift name when the visitor is on a progress guide for a lift the loaded
@@ -962,19 +872,5 @@ function ImportedDataBanner({ entryCount, onClear }) {
         </AppBannerActions>
       </AppBannerContent>
     </AppBanner>
-  );
-}
-
-function getRandomDemoModeNudgeMessage() {
-  const index = Math.floor(Math.random() * DEMO_MODE_NUDGE_MESSAGES.length);
-  return DEMO_MODE_NUDGE_MESSAGES[index];
-}
-
-function getRandomDemoModeNudgeDelayMs() {
-  return (
-    Math.floor(
-      Math.random() *
-        (DEMO_MODE_NUDGE_DELAY_MAX_MS - DEMO_MODE_NUDGE_DELAY_MIN_MS + 1),
-    ) + DEMO_MODE_NUDGE_DELAY_MIN_MS
   );
 }

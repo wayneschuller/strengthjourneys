@@ -22,7 +22,7 @@
 import { useMemo } from "react";
 import Link from "next/link";
 import { useReadLocalStorage } from "usehooks-ts";
-import { ArrowRight, Check, Sparkles } from "lucide-react";
+import { ArrowRight, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LiftArtwork } from "@/components/lift-artwork";
 import { useLiftColors } from "@/hooks/use-lift-colors";
@@ -84,19 +84,27 @@ export function BigFourNextUp({
   const isCoach = plan?.source === "coach";
   // The AI writes the session: only its lifts are cards. Everything else
   // stays one tap away in the lift gallery below.
+  const suggested = isCoach ? plan.lifts.slice(0, plan.coachLiftCount) : [];
+  const logged = suggested.filter((lift) => lift.doneToday);
   const lifts = isNovice
     ? plan.lifts
     : isCoach
-      ? plan.lifts.slice(0, plan.coachLiftCount)
+      ? suggested.filter((lift) => !lift.doneToday)
       : (plan?.lifts ?? []).filter(
           ({ liftType }) => !excludeLiftTypes.includes(liftType),
         );
-  if (!lifts.length) return null;
+  if (!lifts.length && !logged.length) return null;
+
+  // The session note can mention a target the lifter has already moved past.
+  const coachNote =
+    isCoach && lifts.length === plan.coachLiftCount ? plan.coachNote : null;
 
   if (variant === "compact" && isCoach) {
     return (
       <CoachPlanCompact
-        plan={plan}
+        lifts={lifts}
+        note={coachNote}
+        logged={logged}
         onStart={onStart}
         getHref={getHref}
         disabled={disabled}
@@ -160,16 +168,9 @@ export function BigFourNextUp({
       aria-labelledby="big-four-next-up-heading"
       className="w-full space-y-3"
     >
+      <CoachPlanStatus plan={plan} />
       {isCoach ? (
-        <>
-          <CoachPlanHeading note={plan.coachNote} />
-          {/* Offers, not orders: the session is still the athlete's. */}
-          <h3 className="pt-1 text-base font-semibold">
-            {lifts.length === 1
-              ? "A lift you might try"
-              : "A few lifts you might try"}
-          </h3>
-        </>
+        <CoachPlanHeading note={coachNote} logged={logged} />
       ) : (
         <div className="space-y-0.5">
           <h2 id="big-four-next-up-heading" className="text-base font-semibold">
@@ -197,7 +198,7 @@ export function BigFourNextUp({
               onStart={onStart}
               getHref={getHref}
               disabled={disabled}
-              aria-label={`${isSuggested ? "Suggested. " : ""}${getActionLabel(lift)}`}
+              aria-label={`${isSuggested ? "Suggested. " : ""}${getActionLabel(lift, isCoach)}`}
               className={`group bg-card hover:bg-muted/40 relative flex items-center gap-4 overflow-hidden rounded-xl border py-3 pr-4 pl-5 text-left shadow-sm transition-colors hover:border-[color:color-mix(in_srgb,var(--lift-color)_55%,transparent)] disabled:pointer-events-none disabled:opacity-50 ${
                 isSuggested
                   ? "border-[color:color-mix(in_srgb,var(--lift-color)_45%,transparent)] ring-1 ring-[color:color-mix(in_srgb,var(--lift-color)_30%,transparent)]"
@@ -242,13 +243,42 @@ export function BigFourNextUp({
   );
 }
 
+/** Keep the lift shortcuts usable while the coach works or is offline. */
+export function CoachPlanStatus({ plan }) {
+  if (!plan?.coachPending && !plan?.retryCoach) return null;
+  return (
+    <div
+      role="status"
+      className="text-muted-foreground flex flex-wrap items-center gap-x-2 text-sm"
+    >
+      <Sparkles className="size-4" aria-hidden />
+      {plan.coachPending ? (
+        "Preparing today’s AI suggestion…"
+      ) : (
+        <>
+          Today’s AI suggestion is unavailable.
+          <Button
+            type="button"
+            variant="link"
+            size="sm"
+            className="px-0"
+            onClick={plan.retryCoach}
+          >
+            Try again
+          </Button>
+        </>
+      )}
+    </div>
+  );
+}
+
 // ─── Supporting pieces ─────────────────────────────────────────────────────
 
 /**
  * The heading over the SJ AI Coach's plan: whose plan it is, then the
  * coach's note on the session as a whole.
  */
-function CoachPlanHeading({ note }) {
+function CoachPlanHeading({ note, logged }) {
   return (
     <div className="space-y-1">
       <h2
@@ -256,8 +286,18 @@ function CoachPlanHeading({ note }) {
         className="flex items-center gap-2 text-base font-semibold"
       >
         <Sparkles className="text-primary h-4 w-4 shrink-0" aria-hidden />
-        AI Suggestion for Today
+        Today’s AI suggestions
       </h2>
+      {logged.length > 0 && (
+        <p className="text-muted-foreground text-sm">
+          Logged today ·{" "}
+          {logged
+            .map(({ liftType, targetReached }) =>
+              targetReached ? `${liftType} (target reached)` : liftType,
+            )
+            .join(", ")}
+        </p>
+      )}
       {note && (
         <p className="text-muted-foreground text-sm leading-relaxed">{note}</p>
       )}
@@ -270,20 +310,22 @@ function CoachPlanHeading({ note }) {
  * chose, in its order, each with the target and its reason. Shown whatever
  * was trained earlier in the week, since the coach already weighed that.
  */
-function CoachPlanCompact({ plan, onStart, getHref, disabled }) {
+function CoachPlanCompact({ lifts, logged, note, onStart, getHref, disabled }) {
   const { getColor } = useLiftColors();
-  const lifts = plan.lifts.slice(0, plan.coachLiftCount);
   return (
     <section
       aria-labelledby="big-four-next-up-heading"
       className="w-full space-y-3"
     >
-      <CoachPlanHeading note={plan.coachNote} />
-      <h3 className="text-sm font-semibold">
-        {lifts.length === 1
-          ? "A lift you might try"
-          : "A few lifts you might try"}
-      </h3>
+      <CoachPlanHeading note={note} logged={logged} />
+      {!lifts.length && (
+        <Link
+          href="/log"
+          className="inline-flex items-center gap-1 text-sm font-medium hover:underline"
+        >
+          Open today’s log <ArrowRight aria-hidden className="size-4" />
+        </Link>
+      )}
       <ol className="space-y-2">
         {lifts.map((lift) => (
           <li key={lift.liftType}>
@@ -292,7 +334,7 @@ function CoachPlanCompact({ plan, onStart, getHref, disabled }) {
               onStart={onStart}
               getHref={getHref}
               disabled={disabled}
-              aria-label={getActionLabel(lift)}
+              aria-label={getActionLabel(lift, true)}
               className="group border-border bg-card hover:bg-muted/40 relative flex items-center gap-3 overflow-hidden rounded-xl border py-3 pr-3 pl-4 text-left transition-colors hover:border-[color:color-mix(in_srgb,var(--lift-color)_55%,transparent)] disabled:pointer-events-none disabled:opacity-50"
               style={{ "--lift-color": getColor(lift.liftType) }}
             >
@@ -318,17 +360,10 @@ function CoachPlanCompact({ plan, onStart, getHref, disabled }) {
                   </span>
                 )}
               </span>
-              {lift.doneToday ? (
-                <span className="text-primary flex shrink-0 items-center gap-1 text-xs font-medium">
-                  <Check className="size-4" aria-hidden="true" />
-                  Logged
-                </span>
-              ) : (
-                <ArrowRight
-                  aria-hidden="true"
-                  className="text-muted-foreground group-hover:text-foreground size-4 shrink-0 transition-colors"
-                />
-              )}
+              <ArrowRight
+                aria-hidden="true"
+                className="text-muted-foreground group-hover:text-foreground size-4 shrink-0 transition-colors"
+              />
             </NextUpAction>
           </li>
         ))}
@@ -388,7 +423,7 @@ function NoviceWorkout({ plan, onStart, getHref, disabled }) {
                   onStart={onStart}
                   getHref={getHref}
                   disabled={disabled}
-                  aria-label={getActionLabel(lift)}
+                  aria-label={getActionLabel(lift, true)}
                   className="group hover:bg-muted/40 relative flex w-full items-center gap-3 py-2.5 pr-3 pl-4 text-left transition-colors disabled:pointer-events-none disabled:opacity-50"
                   style={{ "--lift-color": getColor(lift.liftType) }}
                 >
@@ -563,6 +598,6 @@ function getLastTrainedLabel(days) {
   return years === 1 ? "Trained a year ago" : `Trained ${years} years ago`;
 }
 
-function getActionLabel(lift) {
-  return `Start ${lift.liftType}. ${getTargetLine(lift)}`;
+function getActionLabel(lift, tentative = false) {
+  return `Start ${lift.liftType}. ${getTargetLine(lift, { tentative })} ${lift.coachReason ?? ""}`.trim();
 }

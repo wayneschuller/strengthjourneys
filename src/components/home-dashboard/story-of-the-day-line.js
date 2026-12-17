@@ -14,7 +14,7 @@
  * grows with the number of memories in the log (up to two visits in three for
  * a long history), and it never repeats a memory until all have been shown. A story tied to a
  * date links to that day in the log, and any story about a lift with a video
- * gets its own play button beside the line.
+ * gets its own video source button beside the line.
  *
  * Each line opens with a short kicker ("Remember this?", "On this day") that
  * says why this story is showing. The pools are per kind and hashed on the
@@ -38,11 +38,12 @@ import {
   Calendar,
   History,
   Medal,
-  PlayCircle,
   Trophy,
 } from "lucide-react";
 import { useLocalStorage } from "usehooks-ts";
 
+import { VideoLinkButton } from "@/components/log/video-link-button";
+import { getVideoSourceMeta } from "@/lib/video-thumbnails";
 import { useAthleteBio } from "@/hooks/use-athlete-biodata";
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { formatDateToYmdLocal } from "@/lib/date-utils";
@@ -393,30 +394,21 @@ function StoryLine({ line }) {
       >
         <Icon className="h-3 w-3" />
       </span>
-      {/* One sentence: "Kicker: lead, commentary." The gaps between the
-          spans are the spaces after the colon and the comma. */}
-      {kicker && (
-        <span className="text-muted-foreground shrink-0 whitespace-nowrap">
-          {kicker}:
+      <span className="text-muted-foreground min-w-0 wrap-anywhere">
+        {kicker && <>{kicker}: </>}
+        <span className="text-foreground font-medium tabular-nums underline-offset-4 group-hover:underline">
+          {lead}
         </span>
-      )}
-      <span className="text-foreground/80 shrink-0 font-medium whitespace-nowrap tabular-nums decoration-1 underline-offset-4 group-hover:underline">
-        {lead}
-        {commentary ? "," : "."}
+        {commentary ? `, ${ensureFullStop(continueSentence(commentary))}` : "."}
       </span>
-      {commentary && (
-        <span className="text-muted-foreground min-w-0 truncate">
-          {ensureFullStop(continueSentence(commentary))}
-        </span>
-      )}
       {href && (
-        <ArrowRight className="text-muted-foreground h-3 w-3 shrink-0 -translate-x-1 opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100" />
+        <ArrowRight className="text-muted-foreground size-3.5 shrink-0 transition-transform group-hover:translate-x-1" />
       )}
     </>
   );
   // A step below the greeting's size: an aside, not a second headline.
   const className =
-    "group flex min-w-0 items-center gap-x-1 text-xs sm:text-sm";
+    "group flex min-w-0 items-center gap-x-1 text-sm leading-snug";
   const title = toSentence(line);
 
   return (
@@ -433,16 +425,11 @@ function StoryLine({ line }) {
       {/* Its own button beside the line, not inside it: the line goes to the
           log, this goes to the footage. */}
       {videoUrl && (
-        <a
-          href={videoUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label="Watch the video of this lift"
-          title="Watch the video"
-          className="text-muted-foreground hover:text-primary flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors"
-        >
-          <PlayCircle className="h-4 w-4" />
-        </a>
+        <VideoLinkButton
+          url={videoUrl}
+          source={getVideoSourceMeta(videoUrl)}
+          fallbackLabel="Watch the video of this lift"
+        />
       )}
     </div>
   );
@@ -678,7 +665,7 @@ const KICKERS = {
   journey: ["Your story so far", "The long view", "Where it all adds up"],
   momentum: ["Lately", "Recent form", "How it is going"],
   "lifetime-tonnage": ["By the numbers", "The big picture", "All added up"],
-  milestoneInReach: ["Nearly there", "Within reach", "Next up"],
+  milestoneInReach: ["Nearly there", "Recent form", "Next up"],
   yearPrs: ["This year", "A big year", "Year in review"],
   "year-bests": ["This year so far", "Your year", "Year to date"],
 };

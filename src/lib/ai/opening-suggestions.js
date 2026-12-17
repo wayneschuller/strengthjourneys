@@ -21,6 +21,7 @@
  * registry check into canonicalOpeningKey.
  */
 
+import { PLAYFUL_OPENERS } from "@/lib/ai/playful-openers";
 import { AI_REVIEW_PROMPTS } from "@/lib/ai/review-prompts";
 
 export const OPENING_AUDIENCES = ["first", "bio", "partial", "full"];
@@ -120,25 +121,7 @@ const GENERAL_PROMPTS = [
   general("How do I squat with long legs?"),
 ];
 
-const PLAYFUL_PROMPTS = [
-  playful("Write me a motivational rap."),
-  playful("Give me a riddle about lifting weights."),
-  playful("Hype me up for leg day."),
-  playful("Write a haiku about the deadlift."),
-  playful("Tell me your best gym dad joke."),
-  playful("Narrate my squat like a nature documentary."),
-  playful("Write a pep talk from my barbell."),
-  playful("Invent a new lifting holiday."),
-  playful("Write a limerick about bench press day."),
-  playful("If my barbell could talk, what would it say?"),
-  playful("Describe my deadlift as an epic movie trailer."),
-  playful("Write a thank-you note to my legs after squat day."),
-  playful("Make up a new gym superstition."),
-  playful("What would a medieval knight's strength program look like?"),
-  playful("Rank the big four lifts as fantasy characters."),
-  playful("Give me a fun fact from weightlifting history."),
-  playful("Write a short story where the squat rack is the hero."),
-];
+const PLAYFUL_PROMPTS = PLAYFUL_OPENERS.map(playful);
 
 // Questions the coach can answer from the full lifting summary: per-lift
 // bests and six-week trends, rep-range records, consistency and tonnage.

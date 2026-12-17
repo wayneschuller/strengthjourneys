@@ -181,9 +181,6 @@ export const LOCAL_STORAGE_KEYS = {
   // time, per linked sheet). The banner returns once a newer import replaces it.
   HOME_DASHBOARD_REPEAT_IMPORT_DISMISSED:
     "SJ_homeDashboardRepeatImportDismissed",
-  // Last row count per linked sheet (use getSheetScopedStorageKey). A number only, so the home
-  // dashboard's load pill has something to roll towards while the next sheet read is out.
-  HOME_DASHBOARD_LAST_ROW_COUNT: "SJ_homeDashboardLastRowCount",
   // Which ranked story the dashboard greeting shows next; advances on every visit.
   HOME_DASHBOARD_STORY_CURSOR: "SJ_homeDashboardStoryCursor",
   // Classic lifts the story of the day has already shown (date|lift ids), so

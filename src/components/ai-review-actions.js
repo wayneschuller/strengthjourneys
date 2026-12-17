@@ -1,7 +1,8 @@
 /**
  * Compact AI-review and copy actions shared by data-rich cards.
  *
- * The closed robot stays quiet in dense card headers. Hover, focus, click, or
+ * Dashboard cards open one share dialog with review and text actions inside.
+ * On other cards, the closed robot stays quiet in dense card headers. Hover, focus, click, or
  * tap reveals the full actions. Consumers deliberately author the rich text
  * payload; only the image path reads from the rendered card.
  *
@@ -22,9 +23,12 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Bot, Check, Copy, ImageIcon, LoaderCircle } from "lucide-react";
 
+import { ShareCopyButton } from "@/components/share-copy-button";
+import ShareDialog from "@/components/share-dialog";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 import { stashAiAssistantPrompt } from "@/lib/ai/review-prompts";
+import { inlineExternalSvgs } from "@/lib/recap-share-image";
 import { cn } from "@/lib/utils";
 
 const COPY_RESET_DELAY_MS = 2500;
@@ -45,7 +49,9 @@ export function AiReviewActions({
   aiReviewLink,
   copyText,
   contentRef,
-  onCopyImage,
+  shareTitle,
+  captureImage,
+  trackShare,
   className,
   showText = true,
   stackOnMobile = false,
@@ -58,18 +64,20 @@ export function AiReviewActions({
   const [isPinnedOpen, setIsPinnedOpen] = useState(false);
   const [copyState, setCopyState] = useState(null);
   const [isCopyingImage, setIsCopyingImage] = useState(false);
+  const [preview, setPreview] = useState(null);
   const isOpen = isHovered || isFocused || isPinnedOpen;
 
   useEffect(() => {
     const closeWhenClickingOutside = (event) => {
       if (!rootRef.current?.contains(event.target)) setIsPinnedOpen(false);
     };
-    document.addEventListener("pointerdown", closeWhenClickingOutside);
+    if (!shareTitle)
+      document.addEventListener("pointerdown", closeWhenClickingOutside);
     return () => {
       document.removeEventListener("pointerdown", closeWhenClickingOutside);
       window.clearTimeout(resetTimerRef.current);
     };
-  }, []);
+  }, [shareTitle]);
 
   if (!aiReviewLink) return null;
 
@@ -96,12 +104,6 @@ export function AiReviewActions({
     if (!contentRef?.current || isCopyingImage) return;
     setIsCopyingImage(true);
     try {
-      if (onCopyImage) {
-        const copied = await onCopyImage();
-        if (copied === false) throw new Error("Image copy failed");
-        showCopySuccess("image");
-        return;
-      }
       const blobPromise = captureCardAsPng(contentRef.current);
       if (navigator.clipboard?.write && typeof ClipboardItem !== "undefined") {
         try {
@@ -118,7 +120,10 @@ export function AiReviewActions({
         toast({ title: "Image saved" });
       }
     } catch {
-      toast({ variant: "destructive", title: "Could not copy the image" });
+      toast({
+        variant: "destructive",
+        title: "Could not copy the image",
+      });
     } finally {
       setIsCopyingImage(false);
     }
@@ -129,6 +134,84 @@ export function AiReviewActions({
     "h-7 gap-1.5 px-2 whitespace-nowrap",
     stackOnMobile && "h-10 justify-start px-3 sm:h-7 sm:justify-center sm:px-2",
   );
+
+  const actionProps = shareTitle
+    ? { variant: "outline" }
+    : { variant: "ghost", size: "sm", className: actionClassName };
+  const reviewActions = (
+    <>
+      <Button asChild {...actionProps}>
+        <Link
+          href={aiReviewLink.href}
+          tabIndex={shareTitle || isOpen ? 0 : -1}
+          onClick={() => stashAiAssistantPrompt(aiReviewLink)}
+        >
+          <Bot className="h-4 w-4" />
+          <span>AI review</span>
+        </Link>
+      </Button>
+      {showText && (
+        <Button
+          type="button"
+          {...actionProps}
+          tabIndex={shareTitle || isOpen ? 0 : -1}
+          onClick={handleCopyText}
+        >
+          {copyState === "text" ? (
+            <Check className="h-4 w-4" />
+          ) : (
+            <Copy className="h-4 w-4" />
+          )}
+          <span>{copyState === "text" ? "Text copied" : "Copy text"}</span>
+        </Button>
+      )}
+    </>
+  );
+
+  if (shareTitle) {
+    return (
+      <>
+        <ShareCopyButton
+          iconOnly
+          data-copy-exclude
+          aria-haspopup="dialog"
+          label={`Share or review ${shareTitle}`}
+          className={cn("h-8 w-8 shrink-0", className)}
+          onClick={() => {
+            // Start one capture before the dialog mounts. Review and text stay
+            // available while it renders, even if image preparation fails.
+            const image = (captureImage || captureCardAsPng)(
+              contentRef.current,
+            ).catch(() => null);
+            setPreview({ title: shareTitle, image });
+          }}
+        />
+        {preview && (
+          <ShareDialog
+            title={`Share ${preview.title}`}
+            description="Check your training details before sharing."
+            alt={preview.title}
+            filename="strength-journeys-card.png"
+            copyImage
+            track={trackShare}
+            onClose={() => setPreview(null)}
+            renderImage={async (canvas) => {
+              const blob = await preview.image;
+              if (!blob) throw new Error("Card capture failed");
+              const bitmap = await createImageBitmap(blob);
+              canvas.width = bitmap.width;
+              canvas.height = bitmap.height;
+              canvas.getContext("2d").drawImage(bitmap, 0, 0);
+              bitmap.close();
+              return blob;
+            }}
+          >
+            {reviewActions}
+          </ShareDialog>
+        )}
+      </>
+    );
+  }
 
   return (
     <div
@@ -180,33 +263,7 @@ export function AiReviewActions({
         )}
         aria-hidden={!isOpen}
       >
-        <Button asChild variant="ghost" size="sm" className={actionClassName}>
-          <Link
-            href={aiReviewLink.href}
-            tabIndex={isOpen ? 0 : -1}
-            onClick={() => stashAiAssistantPrompt(aiReviewLink)}
-          >
-            <Bot className="h-4 w-4" />
-            <span>AI review</span>
-          </Link>
-        </Button>
-        {showText && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className={actionClassName}
-            tabIndex={isOpen ? 0 : -1}
-            onClick={handleCopyText}
-          >
-            {copyState === "text" ? (
-              <Check className="h-4 w-4" />
-            ) : (
-              <Copy className="h-4 w-4" />
-            )}
-            <span>{copyState === "text" ? "Text copied" : "Copy text"}</span>
-          </Button>
-        )}
+        {reviewActions}
         <Button
           type="button"
           variant="ghost"
@@ -261,6 +318,7 @@ async function captureCardAsPng(node) {
         clonedNode.querySelectorAll("[data-copy-only]").forEach((element) => {
           element.style.display = "block";
         });
+        return inlineExternalSvgs(clonedNode, getComputedStyle(node));
       },
       scale: Math.min(window.devicePixelRatio || 1, 2),
       useCORS: true,

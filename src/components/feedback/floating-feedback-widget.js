@@ -461,7 +461,11 @@ export function FeedbackWidget({ labels = {} }) {
           <TooltipTrigger asChild>
             <motion.div
               animate={controls}
-              className="fixed right-6 bottom-6 z-40 transition-opacity duration-300"
+              className={
+                router.pathname === "/ai-lifting-assistant"
+                  ? "hidden"
+                  : "fixed right-6 bottom-6 z-40 transition-opacity duration-300"
+              }
               style={{
                 opacity: visible ? 1 : 0,
                 pointerEvents: visible ? "auto" : "none",

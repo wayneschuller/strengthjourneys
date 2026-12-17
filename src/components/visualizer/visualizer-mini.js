@@ -92,10 +92,11 @@ import {
  * and time range controls. Used on lift pages (e.g. /bench-press).
  *
  * @param {Object} props
+ * @param {boolean} [props.dismissed] Hide the shared progress guide selection.
  * @param {string} [props.syncId] - Shared with the matching tonnage chart.
  * @param {string} [props.liftType] - Display name of the lift to chart (e.g. "Bench Press").
  */
-export function VisualizerMini({ liftType, syncId }) {
+export function VisualizerMini({ liftType, syncId, dismissed }) {
   const cardRef = useRef(null);
   const { parsedData, dataSource, isLoading, meetDays } = useUserLiftingData();
   const { getColor } = useLiftColors();
@@ -491,6 +492,7 @@ export function VisualizerMini({ liftType, syncId }) {
                   // allowDataOverflow
                 />
                 <Tooltip
+                  active={dismissed ? false : undefined}
                   content={(props) => (
                     <SingleLiftTooltipContent
                       {...props}
@@ -536,7 +538,7 @@ export function VisualizerMini({ liftType, syncId }) {
                       ? { r: 3, fill: "var(--background)", strokeWidth: 2 }
                       : false
                   }
-                  activeDot={chartActiveDotProps(liftColor)}
+                  activeDot={dismissed ? false : chartActiveDotProps(liftColor)}
                   animationDuration={900}
                   animationEasing="ease-out"
                   animationMatchBy={MATCH_AREA_POINTS_BY_DATE}

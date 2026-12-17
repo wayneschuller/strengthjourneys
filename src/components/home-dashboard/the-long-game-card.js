@@ -22,7 +22,7 @@ import {
   LOCAL_STORAGE_KEYS,
   getSheetScopedStorageKey,
 } from "@/lib/localStorage-keys";
-import { Skeleton } from "@/components/ui/skeleton";
+import { TrainingHistorySkeleton } from "@/components/home-dashboard/dashboard-loading-panel";
 import { useScrollToLatestYear } from "@/hooks/use-scroll-to-latest-year";
 import { StreaksLeaderboard } from "@/components/home-dashboard/streaks-leaderboard";
 import {
@@ -35,7 +35,8 @@ import {
 } from "@/components/ui/card";
 import {
   copyElementImageToClipboard,
-  copyFullLongGameCardImageFast,
+  captureFullLongGameCardImageFast,
+  captureElementPng,
   copyYearHeatmapImageFast,
 } from "@/components/home-dashboard/long-game/long-game-share-utils";
 import { getYearFromYmd } from "@/lib/date-utils";
@@ -70,7 +71,7 @@ const LONG_GAME_YEAR_LABEL_WIDTH = 48;
  * Main card showing the user's full training history as heatmaps, with PR-weighted color intensity.
  * Supports three view modes — daily (one calendar grid per year), weekly (53-column grid across all
  * years), and monthly (12-column grid across all years) — persisted to localStorage. Also renders
- * consistency grade rings and a share button that captures the card to clipboard via html2canvas.
+ * consistency grade rings and a share button that previews the rendered card.
  * Reads parsedData from UserLiftingDataProvider; takes no props.
  */
 export function TheLongGameCard({
@@ -248,7 +249,7 @@ export function TheLongGameCard({
 
   // if (!parsedData || parsedData.length === 0) { return null; }
 
-  const handleCopyFullHeatmapImage = async () => {
+  const captureFullHeatmapImage = async () => {
     const startTime = performance.now();
     setIsSharing(true);
     // Wait a couple of frames so capture-mode layout/animation state has settled before sampling bounds.
@@ -256,51 +257,24 @@ export function TheLongGameCard({
     await new Promise((r) => requestAnimationFrame(r));
 
     try {
-      if (shareRef.current) {
-        devLog("[heatmap-copy][full] share start");
-        const usedFastPath = await copyFullLongGameCardImageFast({
-          shareRef,
-          viewMode,
-          dateRanges: intervals,
-          yearRowRefs,
-        });
-        if (!usedFastPath) {
-          devLog("[heatmap-copy][full] using html2canvas fallback");
-          const fallbackStart = performance.now();
-          // Capture at devicePixelRatio (capped at 3) so weekly/monthly/streaks
-          // exports look crisp on hi-DPI screens. Default html2canvas scale=1
-          // produced visibly blurry month tiles.
-          const exportScale = Math.max(
-            2,
-            Math.min(3, window.devicePixelRatio || 1),
-          );
-          // Keep copied image deterministic via `data-capture="light"` CSS contract.
-          await copyElementImageToClipboard(
-            shareRef.current,
-            (element) =>
-              element.id === "ignoreCopy" ||
-              element.dataset.shareIgnore === "true",
-            { scale: exportScale },
-          );
-          devLog(
-            `[heatmap-copy][full] fallback total: ${Math.round(performance.now() - fallbackStart)}ms (scale=${exportScale})`,
-          );
-        }
-        console.log("Heatmap copied to clipboard");
-        gaEvent(GA_EVENT_TAGS.HEATMAP_SHARE_CLIPBOARD, {
-          page: "/lift-explorer",
-        });
-      }
-
-      devLog(
-        `[heatmap-copy][full] handleShare total: ${Math.round(performance.now() - startTime)}ms`,
+      const png = await captureFullLongGameCardImageFast({
+        shareRef,
+        viewMode,
+        dateRanges: intervals,
+        yearRowRefs,
+      });
+      if (png) return png;
+      // Keep capture mode active until the fallback has finished drawing.
+      return await captureElementPng(
+        shareRef.current,
+        (element) =>
+          element.id === "ignoreCopy" ||
+          element.dataset.shareIgnore === "true" ||
+          element.hasAttribute("data-copy-exclude"),
+        { scale: Math.max(2, Math.min(3, window.devicePixelRatio || 1)) },
       );
-      logTiming("html2canvas", performance.now() - startTime);
-      return true;
-    } catch (err) {
-      console.error("Error in copying heatmap: ", err);
-      return false;
     } finally {
+      logTiming("html2canvas", performance.now() - startTime);
       setIsSharing(false);
     }
   };
@@ -359,11 +333,13 @@ export function TheLongGameCard({
     }
   }, []);
 
+  if (!intervals && !isFirstWeekIntroState) return <TrainingHistorySkeleton />;
+
   return (
     <div className="relative h-full">
       <Card
         ref={shareRef}
-        className="flex h-full flex-col"
+        className="flex h-full flex-col rounded-2xl"
         // Keep copy output stable across themes: capture mode is driven by a
         // single CSS contract in globals.css (`[data-capture="light"]`).
         data-capture={isSharing ? "light" : undefined}
@@ -378,11 +354,11 @@ export function TheLongGameCard({
       >
         <CardHeader
           data-share-section="header"
-          className="from-primary/5 rounded-t-[inherit] bg-linear-to-b to-transparent pt-5 pb-3"
+          className="from-chart-3/10 rounded-t-[inherit] bg-linear-to-b to-transparent px-4 py-5 2xl:px-6"
         >
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
-              <CardTitle>
+              <CardTitle className="text-xl leading-tight min-[1650px]:text-2xl">
                 <span data-share-title="true">
                   {isFirstWeekIntroState
                     ? "The Long Game Starts Here"
@@ -423,7 +399,9 @@ export function TheLongGameCard({
                 <AiReviewActions
                   aiReviewLink={longGameAiReviewLink}
                   contentRef={shareRef}
-                  onCopyImage={handleCopyFullHeatmapImage}
+                  shareTitle={cardTitle}
+                  captureImage={captureFullHeatmapImage}
+                  trackShare={trackHeatmapShare}
                   copyText={buildCardCopyText({
                     title: cardTitle,
                     subtitle: "Long-term training consistency and history",
@@ -434,7 +412,7 @@ export function TheLongGameCard({
             )}
           </div>
         </CardHeader>
-        <CardContent className="flex-1">
+        <CardContent className="flex-1 px-4 2xl:px-6">
           {isFirstWeekIntroState && (
             <StarterLongGameState
               parsedData={parsedData}
@@ -442,9 +420,6 @@ export function TheLongGameCard({
               milestone={milestone}
               dashboardStage={dashboardStage}
             />
-          )}
-          {!intervals && !isFirstWeekIntroState && (
-            <Skeleton className="h-64 w-11/12 flex-1" />
           )}
           {intervals && !isFirstWeekIntroState && (
             <>
@@ -771,4 +746,9 @@ function buildLongGameCopyLines({
     "heatmap_semantics=Daily shows distinct training days; Weekly shows sessions per calendar week capped at 3+; Monthly shows active training weeks and their session breakdown.",
   );
   return lines;
+}
+
+function trackHeatmapShare(action) {
+  if (action === "copy_image")
+    gaEvent(GA_EVENT_TAGS.HEATMAP_SHARE_CLIPBOARD, { page: "/" });
 }

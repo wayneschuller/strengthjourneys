@@ -1,5 +1,5 @@
 /**
- * Long Game share helpers copy rendered heatmap views to the clipboard as PNGs.
+ * Long Game share helpers render heatmap views as PNGs.
  * They stay as plain async helpers so the card component continues to own UI state.
  */
 
@@ -13,14 +13,18 @@ async function writePngToClipboard(blobPromise) {
   ]);
 }
 
-export async function copyElementImageToClipboard(
+export async function copyElementImageToClipboard(...args) {
+  await writePngToClipboard(captureElementPng(...args));
+}
+
+export async function captureElementPng(
   node,
   ignoreElements,
   captureOptions = {},
 ) {
   if (!node) return;
   const html2canvas = (await import("html2canvas-pro")).default;
-  const blobPromise = html2canvas(node, {
+  return html2canvas(node, {
     ignoreElements,
     backgroundColor: "#ffffff",
     scale: 1,
@@ -28,7 +32,6 @@ export async function copyElementImageToClipboard(
   }).then(
     (canvas) => new Promise((resolve) => canvas.toBlob(resolve, "image/png")),
   );
-  await writePngToClipboard(blobPromise);
 }
 
 async function renderStyledSvgToImage(svgElement) {
@@ -229,7 +232,7 @@ export async function copyYearHeatmapImageFast(yearNode, year) {
   return true;
 }
 
-export async function copyFullLongGameCardImageFast({
+export async function captureFullLongGameCardImageFast({
   shareRef,
   viewMode,
   dateRanges,
@@ -247,7 +250,6 @@ export async function copyFullLongGameCardImageFast({
     devLog("[heatmap-copy][full] fast-path skipped: no dateRanges");
     return false;
   }
-  const fastStart = performance.now();
   devLog("[heatmap-copy][full] fast-path start");
   const cardNode = shareRef.current;
   const cardRect = cardNode.getBoundingClientRect();
@@ -366,12 +368,5 @@ export async function copyFullLongGameCardImageFast({
     `[heatmap-copy][full] branding draw: ${Math.round(performance.now() - brandingStart)}ms`,
   );
 
-  const blobPromise = new Promise((resolve) =>
-    exportCanvas.toBlob(resolve, "image/png"),
-  );
-  await writePngToClipboard(blobPromise);
-  devLog(
-    `[heatmap-copy][full] fast-path total: ${Math.round(performance.now() - fastStart)}ms`,
-  );
-  return true;
+  return new Promise((resolve) => exportCanvas.toBlob(resolve, "image/png"));
 }

@@ -18,6 +18,7 @@ import { useSession } from "next-auth/react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   Check,
+  ChevronDown,
   ClipboardPaste,
   Loader2,
   Pencil,
@@ -49,6 +50,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Slider } from "@/components/ui/slider";
 import { Input } from "@/components/ui/input";
 import { roundTenth } from "@/lib/format-utils";
 
@@ -58,16 +60,16 @@ const FEW_WEIGH_INS = 10;
 export default function BodyweightPage() {
   const canonicalURL = "https://www.strengthjourneys.xyz/bodyweight";
   const description =
-    "Track your bodyweight beside your lifts. Chart every weigh-in and see your strength for your bodyweight, from your own Google Sheet.";
+    "Find your IPF weight class in kg or lb. Track your bodyweight trend and compare strength before and after a bulk or cut.";
   return (
     <>
       <NextSeo
-        title="Bodyweight Tracker for Lifters"
+        title="Bodyweight Tracker & IPF Powerlifting Weight Classes"
         description={description}
         canonical={canonicalURL}
         openGraph={{
           url: canonicalURL,
-          title: "Bodyweight Tracker for Lifters",
+          title: "Bodyweight Tracker & IPF Powerlifting Weight Classes",
           description,
           type: "website",
           site_name: "Strength Journeys",
@@ -115,42 +117,51 @@ function BodyweightMain() {
   ) : null;
 
   return (
-    <PageContainer>
+    <PageContainer wide>
       <PageHeader>
-        <PageHeaderHeading icon={Scale}>Bodyweight</PageHeaderHeading>
+        <PageHeaderHeading icon={Scale}>
+          Bodyweight tracker for lifters
+        </PageHeaderHeading>
         <PageHeaderDescription>
-          Your weigh-ins over time, and your strength for your bodyweight. Each
-          weigh-in is a row in your own sheet, beside your lifts.
+          Find your powerlifting class and see how your strength changes as you
+          gain or lose weight.
         </PageHeaderDescription>
       </PageHeader>
 
-      {dataSource === "loading" ||
-      dataSource === "restoring" ? null : dataSource === "none" ? (
-        <StartLiftingLogCard payoff="Your bodyweight chart" />
-      ) : !hasLinkedSheet ? (
-        <SignInNotice isAuthenticated={authStatus === "authenticated"} />
-      ) : (
-        <div className="space-y-5">
-          {isEarly && entry}
-          {count >= 2 ? (
-            <BodyweightTrendCard series={series} />
-          ) : (
+      <div className="space-y-6 pb-10">
+        {!hasLinkedSheet && <WeightClasses />}
+        {dataSource === "loading" ||
+        dataSource === "restoring" ? null : dataSource === "none" ? (
+          <div className="[&>div]:max-w-none">
+            <StartLiftingLogCard payoff="Your bodyweight chart" />
+          </div>
+        ) : !hasLinkedSheet ? (
+          <SignInNotice isAuthenticated={authStatus === "authenticated"} />
+        ) : (
+          <div className="space-y-5">
+            {isEarly && entry}
+            {count >= 2 ? (
+              <BodyweightTrendCard series={series} />
+            ) : (
+              <p className="text-muted-foreground px-1 text-sm">
+                {count === 1
+                  ? "One weigh-in so far. Your chart starts with the next one."
+                  : "Your chart starts once you have two weigh-ins."}
+              </p>
+            )}
+            {!isEarly && entry}
             <p className="text-muted-foreground px-1 text-sm">
-              {count === 1
-                ? "One weigh-in so far. Your chart starts with the next one."
-                : "Your chart starts once you have two weigh-ins."}
+              You can also add the day&apos;s weigh-in from the{" "}
+              <Link href="/log" className="underline underline-offset-2">
+                log
+              </Link>
+              , right above your lifts.
             </p>
-          )}
-          {!isEarly && entry}
-          <p className="text-muted-foreground px-1 text-sm">
-            You can also add the day&apos;s weigh-in from the{" "}
-            <Link href="/log" className="underline underline-offset-2">
-              log
-            </Link>
-            , right above your lifts.
-          </p>
-        </div>
-      )}
+          </div>
+        )}
+        {hasLinkedSheet && <WeightClasses latest={series?.at(-1)} />}
+        <BodyweightFaq />
+      </div>
     </PageContainer>
   );
 }
@@ -497,7 +508,7 @@ function WeighInRow({ weighIn, unit, todayIso, takenDates, onSave, onDelete }) {
 
 function SignInNotice({ isAuthenticated }) {
   return (
-    <Card className="mx-auto w-full max-w-2xl">
+    <Card className="md:flex md:items-center md:justify-between md:[&>div:last-child]:pt-6">
       <CardHeader>
         <CardTitle className="text-xl">
           Your weigh-ins, beside your lifts
@@ -520,5 +531,268 @@ function SignInNotice({ isAuthenticated }) {
         </CardContent>
       )}
     </Card>
+  );
+}
+
+// IPF Open limits are inclusive. Junior-only classes are excluded.
+const OPEN_CLASSES = {
+  male: [59, 66, 74, 83, 93, 105, 120],
+  female: [47, 52, 57, 63, 69, 76, 84],
+};
+
+function WeightClasses({ latest }) {
+  const { sex, isMetric } = useAthleteBio();
+  const [division, setDivision] = useState(null);
+  const [input, setInput] = useState(null);
+  const category = division ?? (sex === "female" ? "female" : "male");
+  const unit = input?.unit ?? unitTypeFor(isMetric);
+  const kg = input ? input.kg : (latest?.kg ?? 80);
+  const limits = OPEN_CLASSES[category];
+  const index = limits.filter((limit) => kg > limit).length;
+  const lower = limits[index - 1];
+  const upper = limits[index];
+  const valid = Number.isFinite(kg) && kg > 0;
+  const display = (value) =>
+    Number(convertWeight(value, "kg", unit).toFixed(2));
+  const label = (i) => (i === limits.length ? limits.at(-1) + "+" : limits[i]);
+  const min = unit === "kg" ? 30 : 65;
+  const max = unit === "kg" ? 180 : 400;
+  const sliderValue = valid ? Math.min(max, Math.max(min, display(kg))) : min;
+  const updateWeight = (text) =>
+    setInput({
+      text,
+      unit,
+      kg: convertWeight(Number(text.replace(",", ".")), unit, "kg"),
+    });
+  const distance = (value) => {
+    const amount = display(value);
+    return (amount === 0 && value > 0 ? "<0.01" : amount) + " " + unit;
+  };
+  return (
+    <Card>
+      <CardHeader>
+        <h2 className="text-xl font-semibold">
+          IPF powerlifting weight classes
+        </h2>
+        <CardDescription>
+          Find your Open class at weigh-in. Try a different weight or division
+          without changing your log.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div className="flex items-end gap-2">
+                <label className="flex-1 text-sm font-medium">
+                  Bodyweight
+                  <Input
+                    className="mt-1 w-24 text-lg font-semibold tabular-nums"
+                    inputMode="decimal"
+                    value={input?.text ?? display(kg)}
+                    onChange={(e) => updateWeight(e.target.value)}
+                  />
+                </label>
+                <select
+                  aria-label="Weight unit"
+                  className="bg-background h-10 rounded-md border px-2 text-sm"
+                  value={unit}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setInput({
+                      unit: next,
+                      kg,
+                      text: valid
+                        ? String(
+                            Number(convertWeight(kg, "kg", next).toFixed(2)),
+                          )
+                        : "",
+                    });
+                  }}
+                >
+                  <option>kg</option>
+                  <option>lb</option>
+                </select>
+              </div>
+              <div className="bg-muted flex rounded-lg p-1">
+                {Object.keys(OPEN_CLASSES).map((key) => (
+                  <Button
+                    key={key}
+                    size="sm"
+                    variant={category === key ? "default" : "ghost"}
+                    aria-pressed={category === key}
+                    onClick={() => setDivision(key)}
+                  >
+                    {key === "male" ? "Men" : "Women"}
+                  </Button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <Slider
+                aria-label={`Explore bodyweight in ${unit}`}
+                className="h-9"
+                min={min}
+                max={max}
+                step={0.1}
+                value={[sliderValue]}
+                onValueChange={([value]) => updateWeight(String(value))}
+                tooltip={`${sliderValue} ${unit}`}
+              />
+              <div className="text-muted-foreground flex justify-between text-xs tabular-nums">
+                <span>
+                  {min} {unit}
+                </span>
+                <span>
+                  {max} {unit}
+                </span>
+              </div>
+            </div>
+            <div className="grid grid-cols-4 gap-1 sm:grid-cols-8">
+              {[...limits, Infinity].map((limit, i) => (
+                <span
+                  key={limit}
+                  className={
+                    valid && i === index
+                      ? "bg-primary text-primary-foreground rounded-md py-2 text-center text-sm font-bold"
+                      : "bg-muted rounded-md py-2 text-center text-sm"
+                  }
+                >
+                  {label(i)} kg
+                </span>
+              ))}
+            </div>
+          </div>
+          <div
+            role="status"
+            className="bg-primary/5 flex flex-col justify-center rounded-lg p-5 lg:p-7"
+          >
+            {valid ? (
+              <>
+                <p className="text-primary text-2xl font-bold lg:text-4xl">
+                  {label(index)} kg class
+                </p>
+                <p className="mt-1 text-sm">
+                  {upper
+                    ? kg === upper
+                      ? "Right at the class limit."
+                      : distance(upper - kg) + " below the class limit."
+                    : "This class has no upper limit."}{" "}
+                  {lower &&
+                    distance(kg - lower) +
+                      " above the " +
+                      lower +
+                      " kg cutoff."}
+                </p>
+              </>
+            ) : (
+              "Enter a positive bodyweight."
+            )}
+          </div>
+        </div>
+        {latest && input && (
+          <Button variant="outline" size="sm" onClick={() => setInput(null)}>
+            Use weigh-in from {latest.date}
+          </Button>
+        )}
+        <p className="text-muted-foreground text-xs leading-relaxed">
+          The{" "}
+          <a
+            className="underline"
+            href="https://www.powerlifting.sport/fileadmin/ipf/data/rules/technical-rules/english/IPF_Technical_Rules_Book_2026_1_January_2026.pdf#page=6"
+          >
+            IPF Open rules
+          </a>{" "}
+          use kilograms. Each limit is inclusive. The 53 kg men’s and 43 kg
+          women’s classes are for juniors and sub-juniors only.
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
+function BodyweightFaq() {
+  return (
+    <section>
+      <h2 className="mb-2 text-xl font-semibold">
+        Bodyweight, muscle gain and fat loss
+      </h2>
+      <div className="grid items-start gap-x-10 lg:grid-cols-2">
+        <WeightQuestion question="What are the men’s and women’s IPF Open weight classes?">
+          Men compete at {OPEN_CLASSES.male.join(", ")} and{" "}
+          {OPEN_CLASSES.male.at(-1)}+ kg. Women compete at{" "}
+          {OPEN_CLASSES.female.join(", ")} and {OPEN_CLASSES.female.at(-1)}+ kg.
+          For example, a woman weighing 69 kg competes in the 69 kg class. At
+          69.01 kg she’s in the 76 kg class.
+        </WeightQuestion>
+        <WeightQuestion question="Can I lift more and still get weaker for my bodyweight?">
+          Yes. A 120 kg squat at 80 kg is 1.50 times bodyweight. Squatting 125
+          kg at 85 kg is about 1.47 times bodyweight. You added 5 kg to the bar,
+          but your bodyweight grew faster in percentage terms. For an absolute
+          strength goal, the heavier squat still counts as progress.
+        </WeightQuestion>
+        <WeightQuestion question="How can I tell if I’m gaining muscle on a bulk?">
+          A scale alone can’t tell you how much of a gain is muscle. Look back
+          over several weeks of training. Can you do more reps with the same
+          weight, depth and effort? Are your waist measurements changing? Keep
+          those observations beside your weigh-ins so you can judge whether the
+          bulk is helping your training.
+        </WeightQuestion>
+        <WeightQuestion question="How much protein helps build muscle?">
+          For healthy adults lifting weights, about 1.6 g of protein per kg of
+          bodyweight per day is a useful reference. At 80 kg that’s about 128 g
+          from all food and supplements combined. A{" "}
+          <a href="https://pubmed.ncbi.nlm.nih.gov/28698222/">
+            review of 49 trials
+          </a>{" "}
+          found that above this intake, extra protein offered little further
+          benefit for lean mass on average. Individual needs vary.
+        </WeightQuestion>
+        <WeightQuestion question="Should I keep lifting while trying to lose fat?">
+          Yes. In a{" "}
+          <a href="https://pubmed.ncbi.nlm.nih.gov/40909191/">
+            review of weight loss studies
+          </a>
+          , adults with overweight or obesity who lifted while dieting lost more
+          fat and retained more lean mass than those who only dieted. The groups
+          lost similar amounts of weight overall. That’s one reason to follow
+          your lifts alongside the scale.
+        </WeightQuestion>
+        <WeightQuestion question="Why did my weight jump overnight?">
+          A salty meal or extra carbohydrates can temporarily increase{" "}
+          <a href="https://health.clevelandclinic.org/weight-fluctuations">
+            water retention
+          </a>
+          . Food and drink still being digested also weigh something. Before
+          changing your plan, compare several weigh-ins taken under similar
+          conditions.
+        </WeightQuestion>
+        <WeightQuestion question="When and how often should I weigh myself?">
+          A weekly morning weigh-in is a simple starting point.{" "}
+          <a href="https://www.england.nhs.uk/long-read/how-to-record-your-weight/">
+            NHS England
+          </a>{" "}
+          recommends using the same scales on a firm, level surface at a
+          consistent time of day. If you weigh more often, compare weekly
+          averages so one unusual morning has less influence.
+        </WeightQuestion>
+      </div>
+    </section>
+  );
+}
+
+// Native disclosures keep the answers in the initial HTML for visitors
+// who arrive before the lifting data or JavaScript has loaded.
+function WeightQuestion({ question, children }) {
+  return (
+    <details className="group border-b">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-4 font-medium [&::-webkit-details-marker]:hidden">
+        {question}
+        <ChevronDown className="text-muted-foreground size-4 shrink-0 group-open:rotate-180" />
+      </summary>
+      <p className="text-muted-foreground [&_a]:text-primary pb-4 text-sm leading-relaxed [&_a]:underline [&_a]:underline-offset-2">
+        {children}
+      </p>
+    </details>
   );
 }

@@ -7,14 +7,15 @@
  * by session count, which looked good but promised a per-week explanation the UI
  * never gave — every marked-out block asked a question nothing answered. The bar is
  * a single solid form again; older runs simply fade back so the list reads as a
- * timeline, which the date beside each bar already explains.
+ * timeline, which the date written on each bar already explains.
  *
  * A powerlifting meet that fell inside a run, or in the week that ended it, sits
  * on the bar as a gold medal at the week it happened. It is a mark laid over the bar, not a property of it.
  */
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { differenceInCalendarDays, format, parseISO } from "date-fns";
+import { ChevronDown } from "lucide-react";
 import {
   AnimatePresence,
   motion,
@@ -27,18 +28,11 @@ import {
   formatCountUpInteger,
 } from "@/components/count-up";
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import {
   MeetMedalGlyph,
   MeetTooltipLine,
   getMeetLogHref,
 } from "@/components/meet-medal";
 import { useAthleteBio } from "@/hooks/use-athlete-biodata";
-import { useHasCoarsePointer } from "@/hooks/use-has-coarse-pointer";
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { getDisplayWeight } from "@/lib/processing-utils";
 import {
@@ -60,8 +54,12 @@ const TIER_META = {
 };
 
 const MAX_VISIBLE_STREAKS = 8;
-const MIN_BAR_HEIGHT_PX = 20;
-const MAX_BAR_HEIGHT_PX = 34;
+const MIN_BAR_HEIGHT_PX = 24;
+const MAX_BAR_HEIGHT_PX = 36;
+// Gap between the start of a bar and the date written inside it.
+const LABEL_INSET_PX = 10;
+const DARK_LABEL = "rgba(15, 23, 42, 0.88)";
+const LIGHT_LABEL = "rgba(255, 255, 255, 0.96)";
 
 // Opening sequence, in seconds. Each bar grows for a time scaled to its length,
 // so the longer runs keep building after the shorter ones have landed and the
@@ -90,13 +88,58 @@ function getRecencyFraction(endWeek, oldestEnd, newestEnd) {
   return (parseISO(endWeek) - parseISO(oldestEnd)) / span;
 }
 
-function formatStreakRange(startWeek, endWeek) {
+function formatStreakRange(startWeek, endWeek, isActive = false) {
   const s = parseISO(startWeek);
   const e = parseISO(endWeek);
+  if (isActive) return `${format(s, "MMM yyyy")} → now`;
   if (s.getFullYear() === e.getFullYear()) {
     return `${format(s, "MMM")} → ${format(e, "MMM yyyy")}`;
   }
   return `${format(s, "MMM yyyy")} → ${format(e, "MMM yyyy")}`;
+}
+
+function getRelativeLuminance(r, g, b) {
+  const [lr, lg, lb] = [r, g, b].map((channel) => {
+    const c = channel / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * lr + 0.7152 * lg + 0.0722 * lb;
+}
+
+/*
+ * The date sits on the bar, and the bar colour is a theme variable that runs
+ * from deep green to bright yellow, so the text colour is chosen from the
+ * resolved colour rather than fixed. Re-read whenever the theme class changes.
+ */
+function useLabelColorOnBar(containerRef) {
+  const [labelColor, setLabelColor] = useState(DARK_LABEL);
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return undefined;
+    const read = () => {
+      const probe = document.createElement("span");
+      probe.style.color = "var(--heatmap-2)";
+      container.appendChild(probe);
+      const resolved = getComputedStyle(probe).color;
+      probe.remove();
+      const channels = resolved.match(/[\d.]+/g)?.map(Number);
+      if (!channels || channels.length < 3) return;
+      const luminance = getRelativeLuminance(...channels.slice(0, 3));
+      const contrastWithWhite = 1.05 / (luminance + 0.05);
+      const contrastWithDark = (luminance + 0.05) / 0.06;
+      setLabelColor(
+        contrastWithWhite >= contrastWithDark ? LIGHT_LABEL : DARK_LABEL,
+      );
+    };
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class", "style", "data-theme"],
+    });
+    return () => observer.disconnect();
+  }, [containerRef]);
+  return labelColor;
 }
 
 // The meets that belong to a streak, oldest first, each with the week of the
@@ -130,7 +173,6 @@ export function StreaksLeaderboard({
   const { isMetric } = useAthleteBio();
   const { meetDays } = useUserLiftingData();
   const prefersReducedMotion = useReducedMotion();
-  const hasCoarsePointer = useHasCoarsePointer();
   const [showAll, setShowAll] = useState(false);
   // One open row at a time — several expanded details would shunt the list around.
   const [expandedKey, setExpandedKey] = useState(null);
@@ -143,6 +185,7 @@ export function StreaksLeaderboard({
   // canStart hands the card control of the running order: the consistency rings
   // above open first, and the bars grow on the back of that wave.
   const isRevealed = !shouldAnimate || (isBoardInView && canStart);
+  const labelColorOnBar = useLabelColorOnBar(boardRef);
 
   const ranked = useMemo(() => {
     if (!streaks?.length) return [];
@@ -254,6 +297,7 @@ export function StreaksLeaderboard({
         isMetric={isMetric}
         isSharing={isSharing}
         isLongest={s === ranked[0]}
+        labelColorOnBar={labelColorOnBar}
         timing={getBarTiming(
           Math.min(index, MAX_VISIBLE_STREAKS),
           s.weeks / stats.maxWeeks,
@@ -261,7 +305,6 @@ export function StreaksLeaderboard({
         animationIndex={Math.min(index, MAX_VISIBLE_STREAKS)}
         shouldAnimate={shouldAnimate}
         isRevealed={isRevealed}
-        hasCoarsePointer={hasCoarsePointer}
         isExpanded={expandedKey === key}
         onToggle={() =>
           setExpandedKey((previous) => (previous === key ? null : key))
@@ -271,60 +314,58 @@ export function StreaksLeaderboard({
   };
 
   return (
-    <TooltipProvider delayDuration={120}>
-      <div ref={boardRef} className="flex flex-col gap-2 px-1 pb-2">
-        {isSharing && (
-          <div className="mb-1 flex items-baseline justify-between gap-2 border-b pb-1">
-            <h3 className="text-foreground text-sm font-semibold">
-              Training Streaks
-            </h3>
-            <span className="text-muted-foreground text-[10px]">
-              {MIN_STREAK_WEEKS}+ weeks · {MIN_SESSIONS_PER_WEEK}+ sessions/week
-            </span>
+    <div ref={boardRef} className="flex flex-col gap-2 px-1 pb-2">
+      {isSharing && (
+        <div className="mb-1 flex items-baseline justify-between gap-2 border-b pb-1">
+          <h3 className="text-foreground text-sm font-semibold">
+            Training Streaks
+          </h3>
+          <span className="text-muted-foreground text-[10px]">
+            {MIN_STREAK_WEEKS}+ weeks · {MIN_SESSIONS_PER_WEEK}+ sessions/week
+          </span>
+        </div>
+      )}
+
+      <StreakSummaryLine
+        streakCount={ranked.length}
+        longestWeeks={stats.maxWeeks}
+        weeksOnStreak={stats.weeksOnStreak}
+        trainingWeeks={stats.trainingWeeks}
+        streakShare={stats.streakShare}
+        shouldAnimate={shouldAnimate}
+        isRevealed={isRevealed}
+      />
+
+      {visible.map((s, index) => renderStreakBar(s, index))}
+
+      {!isSharing && (hidden > 0 || showAll) && (
+        <button
+          type="button"
+          onClick={() => setShowAll((previous) => !previous)}
+          className="text-muted-foreground/70 hover:text-foreground focus-visible:ring-ring rounded-sm pt-1 text-center text-[10px] transition-colors focus-visible:ring-2 focus-visible:outline-none"
+        >
+          {showAll
+            ? "Show fewer"
+            : `+${hidden} more ${hidden === 1 ? "streak" : "streaks"}`}
+        </button>
+      )}
+      {isSharing && hidden > 0 && (
+        <div className="text-muted-foreground/70 pt-1 text-center text-[10px]">
+          +{hidden} more {hidden === 1 ? "streak" : "streaks"}
+        </div>
+      )}
+
+      {pinnedActive && (
+        <div className="border-border/50 mt-2 flex flex-col gap-1.5 border-t pt-3">
+          <div className="text-foreground/80 text-[10px] leading-none font-medium">
+            Current streak
           </div>
-        )}
+          {renderStreakBar(pinnedActive, MAX_VISIBLE_STREAKS)}
+        </div>
+      )}
 
-        <StreakSummaryLine
-          streakCount={ranked.length}
-          longestWeeks={stats.maxWeeks}
-          weeksOnStreak={stats.weeksOnStreak}
-          trainingWeeks={stats.trainingWeeks}
-          streakShare={stats.streakShare}
-          shouldAnimate={shouldAnimate}
-          isRevealed={isRevealed}
-        />
-
-        {visible.map((s, index) => renderStreakBar(s, index))}
-
-        {!isSharing && (hidden > 0 || showAll) && (
-          <button
-            type="button"
-            onClick={() => setShowAll((previous) => !previous)}
-            className="text-muted-foreground/70 hover:text-foreground focus-visible:ring-ring rounded-sm pt-1 text-center text-[10px] transition-colors focus-visible:ring-2 focus-visible:outline-none"
-          >
-            {showAll
-              ? "Show fewer"
-              : `+${hidden} more ${hidden === 1 ? "streak" : "streaks"}`}
-          </button>
-        )}
-        {isSharing && hidden > 0 && (
-          <div className="text-muted-foreground/70 pt-1 text-center text-[10px]">
-            +{hidden} more {hidden === 1 ? "streak" : "streaks"}
-          </div>
-        )}
-
-        {pinnedActive && (
-          <div className="border-border/50 mt-2 flex flex-col gap-1.5 border-t pt-3">
-            <div className="text-foreground/80 text-[10px] leading-none font-medium">
-              Current streak
-            </div>
-            {renderStreakBar(pinnedActive, MAX_VISIBLE_STREAKS)}
-          </div>
-        )}
-
-        <StreakLegend hasMeets={meetsByStreak.size > 0} />
-      </div>
-    </TooltipProvider>
+      <StreakLegend hasMeets={meetsByStreak.size > 0} />
+    </div>
   );
 }
 
@@ -444,26 +485,74 @@ function StreakBar({
   isMetric,
   isSharing,
   isLongest,
+  labelColorOnBar,
   timing,
   animationIndex,
   shouldAnimate,
   isRevealed,
-  hasCoarsePointer,
   isExpanded,
   onToggle,
 }) {
-  const dateLabel = formatStreakRange(streak.startWeek, streak.endWeek);
+  const dateLabel = formatStreakRange(
+    streak.startWeek,
+    streak.endWeek,
+    streak.isActive,
+  );
+  // The label is written twice: once inside the bar in a colour that reads on
+  // it, once in the space after the bar in the page's text colour. Each copy is
+  // laid out against the full track width and clipped to its own side, so a
+  // label longer than a short bar carries on past the bar's end without being
+  // measured, and the growing bar uncovers its half as it arrives.
+  // A short live run spills its date past the bar, so the live dot goes after
+  // whichever ends later: the bar or the words.
+  const labelTextRef = useRef(null);
+  const [labelWidthPx, setLabelWidthPx] = useState(0);
+  useLayoutEffect(() => {
+    if (!(streak.isActive || meets?.length) || !labelTextRef.current) return;
+    setLabelWidthPx(labelTextRef.current.offsetWidth);
+  }, [streak.isActive, dateLabel, meets, isSharing, streak.weeks]);
+  const labelTextClass = cn(
+    "absolute inset-y-0 flex items-center whitespace-nowrap text-[11px] leading-none tabular-nums",
+    streak.isActive ? "font-semibold" : "font-medium",
+  );
+
+  // Reserve the final digit width so the date stays still as the weeks tick up.
+  const label = isSharing ? (
+    dateLabel
+  ) : (
+    <span className="inline-flex items-center gap-1.5">
+      <span className="inline-flex items-baseline text-sm font-bold">
+        <span style={{ minWidth: `${String(streak.weeks).length}ch` }}>
+          <StreakCount
+            value={streak.weeks}
+            shouldAnimate={shouldAnimate}
+            isRevealed={isRevealed}
+            duration={timing.duration}
+            delay={timing.delay}
+          />
+        </span>
+        w
+      </span>
+      {dateLabel}
+      <ChevronDown
+        aria-hidden="true"
+        className="size-3.5 shrink-0 opacity-80 group-hover/streak:opacity-100 group-aria-expanded/streak:rotate-180 group-aria-expanded/streak:opacity-100 motion-safe:transition-[opacity,rotate]"
+      />
+    </span>
+  );
 
   // mask-image is unsupported by html2canvas-pro, so skip the active-streak
   // fade-trail during capture — the bar would otherwise still get the mask
   // computed-style and the captured image would clip the right edge.
+  // A short active bar can end mid-label. Keep the text opaque up to the cut.
+  const activeMask = `linear-gradient(to right, black max(88%, ${LABEL_INSET_PX + labelWidthPx}px), transparent 100%)`;
   const barStyle = {
     position: "relative",
     // Keeps the opening sheen inside the bar's rounded corners.
     overflow: "hidden",
     width: `${lengthPct}%`,
     height: `${heightPx}px`,
-    borderRadius: "5px",
+    borderRadius: "7px",
     // Every bar is the same heatmap green so the board reads as one material.
     // The run in progress used to be painted in --primary, which is near-black
     // in the default theme and landed like a hole punched in the list. It now
@@ -481,12 +570,12 @@ function StreakBar({
       ? "inset 0 0 0 1px rgba(255,255,255,0.40), 0 1px 4px rgba(0,0,0,0.18)"
       : "0 1px 2px rgba(0,0,0,0.08)",
     // Oldest run on the board sits furthest back; the date beside it says why.
-    opacity: streak.isActive ? 1 : 0.45 + 0.55 * recency,
+    // Kept gentle now the date is written on the bar and has to stay legible.
+    opacity: streak.isActive ? 1 : 0.72 + 0.28 * recency,
     ...(streak.isActive && !isSharing
       ? {
-          maskImage: "linear-gradient(to right, black 88%, transparent 100%)",
-          WebkitMaskImage:
-            "linear-gradient(to right, black 88%, transparent 100%)",
+          maskImage: activeMask,
+          WebkitMaskImage: activeMask,
         }
       : null),
   };
@@ -510,7 +599,7 @@ function StreakBar({
         "flex w-full items-center gap-2 rounded-sm text-left",
         isSharing
           ? "cursor-default"
-          : "focus-visible:ring-ring cursor-pointer focus-visible:ring-2 focus-visible:outline-none",
+          : "group/streak min-h-8 cursor-pointer focus-visible:outline-none",
       )}
       initial={shouldAnimate ? { opacity: 0, y: 6 } : false}
       animate={
@@ -530,21 +619,11 @@ function StreakBar({
           : undefined
       }
     >
-      <span
-        className={cn(
-          "w-[86px] shrink-0 truncate text-[10px] leading-none sm:w-[104px]",
-          streak.isActive
-            ? "text-foreground font-semibold"
-            : "text-muted-foreground",
-        )}
-      >
-        {dateLabel}
-      </span>
-
       <div className="relative min-w-0 flex-1">
         {/* Clip-wipe rather than a width tween so the bar's lit surface keeps
             its shape while it reveals. */}
         <motion.div
+          className="group-hover/streak:brightness-110 group-aria-expanded/streak:brightness-110 motion-safe:transition-[filter]"
           style={barStyle}
           initial={shouldAnimate ? { clipPath: "inset(0 100% 0 0)" } : false}
           // Left unset when not animating so the share capture, which does not
@@ -568,6 +647,19 @@ function StreakBar({
               : undefined
           }
         >
+          <span
+            aria-hidden
+            className={cn(labelTextClass, "left-0")}
+            style={{
+              width: `${10000 / lengthPct}%`,
+              paddingLeft: LABEL_INSET_PX,
+              color: labelColorOnBar,
+            }}
+          >
+            <span ref={labelTextRef} className="flex">
+              {label}
+            </span>
+          </span>
           {/* One pass of light across the longest run as it lands: the record
               on the board gets its moment, once, and then the board goes still. */}
           {isLongest && shouldAnimate && (
@@ -588,18 +680,50 @@ function StreakBar({
             />
           )}
         </motion.div>
+        {!isSharing && (
+          <span
+            aria-hidden
+            className="group-focus-visible/streak:ring-ring group-aria-expanded/streak:inset-ring-foreground/25 pointer-events-none absolute inset-y-0 left-0 rounded-[7px] group-focus-visible/streak:ring-2 group-focus-visible/streak:ring-offset-2 group-aria-expanded/streak:inset-ring-2"
+            style={{ width: `${lengthPct}%` }}
+          />
+        )}
+        {lengthPct < 100 && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 right-0 overflow-hidden"
+            style={{ left: `${lengthPct}%` }}
+          >
+            <span
+              className={cn(
+                labelTextClass,
+                streak.isActive ? "text-foreground" : "text-muted-foreground",
+              )}
+              style={{
+                left: `${(-lengthPct / (100 - lengthPct)) * 100}%`,
+                paddingLeft: LABEL_INSET_PX,
+              }}
+            >
+              {label}
+            </span>
+          </span>
+        )}
         {/* Meet medals are siblings of the bar for the same reason as the live
             dot below: the bar clips, masks and fades, and a medal should do
             none of those. Each one sits over the week its meet happened and
             pops in as the growing bar gets there. */}
-        {meets?.map((meet) => {
+        {meets?.map((meet, index) => {
           const along = (meet.weekIndex + 0.5) / streak.weeks;
           return (
             <motion.span
               key={meet.date}
               aria-hidden
               className="pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2"
-              style={{ left: `${lengthPct * along}%` }}
+              // Keep early meets clear of the longer inline label on narrow screens.
+              style={{
+                left: isSharing
+                  ? `${lengthPct * along}%`
+                  : `max(${lengthPct * along}%, ${LABEL_INSET_PX + labelWidthPx + 10 + index * 15}px)`,
+              }}
               initial={shouldAnimate ? { scale: 0 } : false}
               animate={
                 shouldAnimate ? { scale: isRevealed ? 1 : 0 } : undefined
@@ -629,7 +753,11 @@ function StreakBar({
           <motion.span
             aria-hidden
             className="pointer-events-none absolute top-1/2 -translate-y-1/2"
-            style={{ left: `calc(${Math.min(lengthPct, 98)}% + 6px)` }}
+            style={{
+              left: `max(calc(${Math.min(lengthPct, 98)}% + 6px), ${
+                LABEL_INSET_PX + labelWidthPx + 6 + (meets?.length ?? 0) * 15
+              }px)`,
+            }}
             initial={shouldAnimate ? { scale: 0 } : false}
             animate={{ scale: isRevealed ? 1 : 0 }}
             transition={
@@ -654,24 +782,19 @@ function StreakBar({
         )}
       </div>
 
-      {/* Fixed width so every bar ends at the same x and lengths stay comparable. */}
-      <span
-        className={cn(
-          "w-[38px] shrink-0 text-right text-sm leading-none font-semibold tabular-nums",
-          streak.isActive ? "text-primary" : "text-foreground",
-        )}
-      >
-        <StreakCount
-          value={streak.weeks}
-          shouldAnimate={shouldAnimate}
-          isRevealed={isRevealed}
-          duration={timing.duration}
-          delay={timing.delay}
-        />
-        <span className="text-muted-foreground ml-0.5 text-[10px] font-normal">
-          wk
+      {isSharing && (
+        <span
+          className={cn(
+            "w-[38px] shrink-0 text-right text-sm leading-none font-semibold tabular-nums",
+            streak.isActive ? "text-primary" : "text-foreground",
+          )}
+        >
+          {streak.weeks}
+          <span className="text-muted-foreground ml-0.5 text-[10px] font-normal">
+            wk
+          </span>
         </span>
-      </span>
+      )}
     </RowTag>
   );
 
@@ -688,23 +811,9 @@ function StreakBar({
     );
   }
 
-  const detailProps = { streak, meets, dateLabel, isMetric };
-
   return (
     <div className="flex flex-col">
-      {/* Hover gets a tooltip because it must not disturb the list while the
-          pointer travels down it. A tap has no hover to fall back on, so the same
-          detail opens inline underneath — and clicking pins it open on desktop too. */}
-      {hasCoarsePointer ? (
-        row
-      ) : (
-        <Tooltip>
-          <TooltipTrigger asChild>{row}</TooltipTrigger>
-          <TooltipContent side="top" align="start" className="max-w-[18rem]">
-            <StreakDetail {...detailProps} />
-          </TooltipContent>
-        </Tooltip>
-      )}
+      {row}
 
       <AnimatePresence initial={false}>
         {isExpanded && (
@@ -716,10 +825,13 @@ function StreakBar({
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
           >
-            <div className="border-border/50 mt-2 ml-[94px] border-l pb-1 pl-3 sm:ml-[112px]">
-              {/* Only the pinned-open copy can be clicked, so it is the one
-                  whose meets open the log. */}
-              <StreakDetail {...detailProps} linkMeets />
+            <div className="border-border/50 mt-2 ml-1 border-l pb-1 pl-3">
+              <StreakDetail
+                streak={streak}
+                meets={meets}
+                dateLabel={dateLabel}
+                isMetric={isMetric}
+              />
             </div>
           </motion.div>
         )}
@@ -767,14 +879,7 @@ function StreakInlineSummary({ streak, meets, isMetric }) {
   );
 }
 
-// Shared by the desktop hover tooltip and the inline tap disclosure.
-function StreakDetail({
-  streak,
-  meets,
-  dateLabel,
-  isMetric,
-  linkMeets = false,
-}) {
+function StreakDetail({ streak, meets, dateLabel, isMetric }) {
   const avgWeekly = Math.round((streak.avgWeeklyTonnage || 0) / 1000);
   const bestWeek = streak.weekCounts?.length
     ? Math.max(...streak.weekCounts)
@@ -792,20 +897,16 @@ function StreakDetail({
         Avg weekly tonnage: ~{avgWeekly.toLocaleString()}k
         {bestWeek !== null && ` · best week: ${bestWeek} sessions`}
       </div>
-      {meets?.map((meet) =>
-        linkMeets ? (
-          <Link
-            key={meet.date}
-            href={getMeetLogHref(meet)}
-            className="block rounded-sm hover:underline"
-            aria-label={`${meet.name ?? "Meet day"}, open ${meet.date} in the log`}
-          >
-            <MeetTooltipLine meet={meet} />
-          </Link>
-        ) : (
-          <MeetTooltipLine key={meet.date} meet={meet} />
-        ),
-      )}
+      {meets?.map((meet) => (
+        <Link
+          key={meet.date}
+          href={getMeetLogHref(meet)}
+          className="block rounded-sm hover:underline"
+          aria-label={`${meet.name ?? "Meet day"}, open ${meet.date} in the log`}
+        >
+          <MeetTooltipLine meet={meet} />
+        </Link>
+      ))}
       {streak.prs?.length > 0 ? (
         <ul className="space-y-0.5">
           {streak.prs.map((pr, idx) => {

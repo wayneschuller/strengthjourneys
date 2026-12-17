@@ -72,7 +72,6 @@ import {
   SourcesContent,
   SourcesTrigger,
 } from "@/components/ai-elements/sources";
-import { Loader } from "@/components/ai-elements/loader";
 
 import {
   PromptInput,
@@ -91,6 +90,8 @@ import { useLocalStorage, useReadLocalStorage } from "usehooks-ts";
 import { useUserLiftingData, isOwnData } from "@/hooks/use-userlift-data";
 import { cn } from "@/lib/utils";
 import {
+  ArrowUp,
+  LockKeyhole,
   DownloadIcon,
   SquarePen,
   CheckIcon,
@@ -105,6 +106,7 @@ import { LiftingDataCard } from "@/components/ai-assistant/lifting-data-card";
 import { PersonalizationDialog } from "@/components/ai-assistant/personalization-dialog";
 import {
   CoachWelcome,
+  CoachReplyMark,
   FollowUpSuggestions,
 } from "@/components/ai-assistant/coach-welcome";
 import { toKg } from "@/lib/weight-units";
@@ -471,7 +473,15 @@ const PR_CELEBRATION_DAYS = 3;
  * The welcome's greeting and line under it, plus the PR pill when the latest
  * session set a record in the last few days.
  */
-function getWelcomeCopy({ dateKey, hasSharedTrainingData, latestSessionPR }) {
+function getWelcomeCopy({
+  dateKey,
+  displayName,
+  greetingIndex,
+  hasSharedTrainingData,
+  latestSessionPR,
+}) {
+  const firstName = displayName?.trim().split(/\s+/)[0];
+  const name = firstName && !firstName.includes("@") ? firstName : "athlete";
   const daysAgo = latestSessionPR ? getDaysAgo(latestSessionPR.date) : Infinity;
   if (latestSessionPR && daysAgo <= PR_CELEBRATION_DAYS) {
     const { kind, liftType, reps, weight, unitType } = latestSessionPR;
@@ -479,11 +489,11 @@ function getWelcomeCopy({ dateKey, hasSharedTrainingData, latestSessionPR }) {
     return {
       greeting:
         daysAgo <= 0
-          ? `A ${record} today, athlete! Let's talk about it.`
+          ? `A ${record} today, ${name}! Let's talk about it.`
           : daysAgo === 1
-            ? `Yesterday's ${record} deserves a chat, athlete.`
-            : `That ${record} ${daysAgo} days ago deserves a chat, athlete.`,
-      description: "Ask your own question, or pick one below.",
+            ? `Yesterday's ${record} deserves a chat, ${name}.`
+            : `That ${record} ${daysAgo} days ago deserves a chat, ${name}.`,
+      description: "Ask about your lifts, your program, or your next session.",
       celebration: getCelebrationChip({
         dateKey,
         daysAgo,
@@ -493,13 +503,10 @@ function getWelcomeCopy({ dateKey, hasSharedTrainingData, latestSessionPR }) {
     };
   }
   return {
-    greeting:
-      EMPTY_STATE_GREETINGS[
-        getStablePromptOffset(dateKey, EMPTY_STATE_GREETINGS.length)
-      ],
+    greeting: EMPTY_STATE_GREETINGS[greetingIndex](name),
     description: hasSharedTrainingData
-      ? "I can see your training. Ask your own question, or pick one below."
-      : "Ask your own question, or pick one below.",
+      ? "I can use your shared training data to help plan your next session."
+      : "Ask about your lifts, your program, or your next session.",
     celebration: null,
   };
 }
@@ -556,10 +563,16 @@ function getCelebrationChip({ dateKey, daysAgo, lift, kind }) {
 }
 
 const EMPTY_STATE_GREETINGS = [
-  "What are we lifting today, athlete?",
-  "Ready when you are, athlete.",
-  "Ask me anything, athlete.",
-  "Let's talk training, athlete.",
+  (name) => `What are we lifting today, ${name}?`,
+  (name) => `Ready when you are, ${name}.`,
+  (name) => `How’s training going, ${name}?`,
+  (name) => `Let’s talk training, ${name}.`,
+  (name) => `What’s your next goal, ${name}?`,
+  (name) => `Good to see you, ${name}.`,
+  (name) => `Which lift’s on your mind, ${name}?`,
+  (name) => `Let’s plan your next session, ${name}.`,
+  (name) => `How did your last session feel, ${name}?`,
+  (name) => `What are we working on, ${name}?`,
 ];
 
 /**
@@ -727,11 +740,16 @@ function AILiftingAssistantCard({
     ],
     [loggedLiftTypes, loggedSessionDates],
   );
-  const { status: authStatus } = useSession();
+  const { data: session, status: authStatus } = useSession();
   const [chatQuota, setChatQuota] = useState(null);
   const [isChatQuotaReady, setIsChatQuotaReady] = useState(false);
   const [isChatHydrated, setIsChatHydrated] = useState(false);
   const [suggestionDateKey] = useState(() => format(new Date(), "yyyy-MM-dd"));
+  // Start with today's welcome. Only New chat rotates it, so shuffling
+  // questions never changes the greeting above a draft.
+  const [greetingIndex, setGreetingIndex] = useState(() =>
+    getStablePromptOffset(suggestionDateKey, EMPTY_STATE_GREETINGS.length),
+  );
   const [suggestionSeed, setSuggestionSeed] = useState(newSuggestionSeed);
   // Adaptive chips that sit out the next draw: this browser's last visits,
   // then whatever this visit has shown. Chips render only after hydration,
@@ -1179,6 +1197,7 @@ function AILiftingAssistantCard({
     setMessages([]);
     setSentContext("");
     setSuggestionsByMessageId({});
+    setGreetingIndex((index) => (index + 1) % EMPTY_STATE_GREETINGS.length);
     drawFreshSuggestions(true);
     clearPromptQueryParams();
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1251,6 +1270,8 @@ function AILiftingAssistantCard({
 
   const welcomeCopy = getWelcomeCopy({
     dateKey: suggestionDateKey,
+    displayName: isSignedIn ? session?.user?.name : null,
+    greetingIndex,
     hasSharedTrainingData,
     latestSessionPR: suggestionContext?.latestSessionPR,
   });
@@ -1335,13 +1356,14 @@ function AILiftingAssistantCard({
     <div className="flex w-full flex-col gap-2">
       <ChatQuotaLimitNotice quota={chatQuota} />
       <PromptInput
-        className="[&_[data-slot=input-group]]:border-border/70 [&_[data-slot=input-group]]:bg-background [&_[data-slot=input-group]]:shadow-sm"
+        className="[&_[data-slot=input-group]]:border-border [&_[data-slot=input-group]]:bg-background [&_[data-slot=input-group]]:shadow-foreground/5 [&_[data-slot=input-group]:focus-within]:ring-primary/20 [&_[data-slot=input-group]]:rounded-3xl [&_[data-slot=input-group]]:shadow-lg [&_[data-slot=input-group]:focus-within]:ring-2"
         onSubmit={handleSubmit}
       >
         <PromptInputBody>
           <PromptInputTextarea
             ref={composerRef}
-            className="disabled:opacity-70"
+            aria-label="Message your lifting coach"
+            className="max-h-[min(12rem,30dvh)] min-h-14 px-5 pt-4 text-base leading-relaxed disabled:opacity-70 md:text-base"
             placeholder={
               isChatBlocked
                 ? isAnonymousQuotaBlocked
@@ -1349,26 +1371,49 @@ function AILiftingAssistantCard({
                   : "AI quota exhausted."
                 : !isChatQuotaReady
                   ? "Checking message quota..."
-                  : "Ask your coach anything..."
+                  : "Ask your coach…"
             }
             disabled={isChatUnavailable}
           />
         </PromptInputBody>
-        <PromptInputFooter>
-          <PromptInputTools className="gap-3">
-            <ModelSwitcher size="sm" {...modelSwitcherProps} />
+        <PromptInputFooter className="pr-2.5 pb-2.5 pl-4">
+          <PromptInputTools className="gap-2 sm:gap-4">
+            <ModelSwitcher
+              className="hover:bg-muted min-h-9 rounded-full px-1"
+              size="sm"
+              {...modelSwitcherProps}
+            />
             <ChatQuotaMeter quota={chatQuota} />
           </PromptInputTools>
           <PromptInputSubmit
+            className="size-10 shrink-0 rounded-full"
             status={status}
             onStop={stop}
             disabled={isChatUnavailable}
-          />
+          >
+            {status === "ready" ? <ArrowUp className="size-5" /> : undefined}
+          </PromptInputSubmit>
         </PromptInputFooter>
       </PromptInput>
-      <p className="text-muted-foreground text-center text-xs">
-        Discussions are streamed to your device and not stored on our servers.
-      </p>
+      <div className="text-muted-foreground flex flex-wrap items-center justify-center gap-x-3 text-xs">
+        <span className="inline-flex items-center gap-1.5">
+          <LockKeyhole aria-hidden className="size-3" />
+          We don’t save chats on our servers.
+        </span>
+        <button
+          type="button"
+          className="hover:text-foreground py-1 underline underline-offset-2"
+          onClick={() =>
+            window.dispatchEvent(
+              new CustomEvent("open-feedback", {
+                detail: { triggerLabel: "Coach feedback" },
+              }),
+            )
+          }
+        >
+          Feedback
+        </button>
+      </div>
     </div>
   );
 
@@ -1384,27 +1429,45 @@ function AILiftingAssistantCard({
         ref={chatPanelRef}
         aria-label="Chat with the AI lifting coach"
         className={cn(
-          "flex flex-col",
+          "relative isolate flex flex-col",
           hasConversation ? "h-dvh" : "min-h-[calc(100dvh-7rem)]",
         )}
       >
-        <div className="flex items-center gap-2 py-2">
+        {/* Keep the site artwork at the edges, clear of the text. */}
+        <div
+          aria-hidden
+          className="bg-background/95 pointer-events-none absolute -inset-y-12 left-1/2 -z-10 w-screen -translate-x-1/2 [mask-image:linear-gradient(transparent,black_4rem,black_calc(100%-4rem),transparent)]"
+        />
+        <div className="mx-auto flex w-full max-w-3xl items-center gap-1 py-3">
+          <h1
+            className={cn(
+              "mr-auto text-sm font-semibold tracking-tight sm:text-base",
+              hasConversation && "max-sm:sr-only",
+            )}
+          >
+            AI Lifting Assistant
+          </h1>
           {personalizationControls}
           {hasConversation && (
-            <div className="ml-auto flex items-center gap-1">
-              <Button variant="ghost" size="sm" onClick={handleDownloadChat}>
+            <div className="flex items-center gap-1 max-sm:ml-auto">
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-label="Download chat"
+                onClick={handleDownloadChat}
+              >
                 <DownloadIcon className="size-4" />
                 <span className="hidden sm:inline">Download</span>
               </Button>
               <Button variant="ghost" size="sm" onClick={handleResetChat}>
                 <SquarePen className="size-4" />
-                New chat
+                <span className="max-[390px]:sr-only">New chat</span>
               </Button>
             </div>
           )}
         </div>
         {!hasConversation ? (
-          <div className="flex flex-1 flex-col items-center justify-center py-8">
+          <div className="flex flex-1 flex-col items-center justify-center py-5 sm:py-8">
             <CoachWelcome
               {...welcomeCopy}
               composer={composer}
@@ -1423,20 +1486,12 @@ function AILiftingAssistantCard({
                 drawFreshSuggestions(false);
               }}
             />
-            <div className="mt-12 max-w-md text-center">
-              <h1 className="text-sm font-semibold">AI Lifting Assistant</h1>
-              <p className="text-muted-foreground text-xs">
-                Free AI Lifting Assistant. Talk to your lifting data. The gym
-                buddy you never had.
-              </p>
-            </div>
           </div>
         ) : (
           <>
-            <h1 className="sr-only">AI Lifting Assistant</h1>
             <Conversation className="min-h-0 flex-1">
               <ConversationContent
-                className="mx-auto w-full max-w-3xl px-0 py-6"
+                className="mx-auto w-full max-w-3xl px-1 py-6 sm:px-3"
                 scrollClassName="scrollbar-themed"
               >
                 {messages
@@ -1486,12 +1541,31 @@ function AILiftingAssistantCard({
                               ))}
                           </Sources>
                         )}
-                        <Message from={message.role}>
+                        <Message
+                          from={message.role}
+                          className={
+                            message.role === "user"
+                              ? "max-w-[88%] sm:max-w-[78%]"
+                              : "max-w-full"
+                          }
+                        >
+                          {message.role === "assistant" && (
+                            <CoachReplyMark
+                              pending={
+                                isLastMessage &&
+                                status === "streaming" &&
+                                !textContent
+                              }
+                              streaming={
+                                isLastMessage && status === "streaming"
+                              }
+                            />
+                          )}
                           <MessageContent
                             className={
                               message.role === "assistant"
                                 ? COACH_ANSWER_CLASS
-                                : undefined
+                                : "text-base leading-relaxed wrap-anywhere group-[.is-user]:rounded-3xl group-[.is-user]:px-5"
                             }
                           >
                             {parts.length > 0 ? (
@@ -1600,7 +1674,7 @@ function AILiftingAssistantCard({
                   })}
 
                 {/* Show loader only while waiting */}
-                {status === "submitted" && <Loader />}
+                {status === "submitted" && <CoachReplyMark pending />}
               </ConversationContent>
               <ConversationScrollButton />
             </Conversation>

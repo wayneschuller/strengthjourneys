@@ -15,7 +15,7 @@
  * Lift colours come from useLiftColors, so each lift wears the colour it has
  * everywhere else.
  */
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   CartesianGrid,
   Line,
@@ -51,6 +51,7 @@ import {
   chartActiveDotProps,
   chartCursorProps,
 } from "@/components/visualizer/chart-visuals";
+import { Input } from "@/components/ui/input";
 import { shiftYmd } from "@/lib/date-utils";
 
 const BODYWEIGHT_COLOR = "var(--chart-1)";
@@ -76,13 +77,7 @@ export function BodyweightTrendCard({ series } = {}) {
   const unit = unitTypeFor(isMetric);
 
   const weightPoints = useMemo(
-    () =>
-      (bodyweightSeries ?? []).map((weighIn) => ({
-        time: toTime(weighIn.date),
-        date: weighIn.date,
-        bodyweight: round(convertWeight(weighIn.kg, "kg", unit), 1),
-        notes: weighIn.notes,
-      })),
+    () => buildWeightPoints(bodyweightSeries ?? [], unit),
     [bodyweightSeries, unit],
   );
 
@@ -96,6 +91,7 @@ export function BodyweightTrendCard({ series } = {}) {
   const first = weightPoints[0];
   const last = weightPoints[weightPoints.length - 1];
   const change = round(last.bodyweight - first.bodyweight, 1);
+  const showAverage = weightPoints.some((point) => point.average != null);
   const weightAxis = getBodyweightAxis(weightPoints);
 
   return (
@@ -111,7 +107,9 @@ export function BodyweightTrendCard({ series } = {}) {
           {change === 0
             ? "the same as the first"
             : `${change > 0 ? "+" : ""}${change} ${unit} since the first`}
-          . Between weigh-ins the line is what your ratings use.
+          . The solid line connects your weigh-ins.
+          {showAverage &&
+            " The dashed line averages the last seven days where you have at least two readings."}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-8 pr-2 pl-0">
@@ -143,6 +141,11 @@ export function BodyweightTrendCard({ series } = {}) {
                     <p className="font-semibold tabular-nums">
                       {point.bodyweight} {unit}
                     </p>
+                    {point.average != null && (
+                      <p>
+                        7-day average: {point.average} {unit}
+                      </p>
+                    )}
                     {point.notes && (
                       <p className="text-muted-foreground max-w-[14rem] text-xs">
                         {point.notes}
@@ -161,9 +164,25 @@ export function BodyweightTrendCard({ series } = {}) {
               activeDot={chartActiveDotProps(BODYWEIGHT_COLOR)}
               animationDuration={700}
             />
+            {showAverage && (
+              <Line
+                dataKey="average"
+                type="linear"
+                stroke="var(--chart-2)"
+                strokeDasharray="5 4"
+                strokeWidth={2.5}
+                dot={false}
+                isAnimationActive={false}
+              />
+            )}
           </LineChart>
         </ChartContainer>
 
+        <StrengthComparison
+          series={bodyweightSeries}
+          entries={parsedData}
+          unit={unit}
+        />
         {ratioPoints.length > 1 && ratioLifts.length > 0 && (
           <div className="space-y-2">
             <p className="text-muted-foreground pl-5 text-sm">
@@ -346,4 +365,199 @@ function formatMonth(month) {
 function round(value, places) {
   const factor = 10 ** places;
   return Math.round(value * factor) / factor;
+}
+
+// Average measured days only. Keep the interpolated numbers used for ratings
+// out of the trend so infrequent weigh-ins never turn into invented data.
+function buildWeightPoints(series, unit) {
+  let start = 0,
+    total = 0;
+  return series.map(({ date, kg, notes }, index) => {
+    const cutoff = shiftYmd(date, -6);
+    total += kg;
+    while (series[start].date < cutoff) total -= series[start++].kg;
+    const count = index - start + 1;
+    return {
+      date,
+      time: toTime(date),
+      notes,
+      bodyweight: round(convertWeight(kg, "kg", unit), 1),
+      average:
+        count >= 2 ? round(convertWeight(total / count, "kg", unit), 1) : null,
+    };
+  });
+}
+
+function StrengthComparison({ series, entries, unit }) {
+  const earliest = series[0].date;
+  const latest = series.at(-1).date;
+  const [from, setFrom] = useState(null);
+  const [to, setTo] = useState(null);
+  const start = from ?? earliest;
+  const end = to ?? latest;
+  const result = useMemo(
+    () => compareTraining(series, entries, start, end, unit),
+    [series, entries, start, end, unit],
+  );
+  if (shiftYmd(earliest, 27) > latest)
+    return (
+      <p className="text-muted-foreground px-5 text-sm">
+        Once your weigh-ins span four weeks, you can compare strength at the
+        start and end of a bulk or cut.
+      </p>
+    );
+  return (
+    <section className="mx-2 space-y-4 rounded-lg border p-3 sm:mx-4 sm:p-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold">
+            Strength through a bulk or cut
+          </h2>
+          <p className="text-muted-foreground text-sm">
+            Choose at least four weeks of training.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <label className="text-xs font-medium">
+            From
+            <Input
+              type="date"
+              min={earliest}
+              max={latest}
+              value={start}
+              onChange={(e) => setFrom(e.target.value)}
+            />
+          </label>
+          <label className="text-xs font-medium">
+            To
+            <Input
+              type="date"
+              min={earliest}
+              max={latest}
+              value={end}
+              onChange={(e) => setTo(e.target.value)}
+            />
+          </label>
+        </div>
+      </div>
+      {!result ? (
+        <p role="status">
+          Select 28 days or more within your weigh-in history.
+        </p>
+      ) : (
+        <>
+          <p className="text-muted-foreground text-sm">
+            {formatDate(start)} – {formatDate(result.firstEnd)} vs{" "}
+            {formatDate(result.lastStart)} – {formatDate(end)}. Each column uses
+            the average of recorded weigh-ins and the best estimated one-rep max
+            from sets of 1–10 reps.
+          </p>
+          <table className="w-full text-right text-xs tabular-nums sm:text-sm">
+            <thead className="text-muted-foreground">
+              <tr>
+                <th className="text-left">{unit}</th>
+                <th>First 14 days</th>
+                <th>Last 14 days</th>
+                <th>Change</th>
+              </tr>
+            </thead>
+            <tbody>
+              {result.rows.map(({ name, first, last }) => {
+                const delta =
+                  first && last ? round((last / first - 1) * 100, 1) : null;
+                return (
+                  <tr key={name} className="border-t">
+                    <th scope="row" className="py-3 text-left font-medium">
+                      {name}
+                    </th>
+                    <td>{first ? round(first, 1) : "—"}</td>
+                    <td>{last ? round(last, 1) : "—"}</td>
+                    <td className="font-semibold">
+                      {delta == null
+                        ? "—"
+                        : (delta > 0 ? "+" : "") + delta + "%"}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <div className="bg-muted/60 rounded-md p-3 text-sm" role="status">
+            {result.summary}
+          </div>
+          <p className="text-muted-foreground text-xs">
+            A dash means no matching data. A lighter training block or a deload
+            can lower these estimates even when your strength hasn’t changed.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
+
+function compareTraining(series, entries, start, end, unit) {
+  if (
+    !start ||
+    !end ||
+    start < series[0].date ||
+    end > series.at(-1).date ||
+    start > end ||
+    shiftYmd(start, 27) > end
+  )
+    return null;
+  const firstEnd = shiftYmd(start, 13);
+  const lastStart = shiftYmd(end, -13);
+  const period = (date) =>
+    date < start || date > end
+      ? null
+      : date <= firstEnd
+        ? "first"
+        : date >= lastStart
+          ? "last"
+          : null;
+  const body = { name: "Bodyweight" };
+  const counts = { first: 0, last: 0 };
+  for (const point of series) {
+    const side = period(point.date);
+    if (!side) continue;
+    counts[side]++;
+    body[side] = (body[side] ?? 0) + convertWeight(point.kg, "kg", unit);
+  }
+  for (const side of ["first", "last"])
+    if (counts[side]) body[side] /= counts[side];
+  const lifts = new Map(BIG_FOUR_LIFT_TYPES.map((name) => [name, { name }]));
+  for (const entry of entries ?? []) {
+    const side = period(entry.date);
+    const row = lifts.get(entry.liftType);
+    if (
+      !side ||
+      !row ||
+      !(entry.reps >= 1 && entry.reps <= 10 && entry.weight > 0)
+    )
+      continue;
+    row[side] = Math.max(
+      row[side] ?? 0,
+      estimateEntryE1RM(entry, undefined, unit),
+    );
+  }
+  const rows = [...lifts.values()].filter((row) => row.first || row.last);
+  const paired = rows.filter((row) => row.first && row.last);
+  let summary = "Log the same main lift in both windows to compare strength.";
+  if (!body.first || !body.last)
+    summary =
+      "Choose dates with at least one weigh-in in each window to compare relative strength.";
+  else if (paired.length) {
+    const best = paired.reduce((a, b) =>
+      a.last / a.first >= b.last / b.first ? a : b,
+    );
+    const ratio = best.last / best.first;
+    summary = (
+      <>
+        <strong>{best.name}</strong> ended at {round(ratio * 100, 1)}% of its
+        starting estimate, moving from {round(best.first / body.first, 2)}× to{" "}
+        {round(best.last / body.last, 2)}× bodyweight.
+      </>
+    );
+  }
+  return { firstEnd, lastStart, rows: [body, ...rows], summary };
 }

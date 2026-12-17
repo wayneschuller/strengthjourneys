@@ -90,12 +90,14 @@ import {
  * @param {Object} props
  * @param {function(string)} [props.setHighlightDate] - Callback when user hovers a point; receives
  *   ISO date string. Used to sync with TheLatestSessionCard on the Analyzer page.
+ * @param {boolean} [props.dismissed] Hide the shared progress guide selection.
  * @param {string} [props.syncId] - Shared with the matching E1RM chart.
  * @param {string} [props.liftType] - Display name of the lift to filter tonnage. When omitted,
  *   shows total tonnage across all lifts.
  */
 export const TonnageChart = memo(function TonnageChart({
   syncId,
+  dismissed,
   setHighlightDate,
   liftType,
 }) {
@@ -372,6 +374,7 @@ export const TonnageChart = memo(function TonnageChart({
               />
 
               <Tooltip
+                active={dismissed ? false : undefined}
                 position={{ y: 180 }}
                 cursor={chartCursorProps(liftColor)}
                 content={(props) => (
@@ -407,7 +410,7 @@ export const TonnageChart = memo(function TonnageChart({
                       ? { r: 3, fill: "var(--background)", strokeWidth: 2 }
                       : false
                   }
-                  activeDot={chartActiveDotProps(liftColor)}
+                  activeDot={dismissed ? false : chartActiveDotProps(liftColor)}
                   animationDuration={900}
                   animationEasing="ease-out"
                 />
@@ -421,6 +424,7 @@ export const TonnageChart = memo(function TonnageChart({
                   strokeDasharray="6 4"
                   strokeLinecap="round"
                   dot={false}
+                  activeDot={!dismissed}
                   tooltipType={hiddenSeries.tonnage ? undefined : "none"}
                   // Recharts animates a line by rewriting strokeDasharray, which
                   // mangles a fine dotted pattern like this one — it only ever

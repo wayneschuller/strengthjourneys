@@ -129,7 +129,7 @@ export function StrengthUnwrappedBanner() {
       <BannerGlow />
       <motion.div
         className={cn(
-          "relative flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-center sm:gap-8",
+          "relative flex items-center justify-center gap-2 px-3 py-2 sm:gap-5 sm:px-4 sm:py-3",
           APP_BANNER_STRIP_INSET,
         )}
         initial="stacked"
@@ -138,12 +138,12 @@ export function StrengthUnwrappedBanner() {
       >
         <Link
           href={href}
-          className="flex min-w-0 flex-1 items-center gap-4 sm:flex-none"
+          className="flex min-w-0 flex-1 items-center gap-2 sm:flex-initial sm:gap-4"
           aria-label={`${title}. Open your Strength Unwrapped recap.`}
         >
           <MiniDeck year={seasonYear} liftType={teaser?.mostTrainedLift} />
           <div className="min-w-0">
-            <p className="text-foreground text-base leading-tight font-bold tracking-tight md:text-lg">
+            <p className="text-foreground text-sm leading-tight font-bold tracking-tight sm:text-base md:text-lg">
               {title}
             </p>
             {teaser ? (
@@ -155,9 +155,17 @@ export function StrengthUnwrappedBanner() {
               </p>
             )}
           </div>
+          <ChevronRight
+            aria-hidden
+            className="ml-auto size-4 shrink-0 sm:hidden"
+          />
         </Link>
-        <div className="flex items-center gap-1 self-end sm:self-center">
-          <Button asChild size="sm" className="relative overflow-hidden">
+        <div className="flex shrink-0 items-center gap-1">
+          <Button
+            asChild
+            size="sm"
+            className="relative hidden overflow-hidden sm:inline-flex"
+          >
             <Link href={href}>
               <ShimmerSweep />
               {teaser ? "Unwrap it" : "Take a look"}
@@ -314,13 +322,13 @@ function TeaserChips({ teaser }) {
       {chips.map((chip) => (
         <span
           key={chip}
-          className="bg-background/70 text-foreground rounded-full border px-2.5 py-0.5 text-xs font-medium tabular-nums"
+          className="bg-background/70 text-foreground rounded-full border px-1.5 py-0.5 text-xs font-medium tabular-nums sm:px-2.5"
         >
           {chip}
         </span>
       ))}
       {teaser.lifterType && (
-        <span className="bg-background/70 text-foreground ring-chart-1/50 inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1">
+        <span className="bg-background/70 text-foreground ring-chart-1/50 hidden items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 sm:inline-flex">
           <Sparkles className="text-chart-1 h-3 w-3" />
           Lifter type:
           <span aria-hidden className="blur-[3px] select-none">

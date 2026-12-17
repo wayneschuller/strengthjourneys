@@ -286,10 +286,11 @@ export function LiftBlock({
   const inSessionCoachState = useMemo(
     () =>
       withAiNextSetTile(rulesCoachState, aiNextSet, {
+        isPastSession,
         isMetric,
         fallbackUnitType: customSetUnitType,
       }),
-    [rulesCoachState, aiNextSet, isMetric, customSetUnitType],
+    [rulesCoachState, aiNextSet, isPastSession, isMetric, customSetUnitType],
   );
 
   // Anonymous suggestion telemetry: what we offered, and what the athlete
@@ -854,9 +855,14 @@ export function LiftBlock({
  * is held by a quiet placeholder, so no tile moves under a thumb. Every tile
  * keeps equal weight: the AI's is marked, never ranked.
  */
-function withAiNextSetTile(state, aiNextSet, { isMetric, fallbackUnitType }) {
+function withAiNextSetTile(
+  state,
+  aiNextSet,
+  { isPastSession, isMetric, fallbackUnitType },
+) {
   const buttons = state?.buttons;
-  if (!aiNextSet || !buttons?.length || state.mode === "history") return state;
+  // "history" means the lift has prior sessions, even when logging today.
+  if (!aiNextSet || !buttons?.length || isPastSession) return state;
   const unitType = buttons[0]?.unitType ?? fallbackUnitType;
   const lastPlace = buttons.length >= 4 ? 3 : buttons.length;
   const keep = buttons.slice(0, lastPlace);

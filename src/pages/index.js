@@ -23,7 +23,6 @@ import {
   BicepsFlexed,
   Music,
   LibraryBig,
-  Bot,
   Anvil,
   Bus,
   Flame,
@@ -78,11 +77,16 @@ const GettingStartedCard = dynamic(
   },
 );
 import { HeroSection } from "@/components/homepage/hero-section";
-import { HomeDashboard } from "@/components/home-dashboard/home-dashboard";
+import {
+  DashboardLayout,
+  HomeDashboard,
+} from "@/components/home-dashboard/home-dashboard";
 import { HomeWelcome } from "@/components/homepage/home-welcome";
 import { BigFourLiftCards } from "@/components/homepage/big-four-lift-cards";
 import { BigFourSubtitle } from "@/components/homepage/big-four-subtitle";
 import { RotatingSlogan } from "@/components/homepage/rotating-slogan";
+import { ArnoldQuote } from "@/components/homepage/arnold-quote";
+import { LandingCoach } from "@/components/ai-assistant/lifting-robot";
 import { GorillaIcon } from "@/components/gorilla-icon";
 import { cn } from "@/lib/utils";
 
@@ -103,7 +107,7 @@ const insightTools = [
     title: "AI Lifting Assistant",
     description:
       "A strength expert chatbot. Talk to your lifting data. A coach who loves you.",
-    IconComponent: Bot,
+    IconComponent: LandingCoach,
     pill: { kind: "updated", date: "2026-09-26" },
   },
   {
@@ -345,11 +349,19 @@ export default function Home({ starterArticles = [] }) {
       />
       <main className="mb-4 px-3 md:px-0">
         <div className="flex min-h-[480px] flex-col items-center justify-center">
-          {/* A returning lifter's sheet is still resolving, so we hold the slot empty rather than
-              flashing a surface we are about to replace. AnimatePresence is unmounted entirely
-              here on purpose: were it merely childless it would run an exit animation, which
-              would paint the very hero this guard exists to suppress. */}
-          {dataSource === "restoring" ? null : (
+          {/* Before hydration the document's saved-sheet marker picks the
+              dashboard skeleton instead of the landing page. Keep it outside
+              AnimatePresence so the hero cannot linger during restoration. */}
+          {dataSource === "loading" && (
+            <div data-returning-visit="" className="w-full">
+              <DashboardLayout />
+            </div>
+          )}
+          {dataSource === "restoring" ? (
+            <div className="w-full">
+              <DashboardLayout />
+            </div>
+          ) : (
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={surface}
@@ -481,6 +493,14 @@ export default function Home({ starterArticles = [] }) {
             </Link>
           ))}
         </div>
+
+        {/* Arnold on tracking reps leads into the lifters' own words below.
+            Strangers only, like the rest of the pitch. */}
+        {isLanding && (
+          <div data-first-visit="">
+            <ArnoldQuote className="mx-4 mt-24 md:mt-32" />
+          </div>
+        )}
 
         {/* The hero's lifter quote links here. The anchor sits on this wrapper
             rather than inside Testimonials, which loads on the client, so the

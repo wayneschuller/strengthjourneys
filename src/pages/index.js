@@ -23,7 +23,6 @@ import {
   BicepsFlexed,
   Music,
   LibraryBig,
-  Bot,
   Anvil,
   Bus,
   Flame,
@@ -87,6 +86,7 @@ import { BigFourLiftCards } from "@/components/homepage/big-four-lift-cards";
 import { BigFourSubtitle } from "@/components/homepage/big-four-subtitle";
 import { RotatingSlogan } from "@/components/homepage/rotating-slogan";
 import { ArnoldQuote } from "@/components/homepage/arnold-quote";
+import { LandingCoach } from "@/components/ai-assistant/lifting-robot";
 import { GorillaIcon } from "@/components/gorilla-icon";
 import { cn } from "@/lib/utils";
 
@@ -107,7 +107,7 @@ const insightTools = [
     title: "AI Lifting Assistant",
     description:
       "A strength expert chatbot. Talk to your lifting data. A coach who loves you.",
-    IconComponent: Bot,
+    IconComponent: LandingCoach,
     pill: { kind: "updated", date: "2026-09-26" },
   },
   {

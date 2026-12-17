@@ -473,7 +473,15 @@ const PR_CELEBRATION_DAYS = 3;
  * The welcome's greeting and line under it, plus the PR pill when the latest
  * session set a record in the last few days.
  */
-function getWelcomeCopy({ dateKey, hasSharedTrainingData, latestSessionPR }) {
+function getWelcomeCopy({
+  dateKey,
+  displayName,
+  greetingIndex,
+  hasSharedTrainingData,
+  latestSessionPR,
+}) {
+  const firstName = displayName?.trim().split(/\s+/)[0];
+  const name = firstName && !firstName.includes("@") ? firstName : "athlete";
   const daysAgo = latestSessionPR ? getDaysAgo(latestSessionPR.date) : Infinity;
   if (latestSessionPR && daysAgo <= PR_CELEBRATION_DAYS) {
     const { kind, liftType, reps, weight, unitType } = latestSessionPR;
@@ -481,10 +489,10 @@ function getWelcomeCopy({ dateKey, hasSharedTrainingData, latestSessionPR }) {
     return {
       greeting:
         daysAgo <= 0
-          ? `A ${record} today, athlete! Let's talk about it.`
+          ? `A ${record} today, ${name}! Let's talk about it.`
           : daysAgo === 1
-            ? `Yesterday's ${record} deserves a chat, athlete.`
-            : `That ${record} ${daysAgo} days ago deserves a chat, athlete.`,
+            ? `Yesterday's ${record} deserves a chat, ${name}.`
+            : `That ${record} ${daysAgo} days ago deserves a chat, ${name}.`,
       description: "Ask about your lifts, your program, or your next session.",
       celebration: getCelebrationChip({
         dateKey,
@@ -495,10 +503,7 @@ function getWelcomeCopy({ dateKey, hasSharedTrainingData, latestSessionPR }) {
     };
   }
   return {
-    greeting:
-      EMPTY_STATE_GREETINGS[
-        getStablePromptOffset(dateKey, EMPTY_STATE_GREETINGS.length)
-      ],
+    greeting: EMPTY_STATE_GREETINGS[greetingIndex](name),
     description: hasSharedTrainingData
       ? "I can use your shared training data to help plan your next session."
       : "Ask about your lifts, your program, or your next session.",
@@ -558,10 +563,16 @@ function getCelebrationChip({ dateKey, daysAgo, lift, kind }) {
 }
 
 const EMPTY_STATE_GREETINGS = [
-  "What are we lifting today, athlete?",
-  "Ready when you are, athlete.",
-  "Ask me anything, athlete.",
-  "Let's talk training, athlete.",
+  (name) => `What are we lifting today, ${name}?`,
+  (name) => `Ready when you are, ${name}.`,
+  (name) => `How’s training going, ${name}?`,
+  (name) => `Let’s talk training, ${name}.`,
+  (name) => `What’s your next goal, ${name}?`,
+  (name) => `Good to see you, ${name}.`,
+  (name) => `Which lift’s on your mind, ${name}?`,
+  (name) => `Let’s plan your next session, ${name}.`,
+  (name) => `How did your last session feel, ${name}?`,
+  (name) => `What are we working on, ${name}?`,
 ];
 
 /**
@@ -729,11 +740,16 @@ function AILiftingAssistantCard({
     ],
     [loggedLiftTypes, loggedSessionDates],
   );
-  const { status: authStatus } = useSession();
+  const { data: session, status: authStatus } = useSession();
   const [chatQuota, setChatQuota] = useState(null);
   const [isChatQuotaReady, setIsChatQuotaReady] = useState(false);
   const [isChatHydrated, setIsChatHydrated] = useState(false);
   const [suggestionDateKey] = useState(() => format(new Date(), "yyyy-MM-dd"));
+  // Start with today's welcome. Only New chat rotates it, so shuffling
+  // questions never changes the greeting above a draft.
+  const [greetingIndex, setGreetingIndex] = useState(() =>
+    getStablePromptOffset(suggestionDateKey, EMPTY_STATE_GREETINGS.length),
+  );
   const [suggestionSeed, setSuggestionSeed] = useState(newSuggestionSeed);
   // Adaptive chips that sit out the next draw: this browser's last visits,
   // then whatever this visit has shown. Chips render only after hydration,
@@ -1181,6 +1197,7 @@ function AILiftingAssistantCard({
     setMessages([]);
     setSentContext("");
     setSuggestionsByMessageId({});
+    setGreetingIndex((index) => (index + 1) % EMPTY_STATE_GREETINGS.length);
     drawFreshSuggestions(true);
     clearPromptQueryParams();
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -1253,6 +1270,8 @@ function AILiftingAssistantCard({
 
   const welcomeCopy = getWelcomeCopy({
     dateKey: suggestionDateKey,
+    displayName: isSignedIn ? session?.user?.name : null,
+    greetingIndex,
     hasSharedTrainingData,
     latestSessionPR: suggestionContext?.latestSessionPR,
   });

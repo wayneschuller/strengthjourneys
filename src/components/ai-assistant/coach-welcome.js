@@ -19,6 +19,7 @@ import {
   Trophy,
 } from "lucide-react";
 
+import { LiftingRobot } from "@/components/ai-assistant/lifting-robot";
 import { Suggestions, Suggestion } from "@/components/ai-elements/suggestion";
 import { usePromptInputController } from "@/components/ai-elements/prompt-input";
 import { cn } from "@/lib/utils";
@@ -231,7 +232,7 @@ export function CoachWelcome({
           isCelebrating={isCelebrating}
           move={move}
         />
-        <h2 className="animate-in fade-in slide-in-from-bottom-1 text-center text-2xl font-semibold tracking-tight text-balance duration-700 sm:text-4xl">
+        <h2 className="animate-in fade-in slide-in-from-bottom-1 max-w-full text-center text-2xl font-semibold tracking-tight text-balance wrap-anywhere duration-700 sm:text-4xl">
           {greeting}
         </h2>
         {celebration && (
@@ -356,65 +357,6 @@ function CoachPress({ robotRef, ...face }) {
   );
 }
 
-// The same bar moves from the rack position to lockout on each press.
-// Keep the face independent so it can still glance at a suggested question.
-function LiftingRobot({ className, lifting, repeat, onRest, ...face }) {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 64 48"
-      className={cn("text-foreground overflow-visible", className)}
-      fill="currentColor"
-    >
-      <CoachRobot {...face} />
-      <g
-        className={cn(lifting && "coach-press", repeat && "coach-press-repeat")}
-        onAnimationEnd={onRest}
-      >
-        <path
-          d="M2 39H62"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
-        {[0, 1].map((side) => (
-          <g
-            key={side}
-            transform={side ? "translate(64 0) scale(-1 1)" : undefined}
-          >
-            <rect
-              x="5"
-              y="33"
-              width="4"
-              height="12"
-              rx="1.5"
-              className="text-chart-2"
-            />
-            <rect
-              x="10"
-              y="30"
-              width="5"
-              height="18"
-              rx="2"
-              className="text-chart-1"
-            />
-            <rect
-              x="17"
-              y="35.5"
-              width="6"
-              height="7"
-              rx="2.5"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              fill="var(--background)"
-            />
-          </g>
-        ))}
-      </g>
-    </svg>
-  );
-}
-
 // Only an in-flight reply animates. Older answers have no timers.
 export function CoachReplyMark({ pending = false, streaming = false }) {
   return (
@@ -429,100 +371,6 @@ export function CoachReplyMark({ pending = false, streaming = false }) {
       )}
       {pending ? "Thinking…" : streaming ? "Writing…" : "Coach"}
     </div>
-  );
-}
-
-/**
- * The robot head, drawn to match the Lucide Bot icon so it can blink, glance
- * and smile. Blinks on its own every few seconds, sometimes twice.
- */
-function CoachRobot({
-  look = { x: 0, y: 0 },
-  isHappy,
-  isCelebrating,
-  move = {},
-}) {
-  const [blink, setBlink] = useState({ name: null, count: 0 });
-
-  useEffect(() => {
-    let timer;
-    const scheduleNext = () => {
-      timer = setTimeout(
-        () => {
-          setBlink((previous) => ({
-            name:
-              Math.random() < 0.25
-                ? "coach-bot-blink-double"
-                : "coach-bot-blink",
-            count: previous.count + 1,
-          }));
-          scheduleNext();
-        },
-        2000 + Math.random() * 4000,
-      );
-    };
-    scheduleNext();
-    return () => clearTimeout(timer);
-  }, []);
-
-  return (
-    // The key restarts the move even when the same one repeats
-    <svg
-      key={move.count}
-      x="18"
-      y="10"
-      width="28"
-      height="28"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.75}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-      className={cn("overflow-visible", move.name)}
-    >
-      <path d="M12 8V5" />
-      <circle
-        cx="12"
-        cy="3.5"
-        r="1.25"
-        fill="currentColor"
-        className={isCelebrating ? "coach-bot-antenna-glow" : undefined}
-      />
-      <rect x="4" y="8" width="16" height="12" rx="3.5" />
-      <path d="M2 13v2M22 13v2" />
-      <g
-        style={{
-          transform: `translate(${look.x * 1.5}px, ${look.y * 1.1}px)`,
-          transition: "transform 250ms ease-out",
-        }}
-      >
-        <g key={blink.count} className={blink.name ?? undefined}>
-          <rect
-            x="8"
-            y="11.75"
-            width="2"
-            height="3"
-            rx="1"
-            fill="currentColor"
-            stroke="none"
-          />
-          <rect
-            x="14"
-            y="11.75"
-            width="2"
-            height="3"
-            rx="1"
-            fill="currentColor"
-            stroke="none"
-          />
-        </g>
-      </g>
-      <path
-        d={isHappy ? "M9.5 16.75q2.5 1.9 5 0" : "M10.5 17.25q1.5 0.7 3 0"}
-      />
-    </svg>
   );
 }
 

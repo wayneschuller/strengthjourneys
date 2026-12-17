@@ -7,6 +7,12 @@
 
 import { getDisplayWeight } from "@/lib/processing-utils";
 import { formatSetText, isMissedSet } from "@/lib/missed-sets";
+import {
+  describeMeetStandouts,
+  findSessionBestSince,
+  getBestSinceBadgeText,
+} from "@/lib/best-since";
+import { MEET_LIFTS } from "@/lib/meet-detection";
 import { splitCoachReview } from "@/lib/session-notes";
 
 export const AI_ASSISTANT_PATH = "/ai-lifting-assistant";
@@ -84,6 +90,7 @@ export function buildLogSessionReviewPrompt({
   sessionSummaries,
   tonnageSummaries,
   sessionNotes = [],
+  meetSummary = null,
 }) {
   const dateText = sessionDate ? ` on ${sessionDate}` : "";
   const visibleSessionText =
@@ -107,21 +114,86 @@ export function buildLogSessionReviewPrompt({
     ? `\n\nMy notes about the session:\n${noteLines.join("\n")}`
     : "";
 
-  return `Review my lifting session${dateText}. Use the visible log data below as the source of truth for this session review; do not assume extra sets beyond this list unless I have shared broader training data with you.${visibleSessionText}${visibleTonnageText}${sessionNotesText}`;
+  // The same record checks the log shows as badges, so the review and the
+  // page agree on what was special about the day.
+  const recordsText = sessionSummaries?.some((line) => line.includes("["))
+    ? '\n\nIn square brackets: the app\'s record checks for that set, as shown on my log. "Best in" means how long since I last matched it (as much weight for at least as many reps).'
+    : "";
+  const meetText = meetSummary ? `\n\n${meetSummary}` : "";
+
+  return `Review my lifting session${dateText}. Use the visible log data below as the source of truth for this session review; do not assume extra sets beyond this list unless I have shared broader training data with you.${visibleSessionText}${recordsText}${meetText}${visibleTonnageText}${sessionNotesText}`;
+}
+
+/**
+ * The meet in one line for the session review: its name, and how the total
+ * and each lift stood against everything before it, as the log's meet card
+ * says it. Null when the day is not a meet.
+ *
+ * @param {Object} args
+ * @param {Map|null} args.meetDays
+ * @param {Map|null} args.bestSince
+ * @param {string} args.sessionDate
+ * @returns {string|null}
+ */
+export function buildLogSessionMeetSummary({
+  meetDays,
+  bestSince,
+  sessionDate,
+}) {
+  const meet = meetDays?.get(sessionDate);
+  if (!meet) return null;
+  const standouts = describeMeetStandouts(meetDays, bestSince, sessionDate);
+  const facts = [
+    standouts.total,
+    ...MEET_LIFTS.map(({ liftType, name }) =>
+      standouts.lifts[liftType]
+        ? `${name}: ${standouts.lifts[liftType].toLowerCase()}`
+        : null,
+    ),
+  ].filter(Boolean);
+  return `This session is a meet${meet.name ? `: ${meet.name}` : ""}.${
+    facts.length ? ` ${facts.join(". ")}.` : ""
+  }`;
 }
 
 /**
  * One line per lift for the log's session review prompt: "- Back Squat:
- * 5@100kg, 5@105kg PR; notes: ...". Sets still on their way to the sheet are
- * left out. A missed attempt is kept and written "Missed 110kg": a miss and
- * its note are often the most useful thing in the session to review.
+ * 5@100kg, 1@170kg [best in nearly 2½ years, last matched by 1@170kg on
+ * 2024-07-14]; notes: ...". Sets still on their way to the sheet are left
+ * out. A missed attempt is kept and written "Missed 110kg": a miss and its
+ * note are often the most useful thing in the session to review.
+ *
+ * The brackets carry the badges the log shows on each set, from the same
+ * checks: a lifetime ranking (`rankings`, from getSessionRankings) and how
+ * long since the set was last matched (`parsedData`). Both are optional.
  */
 export function buildLogSessionPromptSummaries({
   sessionLiftsWithPending,
   isMetric,
+  parsedData,
+  sessionDate,
+  rankings,
 }) {
   return Object.entries(sessionLiftsWithPending)
-    .map(([liftType, sets]) => {
+    .map(([liftType, allSets]) => {
+      const sets = Array.isArray(allSets) ? allSets : [];
+      const standouts =
+        parsedData && sessionDate
+          ? findSessionBestSince(parsedData, sets, liftType, sessionDate)
+          : [];
+      const liftRankings = rankings?.get(liftType) ?? [];
+      const recordsBySet = new Map(
+        sets.map((set, index) => [
+          set,
+          getSetRecords({
+            set,
+            lifetime: liftRankings[index]?.lifetime,
+            standout: standouts[index],
+            sessionDate,
+            isMetric,
+          }),
+        ]),
+      );
       const visibleSets = Array.isArray(sets)
         ? sets.filter(
             (set) =>
@@ -134,8 +206,8 @@ export function buildLogSessionPromptSummaries({
 
       const setLines = visibleSets.map((set) => {
         const { value, unit } = getDisplayWeight(set, isMetric);
-        const prLabel = set.isHistoricalPR ? " PR" : "";
-        return `${formatSetText({ reps: set.reps, weight: formatPromptNumber(value), unit })}${prLabel}`;
+        const records = recordsBySet.get(set);
+        return `${formatSetText({ reps: set.reps, weight: formatPromptNumber(value), unit })}${records.length ? ` [${records.join(", ")}]` : ""}`;
       });
       const noteLines = visibleSets
         .map((set) => normalizePromptNote(set.notes))
@@ -147,6 +219,29 @@ export function buildLogSessionPromptSummaries({
       return `- ${liftType}: ${setLines.join(", ")}${notesText}`;
     })
     .filter(Boolean);
+}
+
+// The facts behind one set's badges on the log, in words for the coach.
+function getSetRecords({ set, lifetime, standout, sessionDate, isMetric }) {
+  if (isMissedSet(set)) return [];
+  const records = [];
+  if (lifetime?.rank === 0 || set.isHistoricalPR) {
+    records.push(`lifetime best for ${set.reps} reps`);
+  } else if (lifetime) {
+    records.push(`lifetime #${lifetime.rank + 1} for ${set.reps} reps`);
+  }
+  if (standout) {
+    const { value, unit } = getDisplayWeight(standout.previous, isMetric);
+    const last = formatSetText({
+      reps: standout.previous.reps,
+      weight: formatPromptNumber(value),
+      unit,
+    });
+    records.push(
+      `${getBestSinceBadgeText(standout.since, sessionDate).toLowerCase()}, last matched by ${last} on ${standout.since}`,
+    );
+  }
+  return records;
 }
 
 /** Per-lift tonnage lines for the same prompt, with the comparison when one holds. */

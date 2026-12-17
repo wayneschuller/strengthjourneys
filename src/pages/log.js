@@ -33,6 +33,7 @@ import { getDashboardStage } from "@/lib/home-dashboard/dashboard-stage";
 import { getDemoAnchorDate } from "@/lib/import/sample-parsed-data";
 import {
   buildAiAssistantPromptLink,
+  buildLogSessionMeetSummary,
   buildLogSessionPromptSummaries,
   buildLogSessionReviewPrompt,
   buildLogSessionTonnagePromptSummaries,
@@ -439,6 +440,14 @@ export default function LogSessionPage({
     const sessionSummaries = buildLogSessionPromptSummaries({
       sessionLiftsWithPending,
       isMetric,
+      parsedData,
+      sessionDate,
+      rankings,
+    });
+    const meetSummary = buildLogSessionMeetSummary({
+      meetDays,
+      bestSince,
+      sessionDate,
     });
     if (sessionSummaries.length === 0) return null;
 
@@ -449,6 +458,7 @@ export default function LogSessionPage({
         tonnageSummaries:
           buildLogSessionTonnagePromptSummaries(perLiftTonnageStats),
         sessionNotes: savedSessionNoteTexts,
+        meetSummary,
       }),
       { resetChat: true },
     );
@@ -458,6 +468,10 @@ export default function LogSessionPage({
     sessionDate,
     sessionLiftsWithPending,
     savedSessionNoteTexts,
+    parsedData,
+    rankings,
+    meetDays,
+    bestSince,
   ]);
   // The /log coach, for accounts that have it switched on (see
   // src/lib/user-entitlements.js). It reads the same training summary the AI
@@ -473,16 +487,24 @@ export default function LogSessionPage({
     const sessionSummaries = buildLogSessionPromptSummaries({
       sessionLiftsWithPending,
       isMetric,
+      parsedData,
+      sessionDate,
+      rankings,
+    });
+    const meetSummary = buildLogSessionMeetSummary({
+      meetDays,
+      bestSince,
+      sessionDate,
     });
     if (sessionSummaries.length === 0) return null;
-    const meet = meetDays?.get(sessionDate);
-    const request = `${buildLogSessionReviewPrompt({
+    const request = buildLogSessionReviewPrompt({
       sessionDate,
       sessionSummaries,
       tonnageSummaries:
         buildLogSessionTonnagePromptSummaries(perLiftTonnageStats),
       sessionNotes: savedSessionNoteTexts,
-    })}${meet ? `\n\nThis session is a meet${meet.name ? `: ${meet.name}` : ""}.` : ""}`;
+      meetSummary,
+    });
     // An old session is reviewed as it stood that day: no later training,
     // and the server is told it is in the past.
     const isPastSession = sessionDate < todayIso;
@@ -494,6 +516,9 @@ export default function LogSessionPage({
   }, [
     buildCoachSummary,
     meetDays,
+    bestSince,
+    parsedData,
+    rankings,
     todayIso,
     isMetric,
     perLiftTonnageStats,

@@ -21,7 +21,7 @@ import {
   getCelebrationTier,
   getTrainingAgeYears,
 } from "@/lib/celebration";
-import { findSessionBestSince, getBestSinceBadgeText } from "@/lib/best-since";
+import { findSessionBestSince, getStandoutBadgeText } from "@/lib/best-since";
 import { buzzForCelebration } from "@/lib/haptics";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import { estimateE1RM } from "@/lib/estimate-e1rm";
@@ -403,7 +403,7 @@ export function LiftBlock({
 
       const standout = standouts[index] && {
         scope: "since",
-        message: getBestSinceBadgeText(standouts[index].since, sessionDate),
+        message: getStandoutBadgeText(standouts[index], sessionDate),
         previous: standouts[index].previous,
         since: standouts[index].since,
         reps: effectiveSet.reps,
@@ -425,7 +425,7 @@ export function LiftBlock({
       const primaryBadge = rankingBadges[0] ?? null;
       const celebration = getCelebrationTier({
         rankingMeta,
-        isStandout: Boolean(standout),
+        isStandout: Boolean(standout && !standouts[index].rank),
         reps: effectiveSet.reps,
         trainingAgeYears,
       });

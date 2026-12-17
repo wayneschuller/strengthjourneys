@@ -7,7 +7,7 @@ import { getDisplayWeight } from "@/lib/processing-utils";
 import { isMissedSet } from "@/lib/missed-sets";
 import { generateSessionSets } from "@/lib/warmups";
 import { getRankingMeta } from "@/lib/pr-ranking";
-import { findSessionBestSince, getBestSinceBadgeText } from "@/lib/best-since";
+import { findSessionBestSince, getStandoutBadgeText } from "@/lib/best-since";
 import { getDefaultBarbellWeight } from "@/lib/barbell-defaults";
 import { getDaysBetweenYmd } from "@/lib/date-utils";
 import {
@@ -506,7 +506,7 @@ export function getLiftBlockCoachingState({
     if (standout) {
       return {
         scope: "since",
-        message: getBestSinceBadgeText(standout.since, sessionDate),
+        message: getStandoutBadgeText(standout, sessionDate),
       };
     }
     return lifetime ?? null;

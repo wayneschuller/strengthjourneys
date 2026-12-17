@@ -10,7 +10,7 @@ import { formatSetText, isMissedSet } from "@/lib/missed-sets";
 import {
   describeMeetStandouts,
   findSessionBestSince,
-  getBestSinceBadgeText,
+  getStandoutBadgeText,
 } from "@/lib/best-since";
 import { MEET_LIFTS } from "@/lib/meet-detection";
 import { splitCoachReview } from "@/lib/session-notes";
@@ -117,7 +117,7 @@ export function buildLogSessionReviewPrompt({
   // The same record checks the log shows as badges, so the review and the
   // page agree on what was special about the day.
   const recordsText = sessionSummaries?.some((line) => line.includes("["))
-    ? '\n\nIn square brackets: the app\'s record checks for that set, as shown on my log. "Best in" means how long since I last matched it (as much weight for at least as many reps).'
+    ? '\n\nIn square brackets: the app\'s record checks for that set, as shown on my log. "Best in" means how long since I last matched it (as much weight for at least as many reps), and \"2nd best in a year\" means one earlier day in the past year matched or beat it.'
     : "";
   const meetText = meetSummary ? `\n\n${meetSummary}` : "";
 
@@ -238,7 +238,7 @@ function getSetRecords({ set, lifetime, standout, sessionDate, isMetric }) {
       unit,
     });
     records.push(
-      `${getBestSinceBadgeText(standout.since, sessionDate).toLowerCase()}, last matched by ${last} on ${standout.since}`,
+      `${getStandoutBadgeText(standout, sessionDate).toLowerCase()}, last matched by ${last} on ${standout.since}`,
     );
   }
   return records;

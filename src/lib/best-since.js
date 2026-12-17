@@ -29,6 +29,10 @@ const NUMBER_WORDS =
   "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split(
     " ",
   );
+// A place among the past year's days, as the old 12-month top 20 gave: out of
+// at least this many comparable days, and in the top half of them.
+const MAX_YEAR_RANK = 20;
+const MIN_YEAR_RANK_DAYS = 6;
 // Ten reps with the empty bar can easily be the first in a long while, since
 // heavier sets are done for fewer reps. Below half of what the lift has been
 // worth over the past year, a set is a warm-up whenever it was done.
@@ -99,8 +103,14 @@ export function processBestSince(entries) {
 
 /**
  * The same answer for one lift in a session that may still be under way, so
- * the log can badge a set the moment it is added. Looks back from the session
- * date and stops as soon as every set has its answer.
+ * the log can badge a set the moment it is added. Looks back over the year
+ * before the session, and further only while a set is still unmatched.
+ *
+ * A set unmatched for three months or more is "best in" that long. A set
+ * matched more recently can still be one of the best of the past year: it
+ * ranks by the days that matched or beat it, so "2nd best in a year" means
+ * one earlier day did. That needs enough comparable days to rank among, and
+ * a place in the top 20 and the top half of them.
  *
  * Only the sets the session itself did not better are answered: an opener on
  * the way to a heavier single is not the news, and five equal sets get one
@@ -112,9 +122,11 @@ export function processBestSince(entries) {
  * @param {Array} sets - One lift's sets from the session, as drawn.
  * @param {string} liftType
  * @param {string} date - The session's day, YYYY-MM-DD.
- * @returns {Array<{since: string, previous: Object}|null>} In the order of
- *   `sets`. `previous` is the earlier entry that matched or beat the set. Null
- *   when nothing did, or it is too recent to be news.
+ * @returns {Array<{since: string, previous: Object, rank?: number}|null>} In
+ *   the order of `sets`. `previous` is the last earlier entry that matched or
+ *   beat the set. `rank` is set for a place in the past year rather than a
+ *   "best in". Null when there is nothing to say, as for a lifetime best,
+ *   which the lifetime rankings already celebrate.
  */
 export function findSessionBestSince(entries, sets, liftType, date) {
   const marks = sets.map((set) => {
@@ -127,7 +139,7 @@ export function findSessionBestSince(entries, sets, liftType, date) {
     null,
   );
   const heaviestIndex = marks.indexOf(heaviest);
-  const open = new Set();
+  const found = new Map();
   marks.forEach((mark, i) => {
     const isPassedOver =
       !mark ||
@@ -139,16 +151,17 @@ export function findSessionBestSince(entries, sets, liftType, date) {
           matches(other, mark) &&
           (j < i || !matches(mark, other)),
       );
-    if (!isPassedOver) open.add(i);
+    if (!isPassedOver)
+      found.set(i, { previous: null, betterDays: new Set(), days: new Set() });
   });
 
-  const answers = sets.map(() => null);
   const yearStart = `${Number(date.slice(0, 4)) - 1}${date.slice(4)}`;
   let lastTrained = null;
   let yearEffort = 0;
-  for (let n = (entries?.length ?? 0) - 1; n >= 0; n--) {
+  for (let n = (entries?.length ?? 0) - 1; n >= 0 && found.size; n--) {
     const entry = entries[n];
-    if (!open.size && entry.date < yearStart) break;
+    const inYear = entry.date >= yearStart;
+    if (!inYear && [...found.values()].every((f) => f.previous)) break;
     if (entry.liftType !== liftType || !(entry.date < date)) continue;
     if (!(entry.reps > 0) || !(entry.weight > 0)) continue;
     lastTrained ??= entry.date;
@@ -156,21 +169,47 @@ export function findSessionBestSince(entries, sets, liftType, date) {
       kg: toKg(entry.weight, entry.unitType),
       reps: entry.reps,
     };
-    if (entry.date >= yearStart)
+    if (inYear)
       yearEffort = Math.max(yearEffort, estimateE1RM(earlier.reps, earlier.kg));
-    for (const i of open) {
-      if (!matches(earlier, marks[i])) continue;
-      open.delete(i);
-      if (
-        lastTrained > entry.date &&
-        getDaysBetweenYmd(entry.date, date) >= MIN_STANDOUT_DAYS
-      )
-        answers[i] = { since: entry.date, previous: entry };
+    for (const [i, f] of found) {
+      const isMatch = matches(earlier, marks[i]);
+      if (isMatch && !f.previous) f.previous = entry;
+      if (!inYear) continue;
+      if (earlier.reps >= marks[i].reps) f.days.add(entry.date);
+      if (isMatch) f.betterDays.add(entry.date);
     }
   }
-  return answers.map((answer, i) =>
-    answer && marks[i].effort >= yearEffort * MIN_YEAR_EFFORT ? answer : null,
-  );
+
+  return sets.map((set, i) => {
+    const f = found.get(i);
+    if (!f?.previous || marks[i].effort < yearEffort * MIN_YEAR_EFFORT)
+      return null;
+    const since = f.previous.date;
+    if (
+      lastTrained > since &&
+      getDaysBetweenYmd(since, date) >= MIN_STANDOUT_DAYS
+    )
+      return { since, previous: f.previous };
+    const rank = f.betterDays.size + 1;
+    return rank <= MAX_YEAR_RANK &&
+      f.days.size >= MIN_YEAR_RANK_DAYS &&
+      rank <= f.days.size / 2
+      ? { since, previous: f.previous, rank }
+      : null;
+  });
+}
+
+/**
+ * A badge's words for an answer from findSessionBestSince.
+ *
+ * @param {{since: string, rank?: number}} answer
+ * @param {string} date - YYYY-MM-DD it was lifted.
+ * @returns {string} "Best in nearly 2½ years" or "2nd best in a year".
+ */
+export function getStandoutBadgeText(answer, date) {
+  return answer.rank
+    ? `${getOrdinal(answer.rank)} best in a year`
+    : getBestSinceBadgeText(answer.since, date);
 }
 
 /**
@@ -306,6 +345,15 @@ function nameHalfYears(halves, compact) {
 
 function nameNumber(number, compact) {
   return compact ? String(number) : (NUMBER_WORDS[number] ?? String(number));
+}
+
+function getOrdinal(n) {
+  const tens = n % 100;
+  const suffix =
+    tens >= 11 && tens <= 13
+      ? "th"
+      : ({ 1: "st", 2: "nd", 3: "rd" }[n % 10] ?? "th");
+  return `${n}${suffix}`;
 }
 
 function matches(earlier, set) {

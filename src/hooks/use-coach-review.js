@@ -1,8 +1,12 @@
 /**
- * The state behind the SJ AI Coach's session review on /log: ask, stream the
- * answer in, close. Kept apart from the panel that draws it, so the coach's
- * button can sit in the log's footer row while the panel (and its markdown
- * renderer) loads only once a review is asked for.
+ * The state behind the /log AI review of a session: ask, stream the answer
+ * in, close. Kept apart from the panel that draws it, so the review button
+ * can sit in the log's footer row while the panel loads only once a review
+ * is asked for.
+ *
+ * Each ask adds a review to a list instead of replacing the last one, so
+ * reviews from several models (or several tries of one) can be read side by
+ * side. Each streams on its own and can be dismissed on its own.
  *
  * @param {Object} args
  * @param {() => { liftingContext: string, request: string } | null} args.buildRequest
@@ -10,40 +14,75 @@
  */
 import { useEffect, useRef, useState } from "react";
 
-const FAILED = "The coach couldn't answer just now.";
+const FAILED = "The AI couldn't answer just now.";
+
+/**
+ * @typedef {Object} CoachReviewEntry
+ * @property {number} id
+ * @property {"loading"|"done"|"error"} state
+ * @property {string} text
+ * @property {string} error
+ * @property {string|null} requestedModelId The model asked for, if any.
+ * @property {string|null} modelId The chat catalog model that wrote it, from the server.
+ */
 
 export function useCoachReview({ buildRequest, resetKey }) {
-  const [state, setState] = useState("idle"); // idle | loading | done | error
-  const [text, setText] = useState("");
-  const [error, setError] = useState("");
-  // The chat catalog ID of the model that wrote the review, from the server.
-  const [modelId, setModelId] = useState(null);
+  /** @type {[CoachReviewEntry[], Function]} */
+  const [reviews, setReviews] = useState([]);
   const [forKey, setForKey] = useState(resetKey);
-  const abortRef = useRef(null);
+  const controllersRef = useRef(new Map());
+  const nextIdRef = useRef(1);
 
-  // Another day's session: drop the review, as a fresh mount would.
+  const abortAll = () => {
+    for (const controller of controllersRef.current.values()) {
+      controller.abort();
+    }
+    controllersRef.current.clear();
+  };
+
+  // Another day's session: drop the reviews, as a fresh mount would.
   if (forKey !== resetKey) {
     setForKey(resetKey);
-    setState("idle");
-    setText("");
-    setError("");
-    setModelId(null);
+    setReviews([]);
   }
 
-  // Leaving the day (or the page) stops a review still on its way.
-  useEffect(() => () => abortRef.current?.abort(), [resetKey]);
+  // Leaving the day (or the page) stops reviews still on their way.
+  useEffect(() => {
+    const controllers = controllersRef.current;
+    return () => {
+      for (const controller of controllers.values()) controller.abort();
+      controllers.clear();
+    };
+  }, [resetKey]);
+
+  const update = (id, changes) =>
+    setReviews((current) =>
+      current.map((entry) =>
+        entry.id === id ? { ...entry, ...changes } : entry,
+      ),
+    );
 
   // A model from lib/ai/chat-model-catalog.js; left out, the review's default.
+  // Anything else (a click event, say) also means the default.
   const ask = async (requestedModelId) => {
     const payload = buildRequest();
     if (!payload) return;
-    abortRef.current?.abort();
+    const modelChoice =
+      typeof requestedModelId === "string" ? requestedModelId : null;
+    const id = nextIdRef.current++;
     const controller = new AbortController();
-    abortRef.current = controller;
-    setState("loading");
-    setText("");
-    setError("");
-    setModelId(null);
+    controllersRef.current.set(id, controller);
+    setReviews((current) => [
+      ...current,
+      {
+        id,
+        state: "loading",
+        text: "",
+        error: "",
+        requestedModelId: modelChoice,
+        modelId: null,
+      },
+    ]);
 
     try {
       const response = await fetch("/api/log-coach/review", {
@@ -52,9 +91,7 @@ export function useCoachReview({ buildRequest, resetKey }) {
         body: JSON.stringify({
           ...payload,
           today: new Intl.DateTimeFormat("en-CA").format(new Date()),
-          ...(typeof requestedModelId === "string"
-            ? { modelId: requestedModelId }
-            : {}),
+          ...(modelChoice ? { modelId: modelChoice } : {}),
         }),
         signal: controller.signal,
       });
@@ -62,7 +99,7 @@ export function useCoachReview({ buildRequest, resetKey }) {
         const body = await response.json().catch(() => ({}));
         throw new Error(body.error || FAILED);
       }
-      setModelId(response.headers.get("X-Log-Coach-Model"));
+      update(id, { modelId: response.headers.get("X-Log-Coach-Model") });
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let received = "";
@@ -70,26 +107,37 @@ export function useCoachReview({ buildRequest, resetKey }) {
         const { done, value } = await reader.read();
         if (done) break;
         received += decoder.decode(value, { stream: true });
-        setText(received);
+        update(id, { text: received });
       }
       received += decoder.decode();
       if (!received.trim()) throw new Error(FAILED);
-      setText(received);
-      setState("done");
+      update(id, { text: received, state: "done" });
     } catch (caught) {
       if (caught?.name === "AbortError") return;
-      setError(caught?.message || FAILED);
-      setState("error");
+      update(id, { error: caught?.message || FAILED, state: "error" });
+    } finally {
+      controllersRef.current.delete(id);
     }
   };
 
-  const close = () => {
-    abortRef.current?.abort();
-    setState("idle");
-    setText("");
-    setError("");
-    setModelId(null);
+  // One review out of the list.
+  const dismiss = (id) => {
+    controllersRef.current.get(id)?.abort();
+    controllersRef.current.delete(id);
+    setReviews((current) => current.filter((entry) => entry.id !== id));
   };
 
-  return { state, text, error, modelId, ask, close };
+  // Every review, and the panel with them.
+  const close = () => {
+    abortAll();
+    setReviews([]);
+  };
+
+  return {
+    state: reviews.length ? "open" : "idle",
+    reviews,
+    ask,
+    dismiss,
+    close,
+  };
 }

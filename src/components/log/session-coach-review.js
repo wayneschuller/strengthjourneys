@@ -8,14 +8,15 @@
  * plain paragraphs: through a Markdown renderer, a set like 1@112.5kg reads
  * as an email address and turns into a link.
  *
- * "Save to session note" puts the review at the end of the day's note after
+ * Every try adds its own marked-off review, so answers can be compared: each
+ * names the model that wrote it, with the chat page's notes on it, and has
+ * its own save, try again and dismiss. The chat models are offered once,
+ * under the last review.
+ *
+ * "Save to session note" puts that review at the end of the day's note after
  * the coach's heading line (see withCoachReview in src/lib/session-notes.js),
  * replacing any earlier review, and closes this panel: the note card right
  * under it now shows the same words. The lifter can edit them there.
- *
- * While the coach is tried on one account, the panel names the model that
- * wrote the review, with the chat page's notes on it, and offers the other
- * chat models to try the same review with.
  */
 import { Loader2, NotebookPen, RotateCcw, Sparkles, X } from "lucide-react";
 
@@ -39,30 +40,130 @@ export function CoachReviewPanel({
   onSaveToNote,
   hasSavedReview,
 }) {
-  const { state, text, error, modelId, ask, close } = review;
-  const model = modelId ? findChatModel(modelId) : null;
-  const otherModels = CHAT_MODELS.filter((entry) => entry.id !== modelId);
+  const { reviews, ask, dismiss, close } = review;
+  const anyLoading = reviews.some((entry) => entry.state === "loading");
 
   return (
     <section
       aria-label="AI review"
-      aria-busy={state === "loading"}
+      aria-busy={anyLoading}
       className="border-border/60 bg-card rounded-xl border px-4 py-3.5 shadow-sm sm:px-5"
     >
-      <div className="mb-2 flex items-center justify-between gap-2">
+      <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="text-primary flex items-center gap-2 text-sm font-medium">
           <Sparkles className="h-4 w-4 shrink-0" aria-hidden />
-          AI review
+          {reviews.length > 1 ? `AI reviews (${reviews.length})` : "AI review"}
         </h2>
         <Button
           type="button"
           variant="ghost"
           size="icon"
           className="text-muted-foreground h-7 w-7"
-          aria-label="Close the review"
+          aria-label={
+            reviews.length > 1 ? "Close the reviews" : "Close the review"
+          }
           onClick={close}
         >
           <X className="h-4 w-4" aria-hidden />
+        </Button>
+      </div>
+
+      <div className="space-y-3">
+        {reviews.map((entry, index) => (
+          <ReviewEntry
+            key={entry.id}
+            entry={entry}
+            number={reviews.length > 1 ? index + 1 : null}
+            canSave={canSave}
+            hasSavedReview={hasSavedReview}
+            onSave={() => {
+              onSaveToNote(entry.text.trim());
+              close();
+            }}
+            onTryAgain={() =>
+              ask(entry.modelId ?? entry.requestedModelId ?? undefined)
+            }
+            onDismiss={() => dismiss(entry.id)}
+          />
+        ))}
+      </div>
+
+      <div className="border-border/60 mt-3 border-t pt-3">
+        <p className="text-muted-foreground mb-2 text-xs">
+          Add a review from another model
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {CHAT_MODELS.map((entry) => (
+            <Button
+              key={entry.id}
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-auto max-w-full flex-col items-start gap-0 px-2.5 py-1.5 text-left whitespace-normal"
+              title={`${PROVIDER_NAMES[entry.provider]} · ${entry.blurb} · ${
+                entry.openWeights ? "Open weights" : "Closed weights"
+              }`}
+              onClick={() => ask(entry.id)}
+            >
+              <span className="text-xs font-medium">{entry.label}</span>
+              <span className="text-muted-foreground text-[11px] font-normal">
+                {entry.blurb} · {entry.cost}
+              </span>
+            </Button>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * One review in its own box: the model line, the text, and its own actions.
+ */
+function ReviewEntry({
+  entry,
+  number,
+  canSave,
+  hasSavedReview,
+  onSave,
+  onTryAgain,
+  onDismiss,
+}) {
+  const { state, text, error } = entry;
+  const model = findChatModel(entry.modelId ?? entry.requestedModelId ?? "");
+  const isSettled = state === "done" || state === "error";
+
+  return (
+    <article
+      aria-busy={state === "loading"}
+      className="border-border/70 bg-background/40 rounded-lg border px-3.5 py-3"
+    >
+      <div className="mb-2 flex items-start justify-between gap-2">
+        <p className="text-muted-foreground text-xs">
+          {number && (
+            <span className="text-foreground font-medium">{number}. </span>
+          )}
+          {model ? (
+            <>
+              <span className="text-foreground font-medium">{model.label}</span>
+              {" · "}
+              {PROVIDER_NAMES[model.provider]} · {model.blurb} ·{" "}
+              {model.openWeights ? "Open weights" : "Closed weights"} ·{" "}
+              {model.cost}
+            </>
+          ) : (
+            "Default model"
+          )}
+        </p>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="text-muted-foreground -mt-1 -mr-1 h-6 w-6 shrink-0"
+          aria-label="Dismiss this review"
+          onClick={onDismiss}
+        >
+          <X className="h-3.5 w-3.5" aria-hidden />
         </Button>
       </div>
 
@@ -87,27 +188,10 @@ export function CoachReviewPanel({
         </p>
       )}
 
-      {model && (
-        <p className="text-muted-foreground mt-3 text-xs">
-          <span className="text-foreground font-medium">{model.label}</span>
-          {" · "}
-          {PROVIDER_NAMES[model.provider]} · {model.blurb} ·{" "}
-          {model.openWeights ? "Open weights" : "Closed weights"} · {model.cost}
-        </p>
-      )}
-
-      {(state === "done" || state === "error") && (
+      {isSettled && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {state === "done" && canSave && (
-            <Button
-              type="button"
-              size="sm"
-              className="gap-2"
-              onClick={() => {
-                onSaveToNote(text.trim());
-                close();
-              }}
-            >
+            <Button type="button" size="sm" className="gap-2" onClick={onSave}>
               <NotebookPen className="h-4 w-4" aria-hidden />
               {hasSavedReview
                 ? "Replace the review in the note"
@@ -119,41 +203,13 @@ export function CoachReviewPanel({
             variant="ghost"
             size="sm"
             className="gap-2"
-            onClick={() => ask(modelId ?? undefined)}
+            onClick={onTryAgain}
           >
             <RotateCcw className="h-4 w-4" aria-hidden />
             Try again
           </Button>
         </div>
       )}
-
-      {(state === "done" || state === "error") && otherModels.length > 0 && (
-        <div className="border-border/60 mt-3 border-t pt-3">
-          <p className="text-muted-foreground mb-2 text-xs">
-            Try this review with another model
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {otherModels.map((entry) => (
-              <Button
-                key={entry.id}
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-auto max-w-full flex-col items-start gap-0 px-2.5 py-1.5 text-left whitespace-normal"
-                title={`${PROVIDER_NAMES[entry.provider]} · ${entry.blurb} · ${
-                  entry.openWeights ? "Open weights" : "Closed weights"
-                }`}
-                onClick={() => ask(entry.id)}
-              >
-                <span className="text-xs font-medium">{entry.label}</span>
-                <span className="text-muted-foreground text-[11px] font-normal">
-                  {entry.blurb} · {entry.cost}
-                </span>
-              </Button>
-            ))}
-          </div>
-        </div>
-      )}
-    </section>
+    </article>
   );
 }

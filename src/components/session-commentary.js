@@ -19,6 +19,7 @@ import {
   getSheetScopedStorageKey,
 } from "@/lib/localStorage-keys";
 import { MEET_LIFTS } from "@/lib/meet-detection";
+import { describeBestSince, getStandoutDays } from "@/lib/best-since";
 
 export function SessionCommentary({
   sessionDate,
@@ -28,7 +29,7 @@ export function SessionCommentary({
   isLastDate,
   strengthContext,
 }) {
-  const { dataSource, sheetInfo, meetDays, sessionHighlights } =
+  const { dataSource, sheetInfo, meetDays, bestSince, sessionHighlights } =
     useUserLiftingData();
 
   // A session has a date but no finish time. Leave today's workout open.
@@ -40,8 +41,20 @@ export function SessionCommentary({
     if (!eligible) return null;
     const sets = entries ?? Object.values(workouts ?? {}).flat();
     if (!sets.length) return null;
-    return describeSession(sets, meetDay, highlight, compact);
-  }, [eligible, workouts, entries, meetDay, highlight, compact]);
+    if (meetDay) {
+      return describeMeet(meetDay, sessionDate, sets.length, bestSince);
+    }
+    return describeSession(sets, highlight, compact);
+  }, [
+    eligible,
+    workouts,
+    entries,
+    meetDay,
+    sessionDate,
+    bestSince,
+    highlight,
+    compact,
+  ]);
 
   if (!description) return null;
   const storageKey = getSheetScopedStorageKey(
@@ -97,22 +110,8 @@ function CommentaryLine({
   return isLastDate ? ` · ${line}` : line;
 }
 
-function describeSession(sets, meetDay, performance, compact) {
+function describeSession(sets, performance, compact) {
   const tupleCount = sets.length;
-  if (meetDay) {
-    const meetHighlight =
-      performance?.set &&
-      sets.some(
-        (set) =>
-          set.liftType === performance.set.liftType &&
-          set.reps === performance.set.reps &&
-          set.weight === performance.set.weight &&
-          set.unitType === performance.set.unitType,
-      )
-        ? performance
-        : null;
-    return describeMeet(meetDay, tupleCount, meetHighlight);
-  }
 
   // A filtered import preview or an edited log can omit the ranked set.
   const highlight = performance?.set;
@@ -170,28 +169,33 @@ function describeSession(sets, meetDay, performance, compact) {
   };
 }
 
-// The banner already lists the meet name, weights and total. Highlight
-// singles that were records on the day, even if beaten since. Count each
-// discipline once, regardless of how many attempts set a new mark.
-function describeMeet({ topSets }, tupleCount, performance) {
-  if (
-    performance?.allTime ||
-    performance?.rank === 1 ||
-    performance?.rank === 2
-  ) {
-    const { set } = performance;
-    const result = performance.allTime
-      ? "all-time best"
-      : performance.rank === 1
-        ? "best in 2+ years"
-        : "one of your best in 2+ years";
+// The banner already lists the meet name, weights and total. Lead with a
+// lifetime best that still stands, then singles that were records on the day,
+// even if beaten since, then the lift that had waited longest for a day this
+// good. Count each discipline once, however many attempts set a new mark.
+function describeMeet({ topSets }, sessionDate, tupleCount, bestSince) {
+  const standouts = MEET_LIFTS.map(({ liftType }) => {
+    const set = topSets[liftType];
+    const record = set && bestSince?.get(set);
+    return { set, record, days: getStandoutDays(record, sessionDate) };
+  })
+    .filter(({ days }) => days > 0)
+    .sort((a, b) => (a.days === b.days ? 0 : b.days - a.days));
+  const describeBest = ({ set, record }) => {
+    const result = describeBestSince(record, sessionDate);
     return {
       tupleCount,
       highlight: set,
       category: "meetBest",
-      fact: `Meet day · ${set.liftType} × ${set.reps} — ${result}.`,
+      fact: `Meet day · ${set.liftType} × ${set.reps} — ${result.charAt(0).toLowerCase()}${result.slice(1)}.`,
     };
-  }
+  };
+
+  const standing = standouts.find(
+    ({ record }) => !record.since && record.stands,
+  );
+  if (standing) return describeBest(standing);
+
   const records = MEET_LIFTS.filter(({ liftType }) => {
     const set = topSets[liftType];
     return set?.reps === 1 && set.isHistoricalPR;
@@ -205,6 +209,7 @@ function describeMeet({ topSets }, tupleCount, performance) {
       category: "meetPR",
     };
   }
+  if (standouts.length) return describeBest(standouts[0]);
 
   return {
     tupleCount,

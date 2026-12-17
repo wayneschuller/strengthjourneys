@@ -227,6 +227,7 @@ export default function LogSessionPage({
     topLiftsByTypeAndRepsLast12Months,
     sessionTonnageLookup,
     meetDays,
+    bestSince,
     dataSource,
     parsedDataReadAt,
     sheetLayout,
@@ -1197,6 +1198,8 @@ export default function LogSessionPage({
                     meetDays?.has(sessionDate) && (
                       <MeetDayBanner
                         meetDay={meetDays.get(sessionDate)}
+                        meetDays={meetDays}
+                        bestSince={bestSince}
                         sessionDate={sessionDate}
                         todayIso={todayIso}
                         isMetric={isMetric}

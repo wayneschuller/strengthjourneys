@@ -47,6 +47,7 @@ import {
 import { processStreakLeaderboard } from "@/lib/home-dashboard/streak-leaderboard-metrics";
 import { processSessionHighlights } from "@/lib/session-highlights";
 import { processMeetDays } from "@/lib/meet-detection";
+import { processBestSince } from "@/lib/best-since";
 import {
   applyDateOutlierPreviewFix,
   getDateOutlierWarnings,
@@ -281,6 +282,7 @@ export const useUserLiftingData = () => useContext(UserLiftingDataContext);
  * @context sessionTonnageLookup {Object|null} - date → per-lift and total tonnage; powers tonnage chart.
  * @context sessionHighlights {Map|null} - Top-set PRs and six-month placings by date for commentary.
  * @context meetDays {Map|null} - date → { name, topSets } for every powerlifting meet in the log; see lib/meet-detection.js.
+ * @context bestSince {Map|null} - parsed entry → when it had last been matched or beaten on the day it was lifted; see lib/best-since.js.
  * @context sheetInfo {Object|null} - { ssid, url, filename, modifiedTime, modifiedByMeTime } from localStorage.
  * @context selectSheet {(ssid: string) => void} - Link a Google Sheet by spreadsheet ID.
  * @context clearSheet {() => void} - Unlink the current sheet.
@@ -1127,6 +1129,12 @@ export const UserLiftingDataProvider = ({ children, demoAnchorDate }) => {
     return processMeetDays(activeParsedData);
   }, [activeParsedData]);
 
+  // When each set had last been matched or beaten, as of the day it was lifted.
+  const bestSince = useMemo(
+    () => (activeParsedData ? processBestSince(activeParsedData) : null),
+    [activeParsedData],
+  );
+
   // Streak leaderboard: all qualifying streaks (>=3 weeks, each with >=3 sessions),
   // each enriched with tonnage and a top-5 ranked PR list. Drives the Streaks
   // view inside TheLongGameCard.
@@ -1174,6 +1182,7 @@ export const UserLiftingDataProvider = ({ children, demoAnchorDate }) => {
         topTonnageByTypeLast12Months,
         sessionTonnageLookup,
         meetDays,
+        bestSince,
         sessionHighlights,
         streakLeaderboard,
         rawRows,

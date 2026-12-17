@@ -19,6 +19,7 @@ import { Play } from "lucide-react";
 import { getDisplayWeight } from "@/lib/processing-utils";
 import { getVideoEmbedUrl, getVideoSourceMeta } from "@/lib/video-thumbnails";
 import { MEET_LIFTS, formatMeetTotal } from "@/lib/meet-detection";
+import { describeBestSince, getMeetTotalBestSince } from "@/lib/best-since";
 import { MEET_GOLD, MeetMedalGlyph } from "@/components/meet-medal";
 import { MeetShareButton } from "@/components/log/meet-share-button";
 import { VideoSourceIcon } from "@/components/log/video-source-icon";
@@ -34,11 +35,20 @@ import { capitalize } from "@/lib/format-utils";
 /**
  * @param {Object} props
  * @param {{name: string|null, topSets: Object}} props.meetDay - From meetDays.
+ * @param {Map} props.meetDays - Every meet, to place this total among them.
+ * @param {Map|null} props.bestSince - From the data provider.
  * @param {string} props.sessionDate - YYYY-MM-DD, always before today.
  * @param {string} props.todayIso - YYYY-MM-DD.
  * @param {boolean} props.isMetric - Display unit for weights and the total.
  */
-export function MeetDayBanner({ meetDay, sessionDate, todayIso, isMetric }) {
+export function MeetDayBanner({
+  meetDay,
+  meetDays,
+  bestSince,
+  sessionDate,
+  todayIso,
+  isMetric,
+}) {
   const prefersReducedMotion = useReducedMotion();
   const attempts = MEET_LIFTS.map(({ liftType, name }) => ({
     name,
@@ -102,12 +112,23 @@ export function MeetDayBanner({ meetDay, sessionDate, todayIso, isMetric }) {
               name={name}
               liftType={liftType}
               set={set}
+              standout={describeBestSince(bestSince?.get(set), sessionDate)}
               isMetric={isMetric}
               index={index}
               onPlay={() => setPlaying({ name, set })}
             />
           ))}
-          {total && <TotalTile total={total} index={attempts.length} />}
+          {total && (
+            <TotalTile
+              total={total}
+              standout={describeBestSince(
+                getMeetTotalBestSince(meetDays, sessionDate),
+                sessionDate,
+                "total",
+              )}
+              index={attempts.length}
+            />
+          )}
         </div>
       )}
 
@@ -243,7 +264,15 @@ function tileMotion(index, prefersReducedMotion) {
 // clips that play here and wearing the site's own mark for clips that live on
 // their own site. It stays off the drawing, where it always landed on a
 // lifter, and the drawing plays the clip too for anyone who taps the lifter.
-function AttemptTile({ name, liftType, set, isMetric, index, onPlay }) {
+function AttemptTile({
+  name,
+  liftType,
+  set,
+  standout,
+  isMetric,
+  index,
+  onPlay,
+}) {
   const prefersReducedMotion = useReducedMotion();
   const { value, unit } = getDisplayWeight(set, isMetric);
   const url = set.URL || set.url || null;
@@ -378,6 +407,9 @@ function AttemptTile({ name, liftType, set, isMetric, index, onPlay }) {
           </p>
           {badge}
         </div>
+        {standout && (
+          <p className="mt-1 text-sm leading-snug font-semibold">{standout}</p>
+        )}
         {note && (
           <p
             className="text-muted-foreground mt-1 line-clamp-2 text-sm leading-snug italic"
@@ -397,7 +429,7 @@ function AttemptTile({ name, liftType, set, isMetric, index, onPlay }) {
 }
 
 // The fourth square: the meet total, the one number a meet is remembered by.
-function TotalTile({ total, index }) {
+function TotalTile({ total, standout, index }) {
   const prefersReducedMotion = useReducedMotion();
   return (
     <motion.div
@@ -432,6 +464,11 @@ function TotalTile({ total, index }) {
       >
         {total}
       </p>
+      {standout && (
+        <p className="relative mt-1 text-sm leading-snug font-semibold">
+          {standout}
+        </p>
+      )}
       <p className="text-muted-foreground mt-0.5 text-sm">
         Squat, bench and deadlift
       </p>

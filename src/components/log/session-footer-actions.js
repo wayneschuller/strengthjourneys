@@ -120,7 +120,9 @@ export function SessionFooterActions({
       onClick={onCoachReview}
     >
       <Sparkles />
-      <span>{isToday ? "Review today" : "Review this session"}</span>
+      <span>
+        {isToday ? "AI review of today" : "AI review of this session"}
+      </span>
     </Button>
   ) : aiReviewLink ? (
     <Button asChild variant="outline" className={mainActionClass}>

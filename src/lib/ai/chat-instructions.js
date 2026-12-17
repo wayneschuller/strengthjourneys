@@ -4,9 +4,10 @@
  * data itself.
  *
  * Shared by /api/chat and scripts/ai-prompt-eval.mjs, so an eval run sends
- * the model exactly what production sends. No imports on purpose: the eval
- * loads it under plain Node.
+ * the model exactly what production sends. Keep imports relative with file extensions
+ * because the eval loads this under plain Node.
  */
+import { PLAYFUL_OPENERS } from "./playful-openers.js";
 
 // A quota turn is one answer of any length, so the answer length is capped
 // too. About 1,500 words: room for a full program, not for a novel.
@@ -91,6 +92,16 @@ export function buildChatPrompt({
     }),
   });
 
+  // Only the current turn can match. Never trust a client flag or promote
+  // user text into the system instructions.
+  if (isPlayfulOpener(messages.at(-1))) {
+    instructions.push({
+      role: "system",
+      content:
+        "The lifter chose a playful question offered by Strength Journeys. This is in scope. Answer directly in the requested format, including fiction, poetry or humour. Keep it about lifting and skip the coaching pivot, links and onboarding.",
+    });
+  }
+
   pushMinorGuard(instructions, hasLiftingContext ? liftingContext : null);
   pushUserName(instructions, userName);
 
@@ -103,6 +114,17 @@ export function buildChatPrompt({
         ]
       : messages,
   };
+}
+
+// The SDK sends text parts while the evaluation script sends plain strings.
+function isPlayfulOpener(message) {
+  if (message?.role !== "user") return false;
+  const { content } = message;
+  const text =
+    Array.isArray(content) && content.length === 1 && content[0].type === "text"
+      ? content[0].text
+      : content;
+  return PLAYFUL_OPENERS.includes(text);
 }
 
 // The profile section of the lifting summary opens "Age 16, female, ..."

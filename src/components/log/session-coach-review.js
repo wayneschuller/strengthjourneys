@@ -12,10 +12,19 @@
  * the coach's heading line (see withCoachReview in src/lib/session-notes.js),
  * replacing any earlier review, and closes this panel: the note card right
  * under it now shows the same words. The lifter can edit them there.
+ *
+ * While the coach is tried on one account, the panel names the model that
+ * wrote the review, with the chat page's notes on it, and offers the other
+ * chat models to try the same review with.
  */
 import { Loader2, NotebookPen, RotateCcw, Sparkles, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import {
+  CHAT_MODELS,
+  PROVIDER_NAMES,
+  findChatModel,
+} from "@/lib/ai/chat-model-catalog";
 
 /**
  * @param {Object} props
@@ -30,7 +39,9 @@ export function CoachReviewPanel({
   onSaveToNote,
   hasSavedReview,
 }) {
-  const { state, text, error, ask, close } = review;
+  const { state, text, error, modelId, ask, close } = review;
+  const model = modelId ? findChatModel(modelId) : null;
+  const otherModels = CHAT_MODELS.filter((entry) => entry.id !== modelId);
 
   return (
     <section
@@ -76,6 +87,15 @@ export function CoachReviewPanel({
         </p>
       )}
 
+      {model && (
+        <p className="text-muted-foreground mt-3 text-xs">
+          <span className="text-foreground font-medium">{model.label}</span>
+          {" · "}
+          {PROVIDER_NAMES[model.provider]} · {model.blurb} ·{" "}
+          {model.openWeights ? "Open weights" : "Closed weights"} · {model.cost}
+        </p>
+      )}
+
       {(state === "done" || state === "error") && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {state === "done" && canSave && (
@@ -99,11 +119,39 @@ export function CoachReviewPanel({
             variant="ghost"
             size="sm"
             className="gap-2"
-            onClick={ask}
+            onClick={() => ask(modelId ?? undefined)}
           >
             <RotateCcw className="h-4 w-4" aria-hidden />
             Try again
           </Button>
+        </div>
+      )}
+
+      {(state === "done" || state === "error") && otherModels.length > 0 && (
+        <div className="border-border/60 mt-3 border-t pt-3">
+          <p className="text-muted-foreground mb-2 text-xs">
+            Try this review with another model
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {otherModels.map((entry) => (
+              <Button
+                key={entry.id}
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-auto max-w-full flex-col items-start gap-0 px-2.5 py-1.5 text-left whitespace-normal"
+                title={`${PROVIDER_NAMES[entry.provider]} · ${entry.blurb} · ${
+                  entry.openWeights ? "Open weights" : "Closed weights"
+                }`}
+                onClick={() => ask(entry.id)}
+              >
+                <span className="text-xs font-medium">{entry.label}</span>
+                <span className="text-muted-foreground text-[11px] font-normal">
+                  {entry.blurb} · {entry.cost}
+                </span>
+              </Button>
+            ))}
+          </div>
         </div>
       )}
     </section>

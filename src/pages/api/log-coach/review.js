@@ -6,12 +6,18 @@
  * their own generous daily cap, apart from the chat allowance, and their
  * tokens are counted (lib/ai/log-coach-usage.js) for pricing later.
  *
- * Body: { liftingContext, request, today, pastSessionDate }
+ * Body: { liftingContext, request, today, pastSessionDate, modelId }
  *   liftingContext  their training summary, built in the browser like the chat's
  *   request         the session to review: its sets, tonnage and notes
  *   today           the lifter's local date, YYYY-MM-DD
  *   pastSessionDate an older session's date, YYYY-MM-DD, when they look back
  *                   at one; the summary then stops at that date
+ *   modelId         optional chat catalog ID (lib/ai/chat-model-catalog.js),
+ *                   to compare models while the coach is tried; anything
+ *                   else gets the review's default
+ *
+ * The X-Log-Coach-Model header names the catalog model that wrote the review,
+ * which differs from the one asked for when it fell back.
  */
 
 import { streamText } from "ai";
@@ -23,6 +29,7 @@ import {
   readLifterToday,
 } from "@/lib/ai/chat-instructions";
 import { MAX_CHAT_METADATA_CHARS } from "@/lib/ai/chat-metadata-limit";
+import { findChatModel } from "@/lib/ai/chat-model-catalog";
 import { getChatModel, getFallbackChatModel } from "@/lib/ai/models";
 import {
   LOG_COACH_BASELINE_PROMPTS,
@@ -58,7 +65,8 @@ export default async function handler(req, res) {
     return res.status(403).json({ error: "Not available on this account." });
   }
 
-  const { liftingContext, request, today, pastSessionDate } = req.body ?? {};
+  const { liftingContext, request, today, pastSessionDate, modelId } =
+    req.body ?? {};
   const lifterToday = readLifterToday(today);
   const pastDate =
     typeof pastSessionDate === "string" &&
@@ -81,7 +89,12 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "Training summary too long." });
   }
 
-  const model = getChatModel(REVIEW_MODEL_ID, { isSignedIn: true });
+  const model = getChatModel(
+    typeof modelId === "string" && findChatModel(modelId)
+      ? modelId
+      : REVIEW_MODEL_ID,
+    { isSignedIn: true },
+  );
   if (!model) return res.status(500).json({ error: "No AI API key is set" });
 
   try {
@@ -128,11 +141,17 @@ export default async function handler(req, res) {
       },
     }).fullStream;
 
-  res.status(200);
-  res.setHeader("Content-Type", "text/plain; charset=utf-8");
-  // no-transform: next dev would otherwise gzip the stream into one chunk.
-  res.setHeader("Cache-Control", "no-cache, no-transform");
-  res.setHeader("X-Log-Coach-Prompt", stored?.updatedAt ?? "baseline");
+  // The head goes out with the first word, so it can name the model that
+  // actually wrote it, fallback or not.
+  const writeHead = (modelIdUsed) => {
+    if (res.headersSent) return;
+    res.status(200);
+    res.setHeader("Content-Type", "text/plain; charset=utf-8");
+    // no-transform: next dev would otherwise gzip the stream into one chunk.
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    res.setHeader("X-Log-Coach-Prompt", stored?.updatedAt ?? "baseline");
+    res.setHeader("X-Log-Coach-Model", modelIdUsed);
+  };
 
   // A model that fails before writing a word hands over to the fallback, as
   // in the chat; one that fails midway just ends the review where it got to.
@@ -146,6 +165,7 @@ export default async function handler(req, res) {
       if (part.type === "text-delta") {
         const text = part.text ?? part.delta ?? "";
         if (text) {
+          writeHead(picked.id);
           res.write(text);
           wrote = true;
         }
@@ -166,5 +186,6 @@ export default async function handler(req, res) {
     }
     if (wrote || !failed) break;
   }
+  writeHead(model.id);
   res.end();
 }

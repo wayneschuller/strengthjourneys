@@ -16,6 +16,8 @@ export function useCoachReview({ buildRequest, resetKey }) {
   const [state, setState] = useState("idle"); // idle | loading | done | error
   const [text, setText] = useState("");
   const [error, setError] = useState("");
+  // The chat catalog ID of the model that wrote the review, from the server.
+  const [modelId, setModelId] = useState(null);
   const [forKey, setForKey] = useState(resetKey);
   const abortRef = useRef(null);
 
@@ -25,12 +27,14 @@ export function useCoachReview({ buildRequest, resetKey }) {
     setState("idle");
     setText("");
     setError("");
+    setModelId(null);
   }
 
   // Leaving the day (or the page) stops a review still on its way.
   useEffect(() => () => abortRef.current?.abort(), [resetKey]);
 
-  const ask = async () => {
+  // A model from lib/ai/chat-model-catalog.js; left out, the review's default.
+  const ask = async (requestedModelId) => {
     const payload = buildRequest();
     if (!payload) return;
     abortRef.current?.abort();
@@ -39,6 +43,7 @@ export function useCoachReview({ buildRequest, resetKey }) {
     setState("loading");
     setText("");
     setError("");
+    setModelId(null);
 
     try {
       const response = await fetch("/api/log-coach/review", {
@@ -47,6 +52,9 @@ export function useCoachReview({ buildRequest, resetKey }) {
         body: JSON.stringify({
           ...payload,
           today: new Intl.DateTimeFormat("en-CA").format(new Date()),
+          ...(typeof requestedModelId === "string"
+            ? { modelId: requestedModelId }
+            : {}),
         }),
         signal: controller.signal,
       });
@@ -54,6 +62,7 @@ export function useCoachReview({ buildRequest, resetKey }) {
         const body = await response.json().catch(() => ({}));
         throw new Error(body.error || FAILED);
       }
+      setModelId(response.headers.get("X-Log-Coach-Model"));
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let received = "";
@@ -79,7 +88,8 @@ export function useCoachReview({ buildRequest, resetKey }) {
     setState("idle");
     setText("");
     setError("");
+    setModelId(null);
   };
 
-  return { state, text, error, ask, close };
+  return { state, text, error, modelId, ask, close };
 }

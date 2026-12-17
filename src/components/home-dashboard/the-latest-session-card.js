@@ -2,11 +2,11 @@
  * Renders a single-session drilldown card that stays in sync with the hovered
  * visualizer date while preserving session-specific cached copy per linked sheet.
  */
-import { useRef, useState, useEffect, useMemo } from "react";
+import { useRef, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { format } from "date-fns";
 import { useLocalStorage, useReadLocalStorage } from "usehooks-ts";
-import { useUserLiftingData } from "@/hooks/use-userlift-data";
+import { isOwnData, useUserLiftingData } from "@/hooks/use-userlift-data";
 import {
   useAthleteBio,
   getStrengthLevelForWorkouts,
@@ -64,7 +64,7 @@ function getSessionCardTitle(sessionDate, isLastDate) {
 /**
  * Displays a detailed analysis of a single workout session. Shows exercises with sets,
  * PR indicators, tonnage comparison vs last year, and a creative session rating.
- * Used on the Analyzer page; highlight date can be driven by the Visualizer chart hover.
+ * Both the E1RM and tonnage charts drive the selected date on hover.
  *
  * @param {Object} props
  * @param {string|null} [props.highlightDate=null] - ISO date string (YYYY-MM-DD) for the session
@@ -98,21 +98,10 @@ export function TheLatestSessionCard({
   const hasBioData =
     age && bodyWeight && standards && Object.keys(standards).length > 0;
 
-  const sessionRatingRef = useRef(null); // Used to avoid randomised rating changes on rerenders
-  const lastUsedAdlibRef = useRef({}); // Tracks last-used indices to avoid repeats when switching sessions
-  // Session ratings are cached by date, so they must also be scoped to the
-  // linked sheet. Different sheets can share the same dates, and a global cache
-  // would let one dataset's adlibs bleed into another.
-  const [sessionRatingCache, setSessionRatingCache] = useLocalStorage(
-    getSheetScopedStorageKey(
-      LOCAL_STORAGE_KEYS.SESSION_RATING_CACHE,
-      sheetInfo?.ssid,
-    ),
-    {},
-    { initializeWithValue: false },
+  const ratingKey = getSheetScopedStorageKey(
+    LOCAL_STORAGE_KEYS.SESSION_RATING_CACHE,
+    dataSource === "sheet" ? sheetInfo?.ssid : "import",
   );
-  const [persistCacheTrigger, setPersistCacheTrigger] = useState(0);
-  const pendingCacheUpdateRef = useRef(null);
   const hasLoggedSessions = useMemo(
     () => Array.isArray(parsedData) && parsedData.length > 0,
     [parsedData],
@@ -120,23 +109,9 @@ export function TheLatestSessionCard({
   const isStarterSampleStage = dashboardStage === "starter_sample";
   const showPerLiftTonnage = dashboardStage === "established";
 
-  useEffect(() => {
-    sessionRatingRef.current = null; // Reset the session rating when the highlight date changes
-  }, [highlightDate]);
-
-  let sessionDate = highlightDate;
-  const isFirstDate =
-    parsedData?.length > 0 && sessionDate === parsedData[0]?.date;
-  let isLastDate =
-    parsedData?.length > 0 &&
-    sessionDate === parsedData[parsedData.length - 1]?.date;
-
-  // The Visualizer will normally set the highlight date prop based on chart mouseover.
-  // The PR Analyzer defaults to no highlight date prop expecting to get the most recent session
-  if (!sessionDate) {
-    sessionDate = parsedData?.[parsedData.length - 1]?.date;
-    isLastDate = true;
-  }
+  const sessionDate = highlightDate || parsedData?.at(-1)?.date;
+  const isFirstDate = hasLoggedSessions && sessionDate === parsedData[0].date;
+  const isLastDate = sessionDate === parsedData?.at(-1)?.date;
 
   const analyzedSessionLifts = useMemo(() => {
     if (!sessionDate || !parsedData) return null;
@@ -198,71 +173,6 @@ export function TheLatestSessionCard({
   // devLog(analyzedSessionLifts);
 
   const meetDay = (sessionDate && meetDays?.get(sessionDate)) || null;
-
-  if (
-    analyzedSessionLifts &&
-    !sessionRatingRef.current &&
-    dataSource !== "demo"
-  ) {
-    const tupleCountForDate =
-      parsedData?.filter((e) => e.date === sessionDate).length ?? 0;
-
-    const cache = sessionRatingCache;
-    const stored = cache?.[sessionDate];
-    if (stored?.tupleCount === tupleCountForDate) {
-      sessionRatingRef.current = stored.rating;
-    }
-
-    if (!sessionRatingRef.current) {
-      const strengthContext =
-        hasBioData && standards && Object.keys(standards).length > 0
-          ? {
-              standards,
-              e1rmFormula,
-              sessionDate,
-              age,
-              bodyWeight,
-              sex,
-              isMetric,
-              bodyweightSeries,
-            }
-          : null;
-      sessionRatingRef.current = getCreativeSessionRating(
-        analyzedSessionLifts,
-        strengthContext,
-        lastUsedAdlibRef,
-      );
-
-      pendingCacheUpdateRef.current = {
-        sessionDate,
-        rating: sessionRatingRef.current,
-        tupleCount: tupleCountForDate,
-      };
-      setPersistCacheTrigger((t) => t + 1);
-    }
-  }
-
-  useEffect(() => {
-    const pending = pendingCacheUpdateRef.current;
-    if (!pending) return;
-    pendingCacheUpdateRef.current = null;
-
-    setSessionRatingCache((prev) => {
-      const next = { ...(prev || {}) };
-      next[pending.sessionDate] = {
-        rating: pending.rating,
-        tupleCount: pending.tupleCount,
-      };
-      const keys = Object.keys(next);
-      if (keys.length > 200) {
-        keys.sort();
-        for (let i = 0; i < keys.length - 200; i++) {
-          delete next[keys[i]];
-        }
-      }
-      return next;
-    });
-  }, [persistCacheTrigger, setSessionRatingCache]);
 
   const prevDate = () => {
     if (!parsedData || !sessionDate) return;
@@ -335,13 +245,31 @@ export function TheLatestSessionCard({
                   !isStarterSampleStage &&
                   isLastDate &&
                   getReadableDateString(sessionDate, true)}
-                {hasLoggedSessions &&
-                analyzedSessionLifts &&
-                dataSource !== "demo" &&
-                !isStarterSampleStage &&
-                sessionRatingRef.current
-                  ? `${isLastDate ? " · " : ""}${sessionRatingRef.current}`
-                  : ""}
+                {analyzedSessionLifts &&
+                  isOwnData(dataSource) &&
+                  !isStarterSampleStage && (
+                    <SessionRating
+                      key={ratingKey}
+                      storageKey={ratingKey}
+                      sessionDate={sessionDate}
+                      workouts={analyzedSessionLifts}
+                      isLastDate={isLastDate}
+                      strengthContext={
+                        hasBioData
+                          ? {
+                              standards,
+                              e1rmFormula,
+                              sessionDate,
+                              age,
+                              bodyWeight,
+                              sex,
+                              isMetric,
+                              bodyweightSeries,
+                            }
+                          : null
+                      }
+                    />
+                  )}
               </CardDescription>
             </div>
             <div className="bg-muted/30 flex shrink-0 items-center gap-0.5 rounded-lg border p-0.5">
@@ -493,6 +421,65 @@ export function TheLatestSessionCard({
 }
 
 // --- Supporting components and functions ---
+
+// Remount on sheet changes so a previous sheet's cache can never supply the
+// first render. Within a sheet, keep the phrase history across chart hovers.
+function SessionRating({
+  storageKey,
+  sessionDate,
+  workouts,
+  isLastDate,
+  strengthContext,
+}) {
+  const lastUsedAdlibRef = useRef({});
+  const [cache, setCache] = useLocalStorage(
+    storageKey,
+    {},
+    { initializeWithValue: false },
+  );
+  const tupleCount = Object.values(workouts).reduce(
+    (sum, sets) => sum + sets.length,
+    0,
+  );
+  const stored = cache?.[sessionDate];
+  const rating = stored?.tupleCount === tupleCount ? stored.rating : null;
+
+  useEffect(() => {
+    if (!tupleCount || rating) return;
+
+    // The hook reads storage again for functional updates. On mount its
+    // initial empty snapshot may still be waiting for the saved ratings.
+    setCache((previous) => {
+      if (
+        previous?.[sessionDate]?.tupleCount === tupleCount &&
+        previous[sessionDate].rating
+      )
+        return previous;
+
+      const next = {
+        ...previous,
+        [sessionDate]: {
+          tupleCount,
+          rating: getCreativeSessionRating(
+            workouts,
+            strengthContext,
+            lastUsedAdlibRef,
+          ),
+        },
+      };
+      // Keep the viewed date even when browsing beyond the newest 200.
+      const dates = Object.keys(next);
+      if (dates.length > 200) {
+        const oldest = dates.filter((date) => date !== sessionDate).sort();
+        for (const date of oldest.slice(0, dates.length - 200))
+          delete next[date];
+      }
+      return next;
+    });
+  }, [rating, sessionDate, tupleCount, workouts, strengthContext, setCache]);
+
+  return rating ? `${isLastDate ? " · " : ""}${rating}` : null;
+}
 
 function pickWithoutRepeat(arr, lastUsedRef, key) {
   if (!arr?.length) return "";

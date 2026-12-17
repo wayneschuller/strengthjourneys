@@ -29,6 +29,9 @@ const NUMBER_WORDS =
   "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split(
     " ",
   );
+// Before the session's heaviest set, anything below this share of its effort
+// is a warm-up. A ramp of singles (150, 160, 170) sits above it.
+const WARM_UP_EFFORT = 0.8;
 // A place among the past year's days, as the old 12-month top 20 gave: out of
 // at least this many comparable days, and in the top half of them.
 const MAX_YEAR_RANK = 20;
@@ -112,11 +115,13 @@ export function processBestSince(entries) {
  * one earlier day did. That needs enough comparable days to rank among, and
  * a place in the top 20 and the top half of them.
  *
- * Only the sets the session itself did not better are answered: an opener on
- * the way to a heavier single is not the news, and five equal sets get one
- * answer between them, on the first. Warm-ups are left out too: the lighter
- * sets logged before the session's heaviest one, and anything under half the
- * lift's best estimated max over the past year. Back-off sets still count.
+ * Every step of a ramp gets its own answer, since an opener that was the
+ * 4th best in a year is worth hearing about on the way to the top single.
+ * A set an earlier one in the session already matched does not, so five
+ * equal sets get one answer between them, on the first. Warm-ups are left
+ * out: sets before the session's heaviest that are well below it in effort,
+ * and anything under half the lift's best estimated max over the past year.
+ * Back-off sets still count.
  *
  * @param {Array} entries - Parsed lift entries, oldest first.
  * @param {Array} sets - One lift's sets from the session, as drawn.
@@ -139,18 +144,13 @@ export function findSessionBestSince(entries, sets, liftType, date) {
     null,
   );
   const heaviestIndex = marks.indexOf(heaviest);
+  const warmUpBelow = (heaviest?.effort ?? 0) * WARM_UP_EFFORT;
   const found = new Map();
   marks.forEach((mark, i) => {
     const isPassedOver =
       !mark ||
-      (i < heaviestIndex && mark.kg < heaviest.kg) ||
-      marks.some(
-        (other, j) =>
-          other &&
-          j !== i &&
-          matches(other, mark) &&
-          (j < i || !matches(mark, other)),
-      );
+      (i < heaviestIndex && mark.effort < warmUpBelow) ||
+      marks.some((other, j) => other && j < i && matches(other, mark));
     if (!isPassedOver)
       found.set(i, { previous: null, betterDays: new Set(), days: new Set() });
   });

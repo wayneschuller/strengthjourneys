@@ -85,11 +85,11 @@ import {
 /**
  * Chart showing session tonnage (weight × reps) over time with a rolling average trend line.
  * Every data point is a single session, so hover snaps to each session individually.
- * Optional setHighlightDate syncs with TheLatestSessionCard for date hover.
+ * Optional setHighlightDate syncs with SessionDetailCard for date hover.
  *
  * @param {Object} props
  * @param {function(string)} [props.setHighlightDate] - Callback when user hovers a point; receives
- *   ISO date string. Used to sync with TheLatestSessionCard on the Analyzer page.
+ *   ISO date string. Used to sync with SessionDetailCard on the tonnage page.
  * @param {boolean} [props.dismissed] Hide the shared progress guide selection.
  * @param {string} [props.syncId] - Shared with the matching E1RM chart.
  * @param {string} [props.liftType] - Display name of the lift to filter tonnage. When omitted,
@@ -194,7 +194,7 @@ export const TonnageChart = memo(function TonnageChart({
   }, [chartData]);
 
   // Scale debounce with dataset size so small datasets feel instant while large datasets
-  // avoid cascading TheLatestSessionCard re-renders during fast mouse scrubbing.
+  // avoid cascading SessionDetailCard re-renders during fast mouse scrubbing.
   const tooltipDebounceMs = Math.min(
     50,
     Math.floor((chartData?.length ?? 0) / 12),

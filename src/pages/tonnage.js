@@ -2,7 +2,7 @@ import { useState } from "react";
 import { NextSeo } from "next-seo";
 import { StartLiftingLogCard } from "@/components/onboarding/instructions-cards";
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
-import { TheLatestSessionCard } from "@/components/home-dashboard/the-latest-session-card";
+import { SessionDetailCard } from "@/components/visualizer/session-detail-card";
 import {
   PageContainer,
   PageHeader,
@@ -105,7 +105,7 @@ function TonnageVisualizerMain({ relatedArticles }) {
             <TonnageChart setHighlightDate={setHighlightDate} />
           </div>
           <div className="w-full lg:w-1/3 xl:w-1/4">
-            <TheLatestSessionCard
+            <SessionDetailCard
               highlightDate={highlightDate}
               setHighlightDate={setHighlightDate}
             />

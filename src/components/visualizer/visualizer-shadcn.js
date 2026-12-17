@@ -80,7 +80,7 @@ import {
   getYearLabels,
 } from "@/components/visualizer/visualizer-processing";
 
-// Wraps MultiLiftTooltipContent and syncs the hovered date to TheLatestSessionCard via setHighlightDate.
+// Wraps MultiLiftTooltipContent and syncs the hovered date to SessionDetailCard via setHighlightDate.
 // recharts v3 doesn't reliably populate activePayload in onMouseMove for numeric/time XAxis,
 // but it always calls Tooltip content when a data point is active.
 // The hovered row is passed through the hover magnets first, so the tooltip and the session card
@@ -130,7 +130,7 @@ function SyncedMultiLiftTooltip({
  *
  * @param {Object} props
  * @param {function(string)} [props.setHighlightDate] - Callback invoked on chart hover with the
- *   hovered ISO date string; used to sync with TheLatestSessionCard. Must be a stable reference.
+ *   hovered ISO date string; used to sync with SessionDetailCard. Must be a stable reference.
  */
 export const VisualizerShadcn = memo(function VisualizerShadcn({
   setHighlightDate,
@@ -278,7 +278,7 @@ export const VisualizerShadcn = memo(function VisualizerShadcn({
   const roundedMaxWeightValue = weightMax * (width > 1280 ? 1.3 : 1.5);
 
   // Scale debounce with dataset size so small datasets feel instant while large datasets
-  // avoid cascading TheLatestSessionCard re-renders during fast mouse scrubbing.
+  // avoid cascading SessionDetailCard re-renders during fast mouse scrubbing.
   // Formula: ~10ms at 120 pts, ~25ms at 300 pts, capped at 50ms at 600+ pts.
   const tooltipDebounceMs = Math.min(50, Math.floor(chartData.length / 12));
   devLog(

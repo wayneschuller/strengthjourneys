@@ -42,6 +42,7 @@ import {
   getAnalyzedSessionLifts,
   getAverageLiftSessionTonnageFromPrecomputed,
 } from "@/lib/processing-utils";
+import { MEET_LIFTS } from "@/lib/meet-detection";
 import { getReadableDateString } from "@/lib/date-utils";
 import { LoaderCircle, ChevronLeft, ChevronRight, Eye } from "lucide-react";
 import { SessionExerciseBlock } from "@/components/home-dashboard/session-exercise-block";
@@ -253,6 +254,7 @@ export function SessionDetailCard({
                       storageKey={ratingKey}
                       sessionDate={sessionDate}
                       workouts={analyzedSessionLifts}
+                      meetDay={meetDay}
                       isLastDate={isLastDate}
                       strengthContext={
                         hasBioData
@@ -428,6 +430,7 @@ function SessionRating({
   storageKey,
   sessionDate,
   workouts,
+  meetDay,
   isLastDate,
   strengthContext,
 }) {
@@ -441,8 +444,8 @@ function SessionRating({
     { initializeWithValue: false },
   );
   const { fact, category, tupleCount, highlight } = useMemo(
-    () => describeSession(workouts),
-    [workouts],
+    () => describeSession(workouts, meetDay),
+    [workouts, meetDay],
   );
   const comment = matchingComment(cache?.[sessionDate], tupleCount, category);
 
@@ -498,10 +501,11 @@ function matchingComment(entry, tupleCount, category) {
     : null;
 }
 
-function describeSession(workouts) {
+function describeSession(workouts, meetDay) {
   const sets = Object.values(workouts).flat();
   const completed = sets.filter((set) => set.reps > 0);
   const tupleCount = sets.length;
+  if (meetDay) return describeMeet(meetDay, tupleCount);
   if (!completed.length) {
     return {
       tupleCount,
@@ -554,6 +558,31 @@ function describeSession(workouts) {
         ? `${completed[0].liftType} · ${volume}.`
         : `${volume} across ${lifts.size} lifts.`,
     category: count <= 5 ? "short" : "training",
+  };
+}
+
+// The banner already lists the meet name, weights and total. Highlight
+// singles that were records on the day, even if beaten since. Count each
+// discipline once, regardless of how many attempts set a new mark.
+function describeMeet({ topSets }, tupleCount) {
+  const records = MEET_LIFTS.filter(({ liftType }) => {
+    const set = topSets[liftType];
+    return set?.reps === 1 && set.isHistoricalPR;
+  }).map(({ name }) => name.toLowerCase());
+
+  if (records.length) {
+    const lifts = new Intl.ListFormat("en").format(records);
+    return {
+      tupleCount,
+      fact: `Meet day · ${records.length === 1 ? "PR" : "PRs"} in the ${lifts}.`,
+      category: "meetPR",
+    };
+  }
+
+  return {
+    tupleCount,
+    fact: "Meet day.",
+    category: Object.keys(topSets).length ? "meet" : "meetAttempt",
   };
 }
 
@@ -615,6 +644,20 @@ function pickComment(category, lastChoice) {
 }
 
 const comments = {
+  meetPR: [
+    "Saved the best for the platform.",
+    "Talk about timing.",
+    "That’s one for the scrapbook.",
+  ],
+  meet: [
+    "All those training days led here.",
+    "Nothing quite like the platform.",
+    "Remember those warm-up room nerves?",
+  ],
+  meetAttempt: [
+    "It takes guts to step onto the platform.",
+    "Showing up to compete counts.",
+  ],
   best: [
     "Ring the bell!",
     "Get this lifter a steak.",

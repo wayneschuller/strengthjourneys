@@ -5,21 +5,28 @@
  * The lifetime and 12-month tables rank sets inside windows that end today, so
  * an old session loses its 12-month badge as it ages. This answer belongs to
  * the day of the lift and never expires, which is what lets a meet card say
- * "Best in 3 years".
+ * "Best in three years".
  *
  * A set is matched by equal or more weight for at least as many reps, so
  * 170kg for a triple beats 170kg for a single. Kept in a Map beside the
  * entries, not on them, because imported entries are saved to sessionStorage.
  */
-import { getDaysBetweenYmd, parseYmdUtc } from "@/lib/date-utils";
+import { getDaysBetweenYmd } from "@/lib/date-utils";
 import { getMeetTotalKg } from "@/lib/meet-detection";
 import { recordTiming } from "@/lib/processing-utils";
 import { toKg } from "@/lib/weight-units";
 
 // Anything more recent than this is ordinary training, not news.
 const MIN_STANDOUT_DAYS = 180;
-// 2 years and 363 days is "3 years" to everyone but a computer.
-const WHOLE_YEAR_TOLERANCE_DAYS = 7;
+const HALF_YEAR_DAYS = 365.25 / 2;
+// 2 years and 363 days is "three years" to everyone but a computer.
+const ROUND_TOLERANCE_DAYS = 7;
+// From two thirds of the way to the next half year, "nearly" beats "over".
+const NEARLY_FROM = 2 / 3;
+const NUMBER_WORDS =
+  "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split(
+    " ",
+  );
 // Unit conversion must not stop a lb set matching the same load in kg.
 const KG_EPSILON = 1e-6;
 
@@ -131,7 +138,7 @@ export function getStandoutDays(record, date) {
  * @param {BestSince|null|undefined} record
  * @param {string} date - The day it was lifted, YYYY-MM-DD.
  * @param {string} [noun] - What it is the best of, e.g. "total".
- * @returns {string|null} e.g. "Best in 3 years", "Best since July 2024".
+ * @returns {string|null} e.g. "Best in nearly two and a half years".
  */
 export function describeBestSince(record, date, noun) {
   const days = getStandoutDays(record, date);
@@ -143,23 +150,31 @@ export function describeBestSince(record, date, noun) {
       : `Lifetime best${of} at the time`;
   }
 
-  const years = getWholeYears(record.since, date);
-  if (years) return `Best${of} in ${years === 1 ? "a year" : `${years} years`}`;
-  const month = parseYmdUtc(record.since).toLocaleDateString("en-US", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
-  return `Best${of} since ${month}`;
+  return `Best${of} in ${describeSpan(days)}`;
 }
 
-// Whole years between two days when they sit on (or a few days either side
-// of) an anniversary, otherwise null.
-function getWholeYears(from, to) {
-  const years = Math.round(getDaysBetweenYmd(from, to) / 365.25);
-  if (years < 1) return null;
-  const offBy = Math.abs(getDaysBetweenYmd(from, to) - years * 365.25);
-  return offBy <= WHOLE_YEAR_TOLERANCE_DAYS ? years : null;
+// A stretch of days the way a lifter would say it, to the nearest half year,
+// so nobody has to work it out from a date. Under a year it counts months.
+function describeSpan(days) {
+  const halves = Math.floor(days / HALF_YEAR_DAYS);
+  const past = days - halves * HALF_YEAR_DAYS;
+  const toGo = HALF_YEAR_DAYS - past;
+
+  if (toGo <= ROUND_TOLERANCE_DAYS) return nameHalfYears(halves + 1);
+  if (past >= HALF_YEAR_DAYS * NEARLY_FROM)
+    return `nearly ${nameHalfYears(halves + 1)}`;
+  if (halves < 2)
+    return `${NUMBER_WORDS[Math.floor(days / (365.25 / 12))]} months`;
+  if (past <= ROUND_TOLERANCE_DAYS) return nameHalfYears(halves);
+  return `over ${nameHalfYears(halves)}`;
+}
+
+function nameHalfYears(halves) {
+  if (halves === 1) return "six months";
+  const years = Math.floor(halves / 2);
+  const half = halves % 2 === 1;
+  if (years === 1) return half ? "a year and a half" : "a year";
+  return `${NUMBER_WORDS[years] ?? years}${half ? " and a half" : ""} years`;
 }
 
 function matches(earlier, set) {

@@ -12,7 +12,7 @@ import { useSession } from "next-auth/react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useIsClient, useIsomorphicLayoutEffect } from "usehooks-ts";
 import dynamic from "next/dynamic";
-import { useLogCoachAccess } from "@/hooks/use-log-coach-access";
+import { useLogCoachAccessStatus } from "@/hooks/use-log-coach-access";
 import { useCoachReview } from "@/hooks/use-coach-review";
 import { useLiveLiftCoach } from "@/hooks/use-live-lift-coach";
 import { useTodaysCoachPlanByLift } from "@/hooks/use-coach-plan";
@@ -58,6 +58,7 @@ import {
 import { useLogSheetSync } from "@/components/log/use-log-sheet-sync";
 import { useSessionSwipe } from "@/components/log/use-session-swipe";
 import { LiftBlock } from "@/components/log/lift-block";
+import { SessionCommentary } from "@/components/session-commentary";
 import { SessionFooterActions } from "@/components/log/session-footer-actions";
 import { buildSessionCopyText } from "@/components/log/session-copy-text";
 import { EmptySessionState } from "@/components/log/empty-session-state";
@@ -460,7 +461,8 @@ export default function LogSessionPage({
   // The /log coach, for accounts that have it switched on (see
   // src/lib/user-entitlements.js). It reads the same training summary the AI
   // chat builds, all of it, and the bio only if the lifter shares it there.
-  const hasLogCoach = useLogCoachAccess();
+  const logCoachAccess = useLogCoachAccessStatus();
+  const hasLogCoach = logCoachAccess === true;
   const coachSummaryInputs = useCoachLiftingSummaryInputs({ today: todayIso });
   const buildCoachSummary = useCallback(
     (asOf = null) => buildCoachLiftingSummary(coachSummaryInputs, asOf),
@@ -519,9 +521,25 @@ export default function LogSessionPage({
     [isMetric, sessionDate, sessionLiftsWithPending, savedSessionNoteTexts],
   );
   const isToday = sessionDate === todayIso;
+  // We only know the training date. Give the lifter all of the following
+  // day before commenting, and leave coach accounts and saved reviews alone.
+  const sessionAgeDays = getDaysBetweenYmd(sessionDate, todayIso);
+  const commentaryEntries = useMemo(() => {
+    if (logCoachAccess !== false || hasSavedCoachReview || sessionAgeDays < 2)
+      return null;
+    const entries = Object.values(sessionLiftsWithPending).flat();
+    if (entries.some((entry) => entry._pending || entry._saving)) return null;
+    return entries;
+  }, [
+    logCoachAccess,
+    hasSavedCoachReview,
+    sessionAgeDays,
+    sessionLiftsWithPending,
+  ]);
+
   // A week-old session is history. The artwork gallery stays behind one
   // button, since that day is rarely where a new lift gets added.
-  const collapseAddLiftGallery = getDaysBetweenYmd(sessionDate, todayIso) > 7;
+  const collapseAddLiftGallery = sessionAgeDays > 7;
   const effectiveSsid = sheetInfo?.ssid ?? persistedSheetInfo?.ssid ?? null;
   const { dashboardStage, sessionCount } = useMemo(
     () =>
@@ -1273,6 +1291,14 @@ export default function LogSessionPage({
                           ),
                         )}
                       </AnimatePresence>
+
+                      {commentaryEntries && (
+                        <SessionCommentary
+                          compact
+                          sessionDate={sessionDate}
+                          entries={commentaryEntries}
+                        />
+                      )}
 
                       {collapseAddLiftGallery ? (
                         <div

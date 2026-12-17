@@ -7,6 +7,7 @@ import { getDisplayWeight } from "@/lib/processing-utils";
 import { isMissedSet } from "@/lib/missed-sets";
 import { generateSessionSets } from "@/lib/warmups";
 import { getRankingMeta } from "@/lib/pr-ranking";
+import { findSessionBestSince, getBestSinceBadgeText } from "@/lib/best-since";
 import { getDefaultBarbellWeight } from "@/lib/barbell-defaults";
 import { getDaysBetweenYmd } from "@/lib/date-utils";
 import {
@@ -479,8 +480,7 @@ export function getLiftBlockCoachingState({
       : null;
   };
 
-  // Keep both ranking lanes so button badges can use the preferred result while
-  // milestone quips can still react specifically to an all-time best.
+  // Lifetime rankings for the milestone quips and the button badges.
   const getSuggestionRankingMeta = (reps, weight) =>
     getRankingMeta({
       liftType,
@@ -490,6 +490,27 @@ export function getLiftBlockCoachingState({
       topLiftsByTypeAndReps,
       topLiftsByTypeAndRepsLast12Months,
     });
+
+  // The badge the set would earn once logged, worded as the log's own badges
+  // are: a lifetime #1, else how long since it was last matched, else its
+  // lifetime ranking.
+  const getSuggestionBadge = (reps, weight) => {
+    const lifetime = getSuggestionRankingMeta(reps, weight)?.lifetime;
+    if (lifetime?.rank === 0) return lifetime;
+    const [standout] = findSessionBestSince(
+      allParsedData,
+      [...realSets, { reps, weight, unitType }],
+      liftType,
+      sessionDate,
+    ).slice(-1);
+    if (standout) {
+      return {
+        scope: "since",
+        message: getBestSinceBadgeText(standout.since, sessionDate),
+      };
+    }
+    return lifetime ?? null;
+  };
 
   const buttons = [];
   const seenButtonKeys = new Set();
@@ -503,13 +524,13 @@ export function getLiftBlockCoachingState({
     const key = `${reps}-${weight}`;
     if (seenButtonKeys.has(key)) return;
     seenButtonKeys.add(key);
-    const rankingMeta = getSuggestionRankingMeta(reps, weight)?.best;
+    const badge = getSuggestionBadge(reps, weight);
     buttons.push({
       kind,
       label: `${reps}@${weight}${unitType}`,
       sublabel,
-      rankingMessage: rankingMeta?.message ?? null,
-      rankingScope: rankingMeta?.scope ?? null,
+      rankingMessage: badge?.message ?? null,
+      rankingScope: badge?.scope ?? null,
       reps,
       weight,
       unitType,

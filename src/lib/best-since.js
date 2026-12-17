@@ -17,8 +17,9 @@ import { MEET_LIFTS, getMeetTotalKg } from "@/lib/meet-detection";
 import { recordTiming } from "@/lib/processing-utils";
 import { toKg } from "@/lib/weight-units";
 
-// Anything more recent than this is ordinary training, not news.
-const MIN_STANDOUT_DAYS = 180;
+// Anything more recent than this is ordinary training, not news. Three
+// months still finds something to say in about two of every five sessions.
+const MIN_STANDOUT_DAYS = 90;
 const HALF_YEAR_DAYS = 365.25 / 2;
 // 2 years and 363 days is "three years" to everyone but a computer.
 const ROUND_TOLERANCE_DAYS = 7;
@@ -28,9 +29,10 @@ const NUMBER_WORDS =
   "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split(
     " ",
   );
-// A set well below the session's best effort is a warm-up. Ten reps with the
-// empty bar can easily be the first in years, and nobody wants a medal for it.
-const MIN_SESSION_EFFORT = 0.85;
+// Ten reps with the empty bar can easily be the first in a long while, since
+// heavier sets are done for fewer reps. Below half of what the lift has been
+// worth over the past year, a set is a warm-up whenever it was done.
+const MIN_YEAR_EFFORT = 0.5;
 // Unit conversion must not stop a lb set matching the same load in kg.
 const KG_EPSILON = 1e-6;
 
@@ -102,7 +104,9 @@ export function processBestSince(entries) {
  *
  * Only the sets the session itself did not better are answered: an opener on
  * the way to a heavier single is not the news, and five equal sets get one
- * answer between them, on the first. Warm-ups are left out too.
+ * answer between them, on the first. Warm-ups are left out too: the lighter
+ * sets logged before the session's heaviest one, and anything under half the
+ * lift's best estimated max over the past year. Back-off sets still count.
  *
  * @param {Array} entries - Parsed lift entries, oldest first.
  * @param {Array} sets - One lift's sets from the session, as drawn.
@@ -118,12 +122,16 @@ export function findSessionBestSince(entries, sets, liftType, date) {
     const kg = toKg(set.weight, set.unitType);
     return { kg, reps: set.reps, effort: estimateE1RM(set.reps, kg) };
   });
-  const bestEffort = Math.max(0, ...marks.map((mark) => mark?.effort ?? 0));
+  const heaviest = marks.reduce(
+    (best, mark) => (mark && (!best || mark.kg > best.kg) ? mark : best),
+    null,
+  );
+  const heaviestIndex = marks.indexOf(heaviest);
   const open = new Set();
   marks.forEach((mark, i) => {
     const isPassedOver =
       !mark ||
-      mark.effort < bestEffort * MIN_SESSION_EFFORT ||
+      (i < heaviestIndex && mark.kg < heaviest.kg) ||
       marks.some(
         (other, j) =>
           other &&
@@ -135,9 +143,12 @@ export function findSessionBestSince(entries, sets, liftType, date) {
   });
 
   const answers = sets.map(() => null);
+  const yearStart = `${Number(date.slice(0, 4)) - 1}${date.slice(4)}`;
   let lastTrained = null;
-  for (let n = (entries?.length ?? 0) - 1; n >= 0 && open.size; n--) {
+  let yearEffort = 0;
+  for (let n = (entries?.length ?? 0) - 1; n >= 0; n--) {
     const entry = entries[n];
+    if (!open.size && entry.date < yearStart) break;
     if (entry.liftType !== liftType || !(entry.date < date)) continue;
     if (!(entry.reps > 0) || !(entry.weight > 0)) continue;
     lastTrained ??= entry.date;
@@ -145,6 +156,8 @@ export function findSessionBestSince(entries, sets, liftType, date) {
       kg: toKg(entry.weight, entry.unitType),
       reps: entry.reps,
     };
+    if (entry.date >= yearStart)
+      yearEffort = Math.max(yearEffort, estimateE1RM(earlier.reps, earlier.kg));
     for (const i of open) {
       if (!matches(earlier, marks[i])) continue;
       open.delete(i);
@@ -155,7 +168,9 @@ export function findSessionBestSince(entries, sets, liftType, date) {
         answers[i] = { since: entry.date, previous: entry };
     }
   }
-  return answers;
+  return answers.map((answer, i) =>
+    answer && marks[i].effort >= yearEffort * MIN_YEAR_EFFORT ? answer : null,
+  );
 }
 
 /**
@@ -271,7 +286,10 @@ function describeSpan(days, compact = false) {
   if (past >= HALF_YEAR_DAYS * NEARLY_FROM)
     return `nearly ${nameHalfYears(halves + 1, compact)}`;
   if (halves < 2)
-    return `${nameNumber(Math.floor(days / (365.25 / 12)), compact)} months`;
+    return `${nameNumber(
+      Math.floor((days + ROUND_TOLERANCE_DAYS) / (365.25 / 12)),
+      compact,
+    )} months`;
   if (past <= ROUND_TOLERANCE_DAYS) return nameHalfYears(halves, compact);
   return `over ${nameHalfYears(halves, compact)}`;
 }

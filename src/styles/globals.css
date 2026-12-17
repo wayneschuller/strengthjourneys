@@ -249,6 +249,50 @@
  * one of the idle moves at random every few seconds, so it feels alive
  * without a fixed rhythm, and cheers a fresh PR.
  */
+@keyframes coach-press {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  10% {
+    transform: translateY(1px);
+  }
+  44%,
+  60% {
+    transform: translateY(-32px);
+  }
+  90% {
+    transform: translateY(0.5px);
+  }
+}
+
+.coach-press {
+  animation: coach-press 850ms ease-in-out;
+}
+
+.coach-press-repeat {
+  animation: coach-press 1.6s ease-in-out infinite;
+}
+
+@keyframes coach-press-stars {
+  0%,
+  22% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  45% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.35) translateY(-6px);
+  }
+}
+
+.coach-press-stars {
+  animation: coach-press-stars 850ms ease-out both;
+}
+
 @keyframes coach-bot-wiggle {
   0%,
   100% {

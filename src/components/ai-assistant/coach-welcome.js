@@ -1,6 +1,6 @@
 /**
- * The AI coach's welcome on an empty chat: a little robot that blinks, idles
- * with the odd wiggle, looks at the question under the pointer and hops when
+ * The AI coach's welcome on an empty chat: a little robot that blinks,
+ * presses a barbell on tap, looks at the question under the pointer and hops when
  * one is picked, over a soft glow. A fresh PR in the latest session gets a
  * trophy pill and a cheering robot.
  *
@@ -10,7 +10,14 @@
  * draw, and the robot nods.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, Shuffle, Sparkles, Trophy } from "lucide-react";
+import {
+  ArrowRight,
+  CornerDownRight,
+  Bot,
+  Shuffle,
+  Sparkles,
+  Trophy,
+} from "lucide-react";
 
 import { Suggestions, Suggestion } from "@/components/ai-elements/suggestion";
 import { usePromptInputController } from "@/components/ai-elements/prompt-input";
@@ -217,17 +224,13 @@ export function CoachWelcome({
         className="bg-primary/5 pointer-events-none absolute top-0 left-1/2 size-48 -translate-x-1/2 rounded-full blur-3xl"
       />
       <div className="relative flex w-full max-w-3xl flex-col items-center gap-3">
-        <div
-          ref={robotRef}
-          className="animate-in fade-in zoom-in-75 border-primary/20 from-primary/15 to-primary/5 text-primary bg-background/60 flex size-14 items-center justify-center rounded-2xl border bg-gradient-to-br shadow-sm backdrop-blur-sm duration-700"
-        >
-          <CoachRobot
-            look={look}
-            isHappy={isHappy}
-            isCelebrating={isCelebrating}
-            move={move}
-          />
-        </div>
+        <CoachPress
+          robotRef={robotRef}
+          look={look}
+          isHappy={isHappy}
+          isCelebrating={isCelebrating}
+          move={move}
+        />
         <h2 className="animate-in fade-in slide-in-from-bottom-1 text-center text-2xl font-semibold tracking-tight text-balance duration-700 sm:text-4xl">
           {greeting}
         </h2>
@@ -295,11 +298,150 @@ export function CoachWelcome({
   );
 }
 
+// The rep count belongs only to this welcome. A press never sends a
+// message, consumes quota or becomes part of the athlete's training log.
+function CoachPress({ robotRef, ...face }) {
+  const [reps, setReps] = useState(0);
+  const [lifting, setLifting] = useState(false);
+  const milestone = reps > 0 && reps % 5 === 0;
+  return (
+    <button
+      ref={robotRef}
+      type="button"
+      title="Give your coach a rep"
+      aria-label="Give your coach a rep"
+      onClick={() => {
+        if (lifting) return;
+        setLifting(true);
+        setReps((count) => count + 1);
+      }}
+      className="group focus-visible:outline-ring relative cursor-pointer rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4"
+    >
+      <LiftingRobot
+        {...face}
+        isHappy={lifting || face.isHappy}
+        lifting={lifting}
+        onRest={() => setLifting(false)}
+        className="w-24 transition-transform group-hover:scale-105"
+      />
+      <span
+        role="status"
+        className="text-muted-foreground absolute top-1/2 left-full -translate-y-1/2 text-xs font-medium whitespace-nowrap tabular-nums"
+      >
+        {reps > 0 && (
+          <span
+            key={reps}
+            className={cn(
+              "animate-in fade-in slide-in-from-bottom-1 inline-flex items-center gap-1 duration-300",
+              milestone && "text-foreground",
+            )}
+          >
+            {milestone && (
+              <Trophy aria-hidden className="text-chart-4 size-4" />
+            )}
+            {reps} {reps === 1 ? "rep" : "reps"}
+          </span>
+        )}
+      </span>
+      {milestone && lifting && (
+        <span
+          aria-hidden
+          className="coach-press-stars text-chart-4 pointer-events-none absolute -inset-2"
+        >
+          <Sparkles className="absolute top-0 left-0 size-5" />
+          <Sparkles className="text-chart-2 absolute top-1 right-0 size-4" />
+        </span>
+      )}
+    </button>
+  );
+}
+
+// The same bar moves from the rack position to lockout on each press.
+// Keep the face independent so it can still glance at a suggested question.
+function LiftingRobot({ className, lifting, repeat, onRest, ...face }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 64 48"
+      className={cn("text-foreground overflow-visible", className)}
+      fill="currentColor"
+    >
+      <CoachRobot {...face} />
+      <g
+        className={cn(lifting && "coach-press", repeat && "coach-press-repeat")}
+        onAnimationEnd={onRest}
+      >
+        <path
+          d="M2 39H62"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+        {[0, 1].map((side) => (
+          <g
+            key={side}
+            transform={side ? "translate(64 0) scale(-1 1)" : undefined}
+          >
+            <rect
+              x="5"
+              y="33"
+              width="4"
+              height="12"
+              rx="1.5"
+              className="text-chart-2"
+            />
+            <rect
+              x="10"
+              y="30"
+              width="5"
+              height="18"
+              rx="2"
+              className="text-chart-1"
+            />
+            <rect
+              x="17"
+              y="35.5"
+              width="6"
+              height="7"
+              rx="2.5"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              fill="var(--background)"
+            />
+          </g>
+        ))}
+      </g>
+    </svg>
+  );
+}
+
+// Only an in-flight reply animates. Older answers have no timers.
+export function CoachReplyMark({ pending = false, streaming = false }) {
+  return (
+    <div
+      className="text-muted-foreground flex h-8 items-center gap-2 text-sm font-medium"
+      role={pending ? "status" : undefined}
+    >
+      {pending ? (
+        <LiftingRobot lifting repeat className="w-10" />
+      ) : (
+        <Bot aria-hidden className="size-5" />
+      )}
+      {pending ? "Thinking…" : streaming ? "Writing…" : "Coach"}
+    </div>
+  );
+}
+
 /**
  * The robot head, drawn to match the Lucide Bot icon so it can blink, glance
  * and smile. Blinks on its own every few seconds, sometimes twice.
  */
-function CoachRobot({ look, isHappy, isCelebrating, move }) {
+function CoachRobot({
+  look = { x: 0, y: 0 },
+  isHappy,
+  isCelebrating,
+  move = {},
+}) {
   const [blink, setBlink] = useState({ name: null, count: 0 });
 
   useEffect(() => {
@@ -327,6 +469,10 @@ function CoachRobot({ look, isHappy, isCelebrating, move }) {
     // The key restarts the move even when the same one repeats
     <svg
       key={move.count}
+      x="18"
+      y="10"
+      width="28"
+      height="28"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -334,7 +480,7 @@ function CoachRobot({ look, isHappy, isCelebrating, move }) {
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
-      className={cn("size-9 overflow-visible", move.name)}
+      className={cn("overflow-visible", move.name)}
     >
       <path d="M12 8V5" />
       <circle
@@ -391,10 +537,13 @@ export function FollowUpSuggestions({ questions, disabled, onSelect }) {
   const { typeOut, release } = useTypeIntoComposer();
 
   return (
-    <Suggestions className="gap-2.5">
+    <Suggestions className="divide-border/60 grid w-full grid-cols-1 gap-0 divide-y">
       {questions.map((question, i) => (
         <SuggestionChip
           key={question}
+          variant="ghost"
+          icon={CornerDownRight}
+          className="hover:text-primary w-full justify-start rounded-none bg-transparent px-1 font-normal shadow-none hover:translate-y-0 hover:bg-transparent hover:shadow-none"
           question={question}
           index={i}
           disabled={disabled}

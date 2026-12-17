@@ -72,7 +72,6 @@ import {
   SourcesContent,
   SourcesTrigger,
 } from "@/components/ai-elements/sources";
-import { Loader } from "@/components/ai-elements/loader";
 
 import {
   PromptInput,
@@ -107,6 +106,7 @@ import { LiftingDataCard } from "@/components/ai-assistant/lifting-data-card";
 import { PersonalizationDialog } from "@/components/ai-assistant/personalization-dialog";
 import {
   CoachWelcome,
+  CoachReplyMark,
   FollowUpSuggestions,
 } from "@/components/ai-assistant/coach-welcome";
 import { toKg } from "@/lib/weight-units";
@@ -1530,6 +1530,18 @@ function AILiftingAssistantCard({
                               : "max-w-full"
                           }
                         >
+                          {message.role === "assistant" && (
+                            <CoachReplyMark
+                              pending={
+                                isLastMessage &&
+                                status === "streaming" &&
+                                !textContent
+                              }
+                              streaming={
+                                isLastMessage && status === "streaming"
+                              }
+                            />
+                          )}
                           <MessageContent
                             className={
                               message.role === "assistant"
@@ -1643,9 +1655,7 @@ function AILiftingAssistantCard({
                   })}
 
                 {/* Show loader only while waiting */}
-                {status === "submitted" && (
-                  <Loader role="status" className="justify-start" />
-                )}
+                {status === "submitted" && <CoachReplyMark pending />}
               </ConversationContent>
               <ConversationScrollButton />
             </Conversation>

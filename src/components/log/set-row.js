@@ -123,7 +123,7 @@ export function SetRow({
         ]
       : [];
   const hasRankingBadges = rankingBadges.length > 0;
-  const rankingBadgeMaxClass = "max-w-[10.5rem]";
+  const rankingBadgeMaxClass = "max-w-[13.5rem]";
   const celebrationStyles = getCelebrationStyles({
     ...celebration,
     scope: prMeta?.scope ?? null,
@@ -808,12 +808,11 @@ function PrRankBadge({ badge, liftType, animationKey, className }) {
                 variant="outline"
                 className={cn(className, getPrToneClass(badge))}
               >
-                {badge.rank === 0 &&
-                  (badge.scope === "lifetime" ? (
-                    <Trophy aria-hidden className="mr-1 size-3.5 shrink-0" />
-                  ) : (
-                    <Medal aria-hidden className="mr-1 size-3.5 shrink-0" />
-                  ))}
+                {badge.scope === "since" ? (
+                  <Medal aria-hidden className="mr-1 size-3.5 shrink-0" />
+                ) : badge.rank === 0 ? (
+                  <Trophy aria-hidden className="mr-1 size-3.5 shrink-0" />
+                ) : null}
                 <span className="truncate">
                   {badge.rank === 0 && badge.emoji
                     ? badge.message.replace(badge.emoji, "").trim()
@@ -913,7 +912,7 @@ function isHttpUrl(value) {
 
 function getLogPRBadgeHref(liftType, badge) {
   return getLiftDetailUrl(liftType, "#lift-prs", {
-    prScope: badge?.scope,
+    prScope: "lifetime",
     prReps: badge?.reps,
   });
 }
@@ -926,9 +925,8 @@ function getLogPRBadgeTooltip(liftType) {
 function getPrToneClass({ scope, rank }) {
   if (rank === 0 && scope === "lifetime")
     return "border-amber-400/55 bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-200";
-  if (rank === 0 && scope === "yearly")
+  if (scope === "since")
     return "border-slate-400/55 bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-100";
   if (scope === "lifetime") return "text-amber-600";
-  if (scope === "yearly") return "text-blue-500";
   return "text-muted-foreground";
 }

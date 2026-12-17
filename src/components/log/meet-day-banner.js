@@ -19,7 +19,7 @@ import { Play } from "lucide-react";
 import { getDisplayWeight } from "@/lib/processing-utils";
 import { getVideoEmbedUrl, getVideoSourceMeta } from "@/lib/video-thumbnails";
 import { MEET_LIFTS, formatMeetTotal } from "@/lib/meet-detection";
-import { describeBestSince, getMeetTotalBestSince } from "@/lib/best-since";
+import { describeMeetStandouts } from "@/lib/best-since";
 import { MEET_GOLD, MeetMedalGlyph } from "@/components/meet-medal";
 import { MeetShareButton } from "@/components/log/meet-share-button";
 import { VideoSourceIcon } from "@/components/log/video-source-icon";
@@ -57,6 +57,7 @@ export function MeetDayBanner({
   })).filter(({ set }) => set);
   const total = formatMeetTotal(meetDay.topSets, isMetric);
   const ago = getTimeAgo(sessionDate, todayIso);
+  const standouts = describeMeetStandouts(meetDays, bestSince, sessionDate);
   // The attempt whose clip is playing in the dialog, if any.
   const [playing, setPlaying] = useState(null);
 
@@ -97,6 +98,7 @@ export function MeetDayBanner({
         </div>
         <MeetShareButton
           meetDay={meetDay}
+          standouts={standouts}
           sessionDate={sessionDate}
           isMetric={isMetric}
           className="shrink-0 self-start"
@@ -112,7 +114,7 @@ export function MeetDayBanner({
               name={name}
               liftType={liftType}
               set={set}
-              standout={describeBestSince(bestSince?.get(set), sessionDate)}
+              standout={standouts.lifts[liftType]}
               isMetric={isMetric}
               index={index}
               onPlay={() => setPlaying({ name, set })}
@@ -121,11 +123,7 @@ export function MeetDayBanner({
           {total && (
             <TotalTile
               total={total}
-              standout={describeBestSince(
-                getMeetTotalBestSince(meetDays, sessionDate),
-                sessionDate,
-                "total",
-              )}
+              standout={standouts.total}
               index={attempts.length}
             />
           )}

@@ -12,7 +12,8 @@
  * entries, not on them, because imported entries are saved to sessionStorage.
  */
 import { getDaysBetweenYmd } from "@/lib/date-utils";
-import { getMeetTotalKg } from "@/lib/meet-detection";
+import { estimateE1RM } from "@/lib/estimate-e1rm";
+import { MEET_LIFTS, getMeetTotalKg } from "@/lib/meet-detection";
 import { recordTiming } from "@/lib/processing-utils";
 import { toKg } from "@/lib/weight-units";
 
@@ -27,6 +28,9 @@ const NUMBER_WORDS =
   "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split(
     " ",
   );
+// A set well below the session's best effort is a warm-up. Ten reps with the
+// empty bar can easily be the first in years, and nobody wants a medal for it.
+const MIN_SESSION_EFFORT = 0.85;
 // Unit conversion must not stop a lb set matching the same load in kg.
 const KG_EPSILON = 1e-6;
 
@@ -34,8 +38,9 @@ const KG_EPSILON = 1e-6;
  * @typedef {Object} BestSince
  * @property {string|null} since - The last earlier day this was matched or
  *   beaten (YYYY-MM-DD), or null if it never had been.
- * @property {boolean} hasHistory - Whether there was anything earlier to
- *   compare with. A first ever set is not a record worth announcing.
+ * @property {boolean} hasHistory - Whether there is anything to compare with: a
+ *   first ever set is not a record, and neither is the first session back after
+ *   a layoff, when nothing was lifted in between to be better than.
  * @property {boolean} stands - Whether it is still unbeaten today.
  */
 
@@ -66,9 +71,10 @@ export function processBestSince(entries) {
       date: entry.date,
     };
     const last = lift.frontier.findLast((earlier) => matches(earlier, set));
+    const isTrained = !last || lift.frontier.at(-1).date > last.date;
     records.set(entry, {
       since: last?.date ?? null,
-      hasHistory: lift.frontier.length > 0,
+      hasHistory: lift.frontier.length > 0 && isTrained,
       stands: false,
     });
     lift.day.push(set);
@@ -87,6 +93,69 @@ export function processBestSince(entries) {
 
   recordTiming("Best Since", performance.now() - startTime);
   return records;
+}
+
+/**
+ * The same answer for one lift in a session that may still be under way, so
+ * the log can badge a set the moment it is added. Looks back from the session
+ * date and stops as soon as every set has its answer.
+ *
+ * Only the sets the session itself did not better are answered: an opener on
+ * the way to a heavier single is not the news, and five equal sets get one
+ * answer between them, on the first. Warm-ups are left out too.
+ *
+ * @param {Array} entries - Parsed lift entries, oldest first.
+ * @param {Array} sets - One lift's sets from the session, as drawn.
+ * @param {string} liftType
+ * @param {string} date - The session's day, YYYY-MM-DD.
+ * @returns {Array<{since: string, previous: Object}|null>} In the order of
+ *   `sets`. `previous` is the earlier entry that matched or beat the set. Null
+ *   when nothing did, or it is too recent to be news.
+ */
+export function findSessionBestSince(entries, sets, liftType, date) {
+  const marks = sets.map((set) => {
+    if (set._pending || !(set.reps > 0) || !(set.weight > 0)) return null;
+    const kg = toKg(set.weight, set.unitType);
+    return { kg, reps: set.reps, effort: estimateE1RM(set.reps, kg) };
+  });
+  const bestEffort = Math.max(0, ...marks.map((mark) => mark?.effort ?? 0));
+  const open = new Set();
+  marks.forEach((mark, i) => {
+    const isPassedOver =
+      !mark ||
+      mark.effort < bestEffort * MIN_SESSION_EFFORT ||
+      marks.some(
+        (other, j) =>
+          other &&
+          j !== i &&
+          matches(other, mark) &&
+          (j < i || !matches(mark, other)),
+      );
+    if (!isPassedOver) open.add(i);
+  });
+
+  const answers = sets.map(() => null);
+  let lastTrained = null;
+  for (let n = (entries?.length ?? 0) - 1; n >= 0 && open.size; n--) {
+    const entry = entries[n];
+    if (entry.liftType !== liftType || !(entry.date < date)) continue;
+    if (!(entry.reps > 0) || !(entry.weight > 0)) continue;
+    lastTrained ??= entry.date;
+    const earlier = {
+      kg: toKg(entry.weight, entry.unitType),
+      reps: entry.reps,
+    };
+    for (const i of open) {
+      if (!matches(earlier, marks[i])) continue;
+      open.delete(i);
+      if (
+        lastTrained > entry.date &&
+        getDaysBetweenYmd(entry.date, date) >= MIN_STANDOUT_DAYS
+      )
+        answers[i] = { since: entry.date, previous: entry };
+    }
+  }
+  return answers;
 }
 
 /**
@@ -153,28 +222,72 @@ export function describeBestSince(record, date, noun) {
   return `Best${of} in ${describeSpan(days)}`;
 }
 
+/**
+ * The lines a meet card shows under each lift and the total, shared by the
+ * card on the log and the image made from it.
+ *
+ * @param {Map} meetDays - From processMeetDays.
+ * @param {Map|null} bestSince - From processBestSince.
+ * @param {string} date - The meet's day, YYYY-MM-DD.
+ * @returns {{lifts: Object<string, string|null>, total: string|null}}
+ */
+export function describeMeetStandouts(meetDays, bestSince, date) {
+  const topSets = meetDays.get(date)?.topSets ?? {};
+  return {
+    lifts: Object.fromEntries(
+      MEET_LIFTS.map(({ liftType }) => [
+        liftType,
+        describeBestSince(bestSince?.get(topSets[liftType]), date),
+      ]),
+    ),
+    total: describeBestSince(
+      getMeetTotalBestSince(meetDays, date),
+      date,
+      "total",
+    ),
+  };
+}
+
+/**
+ * The line cut down for a badge: "Best in nearly 2½ years".
+ *
+ * @param {string} since - YYYY-MM-DD it was last matched or beaten.
+ * @param {string} date - YYYY-MM-DD it was lifted.
+ * @returns {string}
+ */
+export function getBestSinceBadgeText(since, date) {
+  return `Best in ${describeSpan(getDaysBetweenYmd(since, date), true)}`;
+}
+
 // A stretch of days the way a lifter would say it, to the nearest half year,
 // so nobody has to work it out from a date. Under a year it counts months.
-function describeSpan(days) {
+// Badges are short of room, so `compact` writes numerals.
+function describeSpan(days, compact = false) {
   const halves = Math.floor(days / HALF_YEAR_DAYS);
   const past = days - halves * HALF_YEAR_DAYS;
   const toGo = HALF_YEAR_DAYS - past;
 
-  if (toGo <= ROUND_TOLERANCE_DAYS) return nameHalfYears(halves + 1);
+  if (toGo <= ROUND_TOLERANCE_DAYS) return nameHalfYears(halves + 1, compact);
   if (past >= HALF_YEAR_DAYS * NEARLY_FROM)
-    return `nearly ${nameHalfYears(halves + 1)}`;
+    return `nearly ${nameHalfYears(halves + 1, compact)}`;
   if (halves < 2)
-    return `${NUMBER_WORDS[Math.floor(days / (365.25 / 12))]} months`;
-  if (past <= ROUND_TOLERANCE_DAYS) return nameHalfYears(halves);
-  return `over ${nameHalfYears(halves)}`;
+    return `${nameNumber(Math.floor(days / (365.25 / 12)), compact)} months`;
+  if (past <= ROUND_TOLERANCE_DAYS) return nameHalfYears(halves, compact);
+  return `over ${nameHalfYears(halves, compact)}`;
 }
 
-function nameHalfYears(halves) {
-  if (halves === 1) return "six months";
+function nameHalfYears(halves, compact) {
+  if (halves === 1) return `${nameNumber(6, compact)} months`;
   const years = Math.floor(halves / 2);
   const half = halves % 2 === 1;
-  if (years === 1) return half ? "a year and a half" : "a year";
-  return `${NUMBER_WORDS[years] ?? years}${half ? " and a half" : ""} years`;
+  if (years === 1 && !half) return "a year";
+  if (compact) return `${years}${half ? "½" : ""} years`;
+  if (years === 1) return "a year and a half";
+  return `${nameNumber(years)}${half ? " and a half" : ""} years`;
+}
+
+function nameNumber(number, compact) {
+  return compact ? String(number) : (NUMBER_WORDS[number] ?? String(number));
 }
 
 function matches(earlier, set) {

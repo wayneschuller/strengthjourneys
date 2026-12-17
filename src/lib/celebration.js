@@ -78,15 +78,21 @@ export function getTrainingAgeYears(parsedData, referenceDate) {
  * would fire the shake animation and the celebration loses meaning.
  *
  * @param {object} args
- * @param {{ lifetime?: { rank: number }, yearly?: { rank: number } } | null} args.rankingMeta -
+ * @param {{ lifetime?: { rank: number } } | null} args.rankingMeta -
  *   Output of `getRankingMeta` or `getOptimisticRankingMeta`.
+ * @param {boolean} [args.isStandout] - The athlete had not matched this set in
+ *   months; see findSessionBestSince in best-since.js.
  * @param {number} args.reps - Used with `PRIORITY_REP_SCHEMES` to gate some tiers.
  * @param {number} args.trainingAgeYears - From `getTrainingAgeYears`.
  * @returns {{ tier: string, score: number, reason: string|null }} Tier key from `CELEBRATION_TIERS`.
  */
-export function getCelebrationTier({ rankingMeta, reps, trainingAgeYears }) {
+export function getCelebrationTier({
+  rankingMeta,
+  isStandout = false,
+  reps,
+  trainingAgeYears,
+}) {
   const lifetimeRank = rankingMeta?.lifetime?.rank ?? null;
-  const yearlyRank = rankingMeta?.yearly?.rank ?? null;
   const isPriorityRep = PRIORITY_REP_SCHEMES.includes(reps);
 
   if (lifetimeRank === 0) {
@@ -116,11 +122,11 @@ export function getCelebrationTier({ rankingMeta, reps, trainingAgeYears }) {
         reason: "Lifetime top 10",
       };
     }
-    if (yearlyRank === 0) {
+    if (isStandout) {
       return {
         tier: "border",
         score: CELEBRATION_TIERS.border,
-        reason: "12-month best",
+        reason: "Best in months",
       };
     }
   }
@@ -135,7 +141,7 @@ export function getCelebrationTier({ rankingMeta, reps, trainingAgeYears }) {
     }
     if (
       (lifetimeRank != null && lifetimeRank < 10 && isPriorityRep) ||
-      yearlyRank === 0
+      isStandout
     ) {
       return {
         tier: "border",
@@ -143,7 +149,7 @@ export function getCelebrationTier({ rankingMeta, reps, trainingAgeYears }) {
         reason:
           lifetimeRank != null && lifetimeRank < 10
             ? "Priority lifetime top 10"
-            : "12-month best",
+            : "Best in months",
       };
     }
   }
@@ -156,11 +162,11 @@ export function getCelebrationTier({ rankingMeta, reps, trainingAgeYears }) {
     };
   }
 
-  if (yearlyRank === 0 && isPriorityRep) {
+  if (isStandout && isPriorityRep) {
     return {
       tier: "border",
       score: CELEBRATION_TIERS.border,
-      reason: "12-month best",
+      reason: "Best in months",
     };
   }
 
@@ -173,7 +179,7 @@ export function getCelebrationTier({ rankingMeta, reps, trainingAgeYears }) {
 
 /**
  * Tailwind classes for a celebrated row, tinted by scope (lifetime = amber/gold,
- * yearly = blue).
+ * best in a long while = blue).
  *
  * Learning:
  * This used to draw a full outlined box around the row. Set rows live in a
@@ -187,7 +193,7 @@ export function getCelebrationTier({ rankingMeta, reps, trainingAgeYears }) {
  * The transient glow on a freshly-earned PR is animated inline by SetRow, so no
  * glow class is returned here.
  *
- * @param {{ tier: string, scope?: "lifetime"|"yearly" } | null | undefined} celebration
+ * @param {{ tier: string, scope?: "lifetime"|"since" } | null | undefined} celebration
  * @returns {{ rowClassName: string }}
  */
 export function getCelebrationStyles(celebration) {

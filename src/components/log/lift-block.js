@@ -21,6 +21,7 @@ import {
   getCelebrationTier,
   getTrainingAgeYears,
 } from "@/lib/celebration";
+import { findSessionBestSince, getBestSinceBadgeText } from "@/lib/best-since";
 import { buzzForCelebration } from "@/lib/haptics";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import { estimateE1RM } from "@/lib/estimate-e1rm";
@@ -372,6 +373,12 @@ export function LiftBlock({
   }, [sets, canShowStrength, e1rmFormula, isMetric]);
 
   const prMeta = useMemo(() => {
+    const standouts = findSessionBestSince(
+      parsedData,
+      sets,
+      liftType,
+      sessionDate,
+    );
     return sets.map((s, index) => {
       const effectiveSet = s;
       const rankingMeta = rankings[index];
@@ -394,9 +401,16 @@ export function LiftBlock({
         };
       }
 
-      const active = rankingMeta?.best ?? null;
+      const standout = standouts[index] && {
+        scope: "since",
+        message: getBestSinceBadgeText(standouts[index].since, sessionDate),
+        previous: standouts[index].previous,
+        since: standouts[index].since,
+        reps: effectiveSet.reps,
+      };
       const rankingBadges = getLogRankingBadges({
-        rankingMeta,
+        lifetime: rankingMeta?.lifetime,
+        standout,
         trainingAgeYears,
       }).map((badge) => ({
         ...badge,
@@ -404,15 +418,14 @@ export function LiftBlock({
           badge,
           set: s,
           effectiveSet,
-          lane: (badge.scope === "yearly"
-            ? topLiftsByTypeAndRepsLast12Months
-            : topLiftsByTypeAndReps)?.[liftType]?.[effectiveSet.reps - 1],
+          lane: topLiftsByTypeAndReps?.[liftType]?.[effectiveSet.reps - 1],
           isMetric,
         }),
       }));
-      const primaryBadge = rankingBadges[0] ?? active;
+      const primaryBadge = rankingBadges[0] ?? null;
       const celebration = getCelebrationTier({
         rankingMeta,
+        isStandout: Boolean(standout),
         reps: effectiveSet.reps,
         trainingAgeYears,
       });
@@ -425,7 +438,7 @@ export function LiftBlock({
               ),
               celebration.tier,
               primaryBadge?.scope ?? "lifetime",
-              primaryBadge?.rank ?? "na",
+              primaryBadge?.rank ?? primaryBadge?.since ?? "na",
             ].join(":")
           : null;
 
@@ -464,9 +477,10 @@ export function LiftBlock({
     liftType,
     isMetric,
     topLiftsByTypeAndReps,
-    topLiftsByTypeAndRepsLast12Months,
     trainingAgeYears,
     rankings,
+    parsedData,
+    sessionDate,
   ]);
 
   const liftSessionHistory = useMemo(
@@ -915,12 +929,23 @@ function withAiNextSetTile(
   };
 }
 
-// One line of context for a PR badge's tooltip. A #1 names the record it just
-// passed; anything below #1 names the record it is chasing.
+// One line of context for a PR badge's tooltip. A "best in" badge names the
+// set that last did as much, a #1 names the record it just passed, and anything
+// below #1 names the record it is chasing.
 function getPrBadgeDetail({ badge, set, effectiveSet, lane, isMetric }) {
+  const describe = (entry) => {
+    const { value, unit } = getDisplayWeight(entry, isMetric);
+    const date = new Date(`${entry.date}T00:00:00`).toLocaleDateString(
+      "en-US",
+      { month: "short", day: "numeric", year: "numeric" },
+    );
+    return `${entry.reps}@${value}${unit} on ${date}`;
+  };
+  if (badge.previous) {
+    return `The last set to match or beat this was ${describe(badge.previous)}.`;
+  }
   if (!Array.isArray(lane) || lane.length === 0) return null;
   const reps = effectiveSet.reps;
-  const scopeLabel = badge.scope === "yearly" ? "12-month" : "lifetime";
 
   // The lane holds the saved version of this set, so skip it by row, by
   // object, or by its exact values when there is no row yet.
@@ -932,39 +957,20 @@ function getPrBadgeDetail({ badge, set, effectiveSet, lane, isMetric }) {
         entry.reps === effectiveSet.reps &&
         entry.weight === effectiveSet.weight &&
         entry.unitType === effectiveSet.unitType);
-  const describe = (entry) => {
-    const { value, unit } = getDisplayWeight(entry, isMetric);
-    const date = new Date(`${entry.date}T00:00:00`).toLocaleDateString(
-      "en-US",
-      { month: "short", day: "numeric", year: "numeric" },
-    );
-    return `${entry.reps}@${value}${unit} on ${date}`;
-  };
 
   const other = lane.find((entry) => !isThisSet(entry));
   if (badge.rank === 0) {
     return other
-      ? `New ${scopeLabel} best ${reps}RM. It passes ${describe(other)}.`
+      ? `New lifetime best ${reps}RM. It passes ${describe(other)}.`
       : `Your first ${reps}RM on record. Every one from here builds on it.`;
   }
-  return other
-    ? `Your ${scopeLabel} best ${reps}RM is ${describe(other)}.`
-    : null;
+  return other ? `Your lifetime best ${reps}RM is ${describe(other)}.` : null;
 }
 
-function getLogRankingBadges({ rankingMeta, trainingAgeYears }) {
-  if (!rankingMeta) return [];
-
-  const { lifetime, yearly, best } = rankingMeta;
-  const hasMatureHistory = trainingAgeYears > 2;
-
-  if (hasMatureHistory) {
-    return [
-      lifetime,
-      yearly && (yearly.rank < 3 || !lifetime) ? yearly : null,
-    ].filter(Boolean);
-  }
-
+// A lifetime ranking never goes stale, and a "best in" badge is fixed to the
+// day of the lift. A lifetime #1 needs no second badge saying it was a while.
+function getLogRankingBadges({ lifetime, standout, trainingAgeYears }) {
   if (lifetime?.rank === 0) return [lifetime];
-  return best ? [best] : [];
+  if (trainingAgeYears > 2) return [lifetime, standout].filter(Boolean);
+  return [standout ?? lifetime].filter(Boolean);
 }

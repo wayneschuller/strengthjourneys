@@ -45,11 +45,19 @@ const GOLD_WASH = "rgba(245, 158, 11, 0.16)";
 /**
  * @param {Object} props
  * @param {{name: string|null, topSets: Object}} props.meetDay - From meetDays.
+ * @param {{lifts: Object, total: string|null}} props.standouts - From
+ *   describeMeetStandouts: how long since each mark was last matched.
  * @param {string} props.sessionDate - YYYY-MM-DD of the meet.
  * @param {boolean} props.isMetric - Display unit for weights and the total.
  * @param {string} [props.className] - Extra classes for the button.
  */
-export function MeetShareButton({ meetDay, sessionDate, isMetric, className }) {
+export function MeetShareButton({
+  meetDay,
+  standouts,
+  sessionDate,
+  isMetric,
+  className,
+}) {
   const [isSharing, setIsSharing] = useState(false);
   const cardRef = useRef(null);
   const captureCard = async (canvas) => {
@@ -96,6 +104,7 @@ export function MeetShareButton({ meetDay, sessionDate, isMetric, className }) {
             <MeetShareCard
               ref={cardRef}
               meetDay={meetDay}
+              standouts={standouts}
               sessionDate={sessionDate}
               isMetric={isMetric}
             />
@@ -109,10 +118,11 @@ export function MeetShareButton({ meetDay, sessionDate, isMetric, className }) {
 // The card that becomes the image. 360px wide, captured at 3x to 1080px.
 // Laid out like the log's meet card: the name and date, then squat, bench,
 // deadlift and the total in a two by two grid.
-function MeetShareCard({ ref, meetDay, sessionDate, isMetric }) {
+function MeetShareCard({ ref, meetDay, standouts, sessionDate, isMetric }) {
   const attempts = MEET_LIFTS.map(({ liftType, name }) => ({
     name,
     set: meetDay.topSets[liftType],
+    standout: standouts.lifts[liftType],
   })).filter(({ set }) => set);
   const total = formatMeetTotal(meetDay.topSets, isMetric);
 
@@ -144,7 +154,7 @@ function MeetShareCard({ ref, meetDay, sessionDate, isMetric }) {
 
       {attempts.length > 0 && (
         <div className="mt-5 grid grid-cols-2 gap-2.5">
-          {attempts.map(({ name, set }) => {
+          {attempts.map(({ name, set, standout }) => {
             const { value, unit } = getDisplayWeight(set, isMetric);
             return (
               <div
@@ -163,6 +173,11 @@ function MeetShareCard({ ref, meetDay, sessionDate, isMetric }) {
                     </span>
                   ) : null}
                 </p>
+                {standout && (
+                  <p className="m-0 mt-1 text-xs leading-snug font-semibold">
+                    {standout}
+                  </p>
+                )}
               </div>
             );
           })}
@@ -183,6 +198,11 @@ function MeetShareCard({ ref, meetDay, sessionDate, isMetric }) {
               >
                 {total}
               </p>
+              {standouts.total && (
+                <p className="m-0 mt-1 text-xs leading-snug font-semibold">
+                  {standouts.total}
+                </p>
+              )}
             </div>
           )}
         </div>

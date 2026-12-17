@@ -1,13 +1,13 @@
 /**
  * Today's plan from the SJ AI Coach, laid over the rules plan (see
- * lib/ai/coach-plan.js). One usable plan per day, sheet and unit, kept in
+ * lib/ai/coach-plan.js). One plan per day, sheet, unit and recent history, kept in
  * localStorage for the date, so /log and the home dashboard share it, and a
  * second surface mounting while the first asks waits for the same request.
  *
  * Asks only when the coach is on, the plan is for today, the rules plan is a
  * pattern plan (a new lifter keeps the novice workout) and nothing is logged
  * yet today. Until the answer comes, or if it fails or nothing in it holds
- * up, the rules plan shows unchanged. Once asked, the plan stays for the day,
+ * up, the rules plan shows unchanged. Logging today keeps the plan,
  * with each lift already logged today marked doneToday.
  *
  * @param {Object} args
@@ -30,7 +30,8 @@ import {
   mergeCoachPlan,
 } from "@/lib/ai/coach-plan";
 import { reachedCoachGoal } from "@/lib/ai/coach-session";
-import { formatDateToYmdLocal } from "@/lib/date-utils";
+import { hashSeed } from "@/lib/copy-variants";
+import { formatDateToYmdLocal, shiftYmd } from "@/lib/date-utils";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import { devLog } from "@/lib/processing-utils";
 
@@ -39,37 +40,67 @@ const NOT_TRAINING = new Set(["Session Note", "Bodyweight"]);
 
 export function useCoachPlan({ rulesPlan, referenceDate }) {
   const hasLogCoach = useLogCoachAccess();
-  const { parsedData, dataSource, sheetInfo } = useUserLiftingData();
+  const { parsedData, dataSource, sheetInfo, parsedDataReadAt } =
+    useUserLiftingData();
   const { isMetric } = useAthleteBio();
   const today = formatDateToYmdLocal(new Date());
   const summaryInputs = useCoachLiftingSummaryInputs({ today });
   const ssid = sheetInfo?.ssid;
 
-  const { trainedToday, liftsDoneToday, lastSessionDate } = useMemo(() => {
-    const done = new Map();
-    let last = null;
-    for (const entry of parsedData ?? []) {
-      if (!entry?.date || NOT_TRAINING.has(entry.liftType)) continue;
-      if (entry.date === today) {
-        if (!done.has(entry.liftType)) done.set(entry.liftType, []);
-        done.get(entry.liftType).push(entry);
-      } else if (entry.date < today && (!last || entry.date > last)) {
-        last = entry.date;
-      }
-    }
-    return {
-      trainedToday: done.size > 0,
-      liftsDoneToday: done,
-      lastSessionDate: last,
-    };
-  }, [parsedData, today]);
-
   const eligible =
     hasLogCoach &&
     ssid &&
     dataSource === "sheet" &&
+    // A phone can open on yesterday's saved sheet. Wait until the live
+    // rows themselves have been parsed, even if the fetch already finished.
+    parsedDataReadAt != null &&
     referenceDate === today &&
     rulesPlan?.mode === "pattern";
+
+  const { trainedToday, liftsDoneToday, lastSessionDate, historyKey } =
+    useMemo(() => {
+      const done = new Map();
+      const recent = [];
+      const cutoff = shiftYmd(today, -7);
+      let last = null;
+      for (const entry of eligible ? parsedData : []) {
+        if (!entry?.date || NOT_TRAINING.has(entry.liftType)) continue;
+        if (entry.date === today) {
+          if (!done.has(entry.liftType)) done.set(entry.liftType, []);
+          done.get(entry.liftType).push(entry);
+        } else if (entry.date < today) {
+          if (!last || entry.date > last) last = entry.date;
+          if (entry.date >= cutoff) {
+            recent.push([
+              entry.date,
+              entry.liftType,
+              entry.reps,
+              entry.weight,
+              entry.unitType,
+              entry.notes,
+            ]);
+          }
+        }
+      }
+      return {
+        trainedToday: done.size > 0,
+        liftsDoneToday: done,
+        lastSessionDate: last,
+        // A backfill or correction must invalidate both caches, but today's
+        // own sets only mark targets done. Keep raw notes out of cache keys.
+        historyKey: hashSeed(
+          JSON.stringify([
+            last,
+            recent,
+            rulesPlan?.lifts.map(({ liftType, lastDate, lastTopSet }) => [
+              liftType,
+              lastDate,
+              lastTopSet,
+            ]),
+          ]),
+        ),
+      };
+    }, [eligible, parsedData, today, rulesPlan]);
 
   const heaviestByLift = useMemo(
     () => (eligible ? getHeaviestByLift(parsedData, isMetric) : null),
@@ -84,13 +115,16 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
     isValidating,
     mutate,
   } = useSWR(
-    eligible ? ["/api/log-coach/plan", ssid, today, isMetric] : null,
+    eligible
+      ? ["/api/log-coach/plan", ssid, today, isMetric, historyKey]
+      : null,
     () =>
       loadPlan({
         today,
         ssid,
         isMetric,
         trainedToday,
+        historyKey,
         valid: (plan) =>
           mergeCoachPlan(rulesPlan, plan, { heaviestByLift, isMetric }),
         buildBody: (buildCoachLiftingSummary) => ({
@@ -162,6 +196,7 @@ async function loadPlan({
   ssid,
   isMetric,
   trainedToday,
+  historyKey,
   valid,
   buildBody,
 }) {
@@ -171,7 +206,8 @@ async function loadPlan({
     if (
       saved?.date === today &&
       saved.ssid === ssid &&
-      saved.isMetric === isMetric
+      saved.isMetric === isMetric &&
+      saved.historyKey === historyKey
     ) {
       if (valid(saved.plan)) {
         devLog("[coach-plan] Using today's saved suggestion");
@@ -208,7 +244,7 @@ async function loadPlan({
     try {
       localStorage.setItem(
         key,
-        JSON.stringify({ date: today, ssid, isMetric, plan }),
+        JSON.stringify({ date: today, ssid, isMetric, historyKey, plan }),
       );
     } catch {
       devLog("[coach-plan] Could not save suggestion on this device");

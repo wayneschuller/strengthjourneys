@@ -14,7 +14,7 @@
  */
 
 import { convertWeight } from "@/lib/weight-units";
-import { getDaysBetweenYmd, parseYmdUtc } from "@/lib/date-utils";
+import { getDaysBetweenYmd, parseYmdUtc, shiftYmd } from "@/lib/date-utils";
 
 const WEEKDAYS = [
   "Sunday",
@@ -87,18 +87,29 @@ export function buildCoachPlanRequest({
       `Last training day: ${formatShortDate(lastSessionDate)} (${days === 1 ? "yesterday" : `${days} days ago`}).`,
     );
   }
+  // Put completed work next to the decision, even if the much longer
+  // lifting summary has dropped recent sessions to fit its size budget.
+  const recent = describeRecentWork(parsedData, today, plan.lifts, unit);
+  if (recent.length) {
+    lines.push(
+      "",
+      "Already completed in the past seven days (newest first):",
+      ...recent,
+      "Base recovery and targets on these sessions. Prefer lifts not trained yesterday. If repeating one, explain why in light of yesterday's work.",
+    );
+  }
   lines.push("", "Lifts the app can start, with its rules-based suggestion:");
   for (const lift of plan.lifts) {
     const parts = [];
     parts.push(
       lift.lastDate
-        ? `last trained ${formatShortDate(lift.lastDate)} (${lift.daysSince} days ago)`
+        ? `last trained ${formatShortDate(lift.lastDate)} (${lift.daysSince === 1 ? "yesterday" : `${lift.daysSince} days ago`})`
         : "never trained",
     );
     const last = formatSet(lift.lastTopSet, unit);
     if (last) parts.push(`last top set ${last}`);
     const next = formatSet(lift.nextTopSet, unit);
-    if (next) parts.push(`rules suggest ${next}`);
+    if (next && lift.daysSince !== 1) parts.push(`rules suggest ${next}`);
     if (lift.usualWeekday) parts.push(`usually on ${lift.usualWeekday}s`);
     if (lift.companionOf) parts.push(`usually after ${lift.companionOf}`);
     if (lift.cadenceDays)
@@ -112,6 +123,52 @@ export function buildCoachPlanRequest({
   );
   if (perSession) lines.push("", perSession);
   return lines.join("\n");
+}
+
+// One heaviest completed set per lift and date, including how many times
+// it was repeated. Seven days of four lifts stays inside the request cap.
+function describeRecentWork(parsedData, today, lifts, unit) {
+  const cutoff = shiftYmd(today, -7);
+  const wanted = new Set(lifts.map((lift) => lift.liftType));
+  const days = new Map();
+  for (const entry of parsedData ?? []) {
+    if (
+      !entry?.date ||
+      entry.date < cutoff ||
+      entry.date >= today ||
+      !wanted.has(entry.liftType) ||
+      !(entry.reps > 0) ||
+      !(entry.weight > 0)
+    )
+      continue;
+    if (!days.has(entry.date)) days.set(entry.date, new Map());
+    const byLift = days.get(entry.date);
+    const weight =
+      Math.round(
+        convertWeight(entry.weight, entry.unitType ?? unit, unit) * 10,
+      ) / 10;
+    const best = byLift.get(entry.liftType);
+    if (
+      !best ||
+      weight > best.weight ||
+      (weight === best.weight && entry.reps > best.reps)
+    ) {
+      byLift.set(entry.liftType, { weight, reps: entry.reps, count: 1 });
+    } else if (weight === best.weight && entry.reps === best.reps) {
+      best.count++;
+    }
+  }
+  return [...days.keys()]
+    .sort()
+    .reverse()
+    .map((date) => {
+      const sets = [...days.get(date)].map(
+        ([name, set]) =>
+          `${name} ${set.count > 1 ? set.count + "x" : ""}${formatSet(set, unit)}`,
+      );
+      const weekday = WEEKDAYS[parseYmdUtc(date).getUTCDay()];
+      return `- ${weekday} ${formatShortDate(date)}: ${sets.join(", ")}.`;
+    });
 }
 
 /**

@@ -99,7 +99,20 @@ function CommentaryLine({
 
 function describeSession(sets, meetDay, performance, compact) {
   const tupleCount = sets.length;
-  if (meetDay) return describeMeet(meetDay, tupleCount);
+  if (meetDay) {
+    const meetHighlight =
+      performance?.set &&
+      sets.some(
+        (set) =>
+          set.liftType === performance.set.liftType &&
+          set.reps === performance.set.reps &&
+          set.weight === performance.set.weight &&
+          set.unitType === performance.set.unitType,
+      )
+        ? performance
+        : null;
+    return describeMeet(meetDay, tupleCount, meetHighlight);
+  }
 
   // A filtered import preview or an edited log can omit the ranked set.
   const highlight = performance?.set;
@@ -160,7 +173,25 @@ function describeSession(sets, meetDay, performance, compact) {
 // The banner already lists the meet name, weights and total. Highlight
 // singles that were records on the day, even if beaten since. Count each
 // discipline once, regardless of how many attempts set a new mark.
-function describeMeet({ topSets }, tupleCount) {
+function describeMeet({ topSets }, tupleCount, performance) {
+  if (
+    performance?.allTime ||
+    performance?.rank === 1 ||
+    performance?.rank === 2
+  ) {
+    const { set } = performance;
+    const result = performance.allTime
+      ? "all-time best"
+      : performance.rank === 1
+        ? "best in 2+ years"
+        : "one of your best in 2+ years";
+    return {
+      tupleCount,
+      highlight: set,
+      category: "meetBest",
+      fact: `Meet day · ${set.liftType} × ${set.reps} — ${result}.`,
+    };
+  }
   const records = MEET_LIFTS.filter(({ liftType }) => {
     const set = topSets[liftType];
     return set?.reps === 1 && set.isHistoricalPR;
@@ -221,6 +252,11 @@ function getHighlightStrength(set, context) {
 }
 
 const comments = {
+  meetBest: [
+    "You brought your best to the platform.",
+    "That’s a meet day to remember.",
+    "Strong when it counted.",
+  ],
   meetPR: [
     "Saved the best for the platform.",
     "Talk about timing.",

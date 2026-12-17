@@ -18,7 +18,8 @@
  * replacing any earlier review, and closes this panel: the note card right
  * under it now shows the same words. The lifter can edit them there.
  */
-import { Loader2, NotebookPen, RotateCcw, Sparkles, X } from "lucide-react";
+import { LogCoachAvatar } from "@/components/log/log-coach-avatar";
+import { Loader2, NotebookPen, RotateCcw, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -51,7 +52,7 @@ export function CoachReviewPanel({
     >
       <div className="mb-3 flex items-center justify-between gap-2">
         <h2 className="text-primary flex items-center gap-2 text-sm font-medium">
-          <Sparkles className="h-4 w-4 shrink-0" aria-hidden />
+          <LogCoachAvatar busy={anyLoading} />
           {reviews.length > 1 ? `AI reviews (${reviews.length})` : "AI review"}
         </h2>
         <Button

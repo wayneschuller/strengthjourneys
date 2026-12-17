@@ -1,5 +1,5 @@
 /**
- * The coach shared by the landing card and chat. Keep the drawing separate
+ * The coach shared by the landing card, log and chat. Keep the drawing separate
  * so the public home page doesn't load the chat composer or its provider.
  */
 import { useEffect, useRef, useState } from "react";
@@ -117,11 +117,13 @@ function CoachRobot({
   look = { x: 0, y: 0 },
   isHappy,
   isCelebrating,
+  disableBlink = false,
   move = {},
 }) {
   const [blink, setBlink] = useState({ name: null, count: 0 });
 
   useEffect(() => {
+    if (disableBlink) return;
     let timer;
     const scheduleNext = () => {
       timer = setTimeout(
@@ -140,7 +142,7 @@ function CoachRobot({
     };
     scheduleNext();
     return () => clearTimeout(timer);
-  }, []);
+  }, [disableBlink]);
 
   return (
     // The key restarts the move even when the same one repeats

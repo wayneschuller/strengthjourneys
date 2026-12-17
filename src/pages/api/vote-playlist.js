@@ -1,3 +1,4 @@
+import { playlistActor, trackPlaylist } from "@/lib/playlists/playlist-metrics";
 import { kv } from "@/lib/kv";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/pages/api/auth/[...nextauth]";
@@ -69,6 +70,12 @@ export default async function handler(req, res) {
       weightInfo.weight,
     );
 
+    await trackPlaylist(
+      "vote_accepted:" +
+        playlistActor(session, isAdmin) +
+        ":" +
+        (voteType === "upVote" ? "up" : "down"),
+    );
     res.status(200).json({
       id,
       [field]: newVotes,

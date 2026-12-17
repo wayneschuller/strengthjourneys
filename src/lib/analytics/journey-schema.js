@@ -2,6 +2,10 @@
 // Preserve published names. A change of meaning requires a new event.
 export const storedEventNames = Object.freeze({
   page: "page_viewed",
+  playlist_add: "playlist_submission_dialog_opened",
+  playlist_play: "playlist_inline_player_opened",
+  playlist_save: "playlist_saved_in_browser",
+  playlist_outbound: "playlist_external_link_clicked",
   demo: "demo_page_viewed",
   slider: "slider_value_changed",
   calculator: "calculator_input_edited",

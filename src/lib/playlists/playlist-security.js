@@ -1,3 +1,4 @@
+import { trackPlaylist } from "@/lib/playlists/playlist-metrics";
 import { getVoteWeightFromMetrics } from "@/lib/rewards/vote-weight";
 import { getVerifiedTrainingMetrics } from "@/lib/rewards/server-metrics";
 
@@ -85,9 +86,30 @@ const SUGGESTIVE_SCORE_LIMIT = 0.1;
  * @param {Array} input - Moderation input array (text and/or image_url parts).
  * @returns {Promise<Object|null>} The first result object, or null when the check could not be completed.
  */
-async function callModeration(input) {
+async function callModeration(input, source) {
+  const field =
+    "openai_moderation:" +
+    source +
+    ":" +
+    (input[0].type === "text" ? "text" : "image") +
+    ":";
+  if (!process.env.OPENAI_API_KEY) {
+    await trackPlaylist(field + "skipped_no_key");
+    return null;
+  }
+  const result = await requestModeration(input);
+  await trackPlaylist(
+    field +
+      (typeof result?.flagged !== "boolean"
+        ? "error"
+        : result.flagged
+          ? "flagged"
+          : "clear"),
+  );
+  return result;
+}
+async function requestModeration(input) {
   const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) return null;
 
   try {
     const res = await fetch("https://api.openai.com/v1/moderations", {
@@ -120,7 +142,7 @@ async function callModeration(input) {
  * doesn't silently block legitimate submissions.
  */
 export async function isContentFlaggedByAI(text) {
-  const result = await callModeration([{ type: "text", text }]);
+  const result = await callModeration([{ type: "text", text }], "submission");
   return result?.flagged === true;
 }
 
@@ -147,12 +169,13 @@ export function thumbnailStatusFromVerdict(verdict) {
  * @param {string|null} imageUrl - Thumbnail URL returned by oEmbed.
  * @returns {Promise<{flagged: boolean, checked: boolean, reason: string|null}>}
  */
-export async function moderateThumbnail(imageUrl) {
+export async function moderateThumbnail(imageUrl, source = "submission") {
   if (!imageUrl) return { flagged: false, checked: true, reason: null };
 
-  const result = await callModeration([
-    { type: "image_url", image_url: { url: imageUrl } },
-  ]);
+  const result = await callModeration(
+    [{ type: "image_url", image_url: { url: imageUrl } }],
+    source,
+  );
 
   if (!result) return { flagged: false, checked: false, reason: null };
 

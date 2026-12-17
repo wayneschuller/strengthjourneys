@@ -86,7 +86,10 @@ export default async function handler(req, res) {
       let verdictReason = null;
 
       if (action === "recheck") {
-        const verdict = await moderateThumbnail(playlist.thumbnailUrl);
+        const verdict = await moderateThumbnail(
+          playlist.thumbnailUrl,
+          "admin_review",
+        );
         status = thumbnailStatusFromVerdict(verdict);
         verdictReason = verdict.reason;
       } else {

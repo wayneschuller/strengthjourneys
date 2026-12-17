@@ -85,7 +85,7 @@ export default async function handler(req, res) {
     }
 
     const oembed = await fetchPlaylistOembedData(url);
-    const verdict = await moderateThumbnail(oembed?.thumbnailUrl);
+    const verdict = await moderateThumbnail(oembed?.thumbnailUrl, "preview");
     const artIsShowable =
       Boolean(oembed?.thumbnailUrl) && verdict.checked && !verdict.flagged;
 

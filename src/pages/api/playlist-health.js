@@ -99,7 +99,7 @@ function isLinkCheckDue(playlist, { force }) {
  * Sweeps one playlist: optional link check, always a cover-art re-moderation.
  * Writes back only when something actually changed, and returns summary deltas.
  */
-async function sweepPlaylist(id, entry, { force }) {
+async function sweepPlaylist(id, entry, { force, source }) {
   const delta = {
     checked: 0,
     live: 0,
@@ -148,7 +148,7 @@ async function sweepPlaylist(id, entry, { force }) {
   // Cover art is editable on the source platform after we approve it, so the sweep is also
   // where a swapped-out image gets caught. Checked every pass, never staggered.
   if (playlist.thumbnailUrl) {
-    const verdict = await moderateThumbnail(playlist.thumbnailUrl);
+    const verdict = await moderateThumbnail(playlist.thumbnailUrl, source);
     const status = thumbnailStatusFromVerdict(verdict);
     delta.artRechecked = 1;
 
@@ -239,7 +239,10 @@ export default async function handler(req, res) {
       const batch = ordered.slice(i, i + CONCURRENCY);
       const deltas = await Promise.all(
         batch.map((id) =>
-          sweepPlaylist(id, stored[id], { force }).catch((error) => {
+          sweepPlaylist(id, stored[id], {
+            force,
+            source: isAdmin ? "admin_sweep" : "scheduled_sweep",
+          }).catch((error) => {
             // One bad playlist must not abort the sweep for the rest.
             console.error(`Health sweep failed for playlist ${id}:`, error);
             return null;

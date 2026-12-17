@@ -1,3 +1,4 @@
+import { journey } from "@/lib/analytics/journey";
 import { useState, useEffect } from "react";
 import Head from "next/head";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
@@ -167,6 +168,7 @@ export default function GymPlaylistLeaderboard({
   const categories = PLAYLIST_CATEGORIES;
 
   const openAddDialog = () => {
+    journey("playlist_add");
     setIsEditMode(false);
     setCurrentPlaylist({
       id: "",
@@ -386,6 +388,7 @@ export default function GymPlaylistLeaderboard({
   };
 
   const toggleSavePlaylist = (playlistId) => {
+    if (!savedPlaylists.includes(playlistId)) journey("playlist_save");
     setSavedPlaylists((prev) => {
       if (prev.includes(playlistId)) {
         return prev.filter((id) => id !== playlistId);
@@ -441,6 +444,7 @@ export default function GymPlaylistLeaderboard({
   };
 
   const togglePlay = (id) => {
+    if (playingId !== id) journey("playlist_play");
     setPlayingId((prev) => (prev === id ? null : id));
   };
 

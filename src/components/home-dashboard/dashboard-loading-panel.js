@@ -105,12 +105,17 @@ function FeedbackSkeleton() {
 
 function CardShell({ title, children }) {
   return (
-    <Card aria-hidden="true" className="flex h-full flex-col xl:min-h-[47rem]">
-      <CardHeader className="from-primary/5 rounded-t-[inherit] bg-linear-to-b to-transparent pt-5 pb-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-[1_1_11rem]">
+    <Card
+      aria-hidden="true"
+      className="flex h-full flex-col rounded-2xl xl:min-h-[47rem]"
+    >
+      <CardHeader className="from-primary/5 rounded-t-[inherit] bg-linear-to-b to-transparent px-4 py-5 2xl:px-6">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0 flex-1">
             {title ? (
-              <CardTitle>{title}</CardTitle>
+              <CardTitle className="text-xl leading-tight min-[1650px]:text-2xl">
+                {title}
+              </CardTitle>
             ) : (
               <Line className="h-6 w-3/5" />
             )}

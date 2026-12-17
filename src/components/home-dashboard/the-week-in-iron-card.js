@@ -648,17 +648,17 @@ export function TheWeekInIronCard({
 
   return (
     <TooltipProvider delayDuration={300} skipDelayDuration={1000}>
-      <Card ref={cardRef} className="flex h-full flex-1 flex-col">
-        <CardHeader className="from-primary/5 rounded-t-[inherit] bg-linear-to-b to-transparent pt-5 pb-3">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0 flex-[1_1_11rem]">
-              <CardTitle className="flex flex-wrap items-center gap-2">
+      <Card ref={cardRef} className="flex h-full flex-1 flex-col rounded-2xl">
+        <CardHeader className="from-chart-2/10 rounded-t-[inherit] bg-linear-to-b to-transparent px-4 py-5 2xl:px-6">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <CardTitle className="flex flex-wrap items-center gap-2 text-xl leading-tight min-[1650px]:text-2xl">
                 {dataSource === "demo" && <DemoModeBadge size="sm" />}
                 {title}
               </CardTitle>
               <CardDescription>{subtitle}</CardDescription>
             </div>
-            <div className="ml-auto flex shrink-0 items-center gap-2">
+            <div className="ml-auto flex shrink-0 items-center gap-1.5">
               <AiReviewActions
                 shareTitle={title}
                 aiReviewLink={aiReviewLink}
@@ -684,7 +684,7 @@ export function TheWeekInIronCard({
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="size-10 rounded-full"
+                      className="size-9 rounded-full 2xl:size-10 pointer-coarse:size-10"
                       aria-label="Previous week"
                       onClick={viewPreviousWeek}
                       disabled={safeWeekOffset >= maxWeekOffset}
@@ -701,7 +701,7 @@ export function TheWeekInIronCard({
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="size-10 rounded-full"
+                      className="size-9 rounded-full 2xl:size-10 pointer-coarse:size-10"
                       aria-label="Next week"
                       onClick={viewNextWeek}
                       disabled={safeWeekOffset === 0}
@@ -717,7 +717,7 @@ export function TheWeekInIronCard({
             </div>
           </div>
         </CardHeader>
-        <CardContent className="flex flex-1 flex-col space-y-4">
+        <CardContent className="flex flex-1 flex-col space-y-4 px-4 2xl:px-6">
           {!stats && <Skeleton className="h-[20vh]" />}
 
           {stats && (
@@ -1003,9 +1003,9 @@ function EarlyWeekCard({
       : "Building your first week of data.";
 
   return (
-    <Card className="flex h-full flex-1 flex-col">
-      <CardHeader className="from-primary/5 rounded-t-[inherit] bg-linear-to-b to-transparent pt-5 pb-3">
-        <CardTitle className="flex flex-wrap items-center gap-2">
+    <Card className="flex h-full flex-1 flex-col rounded-2xl">
+      <CardHeader className="from-chart-2/10 rounded-t-[inherit] bg-linear-to-b to-transparent px-4 py-5 2xl:px-6">
+        <CardTitle className="flex flex-wrap items-center gap-2 text-xl leading-tight min-[1650px]:text-2xl">
           {dataSource === "demo" && <DemoModeBadge size="sm" />}
           {title}
         </CardTitle>
@@ -1298,27 +1298,27 @@ function getStreakCallout(streakStats, isCurrentWeek) {
   }
 
   const sessionsNeeded = Math.max(0, 3 - (streakStats.sessionsThisWeek ?? 0));
-  const weekLabel = `week${streakStats.currentStreak === 1 ? "" : "s"}`;
+  const streakLabel = `${streakStats.currentStreak}-week streak`;
 
   if (!isCurrentWeek) {
     // Historical week: report what the streak was at that point
     if (sessionsNeeded === 0) {
-      return `${streakStats.currentStreak}-${weekLabel} streak at this point.`;
+      return `${streakLabel} at this point.`;
     }
     // Week didn't qualify -- streak was from prior consecutive weeks only
     return streakStats.currentStreak > 0
-      ? `${streakStats.currentStreak}-${weekLabel} streak heading into this week.`
+      ? `${streakLabel} heading into this week.`
       : "No active streak this week.";
   }
 
   if (sessionsNeeded === 0) {
-    return `${streakStats.currentStreak}-${weekLabel} streak. This week is locked in.`;
+    return `${streakLabel}. This week is locked in.`;
   }
 
   const nextStreak = streakStats.currentStreak + 1;
   const sessionsLabel = sessionsNeeded === 1 ? "session" : "sessions";
 
-  return `${streakStats.currentStreak}-${weekLabel} streak. ${sessionsNeeded} more ${sessionsLabel} this week makes it ${nextStreak}.`;
+  return `${streakLabel}. ${sessionsNeeded} more ${sessionsLabel} this week ${sessionsNeeded === 1 ? "makes" : "make"} it ${nextStreak}.`;
 }
 
 function getMissingBigFourCopy(trainedLiftTypes) {

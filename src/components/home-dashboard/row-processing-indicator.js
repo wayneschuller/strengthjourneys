@@ -260,59 +260,50 @@ export function DataSheetStatus({
     ? `Last synced: ${format(new Date(dataSyncedAt), "MMM d, h:mm a")}${rowText ? ` • ${rowText}` : ""}`
     : rowText || null;
 
-  const sheetLinkContent = (
+  const label = (
     <>
-      <span className="2xl:hidden">Google Sheet</span>
-      <span className="hidden max-w-[20ch] truncate align-bottom underline min-[1920px]:max-w-none 2xl:inline-block">
-        {sheetLabel}
-      </span>
+      <img src={GOOGLE_SHEETS_ICON_URL} alt="" className="size-4 shrink-0" />
+      <span className="hidden truncate md:block">{sheetLabel}</span>
+      <span className="md:hidden">Google Sheet</span>
     </>
   );
 
-  const sheetLink = sheetURL ? (
-    <a
-      href={sheetURL}
-      target="_blank"
-      rel="noopener noreferrer"
-      title={tooltipText}
-      className={`underline ${freshnessColor} hover:text-foreground`}
-    >
-      {sheetLinkContent}
-    </a>
-  ) : (
-    <span>{sheetLinkContent}</span>
-  );
-
-  const syncLabel = (
-    <span title={tooltipText} className={freshnessColor}>
-      {timeSuffix ? (
-        <>
-          ✓ Synced with {sheetLink} {timeSuffix}
-        </>
-      ) : (
-        <>Saved copy of {sheetLink}</>
-      )}
-    </span>
-  );
-
-  const parts = [syncLabel];
-  if (rowLabel) parts.push(rowLabel);
-
   return (
-    <div className="flex items-center justify-end gap-2 text-xs whitespace-nowrap">
-      <img
-        src={GOOGLE_SHEETS_ICON_URL}
-        alt=""
-        className="h-3.5 w-3.5 shrink-0"
-        aria-hidden
-      />
-      <div className="text-right">
-        {parts.map((part, i) => (
-          <span key={i}>
-            {i > 0 && " · "}
-            {part}
+    <div className="flex w-full min-w-0 items-center gap-2 text-xs md:w-auto md:gap-3">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 md:flex-col md:items-end md:gap-1">
+        {sheetURL ? (
+          <a
+            href={sheetURL}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={sheetLabel}
+            className="inline-flex max-w-full items-center gap-1.5 font-medium underline-offset-4 hover:underline md:text-sm"
+          >
+            {label}
+          </a>
+        ) : (
+          <span className="inline-flex max-w-full items-center gap-1.5">
+            {label}
           </span>
-        ))}
+        )}
+        <div
+          title={tooltipText}
+          className="text-muted-foreground flex flex-wrap items-center gap-1.5"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden
+              className={`size-1.5 rounded-full bg-current ${freshnessColor}`}
+            />
+            {timeSuffix ? `Synced ${timeSuffix}` : "Saved copy"}
+          </span>
+          {rowLabel && (
+            <>
+              <span aria-hidden>·</span>
+              {rowLabel}
+            </>
+          )}
+        </div>
       </div>
       {mutate && (
         <button
@@ -320,10 +311,14 @@ export function DataSheetStatus({
           onClick={() => mutate()}
           disabled={isValidating}
           title="Sync now"
-          className="text-muted-foreground hover:bg-muted hover:text-foreground rounded-sm p-1 disabled:cursor-not-allowed disabled:opacity-50"
+          className="text-muted-foreground hover:bg-muted hover:text-foreground bg-card/80 grid size-9 shrink-0 place-items-center rounded-full border disabled:cursor-not-allowed disabled:opacity-50"
           aria-label="Sync now"
         >
-          <RefreshCw className="h-3.5 w-3.5" />
+          <RefreshCw
+            className={
+              isValidating ? "size-4 motion-safe:animate-spin" : "size-4"
+            }
+          />
         </button>
       )}
     </div>

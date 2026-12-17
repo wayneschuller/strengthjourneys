@@ -1,28 +1,15 @@
 /**
- * The dashboard's opening: the greeting, with the athlete's name underlined by
- * a marker stroke that draws itself in, and the story of the day joined to it
- * on a thread, so the story reads as what the greeting goes on to say rather
- * than a separate widget.
- *
- * Desktop puts the two on one row and the thread runs across from the end of
- * the underline into the story. Both wait until the three headline cards are
- * on screen, then 7 to 13 seconds more before fading in, so the cards have
- * the stage first. Development builds log the countdown to the console. Phones stack them and drop the thread, which has no room to
- * say anything there.
- *
- * Owns layout and entrance only. Which story shows lives in StoryOfTheDay,
- * passed in as children.
+ * The greeting leads the dashboard. Let the underline finish before the
+ * daily training story appears underneath, without moving the cards.
  */
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 
 import { devLog } from "@/lib/processing-utils";
 
-// Long enough to take in the three headline cards before anything else
-// moves, give or take a few seconds each visit so the story never lands on a
-// beat the lifter learns to expect: 7 to 13 seconds.
-export const STORY_REVEAL_DELAY_SECONDS = 10;
-export const STORY_REVEAL_JITTER_SECONDS = 3;
+// StoryOfTheDay uses the same timing to avoid counting unseen stories.
+export const STORY_REVEAL_DELAY_SECONDS = 1.8;
+export const STORY_REVEAL_JITTER_SECONDS = 0.3;
 
 /*
  * Why the reveal is driven by state, not by motion's `initial` plus a delay:
@@ -72,68 +59,34 @@ export function DashboardGreeting({
   }, [isStoryReady, hasStory]);
 
   return (
-    <div className="flex max-w-full min-w-0 flex-col items-center gap-2 lg:flex-row lg:items-center lg:gap-0">
+    <div className="flex w-full min-w-0 flex-col items-start gap-2.5">
       {/* No name (anonymous import, or the session still loading): no
           greeting, but the story below keeps its delayed reveal. */}
       {firstName && (
-        <motion.p
-          className="shrink-0 text-center text-xl leading-snug sm:text-2xl lg:text-left"
+        <motion.h1
+          className="max-w-full text-2xl leading-tight font-semibold tracking-tight text-balance wrap-anywhere sm:text-3xl lg:text-[2rem]"
           initial={{ opacity: 0, y: prefersReducedMotion ? 0 : 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, ease: "easeOut" }}
         >
-          <span className="text-muted-foreground">{before}</span>
+          {before}
           <MarkedName name={firstName} />
-          {after && <span className="text-muted-foreground">{after}</span>}
-        </motion.p>
+          {after}
+        </motion.h1>
       )}
 
       {isStoryReady && children && (
-        // Hidden (display) until a story line actually renders inside it, so a
-        // day with no story never shows a thread leading to nothing; then
-        // invisible and unclickable until the reveal timer fires.
         <motion.div
-          className={`hidden max-w-full min-w-0 items-center has-[[data-story-line]]:flex ${isRevealed ? "" : "pointer-events-none"}`}
-          aria-hidden={isRevealed ? undefined : true}
+          className="hidden w-full min-w-0 has-[[data-story-line]]:block"
+          inert={!isRevealed}
           initial={false}
-          animate={{ opacity: isRevealed ? 1 : 0 }}
-          transition={{ duration: 0.8 }}
+          animate={{
+            opacity: isRevealed ? 1 : 0,
+            y: isRevealed || prefersReducedMotion ? 0 : 4,
+          }}
+          transition={{ duration: prefersReducedMotion ? 0 : 0.45 }}
         >
-          {/* The thread: picks up where the underline ends, a knot, then a
-              line that grows across into the story. Only with a greeting to
-              hang from. */}
-          <div
-            aria-hidden
-            className={`mx-4 hidden w-12 shrink-0 items-center self-center xl:w-16 ${firstName ? "lg:flex" : ""}`}
-          >
-            <motion.span
-              className="bg-primary h-2 w-2 shrink-0 rounded-full"
-              initial={false}
-              animate={{ scale: isRevealed ? 1 : 0 }}
-              transition={{
-                delay: 0.1,
-                type: "spring",
-                stiffness: 400,
-                damping: 18,
-              }}
-            />
-            <motion.span
-              className="from-primary/60 to-primary/10 h-px flex-1 origin-left bg-gradient-to-r"
-              initial={false}
-              animate={{ scaleX: isRevealed ? 1 : 0 }}
-              transition={{ delay: 0.15, duration: 0.45, ease: "easeOut" }}
-            />
-          </div>
-          {/* No width cap: the line uses whatever the row has spare and only
-              truncates when it truly runs out. */}
-          <motion.div
-            className="max-w-full min-w-0"
-            initial={false}
-            animate={{ x: isRevealed || prefersReducedMotion ? 0 : -8 }}
-            transition={{ delay: 0.4, duration: 0.5, ease: "easeOut" }}
-          >
-            {children}
-          </motion.div>
+          {children}
         </motion.div>
       )}
     </div>
@@ -152,7 +105,7 @@ function MarkedName({ name }) {
   }, []);
 
   return (
-    <span className="relative inline-block font-bold">
+    <span className="relative inline-block max-w-full font-bold">
       {name}
       <svg
         aria-hidden
@@ -160,7 +113,7 @@ function MarkedName({ name }) {
         preserveAspectRatio="none"
         className="text-primary/70 pointer-events-none absolute -bottom-1.5 left-[-4%] h-2.5 w-[108%] overflow-visible"
       >
-        <motion.path
+        <motion.h1ath
           d="M2 8.5 C 20 5.5, 45 4, 62 5.2 S 90 6.5, 98 3.5"
           fill="none"
           stroke="currentColor"

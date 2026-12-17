@@ -227,7 +227,7 @@ export function HomeDashboard() {
         session?.user?.name || hasDataLoaded ? (
           <DashboardGreeting
             quip={welcomeQuip}
-            firstName={session?.user?.name?.split(" ")[0] ?? null}
+            firstName={session?.user?.name?.trim().split(/\s+/)[0] ?? null}
             isStoryReady={hasDataLoaded && authStatus !== "loading"}
           >
             {headerStory}
@@ -284,14 +284,19 @@ export function DashboardLayout({ greeting, status, children }) {
   const pending = !children;
   return (
     <div aria-busy={pending}>
-      <div className="relative mb-4 flex flex-col items-center gap-3 text-xl 2xl:mb-6 2xl:flex-row 2xl:justify-between 2xl:gap-8">
-        <div className="flex w-full min-w-0 justify-center 2xl:w-auto 2xl:flex-1 2xl:justify-start">
+      <div className="relative isolate flex flex-col gap-2 pt-2 pb-3 md:flex-row md:items-center md:justify-between md:gap-8 md:py-5">
+        {/* Soften the page artwork behind the story without boxing in the greeting. */}
+        <div
+          aria-hidden
+          className="bg-background/75 pointer-events-none absolute -inset-x-2 -inset-y-1 -z-10 blur-md"
+        />
+        <div className="flex min-w-0 md:flex-1">
           {greeting ?? (
             <Skeleton className="h-7 w-64 max-w-full animate-none sm:h-8" />
           )}
         </div>
         {(pending || status) && (
-          <div className="flex min-h-6 w-full items-center justify-center 2xl:w-1/5 2xl:min-w-fit 2xl:justify-end">
+          <div className="flex min-h-9 min-w-0 items-center md:max-w-[40%] md:justify-end">
             {status ?? (
               <Skeleton className="h-3 w-56 max-w-full animate-none" />
             )}
@@ -301,7 +306,7 @@ export function DashboardLayout({ greeting, status, children }) {
       <nav
         inert={pending}
         aria-label="Jump to training summary"
-        className="bg-card mb-4 flex rounded-2xl border p-1 shadow-sm lg:hidden"
+        className="bg-card/90 mb-3 flex rounded-xl border p-0.5 shadow-xs lg:hidden"
       >
         {DASHBOARD_SECTIONS.map(({ id, label, icon: Icon }) => (
           <a
@@ -314,7 +319,7 @@ export function DashboardLayout({ greeting, status, children }) {
           </a>
         ))}
       </nav>
-      <section className="grid grid-cols-1 gap-6 lg:mt-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.3fr)] lg:[&>*:last-child]:col-span-2 xl:[&>*:last-child]:col-span-1">
+      <section className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.3fr)] 2xl:gap-6 lg:[&>*:last-child]:col-span-2 xl:[&>*:last-child]:col-span-1">
         {pending ? <DashboardCardSkeletons /> : children}
       </section>
     </div>

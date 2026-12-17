@@ -393,30 +393,21 @@ function StoryLine({ line }) {
       >
         <Icon className="h-3 w-3" />
       </span>
-      {/* One sentence: "Kicker: lead, commentary." The gaps between the
-          spans are the spaces after the colon and the comma. */}
-      {kicker && (
-        <span className="text-muted-foreground shrink-0 whitespace-nowrap">
-          {kicker}:
+      <span className="text-muted-foreground min-w-0 wrap-anywhere">
+        {kicker && <>{kicker}: </>}
+        <span className="text-foreground font-medium tabular-nums underline-offset-4 group-hover:underline">
+          {lead}
         </span>
-      )}
-      <span className="text-foreground/80 shrink-0 font-medium whitespace-nowrap tabular-nums decoration-1 underline-offset-4 group-hover:underline">
-        {lead}
-        {commentary ? "," : "."}
+        {commentary ? `, ${ensureFullStop(continueSentence(commentary))}` : "."}
       </span>
-      {commentary && (
-        <span className="text-muted-foreground min-w-0 truncate">
-          {ensureFullStop(continueSentence(commentary))}
-        </span>
-      )}
       {href && (
-        <ArrowRight className="text-muted-foreground h-3 w-3 shrink-0 -translate-x-1 opacity-0 transition-all group-hover:translate-x-0 group-hover:opacity-100" />
+        <ArrowRight className="text-muted-foreground size-3.5 shrink-0 transition-transform group-hover:translate-x-1" />
       )}
     </>
   );
   // A step below the greeting's size: an aside, not a second headline.
   const className =
-    "group flex min-w-0 items-center gap-x-1 text-xs sm:text-sm";
+    "group flex min-w-0 items-center gap-x-1 text-sm leading-snug";
   const title = toSentence(line);
 
   return (
@@ -678,7 +669,7 @@ const KICKERS = {
   journey: ["Your story so far", "The long view", "Where it all adds up"],
   momentum: ["Lately", "Recent form", "How it is going"],
   "lifetime-tonnage": ["By the numbers", "The big picture", "All added up"],
-  milestoneInReach: ["Nearly there", "Within reach", "Next up"],
+  milestoneInReach: ["Nearly there", "Recent form", "Next up"],
   yearPrs: ["This year", "A big year", "Year in review"],
   "year-bests": ["This year so far", "Your year", "Year to date"],
 };

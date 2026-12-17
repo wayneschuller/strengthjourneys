@@ -339,7 +339,7 @@ export function TheLongGameCard({
     <div className="relative h-full">
       <Card
         ref={shareRef}
-        className="flex h-full flex-col"
+        className="flex h-full flex-col rounded-2xl"
         // Keep copy output stable across themes: capture mode is driven by a
         // single CSS contract in globals.css (`[data-capture="light"]`).
         data-capture={isSharing ? "light" : undefined}
@@ -354,11 +354,11 @@ export function TheLongGameCard({
       >
         <CardHeader
           data-share-section="header"
-          className="from-primary/5 rounded-t-[inherit] bg-linear-to-b to-transparent pt-5 pb-3"
+          className="from-chart-3/10 rounded-t-[inherit] bg-linear-to-b to-transparent px-4 py-5 2xl:px-6"
         >
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
-              <CardTitle>
+              <CardTitle className="text-xl leading-tight min-[1650px]:text-2xl">
                 <span data-share-title="true">
                   {isFirstWeekIntroState
                     ? "The Long Game Starts Here"
@@ -412,7 +412,7 @@ export function TheLongGameCard({
             )}
           </div>
         </CardHeader>
-        <CardContent className="flex-1">
+        <CardContent className="flex-1 px-4 2xl:px-6">
           {isFirstWeekIntroState && (
             <StarterLongGameState
               parsedData={parsedData}

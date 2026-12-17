@@ -72,21 +72,23 @@ export function ThemeRewardUnlockBanner({ suppress = false }) {
 
   return (
     <AppBanner tint="primary" role="status" aria-live="polite">
-      <AppBannerContent density="compact">
-        <AppBannerMessage className="flex items-center gap-2">
+      <AppBannerContent
+        density="compact"
+        className="flex-nowrap gap-x-2 px-3 text-left sm:gap-x-4"
+      >
+        <AppBannerMessage className="flex min-w-0 items-center gap-2 max-sm:text-xs">
           <Sparkles className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span>
-            <strong>{reward.label} unlocked.</strong> Your training earned a new
-            look.
+            <strong>{reward.label} unlocked.</strong>
             {additionalCount > 0 && (
               <>
                 {" "}
-                You also unlocked {additionalCount} earlier {additionalLabel}.
+                Plus {additionalCount} more {additionalLabel}.
               </>
             )}
           </span>
         </AppBannerMessage>
-        <AppBannerActions className="flex-row flex-nowrap">
+        <AppBannerActions className="shrink-0 flex-row flex-nowrap">
           <Button
             size="sm"
             onClick={() => {

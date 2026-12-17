@@ -386,17 +386,17 @@ export function TheMonthInIronCard({
   }
 
   return (
-    <Card ref={cardRef} className="flex h-full flex-1 flex-col">
-      <CardHeader className="from-primary/5 rounded-t-[inherit] bg-linear-to-b to-transparent pt-5 pb-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0 flex-[1_1_11rem]">
-            <CardTitle className="flex flex-wrap items-center gap-2">
+    <Card ref={cardRef} className="flex h-full flex-1 flex-col rounded-2xl">
+      <CardHeader className="from-chart-1/10 rounded-t-[inherit] bg-linear-to-b to-transparent px-4 py-5 2xl:px-6">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <CardTitle className="flex flex-wrap items-center gap-2 text-xl leading-tight min-[1650px]:text-2xl">
               {dataSource === "demo" && <DemoModeBadge />}
               {monthCardTitle}
             </CardTitle>
             <CardDescription>{motivationalPhrase}</CardDescription>
           </div>
-          <div className="ml-auto flex shrink-0 items-center gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
             <AiReviewActions
               shareTitle={monthCardTitle}
               aiReviewLink={aiReviewLink}
@@ -423,7 +423,7 @@ export function TheMonthInIronCard({
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="size-10 rounded-full"
+                      className="size-9 rounded-full 2xl:size-10 pointer-coarse:size-10"
                       aria-label="Previous month"
                       onClick={viewPreviousMonth}
                       disabled={safeMonthOffset >= maxMonthOffset}
@@ -442,7 +442,7 @@ export function TheMonthInIronCard({
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="size-10 rounded-full"
+                      className="size-9 rounded-full 2xl:size-10 pointer-coarse:size-10"
                       aria-label="Next month"
                       onClick={viewNextMonth}
                       disabled={safeMonthOffset === 0}
@@ -459,7 +459,7 @@ export function TheMonthInIronCard({
           </div>
         </div>
       </CardHeader>
-      <CardContent className="flex flex-1 flex-col space-y-3">
+      <CardContent className="flex flex-1 flex-col space-y-3 px-4 2xl:px-6">
         {!stats && <Skeleton className="h-[30vh]" />}
 
         {stats && (
@@ -647,9 +647,9 @@ function EarlyMonthMomentumCard({
   const isTemplateMode = showWeekTemplate || showFirstMonthTemplate;
 
   return (
-    <Card className="flex h-full flex-1 flex-col">
-      <CardHeader className="from-primary/5 rounded-t-[inherit] bg-linear-to-b to-transparent pt-5 pb-3">
-        <CardTitle className="flex flex-wrap items-center gap-2">
+    <Card className="flex h-full flex-1 flex-col rounded-2xl">
+      <CardHeader className="from-chart-1/10 rounded-t-[inherit] bg-linear-to-b to-transparent px-4 py-5 2xl:px-6">
+        <CardTitle className="flex flex-wrap items-center gap-2 text-xl leading-tight min-[1650px]:text-2xl">
           {dataSource === "demo" && <DemoModeBadge />}
           {title}
         </CardTitle>
@@ -2555,7 +2555,7 @@ function BigFourCriteriaTable({
         return (
           <motion.div
             key={liftType}
-            className="border-border/25 grid grid-cols-[1fr_100px_1fr] grid-rows-2 items-center gap-x-2 gap-y-0.5 rounded-md border px-2 py-1.5"
+            className="border-border/25 grid grid-cols-[1fr_80px_1fr] grid-rows-2 items-center gap-x-1 gap-y-0.5 rounded-md border px-2 py-1.5 2xl:gap-x-2"
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             whileHover="hover"

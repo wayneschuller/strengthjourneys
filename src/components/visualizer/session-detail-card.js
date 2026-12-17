@@ -2,21 +2,13 @@
  * Renders a single-session drilldown card that stays in sync with the hovered
  * visualizer date while preserving session-specific cached copy per linked sheet.
  */
-import { useRef, useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import Link from "next/link";
 import { format } from "date-fns";
-import { useLocalStorage, useReadLocalStorage } from "usehooks-ts";
-import { isOwnData, useUserLiftingData } from "@/hooks/use-userlift-data";
-import {
-  useAthleteBio,
-  getStrengthLevelForWorkouts,
-  getStandardForLiftDate,
-  STRENGTH_LEVEL_EMOJI,
-} from "@/hooks/use-athlete-biodata";
-import {
-  LOCAL_STORAGE_KEYS,
-  getSheetScopedStorageKey,
-} from "@/lib/localStorage-keys";
+import { useReadLocalStorage } from "usehooks-ts";
+import { useUserLiftingData } from "@/hooks/use-userlift-data";
+import { useAthleteBio } from "@/hooks/use-athlete-biodata";
+import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import { GOOGLE_SHEETS_ICON_URL } from "@/lib/sheet/google-sheets-icon";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -42,7 +34,7 @@ import {
   getAnalyzedSessionLifts,
   getAverageLiftSessionTonnageFromPrecomputed,
 } from "@/lib/processing-utils";
-import { MEET_LIFTS } from "@/lib/meet-detection";
+import { SessionCommentary } from "@/components/session-commentary";
 import { getReadableDateString } from "@/lib/date-utils";
 import { LoaderCircle, ChevronLeft, ChevronRight, Eye } from "lucide-react";
 import { SessionExerciseBlock } from "@/components/home-dashboard/session-exercise-block";
@@ -99,10 +91,6 @@ export function SessionDetailCard({
   const hasBioData =
     age && bodyWeight && standards && Object.keys(standards).length > 0;
 
-  const ratingKey = getSheetScopedStorageKey(
-    LOCAL_STORAGE_KEYS.SESSION_RATING_CACHE,
-    dataSource === "sheet" ? sheetInfo?.ssid : "import",
-  );
   const hasLoggedSessions = useMemo(
     () => Array.isArray(parsedData) && parsedData.length > 0,
     [parsedData],
@@ -246,32 +234,27 @@ export function SessionDetailCard({
                   !isStarterSampleStage &&
                   isLastDate &&
                   getReadableDateString(sessionDate, true)}
-                {analyzedSessionLifts &&
-                  isOwnData(dataSource) &&
-                  !isStarterSampleStage && (
-                    <SessionRating
-                      key={ratingKey}
-                      storageKey={ratingKey}
-                      sessionDate={sessionDate}
-                      workouts={analyzedSessionLifts}
-                      meetDay={meetDay}
-                      isLastDate={isLastDate}
-                      strengthContext={
-                        hasBioData
-                          ? {
-                              standards,
-                              e1rmFormula,
-                              sessionDate,
-                              age,
-                              bodyWeight,
-                              sex,
-                              isMetric,
-                              bodyweightSeries,
-                            }
-                          : null
-                      }
-                    />
-                  )}
+                {analyzedSessionLifts && !isStarterSampleStage && (
+                  <SessionCommentary
+                    sessionDate={sessionDate}
+                    workouts={analyzedSessionLifts}
+                    isLastDate={isLastDate}
+                    strengthContext={
+                      hasBioData
+                        ? {
+                            standards,
+                            e1rmFormula,
+                            sessionDate,
+                            age,
+                            bodyWeight,
+                            sex,
+                            isMetric,
+                            bodyweightSeries,
+                          }
+                        : null
+                    }
+                  />
+                )}
               </CardDescription>
             </div>
             <div className="bg-muted/30 flex shrink-0 items-center gap-0.5 rounded-lg border p-0.5">
@@ -421,278 +404,3 @@ export function SessionDetailCard({
     </TooltipProvider>
   );
 }
-
-// --- Supporting components and functions ---
-
-// Remount on sheet changes so a previous sheet's cache can never supply the
-// first render. Within a sheet, keep the phrase history across chart hovers.
-function SessionRating({
-  storageKey,
-  sessionDate,
-  workouts,
-  meetDay,
-  isLastDate,
-  strengthContext,
-}) {
-  const lastChoice = useRef({});
-  // Browsing two dates older than the saved 200 would otherwise evict
-  // each in turn. Keep displaced comments until the card unmounts.
-  const displaced = useRef(new Map());
-  const [cache, setCache] = useLocalStorage(
-    storageKey,
-    {},
-    { initializeWithValue: false },
-  );
-  const { fact, category, tupleCount, highlight } = useMemo(
-    () => describeSession(workouts, meetDay),
-    [workouts, meetDay],
-  );
-  const comment = matchingComment(cache?.[sessionDate], tupleCount, category);
-
-  useEffect(() => {
-    if (!tupleCount || comment) return;
-
-    // The functional update sees saved choices even on the first render,
-    // while the hook is still hydrating its initial empty snapshot.
-    setCache((previous) => {
-      if (matchingComment(previous?.[sessionDate], tupleCount, category))
-        return previous;
-
-      const remembered = matchingComment(
-        displaced.current.get(sessionDate),
-        tupleCount,
-        category,
-      );
-      displaced.current.delete(sessionDate);
-      const next = {
-        ...previous,
-        [sessionDate]: {
-          tupleCount,
-          category,
-          comment: remembered ?? pickComment(category, lastChoice.current),
-        },
-      };
-      const dates = Object.keys(next);
-      if (dates.length > 200) {
-        const oldest = dates.filter((date) => date !== sessionDate).sort();
-        for (const date of oldest.slice(0, dates.length - 200)) {
-          displaced.current.set(date, next[date]);
-          delete next[date];
-        }
-      }
-      return next;
-    });
-  }, [comment, sessionDate, tupleCount, category, setCache]);
-
-  if (!tupleCount) return null;
-  const strength =
-    highlight && strengthContext
-      ? getHighlightStrength(highlight, strengthContext)
-      : null;
-  const line = [strength, fact, comment].filter(Boolean).join(" ");
-  return isLastDate ? ` · ${line}` : line;
-}
-
-// Only save the random part. Keep the lift and rank live so an edited set
-// or a new best elsewhere in the log can't leave an old claim on screen.
-function matchingComment(entry, tupleCount, category) {
-  return entry?.tupleCount === tupleCount && entry.category === category
-    ? entry.comment
-    : null;
-}
-
-function describeSession(workouts, meetDay) {
-  const sets = Object.values(workouts).flat();
-  const completed = sets.filter((set) => set.reps > 0);
-  const tupleCount = sets.length;
-  if (meetDay) return describeMeet(meetDay, tupleCount);
-  if (!completed.length) {
-    return {
-      tupleCount,
-      fact:
-        tupleCount === 1
-          ? "One attempt logged."
-          : `${tupleCount} attempts logged.`,
-      category: "attempt",
-    };
-  }
-
-  // Ranks are zero-based within each lift and rep count. A set can have
-  // been a PR on the day even if it has since fallen out of both lists.
-  const lifetime = bestRankedSet(completed, "lifetimeRanking");
-  const recent = bestRankedSet(completed, "yearlyRanking");
-  // A ramp up to a record can include several PRs for the same rep count.
-  const historical = completed.findLast((set) => set.isHistoricalPR);
-  const best = (highlight, result, category) => ({
-    tupleCount,
-    highlight,
-    category,
-    fact: `${highlight.liftType} × ${highlight.reps} — ${result}.`,
-  });
-
-  if (lifetime?.lifetimeRanking === 0)
-    return best(lifetime, "all-time best", "best");
-  if (recent?.yearlyRanking === 0)
-    return best(recent, "best in the last 12 months", "best");
-  if (historical) return best(historical, "a PR on the day", "historical");
-  if (lifetime)
-    return best(
-      lifetime,
-      `#${lifetime.lifetimeRanking + 1} all-time`,
-      "ranked",
-    );
-  if (recent)
-    return best(
-      recent,
-      `#${recent.yearlyRanking + 1} in the last 12 months`,
-      "ranked",
-    );
-
-  const count = completed.length;
-  const lifts = new Set(completed.map((set) => set.liftType));
-  const volume = count === 1 ? "1 set" : `${count} sets`;
-  return {
-    tupleCount,
-    fact:
-      lifts.size === 1
-        ? `${completed[0].liftType} · ${volume}.`
-        : `${volume} across ${lifts.size} lifts.`,
-    category: count <= 5 ? "short" : "training",
-  };
-}
-
-// The banner already lists the meet name, weights and total. Highlight
-// singles that were records on the day, even if beaten since. Count each
-// discipline once, regardless of how many attempts set a new mark.
-function describeMeet({ topSets }, tupleCount) {
-  const records = MEET_LIFTS.filter(({ liftType }) => {
-    const set = topSets[liftType];
-    return set?.reps === 1 && set.isHistoricalPR;
-  }).map(({ name }) => name.toLowerCase());
-
-  if (records.length) {
-    const lifts = new Intl.ListFormat("en").format(records);
-    return {
-      tupleCount,
-      fact: `Meet day · ${records.length === 1 ? "PR" : "PRs"} in the ${lifts}.`,
-      category: "meetPR",
-    };
-  }
-
-  return {
-    tupleCount,
-    fact: "Meet day.",
-    category: Object.keys(topSets).length ? "meet" : "meetAttempt",
-  };
-}
-
-function bestRankedSet(sets, field) {
-  return sets.reduce((best, set) => {
-    const rank = set[field];
-    if (!Number.isInteger(rank) || rank < 0 || rank >= 20) return best;
-    return !best || rank < best[field] ? set : best;
-  }, null);
-}
-
-// Only describe the strength of the featured set, even if another lift
-// in the same workout reached a higher standard.
-function getHighlightStrength(set, context) {
-  const {
-    age,
-    sessionDate,
-    bodyWeight,
-    sex,
-    isMetric,
-    bodyweightSeries,
-    e1rmFormula,
-    standards,
-  } = context;
-  const { liftType } = set;
-  const standard =
-    getStandardForLiftDate(
-      age,
-      sessionDate,
-      bodyWeight,
-      sex,
-      liftType,
-      isMetric,
-      bodyweightSeries,
-    ) ?? standards[liftType];
-  if (!standard) return null;
-  const result = getStrengthLevelForWorkouts(
-    [set],
-    liftType,
-    { [liftType]: standard },
-    e1rmFormula,
-    isMetric,
-  );
-  const tier = result?.rating;
-  return tier === "Advanced" || tier === "Elite"
-    ? `${STRENGTH_LEVEL_EMOJI[tier]} ${tier} ·`
-    : null;
-}
-
-function pickComment(category, lastChoice) {
-  const choices = comments[category];
-  const last = lastChoice[category];
-  let index = Math.floor(
-    Math.random() * (choices.length - (last === undefined ? 0 : 1)),
-  );
-  if (last !== undefined && index >= last) index++;
-  lastChoice[category] = index;
-  return choices[index];
-}
-
-const comments = {
-  meetPR: [
-    "Saved the best for the platform.",
-    "Talk about timing.",
-    "That’s one for the scrapbook.",
-  ],
-  meet: [
-    "All those training days led here.",
-    "Nothing quite like the platform.",
-    "Remember those warm-up room nerves?",
-  ],
-  meetAttempt: [
-    "It takes guts to step onto the platform.",
-    "Showing up to compete counts.",
-  ],
-  best: [
-    "Ring the bell!",
-    "Get this lifter a steak.",
-    "That one goes on the fridge.",
-    "Chalk up a win.",
-    "Worth a little victory lap.",
-  ],
-  historical: [
-    "Remember that one?",
-    "A good day under the bar.",
-    "One for the scrapbook.",
-    "That was the mark to beat.",
-  ],
-  ranked: [
-    "That’s good company.",
-    "A keeper.",
-    "Right up there.",
-    "Arnold nods approvingly.",
-  ],
-  short: [
-    "Short and sweet.",
-    "Quality time with the iron.",
-    "A little iron goes a long way.",
-    "Straight to the point.",
-  ],
-  training: [
-    "Another brick in the wall.",
-    "Protein time.",
-    "That’s a shift.",
-    "The work behind the PRs.",
-    "Chalk on the shirt again?",
-  ],
-  attempt: [
-    "Some days the bar wins.",
-    "We’ve all been there.",
-    "The bar will be there next time.",
-  ],
-};

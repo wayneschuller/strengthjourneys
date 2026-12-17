@@ -24,6 +24,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 import { LiftTypeIndicator } from "@/components/lift-type-indicator";
 
+import { SessionCommentary } from "@/components/session-commentary";
 import { SessionRow } from "@/components/visualizer/visualizer-utils";
 import { MEET_GOLD, MeetTooltipLine } from "@/components/meet-medal";
 
@@ -164,6 +165,10 @@ export function DailyTrainingHeatmapTooltip({ value }) {
   const { isMetric } = useAthleteBio();
   const { meetDays } = useUserLiftingData();
   const meetDay = meetDays?.get(dateKey);
+  const entries = useMemo(
+    () => (sessionData ? Object.values(sessionData.liftsByType).flat() : []),
+    [sessionData],
+  );
   if (!sessionData) return null;
 
   const { totalSets, uniqueLifts, prs, liftsByType } = sessionData;
@@ -199,6 +204,8 @@ export function DailyTrainingHeatmapTooltip({ value }) {
         {totalSets} {totalSets === 1 ? "set" : "sets"} across {uniqueLifts}{" "}
         {uniqueLifts === 1 ? "lift" : "lifts"}
       </p>
+
+      <SessionCommentary compact sessionDate={dateKey} entries={entries} />
 
       {bestPrs.length > 0 && (
         <div className="flex flex-col gap-1">

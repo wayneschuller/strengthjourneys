@@ -67,6 +67,7 @@ import {
   buildAiAssistantPromptLink,
   buildWeeklyReviewPrompt,
 } from "@/lib/ai/review-prompts";
+import { SessionCommentary } from "@/components/session-commentary";
 import { pickVariant } from "@/lib/copy-variants";
 import { formatTonnage } from "@/lib/format-utils";
 
@@ -284,36 +285,31 @@ function getWeeklySessionRows(parsedData, boundaries, isMetric) {
 
   const sessionsByDate = new Map();
 
+  // Commentary uses every attempt, just like the charts. Only completed
+  // sets count towards the weekly list and its lift summaries.
   for (const entry of parsedData) {
-    if (!entry) continue;
-    if ((entry.reps ?? 0) < 1) continue;
     if (
+      !entry ||
       entry.date < boundaries.mondayStr ||
       entry.date > boundaries.effectiveEnd
-    ) {
+    )
       continue;
-    }
-
-    const existing = sessionsByDate.get(entry.date);
-    if (existing) {
-      existing.lifts.add(entry.liftType);
-      existing.entries.push(entry);
-      continue;
-    }
-
-    sessionsByDate.set(entry.date, {
-      date: entry.date,
-      lifts: new Set([entry.liftType]),
-      entries: [entry],
-    });
+    if (!sessionsByDate.has(entry.date)) sessionsByDate.set(entry.date, []);
+    sessionsByDate.get(entry.date).push(entry);
   }
 
-  return [...sessionsByDate.values()]
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .map((session) => ({
-      ...session,
-      liftDetails: getSessionLiftDetails(session.entries, isMetric),
-    }));
+  const rows = [];
+  for (const [date, entries] of sessionsByDate) {
+    const completed = entries.filter((entry) => entry.reps >= 1);
+    if (!completed.length) continue;
+    rows.push({
+      date,
+      entries,
+      lifts: new Set(completed.map((entry) => entry.liftType)),
+      liftDetails: getSessionLiftDetails(completed, isMetric),
+    });
+  }
+  return rows.sort((a, b) => a.date.localeCompare(b.date));
 }
 
 // ─── Formatting helpers ────────────────────────────────────────────────────
@@ -969,6 +965,11 @@ function WeekSessionList({ authStatus, dataSource, rows }) {
                 ) : (
                   <p className="text-foreground text-sm">Session logged</p>
                 )}
+                <SessionCommentary
+                  compact
+                  sessionDate={row.date}
+                  entries={row.entries}
+                />
               </div>
               <ChevronRight
                 aria-hidden="true"
@@ -1343,19 +1344,11 @@ function getNextStepCopy(stats, streakStats, boundaries, weeklySessionRows) {
   const hasLiftedToday = weeklySessionRows.some(
     (session) => session.date === boundaries.todayStr,
   );
-  const missingCopy = boundaries.isCurrentWeek
-    ? getMissingBigFourCopy(stats.liftTypes)
-    : null;
-
-  if (boundaries.isCurrentWeek && hasLiftedToday) {
-    const base =
-      stats.sessions.current >= 3
-        ? "Strong week so far. Recover well and keep the log open if you’re training again."
-        : "Good session today. Recover well and plan your next one.";
-    return missingCopy ? `${base} ${missingCopy}` : base;
-  }
+  // The first set opens the session. It doesn't mean the lifter is done.
+  if (boundaries.isCurrentWeek && hasLiftedToday) return null;
 
   if (boundaries.isCurrentWeek) {
+    const missingCopy = getMissingBigFourCopy(stats.liftTypes);
     const base =
       stats.sessions.current >= 3
         ? "Solid week already. Rest if you need it, or log another session if your programming calls for it."

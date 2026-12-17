@@ -420,11 +420,9 @@ export function buildDailyTrainingHeatmapDays(
     if (!day.liftsByType[lift.liftType]) {
       day.liftsByType[lift.liftType] = [];
     }
-    day.liftsByType[lift.liftType].push({
-      reps: lift.reps,
-      weight: lift.weight,
-      unitType: lift.unitType,
-    });
+    // Keep the original entry so commentary can match the provider's
+    // ranked sets on hover without scanning the full training history.
+    day.liftsByType[lift.liftType].push(lift);
 
     if (lift.isHistoricalPR) {
       day.hasPR = true;

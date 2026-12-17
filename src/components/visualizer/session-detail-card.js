@@ -431,351 +431,225 @@ function SessionRating({
   isLastDate,
   strengthContext,
 }) {
-  const lastUsedAdlibRef = useRef({});
+  const lastChoice = useRef({});
+  // Browsing two dates older than the saved 200 would otherwise evict
+  // each in turn. Keep displaced comments until the card unmounts.
+  const displaced = useRef(new Map());
   const [cache, setCache] = useLocalStorage(
     storageKey,
     {},
     { initializeWithValue: false },
   );
-  const tupleCount = Object.values(workouts).reduce(
-    (sum, sets) => sum + sets.length,
-    0,
+  const { fact, category, tupleCount, highlight } = useMemo(
+    () => describeSession(workouts),
+    [workouts],
   );
-  const stored = cache?.[sessionDate];
-  const rating = stored?.tupleCount === tupleCount ? stored.rating : null;
+  const comment = matchingComment(cache?.[sessionDate], tupleCount, category);
 
   useEffect(() => {
-    if (!tupleCount || rating) return;
+    if (!tupleCount || comment) return;
 
-    // The hook reads storage again for functional updates. On mount its
-    // initial empty snapshot may still be waiting for the saved ratings.
+    // The functional update sees saved choices even on the first render,
+    // while the hook is still hydrating its initial empty snapshot.
     setCache((previous) => {
-      if (
-        previous?.[sessionDate]?.tupleCount === tupleCount &&
-        previous[sessionDate].rating
-      )
+      if (matchingComment(previous?.[sessionDate], tupleCount, category))
         return previous;
 
+      const remembered = matchingComment(
+        displaced.current.get(sessionDate),
+        tupleCount,
+        category,
+      );
+      displaced.current.delete(sessionDate);
       const next = {
         ...previous,
         [sessionDate]: {
           tupleCount,
-          rating: getCreativeSessionRating(
-            workouts,
-            strengthContext,
-            lastUsedAdlibRef,
-          ),
+          category,
+          comment: remembered ?? pickComment(category, lastChoice.current),
         },
       };
-      // Keep the viewed date even when browsing beyond the newest 200.
       const dates = Object.keys(next);
       if (dates.length > 200) {
         const oldest = dates.filter((date) => date !== sessionDate).sort();
-        for (const date of oldest.slice(0, dates.length - 200))
+        for (const date of oldest.slice(0, dates.length - 200)) {
+          displaced.current.set(date, next[date]);
           delete next[date];
+        }
       }
       return next;
     });
-  }, [rating, sessionDate, tupleCount, workouts, strengthContext, setCache]);
+  }, [comment, sessionDate, tupleCount, category, setCache]);
 
-  return rating ? `${isLastDate ? " · " : ""}${rating}` : null;
+  if (!tupleCount) return null;
+  const strength =
+    highlight && strengthContext
+      ? getHighlightStrength(highlight, strengthContext)
+      : null;
+  const line = [strength, fact, comment].filter(Boolean).join(" ");
+  return isLastDate ? ` · ${line}` : line;
 }
 
-function pickWithoutRepeat(arr, lastUsedRef, key) {
-  if (!arr?.length) return "";
-  if (!lastUsedRef?.current) return arr[Math.floor(Math.random() * arr.length)];
-  const last = lastUsedRef.current[key];
-  let idx;
-  if (arr.length === 1) idx = 0;
-  else if (last !== undefined) {
-    idx = Math.floor(Math.random() * (arr.length - 1));
-    if (idx >= last) idx++;
-  } else {
-    idx = Math.floor(Math.random() * arr.length);
+// Only save the random part. Keep the lift and rank live so an edited set
+// or a new best elsewhere in the log can't leave an old claim on screen.
+function matchingComment(entry, tupleCount, category) {
+  return entry?.tupleCount === tupleCount && entry.category === category
+    ? entry.comment
+    : null;
+}
+
+function describeSession(workouts) {
+  const sets = Object.values(workouts).flat();
+  const completed = sets.filter((set) => set.reps > 0);
+  const tupleCount = sets.length;
+  if (!completed.length) {
+    return {
+      tupleCount,
+      fact:
+        tupleCount === 1
+          ? "One attempt logged."
+          : `${tupleCount} attempts logged.`,
+      category: "attempt",
+    };
   }
-  lastUsedRef.current = { ...lastUsedRef.current, [key]: idx };
-  return arr[idx];
-}
 
-function getCreativeSessionRating(workouts, strengthContext, lastUsedAdlibRef) {
-  if (!workouts) return "";
-
-  let yearlyRank1 = false;
-  let yearlyTop10 = false;
-  let yearlyTop20 = false;
-  let yearlyOther = false;
-  let lifetimeRank1 = false;
-  let lifetimeTop10 = false;
-  let lifetimeTop20 = false;
-  let lifetimeOther = false;
-
-  Object.values(workouts).forEach((lifts) => {
-    lifts.forEach((lift) => {
-      const yr = lift.yearlyRanking;
-      const lt = lift.lifetimeRanking;
-      if (yr === 0) yearlyRank1 = true;
-      else if (yr >= 1 && yr <= 9) yearlyTop10 = true;
-      else if (yr >= 10 && yr <= 19) yearlyTop20 = true;
-      else if (yr >= 20) yearlyOther = true;
-      if (lt === 0) lifetimeRank1 = true;
-      else if (lt >= 1 && lt <= 9) lifetimeTop10 = true;
-      else if (lt >= 10 && lt <= 19) lifetimeTop20 = true;
-      else if (lt >= 20) lifetimeOther = true;
-    });
+  // Ranks are zero-based within each lift and rep count. A set can have
+  // been a PR on the day even if it has since fallen out of both lists.
+  const lifetime = bestRankedSet(completed, "lifetimeRanking");
+  const recent = bestRankedSet(completed, "yearlyRanking");
+  // A ramp up to a record can include several PRs for the same rep count.
+  const historical = completed.findLast((set) => set.isHistoricalPR);
+  const best = (highlight, result, category) => ({
+    tupleCount,
+    highlight,
+    category,
+    fact: `${highlight.liftType} × ${highlight.reps} — ${result}.`,
   });
 
-  const totalSetCount = Object.values(workouts).reduce(
-    (sum, lifts) => sum + lifts.length,
-    0,
-  );
+  if (lifetime?.lifetimeRanking === 0)
+    return best(lifetime, "all-time best", "best");
+  if (recent?.yearlyRanking === 0)
+    return best(recent, "best in the last 12 months", "best");
+  if (historical) return best(historical, "a PR on the day", "historical");
+  if (lifetime)
+    return best(
+      lifetime,
+      `#${lifetime.lifetimeRanking + 1} all-time`,
+      "ranked",
+    );
+  if (recent)
+    return best(
+      recent,
+      `#${recent.yearlyRanking + 1} in the last 12 months`,
+      "ranked",
+    );
 
-  const r = (arr) => arr[Math.floor(Math.random() * arr.length)];
-  const p = (arr, key) => pickWithoutRepeat(arr, lastUsedAdlibRef, key);
-
-  // Strength level: best rating across session (when bio data available)
-  let bestStrengthRating = null;
-  if (strengthContext) {
-    const tierOrder = [
-      "Physically Active",
-      "Beginner",
-      "Intermediate",
-      "Advanced",
-      "Elite",
-    ];
-    for (const [liftType, lifts] of Object.entries(workouts)) {
-      const standard =
-        strengthContext.sessionDate &&
-        strengthContext.age != null &&
-        strengthContext.bodyWeight != null &&
-        strengthContext.sex
-          ? getStandardForLiftDate(
-              strengthContext.age,
-              strengthContext.sessionDate,
-              strengthContext.bodyWeight,
-              strengthContext.sex,
-              liftType,
-              strengthContext.isMetric ?? false,
-              strengthContext.bodyweightSeries,
-            )
-          : strengthContext.standards?.[liftType];
-      if (!standard) continue;
-      const result = getStrengthLevelForWorkouts(
-        lifts,
-        liftType,
-        { [liftType]: standard },
-        strengthContext.e1rmFormula || "Brzycki",
-        strengthContext.isMetric ?? false,
-      );
-      if (
-        result?.rating &&
-        tierOrder.indexOf(result.rating) >
-          (bestStrengthRating ? tierOrder.indexOf(bestStrengthRating) : -1)
-      ) {
-        bestStrengthRating = result.rating;
-      }
-    }
-  }
-  const strength =
-    bestStrengthRating && bestStrengthRating !== "Physically Active"
-      ? {
-          rating: bestStrengthRating,
-          emoji: STRENGTH_LEVEL_EMOJI[bestStrengthRating] ?? "",
-        }
-      : null;
-
-  const buildMsg = (msg) =>
-    typeof msg === "function" ? msg(p, strength) : msg;
-
-  // Low volume, no PRs
-  if (
-    !yearlyRank1 &&
-    !yearlyTop10 &&
-    !yearlyTop20 &&
-    !yearlyOther &&
-    !lifetimeRank1 &&
-    !lifetimeTop10 &&
-    !lifetimeTop20 &&
-    !lifetimeOther &&
-    totalSetCount <= 5
-  ) {
-    return buildMsg(r(lowVolumeMessages));
-  }
-
-  // No PRs at all
-  if (
-    !yearlyRank1 &&
-    !yearlyTop10 &&
-    !yearlyTop20 &&
-    !yearlyOther &&
-    !lifetimeRank1 &&
-    !lifetimeTop10 &&
-    !lifetimeTop20 &&
-    !lifetimeOther
-  ) {
-    return buildMsg(r(mehEncouragements));
-  }
-
-  // Tier 1: Lifetime #1 – biggest celebration
-  if (lifetimeRank1) return buildMsg(r(lifetimeRank1Messages));
-
-  // Tier 2: Lifetime top 10
-  if (lifetimeTop10) return buildMsg(r(lifetimeTop10Messages));
-
-  // Tier 3: Lifetime top 20
-  if (lifetimeTop20) return buildMsg(r(lifetimeTop20Messages));
-
-  // Tier 4: Lifetime other (top 21+)
-  if (lifetimeOther) return buildMsg(r(lifetimeOtherMessages));
-
-  // Tier 5: Yearly #1 – celebrate well
-  if (yearlyRank1) return buildMsg(r(yearlyRank1Messages));
-
-  // Tier 6: Yearly top 10
-  if (yearlyTop10) return buildMsg(r(yearlyTop10Messages));
-
-  // Tier 7: Yearly top 20
-  if (yearlyTop20) return buildMsg(r(yearlyTop20Messages));
-
-  // Tier 8: Yearly other
-  return buildMsg(r(yearlyOtherMessages));
+  const count = completed.length;
+  const lifts = new Set(completed.map((set) => set.liftType));
+  const volume = count === 1 ? "1 set" : `${count} sets`;
+  return {
+    tupleCount,
+    fact:
+      lifts.size === 1
+        ? `${completed[0].liftType} · ${volume}.`
+        : `${volume} across ${lifts.size} lifts.`,
+    category: count <= 5 ? "short" : "training",
+  };
 }
 
-const victoriousNouns = [
-  "champion",
-  "winner",
-  "hero",
-  "savage",
-  "baddie",
-  "top dog",
-  "beast",
-  "big kahuna",
-  "boss",
-  "legend",
-];
+function bestRankedSet(sets, field) {
+  return sets.reduce((best, set) => {
+    const rank = set[field];
+    if (!Number.isInteger(rank) || rank < 0 || rank >= 20) return best;
+    return !best || rank < best[field] ? set : best;
+  }, null);
+}
 
-const celebrationTreat = [
-  "beers",
-  "champagne",
-  "grass-fed steak",
-  "freshly brewed coffee",
-  "whey protein",
-  "milk by the gallon",
-];
+// Only describe the strength of the featured set, even if another lift
+// in the same workout reached a higher standard.
+function getHighlightStrength(set, context) {
+  const {
+    age,
+    sessionDate,
+    bodyWeight,
+    sex,
+    isMetric,
+    bodyweightSeries,
+    e1rmFormula,
+    standards,
+  } = context;
+  const { liftType } = set;
+  const standard =
+    getStandardForLiftDate(
+      age,
+      sessionDate,
+      bodyWeight,
+      sex,
+      liftType,
+      isMetric,
+      bodyweightSeries,
+    ) ?? standards[liftType];
+  if (!standard) return null;
+  const result = getStrengthLevelForWorkouts(
+    [set],
+    liftType,
+    { [liftType]: standard },
+    e1rmFormula,
+    isMetric,
+  );
+  const tier = result?.rating;
+  return tier === "Advanced" || tier === "Elite"
+    ? `${STRENGTH_LEVEL_EMOJI[tier]} ${tier} ·`
+    : null;
+}
 
-const lowVolumeMessages = [
-  "Good start. More sets = more gains.",
-  "Touching base. Now add volume.",
-  (p) => `You showed up. Now become the ${p(victoriousNouns, "noun")}.`,
-];
+function pickComment(category, lastChoice) {
+  const choices = comments[category];
+  const last = lastChoice[category];
+  let index = Math.floor(
+    Math.random() * (choices.length - (last === undefined ? 0 : 1)),
+  );
+  if (last !== undefined && index >= last) index++;
+  lastChoice[category] = index;
+  return choices[index];
+}
 
-const mehEncouragements = [
-  "You're beating everyone on the couch.",
-  "Arnold nods approvingly.",
-  "Protein time.",
-  "Captain America underpants incoming.",
-  "Not a marathon runner. ✓",
-  "Next time.",
-  "Another brick in the wall.",
-  "Consistency beats perfection.",
-  (p) => `No PRs today. Still counts, ${p(victoriousNouns, "noun")}.`,
-];
-
-const yearlyRank1Messages = [
-  (p, s) =>
-    s?.rating === "Elite"
-      ? `${s.emoji} Elite lift of the year. What a ${p(victoriousNouns, "noun")}.`
-      : s?.rating === "Advanced"
-        ? `${s.emoji} Advanced territory. Lift of the year.`
-        : `Lift of the year. What a ${p(victoriousNouns, "noun")}.`,
-  "Yearly #1. Nice.",
-  (p, s) =>
-    s?.rating === "Elite"
-      ? `Best lift of the year. Elite ${p(victoriousNouns, "noun")} energy.`
-      : `Best lift of the year. ${p(victoriousNouns, "noun")} energy.`,
-  (p, s) =>
-    s?.rating === "Advanced"
-      ? `${s.emoji} Advanced ${p(victoriousNouns, "noun")}. Top of the year.`
-      : `Top of the year. You're the ${p(victoriousNouns, "noun")}.`,
-];
-
-const yearlyTop10Messages = [
-  (p, s) =>
-    s?.rating === "Elite"
-      ? `${s.emoji} Elite strength. Yearly top 10.`
-      : "Yearly top 10. Strong.",
-  (p) => `Building that annual highlight reel, ${p(victoriousNouns, "noun")}.`,
-  "Some of this year's best lifts.",
-];
-
-const yearlyTop20Messages = [
-  "Yearly top 20. Solid progress.",
-  "Moving up the yearly ranks.",
-  (p, s) =>
-    s?.rating === "Advanced"
-      ? `${s.emoji} Advanced lifter. Annual PRs stacking up.`
-      : "Annual PRs stacking up.",
-];
-
-const yearlyOtherMessages = [
-  "Yearly PR. On the climb.",
-  (p) => `Another notch, ${p(victoriousNouns, "noun")}.`,
-  "Strong year. Strong session.",
-];
-
-const lifetimeRank1Messages = [
-  (p, s) =>
-    s?.rating === "Elite"
-      ? `${s.emoji} Elite ${p(victoriousNouns, "noun")}. Lifetime PR. Legendary.`
-      : s?.rating === "Advanced"
-        ? `${s.emoji} Advanced legend. Lifetime PR.`
-        : `Lifetime PR. Legendary ${p(victoriousNouns, "noun")}.`,
-  (p, s) =>
-    s?.rating === "Elite"
-      ? `All-time best. Get this Elite ${p(victoriousNouns, "noun")} some ${p(celebrationTreat, "treat")}.`
-      : `All-time best. Get this ${p(victoriousNouns, "noun")} some ${p(celebrationTreat, "treat")}.`,
-  (p, s) =>
-    s?.rating === "Elite"
-      ? `${s.emoji} Lifetime #1. Elite ${p(victoriousNouns, "noun")} mode.`
-      : `Lifetime #1. ${p(victoriousNouns, "noun")} mode.`,
-  (p, s) =>
-    s?.rating === "Advanced"
-      ? `${s.emoji} Advanced ${p(victoriousNouns, "noun")}. New lifetime peak.`
-      : `New lifetime peak. What a ${p(victoriousNouns, "noun")}.`,
-];
-
-const lifetimeTop10Messages = [
-  (p, s) =>
-    s?.rating === "Elite"
-      ? `${s.emoji} Elite territory. Lifetime top 10.`
-      : s?.rating === "Advanced"
-        ? `${s.emoji} Advanced ${p(victoriousNouns, "noun")}. Lifetime top 10.`
-        : `Lifetime top 10. ${p(victoriousNouns, "noun")} territory.`,
-  (p, s) =>
-    s?.rating === "Elite"
-      ? `${s.emoji} Elite territory. All-time top 10.`
-      : s?.rating === "Advanced"
-        ? `${s.emoji} Advanced. All-time top 10.`
-        : "All-time top 10. Strong.",
-  (p, s) =>
-    s?.rating === "Advanced"
-      ? `Lifetime PR. Advanced ${p(victoriousNouns, "noun")} energy.`
-      : `Lifetime PR. ${p(victoriousNouns, "noun")} energy.`,
-];
-
-const lifetimeTop20Messages = [
-  (p, s) =>
-    s?.rating === "Advanced"
-      ? `${s.emoji} Advanced ${p(victoriousNouns, "noun")} climbing the ranks.`
-      : `Lifetime top 20. This ${p(victoriousNouns, "noun")} is climbing.`,
-  "All-time ranking improved.",
-  "Moving up the lifetime list.",
-];
-
-const lifetimeOtherMessages = [
-  (p, s) =>
-    s?.rating === "Advanced"
-      ? `${s.emoji} Advanced ${p(victoriousNouns, "noun")}. Building the legacy.`
-      : `Lifetime PR. Building the ${p(victoriousNouns, "noun")} legacy.`,
-  "All-time best list expanded.",
-  "Lifetime PR. Solid.",
-];
+const comments = {
+  best: [
+    "Ring the bell!",
+    "Get this lifter a steak.",
+    "That one goes on the fridge.",
+    "Chalk up a win.",
+    "Worth a little victory lap.",
+  ],
+  historical: [
+    "Remember that one?",
+    "A good day under the bar.",
+    "One for the scrapbook.",
+    "That was the mark to beat.",
+  ],
+  ranked: [
+    "That’s good company.",
+    "A keeper.",
+    "Right up there.",
+    "Arnold nods approvingly.",
+  ],
+  short: [
+    "Short and sweet.",
+    "Quality time with the iron.",
+    "A little iron goes a long way.",
+    "Straight to the point.",
+  ],
+  training: [
+    "Another brick in the wall.",
+    "Protein time.",
+    "That’s a shift.",
+    "The work behind the PRs.",
+    "Chalk on the shirt again?",
+  ],
+  attempt: [
+    "Some days the bar wins.",
+    "We’ve all been there.",
+    "The bar will be there next time.",
+  ],
+};

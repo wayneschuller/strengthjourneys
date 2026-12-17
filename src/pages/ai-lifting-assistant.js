@@ -2,7 +2,7 @@
  * AI Lifting Assistant page. Builds an opt-in, compact lifting-context prompt
  * from local user data and streams model responses through the chat API.
  */
-import { differenceInCalendarDays, format, parseISO, subYears } from "date-fns";
+import { differenceInCalendarDays, format, parseISO } from "date-fns";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useRouter } from "next/router";
 import { NextSeo } from "next-seo";
@@ -110,6 +110,11 @@ import {
   FollowUpSuggestions,
 } from "@/components/ai-assistant/coach-welcome";
 import { toKg } from "@/lib/weight-units";
+import {
+  describeStandout,
+  findDayStandouts,
+  getStandoutWeight,
+} from "@/lib/best-since";
 import { groupSessionNotesByDate } from "@/lib/session-notes";
 import { getSheetSessionNotes } from "@/lib/import/parsers/strength-journeys-parser";
 import {
@@ -484,21 +489,29 @@ function getWelcomeCopy({
   const name = firstName && !firstName.includes("@") ? firstName : "athlete";
   const daysAgo = latestSessionPR ? getDaysAgo(latestSessionPR.date) : Infinity;
   if (latestSessionPR && daysAgo <= PR_CELEBRATION_DAYS) {
-    const { kind, liftType, reps, weight, unitType } = latestSessionPR;
-    const record = kind === "year" ? "12-month best" : "PR";
-    return {
-      greeting:
-        daysAgo <= 0
-          ? `A ${record} today, ${name}! Let's talk about it.`
+    const { kind, standout, liftType, reps, weight, unitType } =
+      latestSessionPR;
+    const lift = `${liftType} ${reps}@${weight}${unitType}`;
+    const greeting =
+      kind === "lifetime"
+        ? daysAgo <= 0
+          ? `A PR today, ${name}! Let's talk about it.`
           : daysAgo === 1
-            ? `Yesterday's ${record} deserves a chat, ${name}.`
-            : `That ${record} ${daysAgo} days ago deserves a chat, ${name}.`,
+            ? `Yesterday's PR deserves a chat, ${name}.`
+            : `That PR ${daysAgo} days ago deserves a chat, ${name}.`
+        : daysAgo <= 0
+          ? `Today's ${lift} was your ${standout}, ${name}! Let's talk about it.`
+          : daysAgo === 1
+            ? `Yesterday's ${lift} was your ${standout}, ${name}. Let's talk about it.`
+            : `That ${lift} ${daysAgo} days ago was your ${standout}, ${name}. Let's talk about it.`;
+    return {
+      greeting,
       description: "Ask about your lifts, your program, or your next session.",
       celebration: getCelebrationChip({
         dateKey,
         daysAgo,
-        lift: `${liftType} ${reps}@${weight}${unitType}`,
-        kind,
+        lift,
+        standout,
       }),
     };
   }
@@ -542,9 +555,10 @@ const CELEBRATION_VERBS = [
  * @param {string} args.dateKey Today, for the daily verb.
  * @param {number} args.daysAgo
  * @param {string} args.lift e.g. "Back Squat 1@160kg"
- * @param {"lifetime"|"year"} args.kind
+ * @param {string|null} args.standout The badge's words, e.g. "2nd best in a
+ *   year"; null for a lifetime PR.
  */
-function getCelebrationChip({ dateKey, daysAgo, lift, kind }) {
+function getCelebrationChip({ dateKey, daysAgo, lift, standout }) {
   const verb =
     CELEBRATION_VERBS[
       getStablePromptOffset(`${dateKey}|${lift}`, CELEBRATION_VERBS.length)
@@ -555,10 +569,15 @@ function getCelebrationChip({ dateKey, daysAgo, lift, kind }) {
       : daysAgo === 1
         ? "yesterday"
         : `from ${daysAgo} days ago`;
-  const record = kind === "year" ? "12-month best" : "PR";
+  if (standout) {
+    return {
+      label: `${verb} my ${lift}, my ${standout}`,
+      prompt: `${verb} my ${lift} ${when} with me, my ${standout}. What does it mean for my training?`,
+    };
+  }
   return {
-    label: `${verb} my ${lift} ${kind === "year" ? "12-month PR" : "PR"}`,
-    prompt: `${verb} my ${lift} ${record} ${when} with me. What does it mean for my training?`,
+    label: `${verb} my ${lift} PR`,
+    prompt: `${verb} my ${lift} PR ${when} with me. What does it mean for my training?`,
   };
 }
 
@@ -1693,65 +1712,49 @@ function getMostRecentSessionDate(parsedData) {
   return parsedData?.[parsedData.length - 1]?.date ?? null;
 }
 
-// Athletes with this much history also get 12-month bests celebrated, since
-// lifetime PRs come rarely after the first few years.
-const YEARLY_PR_MIN_HISTORY_YEARS = 3;
-
 /**
- * The latest session's best record set: a lifetime PR if there is one, else
- * (for long histories) a best in the last 12 months. A record has to beat an
- * earlier set at the same rep count, so a first ever set of 7 is no milestone.
- * Heaviest wins within each kind.
- * @returns {{ kind: "lifetime"|"year", date: string, liftType: string,
- *   reps: number, weight: number, unitType: string }|null}
+ * The latest session's headline set, by the same checks as the log's badges:
+ * a lifetime best (heaviest wins), else the longest "best in", else the
+ * highest place in the year before it. Warm-ups and first ever sets are
+ * never milestones. See findSessionBestSince in lib/best-since.js.
+ * @returns {{ kind: "lifetime"|"standout", standout: string|null,
+ *   date: string, liftType: string, reps: number, weight: number,
+ *   unitType: string }|null} `standout` is the badge's words, e.g. "2nd best
+ *   in a year", for a standout.
  */
 function getLatestSessionPR(parsedData) {
   const latestDate = getMostRecentSessionDate(parsedData);
   if (!latestDate) return null;
-  const latest = parseISO(latestDate);
-  const yearCutoff = format(subYears(latest, 1), "yyyy-MM-dd");
-  const hasLongHistory =
-    parsedData[0].date <=
-    format(subYears(latest, YEARLY_PR_MIN_HISTORY_YEARS), "yyyy-MM-dd");
-
-  const earlierKeys = new Set();
-  const yearBestKg = new Map();
-  let lifetimeBest = null;
-  let yearBest = null;
-  for (const entry of parsedData) {
-    const key = `${entry.liftType}-${entry.reps}`;
-    const weightKg = toKg(entry.weight, entry.unitType);
-    if (entry.date !== latestDate) {
-      earlierKeys.add(key);
-      if (entry.date >= yearCutoff && weightKg > (yearBestKg.get(key) ?? -1)) {
-        yearBestKg.set(key, weightKg);
-      }
-      continue;
-    }
-    if (!entry.liftType || entry.reps < 1 || entry.reps > 10) continue;
-    const record = {
-      date: entry.date,
-      liftType: entry.liftType,
-      reps: entry.reps,
-      weight: entry.weight,
-      unitType: entry.unitType,
-      weightKg,
-    };
-    if (entry.isHistoricalPR && earlierKeys.has(key)) {
-      if (!lifetimeBest || weightKg > lifetimeBest.weightKg) {
-        lifetimeBest = { ...record, kind: "lifetime" };
-      }
-    } else if (
-      hasLongHistory &&
-      yearBestKg.has(key) &&
-      weightKg > yearBestKg.get(key)
-    ) {
-      if (!yearBest || weightKg > yearBest.weightKg) {
-        yearBest = { ...record, kind: "year" };
-      }
-    }
+  const sets = [];
+  for (let i = parsedData.length - 1; i >= 0; i--) {
+    if (parsedData[i].date !== latestDate) break;
+    sets.unshift(parsedData[i]);
   }
-  return lifetimeBest ?? yearBest;
+
+  let best = null;
+  for (const [set, answer] of findDayStandouts(parsedData, sets, latestDate, {
+    includeLifetime: true,
+  })) {
+    const weight = getStandoutWeight(answer, latestDate);
+    const kg = toKg(set.weight, set.unitType);
+    if (
+      !best ||
+      weight > best.weight ||
+      (weight === best.weight && kg > best.kg)
+    )
+      best = { set, answer, weight, kg };
+  }
+  if (!best) return null;
+  const { set, answer } = best;
+  return {
+    kind: answer.lifetime ? "lifetime" : "standout",
+    standout: answer.lifetime ? null : describeStandout(answer, latestDate),
+    date: set.date,
+    liftType: set.liftType,
+    reps: set.reps,
+    weight: set.weight,
+    unitType: set.unitType,
+  };
 }
 
 function getPrioritizedLiftTypes({

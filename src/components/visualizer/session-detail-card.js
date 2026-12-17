@@ -76,7 +76,6 @@ export function SessionDetailCard({
     dataSource,
     parsedData,
     topLiftsByTypeAndReps,
-    topLiftsByTypeAndRepsLast12Months,
     sessionTonnageLookup,
     sheetInfo,
     isValidating,
@@ -109,14 +108,8 @@ export function SessionDetailCard({
       sessionDate,
       parsedData,
       topLiftsByTypeAndReps,
-      topLiftsByTypeAndRepsLast12Months,
     );
-  }, [
-    sessionDate,
-    parsedData,
-    topLiftsByTypeAndReps,
-    topLiftsByTypeAndRepsLast12Months,
-  ]);
+  }, [sessionDate, parsedData, topLiftsByTypeAndReps]);
 
   const perLiftTonnageStats = useMemo(() => {
     if (!analyzedSessionLifts || !sessionDate || !sessionTonnageLookup)

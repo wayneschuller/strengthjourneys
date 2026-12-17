@@ -83,12 +83,8 @@ export function MostRecentSessionCard({
     ? setHighlightDateProp
     : setInternalHighlightDate;
 
-  const {
-    parsedData,
-    topLiftsByTypeAndReps,
-    topLiftsByTypeAndRepsLast12Months,
-    dataSource,
-  } = useUserLiftingData();
+  const { parsedData, topLiftsByTypeAndReps, dataSource } =
+    useUserLiftingData();
   const e1rmFormula =
     useReadLocalStorage(LOCAL_STORAGE_KEYS.FORMULA, {
       initializeWithValue: false,
@@ -120,7 +116,6 @@ export function MostRecentSessionCard({
               date,
               parsedData,
               topLiftsByTypeAndReps,
-              topLiftsByTypeAndRepsLast12Months,
             );
             const analyzedSessionLifts = allAnalyzed[liftType]
               ? { [liftType]: allAnalyzed[liftType] }
@@ -161,7 +156,6 @@ export function MostRecentSessionCard({
         sessionDate,
         parsedData,
         topLiftsByTypeAndReps,
-        topLiftsByTypeAndRepsLast12Months,
       );
 
       return {
@@ -170,13 +164,7 @@ export function MostRecentSessionCard({
         isFirstDate,
         isLastDate,
       };
-    }, [
-      parsedData,
-      topLiftsByTypeAndReps,
-      topLiftsByTypeAndRepsLast12Months,
-      highlightDate,
-      liftType,
-    ]);
+    }, [parsedData, topLiftsByTypeAndReps, highlightDate, liftType]);
   const visibleRecentSessions = useMemo(
     () => recentSessions.slice(0, visibleCount),
     [recentSessions, visibleCount],
@@ -553,12 +541,10 @@ function formatWorkoutsForPrompt(workouts = [], isMetric) {
         `lifetime PR rank #${lifetimeRanking + 1} for ${firstWorkout.reps} reps`,
       );
     }
-    const yearlyRanking = getBestRanking(group, workouts, "yearlyRanking");
-    if (yearlyRanking != null) {
-      markers.push(
-        `12-month PR rank #${yearlyRanking + 1} for ${firstWorkout.reps} reps`,
-      );
-    }
+    const standout = group
+      .map((index) => workouts[index]?.standout)
+      .find(Boolean);
+    if (standout) markers.push(standout.toLowerCase());
 
     group.forEach((index, groupIndex) => {
       const note = workouts[index]?.notes?.trim();

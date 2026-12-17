@@ -9,6 +9,7 @@ import {
   estimateEntryE1RM,
   estimateLiftE1RM,
 } from "@/lib/estimate-e1rm";
+import { findDayStandouts, getStandoutBadgeText } from "@/lib/best-since";
 import { LB_PER_KG, toKg } from "@/lib/weight-units";
 import { BIG_FOUR_LIFT_TYPES as CANONICAL_BIG_FOUR_LIFT_TYPES } from "@/lib/lifts/lift-registry";
 
@@ -722,18 +723,21 @@ export function getSessionDatesContainingLiftType(parsedData, liftType) {
 }
 
 // Analyzes lifts for a specific session date, providing context about their significance.
-// Returns an array of their session data grouped by lift type
+// Returns an array of their session data grouped by lift type. Each set gets
+// its lifetime ranking and, the same as the log's badges, how long since it
+// was last matched or where it placed in the year before it (`standout`, the
+// badge's words). Both are as of the session's own day, so they never expire.
 // FIXME: consider making this a method provided by the userUserLiftingData hook
 export function getAnalyzedSessionLifts(
   date,
   parsedData,
   topLiftsByTypeAndReps,
-  topLiftsByTypeAndRepsLast12Months,
 ) {
   // Grab all the lifts on this date
-  const sessionLifts = parsedData?.filter((lift) => lift.date === date);
+  const sessionLifts = parsedData?.filter((lift) => lift.date === date) ?? [];
+  const standouts = findDayStandouts(parsedData, sessionLifts, date);
 
-  const analyzedLifts = sessionLifts?.reduce((acc, entry) => {
+  const analyzedLifts = sessionLifts.reduce((acc, entry) => {
     const { liftType } = entry;
     acc[liftType] = acc[liftType] || [];
 
@@ -742,21 +746,16 @@ export function getAnalyzedSessionLifts(
       annotation: lifetimeSignificanceAnnotation,
     } = findLiftPositionInTopLifts(entry, topLiftsByTypeAndReps);
 
-    let { rank: yearlyRanking, annotation: yearlySignificanceAnnotation } =
-      findLiftPositionInTopLifts(entry, topLiftsByTypeAndRepsLast12Months);
-
-    // If the yearly ranking is not better than an existing lifetime ranking, don't show it
-    if (lifetimeRanking !== -1 && yearlyRanking >= lifetimeRanking) {
-      yearlyRanking = null;
-      yearlySignificanceAnnotation = null;
-    }
-
+    // A lifetime #1 needs no second marker saying it was a while.
+    const standout = standouts.get(entry);
     acc[liftType].push({
       ...entry,
       lifetimeRanking,
       lifetimeSignificanceAnnotation,
-      yearlyRanking,
-      yearlySignificanceAnnotation,
+      standout:
+        standout && lifetimeRanking !== 0
+          ? getStandoutBadgeText(standout, date)
+          : null,
     });
 
     return acc;

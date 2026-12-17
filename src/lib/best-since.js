@@ -127,13 +127,21 @@ export function processBestSince(entries) {
  * @param {Array} sets - One lift's sets from the session, as drawn.
  * @param {string} liftType
  * @param {string} date - The session's day, YYYY-MM-DD.
- * @returns {Array<{since: string, previous: Object, rank?: number}|null>} In
- *   the order of `sets`. `previous` is the last earlier entry that matched or
- *   beat the set. `rank` is set for a place in the past year rather than a
- *   "best in". Null when there is nothing to say, as for a lifetime best,
- *   which the lifetime rankings already celebrate.
+ * @param {{includeLifetime?: boolean}} [options] - Also answer a set nothing
+ *   earlier had matched, with `{lifetime: true}`. The log leaves these out
+ *   because its lifetime rankings already celebrate them.
+ * @returns {Array<{since?: string, previous?: Object, rank?: number,
+ *   lifetime?: boolean}|null>} In the order of `sets`. `previous` is the last
+ *   earlier entry that matched or beat the set. `rank` is set for a place in
+ *   the past year rather than a "best in". Null when there is nothing to say.
  */
-export function findSessionBestSince(entries, sets, liftType, date) {
+export function findSessionBestSince(
+  entries,
+  sets,
+  liftType,
+  date,
+  { includeLifetime = false } = {},
+) {
   const marks = sets.map((set) => {
     if (set._pending || !(set.reps > 0) || !(set.weight > 0)) return null;
     const kg = toKg(set.weight, set.unitType);
@@ -182,8 +190,9 @@ export function findSessionBestSince(entries, sets, liftType, date) {
 
   return sets.map((set, i) => {
     const f = found.get(i);
-    if (!f?.previous || marks[i].effort < yearEffort * MIN_YEAR_EFFORT)
-      return null;
+    if (!f || marks[i].effort < yearEffort * MIN_YEAR_EFFORT) return null;
+    if (!f.previous)
+      return includeLifetime && lastTrained ? { lifetime: true } : null;
     const since = f.previous.date;
     if (
       lastTrained > since &&
@@ -197,6 +206,63 @@ export function findSessionBestSince(entries, sets, liftType, date) {
       ? { since, previous: f.previous, rank }
       : null;
   });
+}
+
+/**
+ * findSessionBestSince for a whole day at once, lift by lift, for readers
+ * that hold a day's sets in one list (session cards, commentary, the chat).
+ *
+ * @param {Array} entries - Parsed lift entries, oldest first.
+ * @param {Array} sets - The day's sets, in the order they were logged.
+ * @param {string} date - YYYY-MM-DD.
+ * @param {{includeLifetime?: boolean}} [options]
+ * @returns {Map<Object, Object>} Each set with an answer, to that answer.
+ */
+export function findDayStandouts(entries, sets, date, options) {
+  const byLift = new Map();
+  for (const set of sets ?? []) {
+    if (!byLift.has(set.liftType)) byLift.set(set.liftType, []);
+    byLift.get(set.liftType).push(set);
+  }
+  const answers = new Map();
+  for (const [liftType, liftSets] of byLift) {
+    findSessionBestSince(entries, liftSets, liftType, date, options).forEach(
+      (answer, i) => answer && answers.set(liftSets[i], answer),
+    );
+  }
+  return answers;
+}
+
+/**
+ * How much an answer says, for picking a day's headline: a lifetime best,
+ * then the longest "best in", then the highest place in the year.
+ *
+ * @param {Object} answer - From findSessionBestSince.
+ * @param {string} date - YYYY-MM-DD it was lifted.
+ * @returns {number}
+ */
+export function getStandoutWeight(answer, date) {
+  if (answer.lifetime) return Infinity;
+  if (answer.rank) return -answer.rank;
+  return getDaysBetweenYmd(answer.since, date);
+}
+
+/**
+ * A sentence's words for an answer: "best in nearly two and a half years",
+ * "2nd best in a year", or "a lifetime best".
+ *
+ * @param {Object} answer - From findSessionBestSince.
+ * @param {string} date - YYYY-MM-DD it was lifted.
+ * @returns {string}
+ */
+export function describeStandout(answer, date) {
+  if (answer.lifetime) return "a lifetime best";
+  if (answer.rank) return `${getOrdinal(answer.rank)} best in a year`;
+  const text = describeBestSince(
+    { since: answer.since, hasHistory: true },
+    date,
+  );
+  return text.charAt(0).toLowerCase() + text.slice(1);
 }
 
 /**

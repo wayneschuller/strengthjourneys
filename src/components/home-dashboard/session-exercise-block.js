@@ -64,7 +64,7 @@ export function getConsecutiveWorkoutGroups(workouts = []) {
  * @param {"full"|"compact"} [props.variant="full"] - Display mode. "full" shows full layout with
  *   tonnage and strength level; "compact" shows a condensed row of pills, used in MostRecentSessionCard.
  * @param {string} props.liftType - Display name of the lift (e.g. "Bench Press").
- * @param {Array<{reps: number, weight: number, unitType?: string, lifetimeRanking?: number, yearlyRanking?: number, notes?: string, URL?: string, lifetimeSignificanceAnnotation?: string, yearlySignificanceAnnotation?: string}>} props.workouts - Array of set objects.
+ * @param {Array<{reps: number, weight: number, unitType?: string, lifetimeRanking?: number, standout?: string, notes?: string, URL?: string, lifetimeSignificanceAnnotation?: string}>} props.workouts - Array of set objects.
  * @param {Object} [props.perLiftTonnageStats] - Map of liftType -> {currentLiftTonnage, avgLiftTonnage, sessionCount, shouldShowComparison?, pctDiff, unitType}. Used in full variant for tonnage comparison.
  * @param {boolean} [props.hasBioData] - Whether athlete bio (age, bodyweight, sex) is available for strength standards.
  * @param {Object} [props.standards] - Map of liftType -> strength standard objects for age/bodyweight adjustment.
@@ -217,29 +217,23 @@ export function SessionExerciseBlock({
                     </Tooltip>
                   </TooltipProvider>
                 )}
-                {workout.yearlyRanking != null &&
-                  workout.yearlyRanking !== -1 && (
-                    <TooltipProvider delayDuration={0}>
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <span
-                            className="text-blue-600 transition-transform hover:scale-110 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300"
-                            aria-label="12-month PR"
-                          >
-                            <Medal className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
-                          </span>
-                        </TooltipTrigger>
-                        <TooltipContent>
-                          <p>
-                            12-month PR
-                            {workout.yearlySignificanceAnnotation
-                              ? `: ${workout.yearlySignificanceAnnotation} of the year`
-                              : ""}
-                          </p>
-                        </TooltipContent>
-                      </Tooltip>
-                    </TooltipProvider>
-                  )}
+                {workout.standout && (
+                  <TooltipProvider delayDuration={0}>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <span
+                          className="text-blue-600 transition-transform hover:scale-110 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300"
+                          aria-label={workout.standout}
+                        >
+                          <Medal className="h-4 w-4 sm:h-3.5 sm:w-3.5" />
+                        </span>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        <p>{workout.standout}</p>
+                      </TooltipContent>
+                    </Tooltip>
+                  </TooltipProvider>
+                )}
                 {workout.notes && (
                   <TooltipProvider delayDuration={0}>
                     <Tooltip>
@@ -303,8 +297,7 @@ export function SessionExerciseBlock({
                 </div>
               )}
             </div>
-            {(workout.lifetimeSignificanceAnnotation ||
-              workout.yearlySignificanceAnnotation) && (
+            {(workout.lifetimeSignificanceAnnotation || workout.standout) && (
               <span
                 className={
                   isHighlighted
@@ -314,10 +307,9 @@ export function SessionExerciseBlock({
               >
                 {workout.lifetimeSignificanceAnnotation}
                 {workout.lifetimeSignificanceAnnotation &&
-                  workout.yearlySignificanceAnnotation &&
+                  workout.standout &&
                   ", "}
-                {workout.yearlySignificanceAnnotation &&
-                  `${workout.yearlySignificanceAnnotation} of the year`}
+                {workout.standout}
               </span>
             )}
           </div>
@@ -337,17 +329,10 @@ export function SessionExerciseBlock({
         const hasLifetimePR = group.some(
           (i) => workouts[i].lifetimeRanking !== -1,
         );
-        const hasYearlyPR = group.some(
-          (i) =>
-            workouts[i].yearlyRanking != null &&
-            workouts[i].yearlyRanking !== -1,
-        );
         const lifetimeAnnotation = group
           .map((i) => workouts[i].lifetimeSignificanceAnnotation)
           .find(Boolean);
-        const yearlyAnnotation = group
-          .map((i) => workouts[i].yearlySignificanceAnnotation)
-          .find(Boolean);
+        const standout = group.map((i) => workouts[i].standout).find(Boolean);
         const groupNotes = group
           .map((i, groupIdx) =>
             workouts[i].notes
@@ -413,24 +398,19 @@ export function SessionExerciseBlock({
                     </Tooltip>
                   </TooltipProvider>
                 )}
-                {hasYearlyPR && (
+                {standout && (
                   <TooltipProvider delayDuration={0}>
                     <Tooltip>
                       <TooltipTrigger asChild>
                         <span
                           className="text-blue-600 transition-transform hover:scale-110 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300"
-                          aria-label="12-month PR"
+                          aria-label={standout}
                         >
                           <Medal className="h-4 w-4 sm:h-3 sm:w-3" />
                         </span>
                       </TooltipTrigger>
                       <TooltipContent>
-                        <p>
-                          12-month PR
-                          {yearlyAnnotation
-                            ? `: ${yearlyAnnotation} of the year`
-                            : ""}
-                        </p>
+                        <p>{standout}</p>
                       </TooltipContent>
                     </Tooltip>
                   </TooltipProvider>

@@ -19,7 +19,13 @@ import {
   getSheetScopedStorageKey,
 } from "@/lib/localStorage-keys";
 import { MEET_LIFTS } from "@/lib/meet-detection";
-import { describeBestSince, getStandoutDays } from "@/lib/best-since";
+import {
+  describeBestSince,
+  describeStandout,
+  findDayStandouts,
+  getStandoutDays,
+  getStandoutWeight,
+} from "@/lib/best-since";
 
 export function SessionCommentary({
   sessionDate,
@@ -29,14 +35,19 @@ export function SessionCommentary({
   isLastDate,
   strengthContext,
 }) {
-  const { dataSource, sheetInfo, meetDays, bestSince, sessionHighlights } =
-    useUserLiftingData();
+  const {
+    dataSource,
+    sheetInfo,
+    meetDays,
+    bestSince,
+    parsedData,
+    topLiftsByTypeAndReps,
+  } = useUserLiftingData();
 
   // A session has a date but no finish time. Leave today's workout open.
   const eligible =
     isOwnData(dataSource) && sessionDate && sessionDate < getLocalYmdDaysAgo();
   const meetDay = meetDays?.get(sessionDate);
-  const highlight = sessionHighlights?.get(sessionDate);
   const description = useMemo(() => {
     if (!eligible) return null;
     const sets = entries ?? Object.values(workouts ?? {}).flat();
@@ -44,6 +55,12 @@ export function SessionCommentary({
     if (meetDay) {
       return describeMeet(meetDay, sessionDate, sets.length, bestSince);
     }
+    const highlight = pickHighlight(
+      sets,
+      sessionDate,
+      parsedData,
+      topLiftsByTypeAndReps,
+    );
     return describeSession(sets, highlight, compact);
   }, [
     eligible,
@@ -52,7 +69,8 @@ export function SessionCommentary({
     meetDay,
     sessionDate,
     bestSince,
-    highlight,
+    parsedData,
+    topLiftsByTypeAndReps,
     compact,
   ]);
 
@@ -110,35 +128,55 @@ function CommentaryLine({
   return isLastDate ? ` · ${line}` : line;
 }
 
-function describeSession(sets, performance, compact) {
+// The day's headline set, by the same checks as the log's badges, as of the
+// day itself: a lifetime best, then the longest "best in", then the highest
+// place in the year before it. Null on an ordinary day.
+function pickHighlight(sets, sessionDate, parsedData, topLiftsByTypeAndReps) {
+  if (!parsedData?.length) return null;
+  let best = null;
+  for (const [set, answer] of findDayStandouts(parsedData, sets, sessionDate, {
+    includeLifetime: true,
+  })) {
+    // A lifetime best that still stands is the all-time record for its
+    // reps, and leads over one that has been beaten since.
+    const record = topLiftsByTypeAndReps?.[set.liftType]?.[set.reps - 1]?.[0];
+    const allTime = Boolean(
+      answer.lifetime &&
+      record?.date === set.date &&
+      record.weight === set.weight &&
+      record.unitType === set.unitType,
+    );
+    const weight = getStandoutWeight(answer, sessionDate);
+    if (
+      !best ||
+      weight > best.weight ||
+      (weight === best.weight && allTime && !best.allTime)
+    )
+      best = { set, answer, weight, allTime };
+  }
+  return best;
+}
+
+function describeSession(sets, highlight, compact) {
   const tupleCount = sets.length;
 
-  // A filtered import preview or an edited log can omit the ranked set.
-  const highlight = performance?.set;
-  if (
-    highlight &&
-    sets.some(
-      (set) =>
-        set.liftType === highlight.liftType &&
-        set.reps === highlight.reps &&
-        set.weight === highlight.weight &&
-        set.unitType === highlight.unitType,
-    )
-  ) {
-    const { allTime, historical, rank } = performance;
+  if (highlight) {
+    const { set, answer, allTime } = highlight;
     const result = allTime
       ? "all-time best"
-      : historical
+      : answer.lifetime
         ? "a PR on the day"
-        : rank === 1
-          ? "best in the last 6 months"
-          : `#${rank} in the last 6 months`;
+        : describeStandout(answer, set.date);
     return {
       tupleCount,
-      highlight,
+      highlight: set,
       category:
-        allTime || rank === 1 ? "best" : historical ? "historical" : "ranked",
-      fact: `${highlight.liftType} × ${highlight.reps} — ${result}.`,
+        allTime || (!answer.lifetime && !answer.rank)
+          ? "best"
+          : answer.lifetime
+            ? "historical"
+            : "ranked",
+      fact: `${set.liftType} × ${set.reps} — ${result}.`,
     };
   }
 

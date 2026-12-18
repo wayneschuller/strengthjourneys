@@ -1,5 +1,6 @@
+// Community gym playlists ranked by lifter votes, with local saves and inline players.
 import { journey } from "@/lib/analytics/journey";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Head from "next/head";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import { devLog } from "@/lib/processing-utils";
@@ -7,9 +8,12 @@ import { useLocalStorage } from "usehooks-ts";
 import { useSession } from "next-auth/react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { PLAYLIST_CATEGORIES } from "@/components/playlist-leaderboard/playlist-utils";
+import {
+  PLAYLIST_CATEGORIES,
+  getPlaylistPlatform,
+} from "@/components/playlist-leaderboard/playlist-utils";
 import { fetchPlaylists } from "@/lib/playlists/playlist-store";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { PlaylistCard } from "@/components/playlist-leaderboard/playlist-card";
@@ -24,13 +28,16 @@ import {
   TrendingUp,
   Clock,
   Heart,
-  Music,
+  AudioLines,
+  Search,
+  SlidersHorizontal,
+  Plus,
+  X,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
 import {
   PageContainer,
-  PageHeader,
   PageHeaderHeading,
   PageHeaderDescription,
 } from "@/components/page-header";
@@ -88,7 +95,7 @@ export default function GymPlaylistLeaderboard({
 }) {
   const { data: session, status: authStatus } = useSession();
   const [playlists, setPlaylists] = useState(initialPlaylists);
-  const [currentPage, setCurrentPage] = useState(1);
+  const [page, setCurrentPage] = useState(1);
 
   const [currentPlaylist, setCurrentPlaylist] = useState({
     id: "",
@@ -126,6 +133,9 @@ export default function GymPlaylistLeaderboard({
   const [artReviewTarget, setArtReviewTarget] = useState(null);
   const [selectedCategories, setSelectedCategories] = useState([]);
 
+  const [search, setSearch] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const resultsRef = useRef(null);
   const { toast } = useToast();
   const prefersReducedMotion = useReducedMotion();
   const isAdmin = Boolean(session?.user?.isLeaderboardAdmin);
@@ -160,10 +170,16 @@ export default function GymPlaylistLeaderboard({
     }
   }, [setClientVotes]);
 
-  // Reset to first page when changing tabs or applying filters
-  useEffect(() => {
+  const resetResults = () => {
+    setPlayingId(null);
     setCurrentPage(1);
-  }, [currentTab, selectedCategories]);
+  };
+
+  const clearFilters = () => {
+    resetResults();
+    setSearch("");
+    setSelectedCategories([]);
+  };
 
   const categories = PLAYLIST_CATEGORIES;
 
@@ -360,7 +376,7 @@ export default function GymPlaylistLeaderboard({
   };
 
   const toggleCategory = (category) => {
-    setPlayingId(null); // Don't leave a player running for a card we're about to filter away
+    resetResults();
     setSelectedCategories((prev) =>
       prev.includes(category)
         ? prev.filter((c) => c !== category)
@@ -398,25 +414,33 @@ export default function GymPlaylistLeaderboard({
     });
   };
 
+  const query = search.trim().toLowerCase();
+  const hasFilters = Boolean(query) || selectedCategories.length > 0;
   const filteredAndSortedPlaylists = playlists
-    ? playlists
-        .filter(
-          (playlist) =>
-            selectedCategories.length === 0 ||
-            playlist.categories.some((cat) => selectedCategories.includes(cat)),
-        )
-        .filter((playlist) => {
-          if (currentTab === "saved") {
-            return savedPlaylists.includes(playlist.id);
-          }
-          return true;
-        })
-        .sort(sortFunctions[currentTab] || sortFunctions.top)
-    : [];
+    .filter((playlist) => {
+      if (currentTab === "saved" && !savedPlaylists.includes(playlist.id))
+        return false;
+      if (
+        selectedCategories.length &&
+        !playlist.categories.some((cat) => selectedCategories.includes(cat))
+      )
+        return false;
+      return (
+        !query ||
+        [
+          playlist.title,
+          playlist.description,
+          getPlaylistPlatform(playlist.url).name,
+          ...playlist.categories,
+        ].some((value) => value?.toLowerCase().includes(query))
+      );
+    })
+    .sort(sortFunctions[currentTab]);
 
-  const totalPages = Math.ceil(
-    filteredAndSortedPlaylists.length / ITEMS_PER_PAGE,
-  );
+  const resultCount = filteredAndSortedPlaylists.length;
+  const totalPages = Math.ceil(resultCount / ITEMS_PER_PAGE);
+  // Removing the last saved playlist on a page can shrink the list.
+  const currentPage = Math.min(page, totalPages || 1);
 
   const paginatedPlaylists = filteredAndSortedPlaylists.slice(
     (currentPage - 1) * ITEMS_PER_PAGE,
@@ -441,6 +465,8 @@ export default function GymPlaylistLeaderboard({
   const handlePageChange = (newPage) => {
     setPlayingId(null);
     setCurrentPage(newPage);
+    resultsRef.current?.focus({ preventScroll: true });
+    resultsRef.current?.scrollIntoView({ block: "start" });
   };
 
   const togglePlay = (id) => {
@@ -496,9 +522,6 @@ export default function GymPlaylistLeaderboard({
   const firstCardRank =
     (currentPage - 1) * ITEMS_PER_PAGE + (showPodium ? 3 : 0) + 1;
 
-  // devLog(votes);
-  // devLog(playlists);
-  // devLog(filteredAndSortedPlaylists);
   const canonicalURL =
     "https://www.strengthjourneys.xyz/gym-playlist-leaderboard";
   const title = "Top Gym Playlists: Barbell Lifting Music Leaderboard";
@@ -551,19 +574,27 @@ export default function GymPlaylistLeaderboard({
           }}
         />
       </Head>
-      <PageContainer>
-        <PageHeader>
-          <PageHeaderHeading icon={Music}>
-            Gym Music Playlist Global Leaderboard
-          </PageHeaderHeading>
-          <PageHeaderDescription>
-            Elevate your lifting experience with music playlists curated by the
-            fitness community. Never fail a lift because you just picked the
-            wrong song.
+      <PageContainer className="max-w-5xl">
+        <header className="mb-5">
+          <div className="flex items-center justify-between gap-2">
+            <PageHeaderHeading icon={AudioLines} className="text-2xl">
+              Gym Music
+            </PageHeaderHeading>
+            <Button
+              onClick={openAddDialog}
+              size="sm"
+              aria-label="Suggest a playlist"
+            >
+              <Plus /> Suggest
+              <span className="hidden sm:inline">a playlist</span>
+            </Button>
+          </div>
+          <PageHeaderDescription className="text-muted-foreground mt-1 text-sm font-normal sm:text-base">
+            Lifting playlists ranked by lifters. Vote for your favorites or save
+            them for your next session.
           </PageHeaderDescription>
-        </PageHeader>
-        <section className="mx-0 md:mx-[10vw]">
-          <VoteWeightBanner authStatus={authStatus} ssid={sheetInfo?.ssid} />
+        </header>
+        <section>
           {isAdmin && (
             <PlaylistAdminBanner
               playlistCount={playlists.length}
@@ -572,33 +603,6 @@ export default function GymPlaylistLeaderboard({
               brokenLinkCount={brokenLinkCount}
             />
           )}
-
-          {/* Side-by-Side Layout for Category Filter and Add Playlist Button */}
-          <div className="mb-6 flex flex-col items-center gap-4 md:flex-row md:gap-1">
-            <div className="flex-grow pr-4">
-              <div className="flex flex-wrap gap-4 md:gap-2">
-                {categories.map((category) => (
-                  <Badge
-                    key={category}
-                    variant={
-                      selectedCategories.includes(category)
-                        ? "default"
-                        : "secondary"
-                    }
-                    className="cursor-pointer hover:ring-2"
-                    onClick={() => toggleCategory(category)}
-                  >
-                    {category}
-                  </Badge>
-                ))}
-              </div>
-            </div>
-            <div className="flex items-center justify-center">
-              <Button onClick={openAddDialog} className="w-full">
-                Suggest New Playlist
-              </Button>
-            </div>
-          </div>
 
           <PlaylistReportDialog
             playlist={reportTarget}
@@ -624,44 +628,157 @@ export default function GymPlaylistLeaderboard({
           <Tabs
             value={currentTab}
             onValueChange={(value) => {
-              setPlayingId(null);
+              resetResults();
               setCurrentTab(value);
             }}
             className="w-full"
           >
-            <TabsList className="grid w-full grid-cols-3">
-              <TabsTrigger
-                value="top"
-                className="flex items-center justify-center space-x-2"
+            <div className="flex flex-col gap-3 md:flex-row md:items-center">
+              <TabsList
+                aria-label="Playlist views"
+                className="grid w-full grid-cols-3 md:w-auto md:flex-1"
               >
-                <TrendingUp className="h-4 w-4" />
-                <span>Top</span>
-              </TabsTrigger>
-              <TabsTrigger
-                value="new"
-                className="flex items-center justify-center space-x-2"
-              >
-                <Clock className="h-4 w-4" />
-                <span>New</span>
-              </TabsTrigger>
-              <TabsTrigger
-                value="saved"
-                className="flex items-center justify-center space-x-2"
-              >
-                <Heart className="h-4 w-4" />
-                <span>Saved</span>
-              </TabsTrigger>
-            </TabsList>
-            <TabsContent value={currentTab} className="space-y-4">
-              {paginatedPlaylists.length === 0 && currentTab === "saved" ? (
-                <div className="text-muted-foreground flex flex-col items-center gap-3 py-16 text-center">
-                  <Heart className="h-10 w-10 opacity-30" />
-                  <p className="text-base font-medium">
-                    No saved playlists yet
-                  </p>
-                  <p className="text-sm">
-                    Tap the ♥ on any playlist to save it here for quick access.
-                  </p>
+                <TabsTrigger
+                  value="top"
+                  className="flex items-center justify-center gap-1 px-1 sm:gap-2"
+                >
+                  <TrendingUp className="h-4 w-4" />
+                  <span>Top</span>
+                </TabsTrigger>
+                <TabsTrigger
+                  value="new"
+                  className="flex items-center justify-center gap-1 px-1 sm:gap-2"
+                >
+                  <Clock className="h-4 w-4" />
+                  <span>New</span>
+                </TabsTrigger>
+                <TabsTrigger
+                  value="saved"
+                  className="flex items-center justify-center gap-1 px-1 sm:gap-2"
+                >
+                  <Heart className="h-4 w-4" />
+                  <span>Saved</span>
+                </TabsTrigger>
+              </TabsList>
+              <div className="flex gap-2 md:w-1/2">
+                <div className="relative min-w-0 flex-1">
+                  <Search className="text-muted-foreground absolute top-3 left-3 size-4" />
+                  <Input
+                    type="search"
+                    className="pl-9"
+                    placeholder="Search playlists"
+                    aria-label="Search playlists"
+                    value={search}
+                    onChange={(event) => {
+                      resetResults();
+                      setSearch(event.target.value);
+                    }}
+                  />
+                </div>
+                <Button
+                  variant="outline"
+                  aria-controls="playlist-filters"
+                  aria-expanded={filtersOpen}
+                  onClick={() => setFiltersOpen(!filtersOpen)}
+                  className="px-3"
+                >
+                  <SlidersHorizontal /> Filters
+                  {selectedCategories.length > 0 &&
+                    ` (${selectedCategories.length})`}
+                </Button>
+              </div>
+            </div>
+            <div
+              id="playlist-filters"
+              hidden={!filtersOpen}
+              className="bg-card mt-3 rounded-xl border p-3"
+            >
+              <p className="mb-2 text-sm font-medium">
+                Match any genre or mood
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {categories.map((category) => {
+                  const active = selectedCategories.includes(category);
+                  return (
+                    <Button
+                      key={category}
+                      size="sm"
+                      className="rounded-full"
+                      aria-pressed={active}
+                      variant={active ? "default" : "secondary"}
+                      onClick={() => toggleCategory(category)}
+                    >
+                      {category}
+                    </Button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="my-4 flex flex-wrap items-center gap-2 text-sm">
+              <span role="status" className="text-muted-foreground mr-auto">
+                {resultCount} {resultCount === 1 ? "playlist" : "playlists"}
+              </span>
+              {!filtersOpen &&
+                selectedCategories.map((category) => (
+                  <Button
+                    key={category}
+                    size="sm"
+                    variant="secondary"
+                    className="rounded-full"
+                    aria-label={`Remove ${category} filter`}
+                    onClick={() => toggleCategory(category)}
+                  >
+                    {category}
+                    <X />
+                  </Button>
+                ))}
+              {hasFilters && (
+                <Button size="sm" variant="ghost" onClick={clearFilters}>
+                  Clear all
+                </Button>
+              )}
+            </div>
+            <TabsContent
+              ref={resultsRef}
+              value={currentTab}
+              className="flex scroll-mt-24 flex-col gap-4"
+            >
+              {resultCount === 0 ? (
+                <div className="text-muted-foreground flex flex-col items-center gap-3 py-12 text-center">
+                  {hasFilters ? (
+                    <>
+                      <Search className="size-8" />
+                      <p>
+                        No {currentTab === "saved" ? "saved " : ""}playlists
+                        match your filters.
+                      </p>
+                      <Button variant="outline" onClick={clearFilters}>
+                        Show all {currentTab === "saved" ? "saved " : ""}
+                        playlists
+                      </Button>
+                    </>
+                  ) : currentTab === "saved" ? (
+                    <>
+                      <Heart className="size-8" />
+                      <p className="text-foreground font-medium">
+                        No saved playlists yet
+                      </p>
+                      <p className="text-sm">
+                        Tap the heart on a playlist to save it on this device.
+                      </p>
+                      <Button
+                        variant="outline"
+                        onClick={() => {
+                          resetResults();
+                          setCurrentTab("top");
+                        }}
+                      >
+                        Browse top playlists
+                      </Button>
+                    </>
+                  ) : (
+                    <p>No playlists available right now.</p>
+                  )}
                 </div>
               ) : (
                 <>
@@ -683,7 +800,7 @@ export default function GymPlaylistLeaderboard({
                       onRefresh={refreshPlaylistMetadata}
                     />
                   )}
-                  <div className="relative grid grid-cols-1 gap-5 lg:grid-cols-2">
+                  <div className="relative order-2 grid grid-cols-1 gap-4 empty:hidden md:grid-cols-2">
                     <AnimatePresence initial={false} mode="popLayout">
                       {cardPlaylists.map((playlist, index) => (
                         <motion.div
@@ -727,6 +844,12 @@ export default function GymPlaylistLeaderboard({
                 totalPages={totalPages}
                 onPageChange={handlePageChange}
               />
+              <div className={showPodium ? "order-1 [&>*]:mb-0" : "order-last"}>
+                <VoteWeightBanner
+                  authStatus={authStatus}
+                  ssid={sheetInfo?.ssid}
+                />
+              </div>
             </TabsContent>
           </Tabs>
         </section>
@@ -901,7 +1024,7 @@ const Pagination = ({ currentPage, totalPages, onPageChange }) => {
   const pages = Array.from({ length: totalPages }, (_, i) => i + 1);
 
   return (
-    <div className="mt-4 flex items-center justify-center gap-1">
+    <div className="order-3 flex flex-wrap items-center justify-center gap-1">
       <Button
         variant="outline"
         size="icon"
@@ -914,6 +1037,7 @@ const Pagination = ({ currentPage, totalPages, onPageChange }) => {
       {pages.map((page) => (
         <Button
           key={page}
+          aria-current={page === currentPage ? "page" : undefined}
           variant={page === currentPage ? "default" : "outline"}
           size="icon"
           onClick={() => onPageChange(page)}

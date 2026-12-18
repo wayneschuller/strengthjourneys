@@ -1,5 +1,6 @@
+// Playlist details and shared controls for the ranked list and podium.
 import { journey } from "@/lib/analytics/journey";
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Image from "next/image";
 import { PlaylistAdminMenu } from "@/components/playlist-leaderboard/playlist-admin";
 import { getPlaylistPlatform } from "@/components/playlist-leaderboard/playlist-utils";
@@ -19,7 +20,7 @@ import {
   ExternalLink,
   Heart,
   Play,
-  Pause,
+  X,
   Flag,
   Unlink,
 } from "lucide-react";
@@ -48,8 +49,8 @@ export const RANK_STYLES = {
 };
 
 export function scoreColor(score) {
-  if (score > 0) return "text-green-500";
-  if (score < 0) return "text-red-500";
+  if (score > 0) return "text-foreground";
+  if (score < 0) return "text-destructive";
   return "text-muted-foreground";
 }
 
@@ -83,11 +84,13 @@ export function ArtworkBloom({ src, className }) {
 /**
  * A single up/down vote arrow. Hoisted out of PlaylistCard so it isn't redeclared each render.
  * @param {Object} props
+ * @param {string} props.title - Identifies the playlist to screen readers.
  * @param {boolean} props.isUpvote - Renders the up arrow when true, the down arrow when false.
  * @param {boolean} props.isUserVote - Highlights the arrow the visitor already pressed.
  * @param {boolean} props.inTimeout - Disables the button during the ten minute vote cooldown.
  */
 function VoteButton({
+  title,
   isUpvote = true,
   isUserVote,
   inTimeout,
@@ -100,7 +103,7 @@ function VoteButton({
       size="icon"
       disabled={inTimeout}
       onClick={onClick}
-      aria-label={isUpvote ? "Upvote" : "Downvote"}
+      aria-label={`${isUpvote ? "Upvote" : "Downvote"} ${title}`}
       title={isUpvote ? "Love this!" : "Doesn't vibe"}
       className={cn(
         "transition-all",
@@ -136,21 +139,14 @@ export function PlaylistCard({
   onReviewArt,
   className,
 }) {
-  const inTimeout = isAdmin ? false : checkTimeout(votes, playlist.id);
-  const userVote = votes[playlist.id]?.vote;
   const platform = getPlaylistPlatform(playlist.url);
-  const [hasLogoError, setHasLogoError] = useState(false);
-  const [hasThumbnailError, setHasThumbnailError] = useState(false);
-  const showThumbnail = playlist.thumbnailUrl && !hasThumbnailError;
+  const [failedLogo, setFailedLogo] = useState(null);
+  const [failedThumbnail, setFailedThumbnail] = useState(null);
+  const showThumbnail =
+    playlist.thumbnailUrl && playlist.thumbnailUrl !== failedThumbnail;
   const embed = getPlaylistEmbed(playlist.url);
   const prefersReducedMotion = useReducedMotion();
 
-  useEffect(() => {
-    setHasLogoError(false);
-    setHasThumbnailError(false);
-  }, [playlist.url]);
-
-  const score = playlist.upVotes - playlist.downVotes;
   const rankStyle = RANK_STYLES[rank];
 
   const artwork = showThumbnail ? (
@@ -160,16 +156,16 @@ export function PlaylistCard({
       width={112}
       height={112}
       unoptimized
-      className="h-24 w-24 rounded-md object-cover md:h-28 md:w-28"
-      onError={() => setHasThumbnailError(true)}
+      className="size-20 rounded-md object-cover lg:size-28"
+      onError={() => setFailedThumbnail(playlist.thumbnailUrl)}
     />
   ) : (
-    <div className="bg-muted flex h-24 w-24 items-center justify-center rounded-md md:h-28 md:w-28">
+    <div className="bg-muted flex size-20 items-center justify-center rounded-md lg:size-28">
       <Music className="text-muted-foreground/40 h-8 w-8" />
     </div>
   );
 
-  const platformBadge = platform.logoUrl && !hasLogoError && (
+  const platformBadge = platform.logoUrl && platform.logoUrl !== failedLogo && (
     <div className="bg-background absolute -right-1.5 -bottom-1.5 rounded-full border p-0.5 shadow-sm">
       <Image
         src={platform.logoUrl}
@@ -178,7 +174,7 @@ export function PlaylistCard({
         height={16}
         unoptimized
         className="h-4 w-4 rounded-sm"
-        onError={() => setHasLogoError(true)}
+        onError={() => setFailedLogo(platform.logoUrl)}
       />
     </div>
   );
@@ -186,19 +182,19 @@ export function PlaylistCard({
   return (
     <Card
       className={cn(
-        "bg-muted/60 relative isolate flex flex-col gap-3 overflow-hidden p-4 transition-shadow hover:shadow-md",
+        "bg-muted/60 relative isolate flex flex-col gap-2 overflow-hidden p-3 transition-shadow hover:shadow-md sm:p-4",
         className,
       )}
     >
       <ArtworkBloom src={showThumbnail ? playlist.thumbnailUrl : null} />
 
-      <div className="flex flex-row gap-3">
+      <div className="flex flex-1 gap-2 sm:gap-3">
         {/* Rank numeral — only rendered on the ranked (Top) tab */}
         {rank ? (
           <div
             className={cn(
-              "w-5 shrink-0 self-start pt-1 text-center text-2xl leading-none font-black tabular-nums md:w-7 md:text-3xl",
-              rankStyle ? rankStyle.text : "text-muted-foreground/30",
+              "min-w-5 shrink-0 self-start pt-1 text-center text-lg leading-none font-bold tabular-nums",
+              rankStyle ? rankStyle.text : "text-muted-foreground",
             )}
             aria-label={`Rank ${rank}`}
           >
@@ -216,17 +212,18 @@ export function PlaylistCard({
                 ? `Close ${playlist.title} player`
                 : `Play ${playlist.title}`
             }
+            aria-expanded={isPlaying}
             title={isPlaying ? "Close player" : "Play here"}
             className="group focus-visible:ring-ring relative shrink-0 self-start rounded-md focus-visible:ring-2 focus-visible:outline-none"
           >
             {artwork}
             <span
-              className="absolute inset-0 flex items-center justify-center rounded-md bg-black/35 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 data-[playing=true]:opacity-100"
+              className="absolute inset-0 flex items-center justify-center rounded-md bg-black/10 transition-colors group-hover:bg-black/30 data-[playing=true]:bg-black/40"
               data-playing={isPlaying}
             >
               <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-black shadow-lg transition-transform group-hover:scale-110">
                 {isPlaying ? (
-                  <Pause className="h-4 w-4 fill-current" />
+                  <X className="h-4 w-4" />
                 ) : (
                   <Play className="ml-0.5 h-4 w-4 fill-current" />
                 )}
@@ -254,7 +251,7 @@ export function PlaylistCard({
             onClick={() => journey("playlist_outbound")}
             target="_blank"
             rel="noopener noreferrer"
-            className="line-clamp-2 leading-snug font-semibold hover:underline"
+            className="line-clamp-2 leading-snug font-semibold wrap-anywhere hover:underline"
           >
             {playlist.title}
           </a>
@@ -286,7 +283,7 @@ export function PlaylistCard({
           </p>
 
           {/* Category badges */}
-          <div className="mt-auto flex flex-wrap gap-1 pt-3">
+          <div className="mt-auto flex flex-wrap gap-1 pt-1">
             {playlist?.categories?.map((category) => (
               <Badge
                 key={`playlist_${category}`}
@@ -298,77 +295,21 @@ export function PlaylistCard({
             ))}
           </div>
         </div>
-
-        {/* Vote column */}
-        <div className="flex shrink-0 flex-col items-center gap-0.5">
-          {isAdmin && (
-            <PlaylistAdminMenu
-              playlist={playlist}
-              onEdit={onEdit}
-              onDelete={onDelete}
-              onRefresh={onRefresh}
-              onReviewArt={onReviewArt}
-            />
-          )}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => onSave(playlist.id)}
-            title={isSaved ? "Unsave playlist" : "Save for later"}
-            className="text-muted-foreground flex items-center gap-1 text-xs"
-          >
-            <Heart
-              className={cn(
-                "h-4 w-4",
-                isSaved && "fill-yellow-400 text-yellow-400",
-              )}
-            />
-            <span className="hidden md:inline">
-              {isSaved ? "Saved" : "Save"}
-            </span>
-          </Button>
-          <VoteButton
-            isUpvote={true}
-            isUserVote={userVote === "upVote"}
-            inTimeout={inTimeout}
-            onClick={() => handleVote(playlist.id, true)}
-          />
-          <span
-            className={cn(
-              "cursor-default text-sm font-bold tabular-nums",
-              scoreColor(score),
-            )}
-          >
-            {score}
-          </span>
-          <VoteButton
-            isUpvote={false}
-            isUserVote={userVote === "downVote"}
-            inTimeout={inTimeout}
-            onClick={() => handleVote(playlist.id, false)}
-          />
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => onReport(playlist)}
-            disabled={isReported}
-            aria-label={
-              isReported ? "Already reported" : "Report this playlist"
-            }
-            title={
-              isReported
-                ? "You've reported this — thanks, we're on it"
-                : "Report this playlist"
-            }
-            className={cn(
-              "text-muted-foreground/50 hover:text-destructive mt-1 h-6 w-6",
-              isReported && "text-destructive opacity-70",
-            )}
-          >
-            <Flag className={cn("h-3.5 w-3.5", isReported && "fill-current")} />
-          </Button>
-        </div>
       </div>
+      <PlaylistActions
+        playlist={playlist}
+        votes={votes}
+        handleVote={handleVote}
+        isAdmin={isAdmin}
+        isSaved={isSaved}
+        onSave={onSave}
+        onReport={onReport}
+        isReported={isReported}
+        onEdit={onEdit}
+        onDelete={onDelete}
+        onReviewArt={onReviewArt}
+        onRefresh={onRefresh}
+      />
 
       {/* Inline player */}
       <AnimatePresence initial={false}>
@@ -391,6 +332,97 @@ export function PlaylistCard({
         )}
       </AnimatePresence>
     </Card>
+  );
+}
+
+export function PlaylistActions({
+  playlist,
+  votes,
+  handleVote,
+  isAdmin,
+  isSaved,
+  onSave,
+  onReport,
+  isReported,
+  onEdit,
+  onDelete,
+  onReviewArt,
+  onRefresh,
+  className,
+}) {
+  const inTimeout = !isAdmin && checkTimeout(votes, playlist.id);
+  const userVote = votes[playlist.id]?.vote;
+  const score = playlist.upVotes - playlist.downVotes;
+  return (
+    <div
+      role="group"
+      aria-label={playlist.title}
+      className={cn("flex items-center border-t pt-1", className)}
+    >
+      <VoteButton
+        title={playlist.title}
+        isUpvote={true}
+        isUserVote={userVote === "upVote"}
+        inTimeout={inTimeout}
+        onClick={() => handleVote(playlist.id, true)}
+      />
+      <span
+        className={cn(
+          "cursor-default text-sm font-bold tabular-nums",
+          scoreColor(score),
+        )}
+      >
+        {score}
+      </span>
+      <VoteButton
+        title={playlist.title}
+        isUpvote={false}
+        isUserVote={userVote === "downVote"}
+        inTimeout={inTimeout}
+        onClick={() => handleVote(playlist.id, false)}
+      />
+      <div className="ml-auto flex items-center">
+        {isAdmin && (
+          <PlaylistAdminMenu
+            playlist={playlist}
+            onEdit={onEdit}
+            onDelete={onDelete}
+            onRefresh={onRefresh}
+            onReviewArt={onReviewArt}
+          />
+        )}
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => onSave(playlist.id)}
+          aria-label={`${isSaved ? "Unsave" : "Save"} ${playlist.title}`}
+          title={isSaved ? "Unsave playlist" : "Save for later"}
+          className="text-muted-foreground flex items-center gap-1 text-xs"
+        >
+          <Heart
+            className={cn("h-4 w-4", isSaved && "text-primary fill-current")}
+          />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => onReport(playlist)}
+          disabled={isReported}
+          aria-label={isReported ? "Already reported" : "Report this playlist"}
+          title={
+            isReported
+              ? "You've reported this — thanks, we're on it"
+              : "Report this playlist"
+          }
+          className={cn(
+            "text-muted-foreground hover:text-destructive",
+            isReported && "text-destructive opacity-70",
+          )}
+        >
+          <Flag className={cn("h-3.5 w-3.5", isReported && "fill-current")} />
+        </Button>
+      </div>
+    </div>
   );
 }
 

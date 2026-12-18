@@ -2,6 +2,7 @@
 title: "The Month in Iron: A Simple Monthly Challenge for Lifters"
 description: "Do safety bar squats count? See how the Big Four, their variations and a handful of green ticks can help you read a month of training."
 publishedAt: "2026-12-18T01:30:00.000Z"
+updatedAt: "2026-12-18T01:39:00.000Z"
 categories:
   - "Home Dashboard"
   - "Tonnage Metrics"
@@ -49,13 +50,22 @@ In the example above, the lifter alternated two squat days. Here’s every squat
 
 That’s the **10.1k kg** on the right. The Intermediate badge just above it comes from the back squats alone. If the lifter switches entirely to the safety bar next month, the tonnage will keep accumulating. A missing Back Squat rating will tell you we haven’t measured that lift this month. You can’t conclude the lifter got weaker.
 
-Tap **Includes Safety Bar Squat** to see which other squats count. The question mark beside the card title opens the full list, including movements you’ve never logged.
+## Which variations count towards the Big Four?
 
-![The help dialog with Strict Press expanded, showing 75% credit for Push Press and 60% for Push Jerk.](/articles/the-month-in-iron/image-2.webp "Tap any of the four lifts to see the credit its variations earn and why.")
+Tap the question mark beside The Month in Iron to see the whole list. Tap **Includes Safety Bar Squat** on the card and you’ll see the same list with Back Squat highlighted.
 
-Some variations let you move considerably more weight. Take a push press. A dip and a drive with your legs can get a bar moving that you couldn’t budge with a strict press. We give it three quarters credit. Five reps at 60 kg add 300 kg to your training log and 225 kg to the Strict Press row.
+![The Month in Iron help dialog listing variations for all four lifts, with percentages beside Rack Pull, Push Press and Push Jerk.](/articles/the-month-in-iron/image-2.webp "Every variation gets full tonnage credit unless you see a percentage beside it.")
 
-That fraction is a judgement call. Please don’t use it to predict what you can strict press! It’s a way of giving the work some credit without making a month of push presses look like a sudden breakthrough in strict pressing strength.
+Here’s how I’d read each row.
+
+- **Back Squat.** Front Squat, Safety Bar Squat, Box Squat, Pause Squat and Overhead Squat all count in full. An overhead squat might be much lighter than your usual back squat. That’s already reflected in the kilos you logged. There’s no reason to discount them again.
+- **Bench Press.** Close Grip Bench Press, Incline Bench Press and Pause Bench Press all count in full. If you bench on Monday and do close grips on Thursday, both days contribute to the same total.
+- **Deadlift.** Sumo Deadlift, Romanian Deadlift and Deficit Deadlift count in full. A Rack Pull starts from the pins and cuts out part of the pull, so we credit **50%**. Five reps at 180 kg put 450 kg towards the Deadlift row.
+- **Strict Press.** A Push Press gets **75%** because your legs help launch the bar. In a Push Jerk you also dip under the bar to catch it, so we give it **60%**.
+
+Try the same five reps at 60 kg three ways. You’ve logged 300 kg each time. The Strict Press row gets 300 kg for a strict press, 225 kg for a push press or 180 kg for a push jerk.
+
+These percentages are judgement calls. They’re useful for keeping track of the work you’ve done across a change of programme. They can’t tell you what you’ll strict press next Tuesday.
 
 ## How to read the green ticks
 

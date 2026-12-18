@@ -3,12 +3,6 @@ import Link from "next/link";
 import { CircleHelp, ArrowRight } from "lucide-react";
 import { LiftArtwork } from "@/components/lift-artwork";
 import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -44,82 +38,55 @@ export function MonthInIronHelp({ liftType, children }) {
             Can you match last month? Each green tick gives you one point.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-2">
+        <section>
+          <h3 className="font-semibold">Which variations count?</h3>
+          <p className="text-muted-foreground mt-1 mb-2">
+            These lifts add 100% of their tonnage unless a percentage is shown.
+            Only the main lift sets its strength rating.
+          </p>
+          <ul className="divide-y overflow-hidden rounded-lg border">
+            {families.map(({ name, variations }) => (
+              <li
+                key={name}
+                className={`flex items-center gap-3 px-3 py-2 ${name === liftType ? "bg-muted" : ""}`}
+              >
+                <span aria-hidden="true" className="shrink-0">
+                  <LiftArtwork liftType={name} size="sm" animate={false} />
+                </span>
+                <div>
+                  <strong className="font-semibold">{name}</strong>
+                  <p className="text-muted-foreground text-[13px] leading-snug">
+                    {variations}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+        <div className="space-y-1.5">
           <p>
-            <strong>Sessions.</strong> Each training day counts once. We compare
-            your total with the same date last month.
+            <strong>Sessions.</strong> Compare training days up to the same date
+            last month.
           </p>
           <p>
-            <strong>Tonnage.</strong> Multiply weight by reps and add up the
-            sets. We spread last month’s total across this month to show your
-            pace.
+            <strong>Tonnage.</strong> Stay on pace for last month’s total weight
+            lifted (weight × reps across all sets).
           </p>
           <p>
             <strong>Strength.</strong> Match or beat last month’s best strength
-            level on the named lift, where we have a rating.
+            level where we have a rating.
           </p>
           <p className="text-muted-foreground text-xs">
-            Within 10% of the sessions or tonnage target still earns a tick.
-            Coming back after a break of 10 days or more? Pace restarts when you
-            return.
+            Sessions and tonnage allow 10% leeway. After a gap of 10 days or
+            more, pace restarts when you return.
           </p>
-        </div>
-        <div>
-          <h3 className="font-semibold">Which lifts count?</h3>
-          <p className="text-muted-foreground mt-1 mb-3">
-            We look for the Big Four first, then fill spare rows with lifts you
-            train often. Variations add to tonnage without changing the main
-            lift’s strength rating. Tap a lift to see what counts.
-          </p>
-          <Accordion
-            type="single"
-            collapsible
-            defaultValue={liftType}
-            className="rounded-lg border"
-          >
-            {families.map(({ name, variations }) => (
-              <AccordionItem
-                key={name}
-                value={name}
-                className="last:border-none"
-              >
-                <AccordionTrigger className="gap-2 px-3 py-1.5">
-                  <span aria-hidden="true">
-                    <LiftArtwork liftType={name} size="sm" animate={false} />
-                  </span>
-                  <span className="flex-1 text-left">{name}</span>
-                  <span className="text-muted-foreground text-xs font-normal">
-                    {variations.length} variations
-                  </span>
-                </AccordionTrigger>
-                <AccordionContent className="px-4">
-                  <ul className="space-y-2 border-t pt-3">
-                    {variations.map(({ liftType, percent, note }) => (
-                      <li key={liftType}>
-                        <div className="flex justify-between gap-2">
-                          <span>{liftType}</span>
-                          <span className="font-medium tabular-nums">
-                            {percent}%
-                          </span>
-                        </div>
-                        {note && (
-                          <p className="text-muted-foreground text-xs">
-                            {note}
-                          </p>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </AccordionContent>
-              </AccordionItem>
-            ))}
-          </Accordion>
         </div>
         <Link
           href="/articles/the-month-in-iron"
           className="inline-flex items-center gap-2 font-medium hover:underline"
         >
-          Why we track the Big Four <ArrowRight className="size-4" />
+          Why some variations get partial credit{" "}
+          <ArrowRight className="size-4" />
         </Link>
       </DialogContent>
     </Dialog>
@@ -129,16 +96,11 @@ export function MonthInIronHelp({ liftType, children }) {
 // Include variations even when they don't have a published guide.
 const families = BIG_FOUR_LIFT_TYPES.map((name) => ({
   name,
-  variations: CURATED_LIFTS.flatMap(({ liftType, parentLift }) => {
+  variations: CURATED_LIFTS.flatMap(({ liftType }) => {
     const parent = getBigFourParentLift(liftType);
-    return parent?.liftType === name
-      ? [
-          {
-            liftType,
-            percent: Math.round(parent.tonnageRatio * 100),
-            note: parentLift?.note,
-          },
-        ]
-      : [];
-  }),
+    if (parent?.liftType !== name) return [];
+    return parent.tonnageRatio === 1
+      ? [liftType]
+      : [`${liftType} (${Math.round(parent.tonnageRatio * 100)}%)`];
+  }).join(", "),
 }));

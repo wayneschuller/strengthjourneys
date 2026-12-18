@@ -1,4 +1,5 @@
 // Explain the monthly checks and show the same variation weights the card uses.
+import Image from "next/image";
 import Link from "next/link";
 import { CircleHelp, ArrowRight } from "lucide-react";
 import { LiftArtwork } from "@/components/lift-artwork";
@@ -16,7 +17,7 @@ import {
   getBigFourParentLift,
 } from "@/lib/lifts/lift-registry";
 
-export function MonthInIronHelp({ liftType, children }) {
+export function MonthInIronHelp({ liftType, children, hasRedRow }) {
   return (
     <Dialog>
       <DialogTrigger asChild>
@@ -31,7 +32,7 @@ export function MonthInIronHelp({ liftType, children }) {
           </button>
         )}
       </DialogTrigger>
-      <DialogContent className="max-h-[90dvh] w-[calc(100%-1rem)] overflow-y-auto rounded-xl p-5 text-sm sm:p-6">
+      <DialogContent className="max-h-[90dvh] w-[calc(100%-1rem)] gap-2 overflow-y-auto rounded-xl p-3.5 text-sm sm:gap-4 sm:p-6">
         <DialogHeader className="pr-5 text-left">
           <DialogTitle>How The Month in Iron works</DialogTitle>
           <DialogDescription>
@@ -83,10 +84,25 @@ export function MonthInIronHelp({ liftType, children }) {
         </div>
         <Link
           href="/articles/the-month-in-iron"
-          className="inline-flex items-center gap-2 font-medium hover:underline"
+          className="group bg-muted/50 hover:bg-muted flex items-center gap-3 rounded-lg p-2"
         >
-          Why some variations get partial credit{" "}
-          <ArrowRight className="size-4" />
+          <Image
+            src="/articles/the-month-in-iron/cover.jpg"
+            width={80}
+            height={54}
+            alt=""
+            className="h-12 w-16 shrink-0 rounded-md object-cover sm:w-20"
+          />
+          <span>
+            <span className="block leading-snug font-semibold">
+              {hasRedRow
+                ? "Why a red tick can be part of your best month"
+                : "How the Big Four build strength month after month"}
+            </span>
+            <span className="mt-1 flex items-center gap-1 text-xs group-hover:underline">
+              Read The Month in Iron <ArrowRight className="size-3.5" />
+            </span>
+          </span>
         </Link>
       </DialogContent>
     </Dialog>

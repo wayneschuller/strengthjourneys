@@ -184,6 +184,22 @@ export function TheMonthInIronCard({
   );
   const highlightsComplete =
     totalRevealRows > 0 && revealedRows >= totalRevealRows;
+  // Match the visible rows. The session score uses the same date last
+  // month, while the row colour follows pace. Week one stays neutral.
+  const hasRedRow =
+    stats &&
+    getCurrentMonthPhase(boundaries) !== "first-week" &&
+    ((revealedRows >= 1 && !isSessionRowOnTrack(stats.sessions, boundaries)) ||
+      Object.entries(stats.tonnageByLift).some(([name, tonnage], index) => {
+        if (revealedRows < index + 2) return false;
+        if (getTonnageCheckPassed(tonnage, boundaries) === false) return true;
+        const strength = strengthLevelStats?.[name];
+        return (
+          strength &&
+          (tonnage.current || tonnage.last) &&
+          isStrengthLevelRegressed(strength.current, strength.last)
+        );
+      }));
   const verdictHeadline = useMemo(
     () =>
       getVerdictHeadline({
@@ -394,7 +410,7 @@ export function TheMonthInIronCard({
             <CardTitle className="flex flex-wrap items-center gap-2 text-xl leading-tight min-[1650px]:text-2xl">
               {dataSource === "demo" && <DemoModeBadge />}
               {monthCardTitle}
-              <MonthInIronHelp />
+              <MonthInIronHelp hasRedRow={hasRedRow} />
             </CardTitle>
             <CardDescription>{motivationalPhrase}</CardDescription>
           </div>
@@ -467,6 +483,7 @@ export function TheMonthInIronCard({
         {stats && (
           <>
             <BigFourCriteriaTable
+              hasRedRow={hasRedRow}
               sessions={stats.sessions}
               upNextBestSets={upNextBestSets}
               tonnageByLift={stats.tonnageByLift}
@@ -1221,6 +1238,13 @@ function getComebackGoal(metric, boundaries) {
   if (!comeback || !(metric?.last > 0)) return null;
   const beforeLayoff = (metric.current ?? 0) - (metric.sinceReturn ?? 0);
   return beforeLayoff + metric.last * comeback.share;
+}
+
+function isSessionRowOnTrack(sessions, boundaries) {
+  if (!sessions.last) return true;
+  if (!boundaries.isCurrentMonthView)
+    return passesTonnageThreshold(sessions.current, sessions.last);
+  return getMetricPaceStatus(sessions, boundaries) !== "behind";
 }
 
 function getSessionsCheckPassed(sessions, boundaries) {
@@ -2189,6 +2213,7 @@ function getTonnageLastColumnTooltip(liftType) {
 // ─── Big Four Criteria Table (Strength + Tonnage per lift) ────────────────
 
 function BigFourCriteriaTable({
+  hasRedRow,
   sessions,
   upNextBestSets,
   tonnageByLift,
@@ -2275,14 +2300,7 @@ function BigFourCriteriaTable({
               : Math.max(1, Math.round(comebackGoal));
           const goalSuffix =
             comebackGoal === null ? "" : ` · goal ${sessionsGoal}`;
-          const passed =
-            baseline ||
-            (isCurrentMonthView
-              ? sessionPace === "ahead" || sessionPace === "on-pace"
-              : passesTonnageThreshold(
-                  sessions.current ?? 0,
-                  previousSessionsCompared,
-                ));
+          const passed = isSessionRowOnTrack(sessions, boundaries);
           const currentSessionsReporting = formatCurrentSessionsReporting(
             sessions.current ?? 0,
             boundaries,
@@ -2803,7 +2821,10 @@ function BigFourCriteriaTable({
                           </div>
                         )}
                       {rowHighlighted && currentVariationNames && (
-                        <MonthInIronHelp liftType={liftType}>
+                        <MonthInIronHelp
+                          liftType={liftType}
+                          hasRedRow={hasRedRow}
+                        >
                           <button
                             type="button"
                             className="text-muted-foreground text-left text-[11px] underline decoration-dotted underline-offset-2"

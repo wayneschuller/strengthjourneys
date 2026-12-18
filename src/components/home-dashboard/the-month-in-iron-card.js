@@ -4,6 +4,7 @@
  * (the Big Four first), tonnage and strength tiers.
  */
 import { useMemo, useState, useEffect, useRef } from "react";
+import { MonthInIronHelp } from "@/components/home-dashboard/month-in-iron-help";
 import Link from "next/link";
 import { motion, useInView } from "motion/react";
 import confetti from "canvas-confetti";
@@ -393,6 +394,7 @@ export function TheMonthInIronCard({
             <CardTitle className="flex flex-wrap items-center gap-2 text-xl leading-tight min-[1650px]:text-2xl">
               {dataSource === "demo" && <DemoModeBadge />}
               {monthCardTitle}
+              <MonthInIronHelp />
             </CardTitle>
             <CardDescription>{motivationalPhrase}</CardDescription>
           </div>
@@ -2801,9 +2803,14 @@ function BigFourCriteriaTable({
                           </div>
                         )}
                       {rowHighlighted && currentVariationNames && (
-                        <div className="text-muted-foreground text-[10px]">
-                          Includes {currentVariationNames}
-                        </div>
+                        <MonthInIronHelp liftType={liftType}>
+                          <button
+                            type="button"
+                            className="text-muted-foreground text-left text-[11px] underline decoration-dotted underline-offset-2"
+                          >
+                            Includes {currentVariationNames}
+                          </button>
+                        </MonthInIronHelp>
                       )}
                       {rowHighlighted && !tonnageBaseline && (
                         <div className="bg-muted/40 mt-1 h-1 w-full overflow-hidden rounded-full">

@@ -1,6 +1,6 @@
 // Community gym playlists ranked by lifter votes, with local saves and inline players.
 import { journey } from "@/lib/analytics/journey";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import Head from "next/head";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import { devLog } from "@/lib/processing-utils";
@@ -36,8 +36,7 @@ import {
   SlidersHorizontal,
   Plus,
   X,
-  ChevronLeft,
-  ChevronRight,
+  ChevronDown,
 } from "lucide-react";
 import {
   PageContainer,
@@ -47,7 +46,9 @@ import {
 import { getRelatedArticles } from "@/lib/articles";
 import { RelatedArticles } from "@/components/articles/article-cards";
 
-const ITEMS_PER_PAGE = 10;
+// Podium plus 20 cards fills two even columns; each "Show more" adds another 20.
+const INITIAL_COUNT = 23;
+const SHOW_MORE_COUNT = 20;
 
 // ---------------------------------------------------------------------------------------------------
 // ISR - Incremental Static Regeneration on Next.js
@@ -98,7 +99,7 @@ export default function GymPlaylistLeaderboard({
 }) {
   const { data: session, status: authStatus } = useSession();
   const [playlists, setPlaylists] = useState(initialPlaylists);
-  const [page, setCurrentPage] = useState(1);
+  const [visibleCount, setVisibleCount] = useState(INITIAL_COUNT);
 
   const [currentPlaylist, setCurrentPlaylist] = useState({
     id: "",
@@ -137,14 +138,13 @@ export default function GymPlaylistLeaderboard({
   const [selectedCategories, setSelectedCategories] = useState([]);
 
   // Rankings sort on scores frozen at the last view change, so a vote updates the number
-  // on the card without throwing the playlist up, down or onto another page under the
+  // on the card without throwing the playlist up or down the list under the
   // lifter's thumb. Changing tab, search or filters re-ranks with the live scores.
   const [rankScores, setRankScores] = useState(() =>
     snapshotScores(initialPlaylists),
   );
   const [search, setSearch] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const resultsRef = useRef(null);
   const { toast } = useToast();
   const prefersReducedMotion = useReducedMotion();
   const isAdmin = Boolean(session?.user?.isLeaderboardAdmin);
@@ -182,7 +182,7 @@ export default function GymPlaylistLeaderboard({
 
   const resetResults = () => {
     setPlayingId(null);
-    setCurrentPage(1);
+    setVisibleCount(INITIAL_COUNT);
     setRankScores(snapshotScores(playlists));
   };
 
@@ -446,16 +446,10 @@ export default function GymPlaylistLeaderboard({
     .sort(sortFunctions[currentTab]);
 
   const resultCount = filteredAndSortedPlaylists.length;
-  const totalPages = Math.ceil(resultCount / ITEMS_PER_PAGE);
-  // Removing the last saved playlist on a page can shrink the list.
-  const currentPage = Math.min(page, totalPages || 1);
+  const visiblePlaylists = filteredAndSortedPlaylists.slice(0, visibleCount);
+  const remainingCount = resultCount - visiblePlaylists.length;
 
-  const paginatedPlaylists = filteredAndSortedPlaylists.slice(
-    (currentPage - 1) * ITEMS_PER_PAGE,
-    currentPage * ITEMS_PER_PAGE,
-  );
-
-  // Cards enter, leave and reshuffle whenever the tab, category filter or page
+  // Cards enter, leave and reshuffle whenever the tab, category filter or list length
   // changes. Matches the lift card motion in src/pages/log.js.
   const cardTransition = prefersReducedMotion
     ? { duration: 0 }
@@ -469,13 +463,6 @@ export default function GymPlaylistLeaderboard({
   const cardExit = prefersReducedMotion
     ? { opacity: 0 }
     : { opacity: 0, scale: 0.97 };
-
-  const handlePageChange = (newPage) => {
-    setPlayingId(null);
-    setCurrentPage(newPage);
-    resultsRef.current?.focus({ preventScroll: true });
-    resultsRef.current?.scrollIntoView({ block: "start" });
-  };
 
   const togglePlay = (id) => {
     if (playingId !== id) journey("playlist_play");
@@ -520,15 +507,13 @@ export default function GymPlaylistLeaderboard({
       playlist.thumbnailStatus === "rejected",
   ).length;
 
-  // The podium only earns its place where the ranking is real: the Top tab, first page.
-  const showPodium =
-    currentTab === "top" && currentPage === 1 && paginatedPlaylists.length >= 3;
-  const podiumPlaylists = showPodium ? paginatedPlaylists.slice(0, 3) : [];
+  // The podium only earns its place where the ranking is real: the Top tab.
+  const showPodium = currentTab === "top" && visiblePlaylists.length >= 3;
+  const podiumPlaylists = showPodium ? visiblePlaylists.slice(0, 3) : [];
   const cardPlaylists = showPodium
-    ? paginatedPlaylists.slice(3)
-    : paginatedPlaylists;
-  const firstCardRank =
-    (currentPage - 1) * ITEMS_PER_PAGE + (showPodium ? 3 : 0) + 1;
+    ? visiblePlaylists.slice(3)
+    : visiblePlaylists;
+  const firstCardRank = (showPodium ? 3 : 0) + 1;
 
   const canonicalURL =
     "https://www.strengthjourneys.xyz/gym-playlist-leaderboard";
@@ -749,11 +734,7 @@ export default function GymPlaylistLeaderboard({
                 </Button>
               )}
             </div>
-            <TabsContent
-              ref={resultsRef}
-              value={currentTab}
-              className="flex scroll-mt-24 flex-col gap-4"
-            >
+            <TabsContent value={currentTab} className="flex flex-col gap-4">
               {resultCount === 0 ? (
                 <div className="text-muted-foreground flex flex-col items-center gap-3 py-12 text-center">
                   {hasFilters ? (
@@ -851,11 +832,18 @@ export default function GymPlaylistLeaderboard({
                   </div>
                 </>
               )}
-              <Pagination
-                currentPage={currentPage}
-                totalPages={totalPages}
-                onPageChange={handlePageChange}
-              />
+              {remainingCount > 0 && (
+                <Button
+                  variant="outline"
+                  className="self-center"
+                  onClick={() =>
+                    setVisibleCount((count) => count + SHOW_MORE_COUNT)
+                  }
+                >
+                  <ChevronDown />
+                  Show {Math.min(remainingCount, SHOW_MORE_COUNT)} more
+                </Button>
+              )}
               {!showPodium && <VoteWeightBanner info={voteWeight} />}
             </TabsContent>
           </Tabs>
@@ -1031,43 +1019,3 @@ const dummyPlaylists = [
     timestamp: 1725005592377,
   },
 ];
-
-const Pagination = ({ currentPage, totalPages, onPageChange }) => {
-  if (totalPages <= 1) return null;
-
-  const pages = Array.from({ length: totalPages }, (_, i) => i + 1);
-
-  return (
-    <div className="flex flex-wrap items-center justify-center gap-1">
-      <Button
-        variant="outline"
-        size="icon"
-        aria-label="Previous page"
-        onClick={() => onPageChange(currentPage - 1)}
-        disabled={currentPage === 1}
-      >
-        <ChevronLeft className="h-4 w-4" />
-      </Button>
-      {pages.map((page) => (
-        <Button
-          key={page}
-          aria-current={page === currentPage ? "page" : undefined}
-          variant={page === currentPage ? "default" : "outline"}
-          size="icon"
-          onClick={() => onPageChange(page)}
-        >
-          {page}
-        </Button>
-      ))}
-      <Button
-        variant="outline"
-        size="icon"
-        aria-label="Next page"
-        onClick={() => onPageChange(currentPage + 1)}
-        disabled={currentPage === totalPages}
-      >
-        <ChevronRight className="h-4 w-4" />
-      </Button>
-    </div>
-  );
-};

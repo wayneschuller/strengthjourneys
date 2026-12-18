@@ -1,5 +1,6 @@
 ---
 title: "The Iron and the Soul | Henry Rollins"
+author: "Henry Rollins"
 description: "In this powerful essay, Henry Rollins reflects on his journey of self-discovery through weightlifting. Originally published in Details Magazine in 1994, the piece explores how physical training shapes both body and mind."
 publishedAt: "2024-04-04T17:00:00.000Z"
 updatedAt: "2024-09-26T10:29:23.000Z"
@@ -20,7 +21,7 @@ I knew all too well. I was there to be antagonized. In sports I was laughed at. 
 
 I hated myself all the time.
 
-As stupid at it seems now, I wanted to talk like them, dress like them, carry myself with the ease of knowing that I wasn’t going to get pounded in the hallway between classes. Years passed and I learned to keep it all inside. I only talked to a few boys in my grade. Other losers. Some of them are to this day the greatest people I have ever known. Hang out with a guy who has had his head flushed down a toilet a few times, treat him with respect, and you’ll find a faithful friend forever. But even with friends, school sucked. Teachers gave me hard time.
+As stupid as it seems now, I wanted to talk like them, dress like them, carry myself with the ease of knowing that I wasn’t going to get pounded in the hallway between classes. Years passed and I learned to keep it all inside. I only talked to a few boys in my grade. Other losers. Some of them are to this day the greatest people I have ever known. Hang out with a guy who has had his head flushed down a toilet a few times, treat him with respect, and you’ll find a faithful friend forever. But even with friends, school sucked. Teachers gave me a hard time.
 
 I didn’t think much of them either.
 

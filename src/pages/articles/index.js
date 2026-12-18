@@ -81,7 +81,7 @@ export default function ArticleListingPage({
                       "@type": "Article",
                       url: `${canonicalUrl}/${article.slug}`,
                       headline: article.title,
-                      author: "Strength Journeys Staff",
+                      author: article.author,
                       datePublished: article.publishedAt,
                     },
                   }),

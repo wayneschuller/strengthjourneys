@@ -1,8 +1,8 @@
 ---
 title: "How strong am I? How do I work out my strength level?"
-description: "Work out your strength level the right way. Use Strength Journeys to compare your lifts, check your standards, estimate your 1RM, and understand what your numbers actually mean."
+description: "A 150 kg squat, 100 kg bench and 180 kg deadlift put our example lifter in the 79th percentile. Change who you compare him with and he’s in the 31st. Why?"
 publishedAt: "2026-03-25T12:00:00.000Z"
-updatedAt: "2026-04-01T10:04:30.000Z"
+updatedAt: "2026-12-18T01:54:00.000Z"
 featured: true
 categories:
   - "How Strong Am I?"
@@ -18,44 +18,32 @@ cover: "/articles/how-strong-am-i-how-do-i-work-out-my-strength-level/cover.jpg"
 coverFocus: "44% 69%"
 ---
 
-Most lifters ask “How strong am I?” when they really mean one of three different things. Do you want to know how you compare to other people? Do you want to know whether your squat or bench is beginner, intermediate, advanced, or elite? Or do you just want to know what your current rep max probably means in [one-rep-max terms](https://www.strengthjourneys.xyz/articles/what-is-an-e1rm-estimated-one-rep-max)?
+When someone asks “How strong am I?”, my first question is **compared with whom?**
 
-Start with **[How Strong Am I?](https://www.strengthjourneys.xyz/how-strong-am-i)** if you want the fastest overall answer. It compares your squat, bench press, and deadlift against different strength universes and gives you a much clearer read than gym gossip ever will.
+Take a 40-year-old man weighing 90 kg. He squats 150 kg, benches 100 kg and deadlifts 180 kg. Here’s what happens when he puts those numbers into [How Strong Am I?](/how-strong-am-i).
 
-## There Are Three Different Strength Questions
+![The same 430 kg total ranks at the 79th percentile for the general population, 64th for gym-goers, 49th for barbell lifters and 31st for powerlifting culture.](/articles/how-strong-am-i-how-do-i-work-out-my-strength-level/image-1.webp "Tap a ring to change the comparison group. Our lifter hasn’t touched the bar in the meantime.")
 
-The mistake most people make is using the wrong tool for the wrong question.
+Among people who train with barbells he’s right around the middle. At a family barbecue he might be the only person there who can deadlift four plates a side.
 
-- Use [How Strong Am I?](https://www.strengthjourneys.xyz/how-strong-am-i) when you want a percentile-style answer and a broader sense of where your strength sits.
-- Use [Strength Levels](https://www.strengthjourneys.xyz/strength-levels) when you want lift-specific standards like beginner, intermediate, advanced, and elite.
-- Use a [1RM calculator](https://www.strengthjourneys.xyz/calculator/bench-press-1rm-calculator) when you only know a heavy set of reps and want to estimate what your top-end strength probably is.
+These percentiles are estimates. The calculator uses your age, sex, bodyweight and lifts to model how you compare across four groups. A 31st percentile result in Powerlifting Culture won’t tell you where you’d place at your local meet.
 
-Those are related questions. They are not the same question. This is why people stay confused for years while claiming to be “kind of advanced” in a tone normally reserved for tax fraud.
+## Which question are you asking?
 
-## Start With the Lifts That Actually Tell You Something
+| I want to know… | Where to start |
+| --- | --- |
+| How do I compare with other people? | [How Strong Am I?](/how-strong-am-i) |
+| Is my bench beginner, intermediate, advanced or elite? | [Strength Levels](/strength-levels) |
+| I benched 80 kg for five. What might I lift for one? | [Bench Press 1RM Calculator](/calculator/bench-press-1rm-calculator) |
+| How close is my three-lift total to 1,000 lb? | [1000lb Club Calculator](/1000lb-club-calculator) |
 
-If you want a useful read on your strength, start with the big barbell lifts. They cover a lot of ground quickly and they are still the clearest benchmark for most lifters.
+Our example lifter has an Intermediate squat and deadlift and a Beginner bench. That’s more useful for planning his next block than declaring himself “kind of advanced” in a tone normally reserved for tax fraud.
+
+## Pick a lift to work on
 
 - Open the **[Squat progress guide](https://www.strengthjourneys.xyz/progress-guide/squat)** if you want help understanding what a good squat looks like and what milestones usually come next.
-- Open the **[Bench Press progress guide](https://www.strengthjourneys.xyz/progress-guide/bench-press)** if bench is the lift you care about most, which statistically you probably do.
+- Open the **[Bench Press progress guide](https://www.strengthjourneys.xyz/progress-guide/bench-press)** if bench is the lift you care about most.
 - Open the **[Deadlift progress guide](https://www.strengthjourneys.xyz/progress-guide/deadlift)** if you want a clearer sense of pulling standards, common milestones, and what counts as strong for your profile.
 - Open the **[Strict Press progress guide](https://www.strengthjourneys.xyz/progress-guide/strict-press)** if you want the humbling version of this whole process.
 
-## Which Strength Journeys Tool Should You Use?
-
-Here is the simple version.
-
-- If you want to know **how strong you are overall**, go to [How Strong Am I?](https://www.strengthjourneys.xyz/how-strong-am-i) and compare your squat, bench, and deadlift in one place.
-- If you want to know **what your lift is rated as**, go to [Strength Levels](https://www.strengthjourneys.xyz/strength-levels) and check the standards for the specific lift you care about.
-- If you only know a recent rep set, use the [Squat](https://www.strengthjourneys.xyz/calculator/squat-1rm-calculator), [Bench Press](https://www.strengthjourneys.xyz/calculator/bench-press-1rm-calculator), or [Deadlift 1RM calculator](https://www.strengthjourneys.xyz/calculator/deadlift-1rm-calculator) that matches your lift so you can estimate your max before comparing it to standards.
-- If you want the more emotionally damaging version, use the [1000lb Club Calculator](https://www.strengthjourneys.xyz/1000lb-club-calculator) to see how your squat, bench, and deadlift total stacks up as one [combined milestone](https://www.strengthjourneys.xyz/articles/the-magic-numbers-of-strength-iconic-milestones-for-lifters).
-
-## What Actually Matters
-
-A label is useful. Context is better. A percentile is useful. Progress is better. The point of these tools is not to hand you a personality. The point is to show you where your lifts stand right now so you can decide what to work on next.
-
-You do not need to chase random numbers from strangers online. You do not need to build your self-worth around whether your [bench](https://www.strengthjourneys.xyz/articles/what-is-a-good-bench-press-by-age-weight-and-experience) is “advanced.” You just need a clean starting point, a real comparison, and enough honesty to keep training from there.
-
-## Start Here
-
-If you want the clearest first answer, open **[How Strong Am I?](https://www.strengthjourneys.xyz/how-strong-am-i)**. If you already know the lift you want to judge, go straight to [Strength Levels](https://www.strengthjourneys.xyz/strength-levels). Then get back under the bar and give yourself a better problem to have.
+If you only know a recent set of reps, [estimate your one-rep max](/calculator) first. Keep a record of the actual set too. When you come back in three months and bench 80 kg for eight, you’ll know you’ve made progress even if the label hasn’t budged.

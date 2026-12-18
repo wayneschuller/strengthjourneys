@@ -3,6 +3,7 @@ title: "The Month in Iron: A Simple Monthly Challenge for Lifters"
 description: "Do safety bar squats count? See how the Big Four, their variations and a handful of green ticks can help you read a month of training."
 publishedAt: "2026-12-18T01:30:00.000Z"
 updatedAt: "2026-12-18T01:39:00.000Z"
+featured: true
 categories:
   - "Home Dashboard"
   - "Tonnage Metrics"

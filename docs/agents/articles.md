@@ -43,6 +43,7 @@ coverAlt: "A lifter locking out a heavy bench press"
 | Field | Required | What it does |
 | --- | --- | --- |
 | `title` | yes | H1, page title, cards, JSON-LD headline |
+| `author` | no | Name of an individual author for Article structured data. Defaults to Strength Journeys Staff |
 | `description` | recommended | Meta description, standfirst under the H1, card text. Keep it under ~200 characters |
 | `publishedAt` | yes | Publish date shown on the article and its cards. Set it when you publish |
 | `updatedAt` | no | `dateModified` in JSON-LD and `lastmod` in the sitemap. Defaults to `publishedAt` |

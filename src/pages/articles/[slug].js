@@ -84,10 +84,7 @@ export default function ArticlePost({ article, relatedArticles }) {
             url: canonicalUrl,
             mainEntityOfPage: canonicalUrl,
             image: ogImageUrl,
-            author: {
-              "@type": "Organization",
-              name: "Strength Journeys Staff",
-            },
+            author: article.author,
             publisher: {
               "@type": "Organization",
               name: "Strength Journeys",

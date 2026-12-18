@@ -101,7 +101,7 @@ export default function ArticleArchivePage({
                     "@type": "Article",
                     url: `${siteBaseUrl}/articles/${article.slug}`,
                     headline: article.title,
-                    author: "Strength Journeys Staff",
+                    author: article.author,
                     datePublished: article.publishedAt,
                   },
                 })),

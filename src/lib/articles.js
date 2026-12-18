@@ -31,6 +31,7 @@ const OWN_SITE_PATTERN = /^https?:\/\/(www\.)?strengthjourneys\.xyz(\/|$)/i;
 
 const FRONTMATTER_FIELDS = new Set([
   "title",
+  "author",
   "description",
   "publishedAt",
   "updatedAt",
@@ -215,12 +216,16 @@ function parseArticleFile(fileName) {
     );
   }
 
+  const author = readText(data, "author", fail);
   const publishedAt = toIsoDate(data.publishedAt, "publishedAt", fail);
 
   return {
     fileName,
     slug,
     title,
+    author: author
+      ? { "@type": "Person", name: author }
+      : { "@type": "Organization", name: "Strength Journeys Staff" },
     description: readText(data, "description", fail),
     publishedAt,
     updatedAt: data.updatedAt

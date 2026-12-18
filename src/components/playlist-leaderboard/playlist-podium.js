@@ -82,7 +82,9 @@ function PodiumTile({
         {...artProps}
         className={cn(
           "group ring-offset-background focus-visible:ring-ring relative block aspect-square shrink-0 overflow-hidden rounded-xl ring-2 ring-offset-2 transition-transform hover:scale-[1.02] focus-visible:outline-none sm:w-full",
-          "w-20 self-start min-[370px]:w-24",
+          "w-20 self-start min-[370px]:w-24 sm:self-center",
+          // Cover art is usually about 300px, so stop growing before it goes soft.
+          isFirst ? "sm:max-w-72" : "sm:max-w-60",
           style.ring,
         )}
       >
@@ -92,7 +94,7 @@ function PodiumTile({
             alt={`${playlist.title} cover art`}
             fill
             unoptimized
-            sizes="(min-width: 768px) 320px, 33vw"
+            sizes="(min-width: 640px) 288px, 96px"
             className="object-cover"
             onError={() => setHasThumbnailError(true)}
           />
@@ -199,7 +201,7 @@ export function PlaylistPodium({
 
   return (
     <div className="mb-1">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_1.25fr_1fr] sm:items-end sm:gap-5">
+      <div className="mx-auto grid max-w-4xl grid-cols-1 gap-4 sm:grid-cols-[1fr_1.25fr_1fr] sm:items-end sm:gap-5">
         {PODIUM_RANKS.map((rank) => {
           const playlist = playlists[rank - 1];
           return (

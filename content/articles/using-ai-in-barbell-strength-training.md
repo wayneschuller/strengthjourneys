@@ -27,19 +27,19 @@ Open **See exactly what the coach receives**. Your browser prepares the summary.
 
 ## Three conversations to try
 
-### Has my bench really stalled?
+### [Has my bench really stalled?](/ai-lifting-assistant?resetChat=1&aiPrompt=Using%20my%20recent%20sessions%20and%20personal%20records%2C%20has%20my%20bench%20really%20stalled%3F%20Compare%20my%20bench%20work%20with%20my%20previous%20best%20sets%20of%20five.)
 
 With **Recent sessions** selected, ask the coach to list the dates you benched. Then ask it to count how many were logged as Bench Press and how many were close grip or incline.
 
 If you’ve spent the last month doing close grips, that’s useful context for a disappointing bench day. Switch on **Personal records** and ask how your best sets of five compare with your previous bests.
 
-### Which lift have I been neglecting?
+### [Which lift have I been neglecting?](/ai-lifting-assistant?resetChat=1&aiPrompt=Using%20my%20lift%20frequency%20summary%2C%20which%20of%20my%20main%20lifts%20have%20I%20neglected%20longest%3F%20When%20did%20I%20last%20train%20each%3F)
 
 Choose **Lift frequency** and ask, “Which of my main lifts has gone the longest without a session? When did I last train it?”
 
 You know whether you deliberately took a break from deadlifting or simply ran out of time three Fridays in a row. Tell the coach which it was and ask how you might rearrange next week.
 
-### Am I doing more work than usual?
+### [Am I doing more work than usual?](/ai-lifting-assistant?resetChat=1&aiPrompt=Using%20my%20training%20load%20summary%2C%20compare%20my%20latest%20Back%20Squat%20tonnage%20with%20my%2012-month%20average%20for%20that%20lift.%20Show%20me%20the%20numbers.)
 
 Select **Training load** and try, “Compare my latest Back Squat tonnage with my 12-month average for that lift. Show me the numbers.”
 

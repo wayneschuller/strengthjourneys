@@ -21,7 +21,7 @@ You can ask the [Strength Journeys AI assistant](/ai-lifting-assistant) general 
 
 ![The assistant’s Personalize dialog showing a separate athlete profile switch and five training history options.](/articles/using-ai-in-barbell-strength-training/image-1.webp "You can share training history from a linked Google Sheet or an imported file. Your athlete profile is a separate choice.")
 
-Switching on training history selects all five options. For that bench question, leave just **Recent sessions** ticked. It shares sets and notes from up to 20 sessions. If you’ve written something personal in your log, it’s worth knowing that before you send a message.
+Switching on training history selects all five options. For that bench question, leave just **Recent sessions** ticked. The coach gets a count and dates for each lift across your last 20 sessions. Five sets of bench on a Friday count as one bench day. Sets and notes go in newest first, as space allows. If you’ve written something personal in your log, it’s worth knowing that before you send a message.
 
 Open **See exactly what the coach receives**. Your browser prepares the summary. Each time you send a message, the selected information goes to the AI model you chose along with your question. Switch off anything you’d rather leave out.
 

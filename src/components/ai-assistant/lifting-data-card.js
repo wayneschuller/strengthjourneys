@@ -1,3 +1,4 @@
+// Controls which parts of the training log the lifter shares with the coach.
 import Link from "next/link";
 
 import {
@@ -242,7 +243,7 @@ export function LiftingDataCard({
           keyName: "sessionData",
           label: "Recent sessions",
           detail:
-            "Every set of your last 20 sessions, with personal bests marked and your notes",
+            "Lift counts and dates for your last 20 sessions, plus sets, bests and notes from the newest sessions that fit",
         })}
         {renderTrainingOption({
           id: "records-checkbox",

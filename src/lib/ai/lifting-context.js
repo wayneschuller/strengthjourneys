@@ -37,9 +37,6 @@ import { describeDaysAgo, getDaysBetweenYmd, shiftYmd } from "@/lib/date-utils";
 // same size whether someone trains daily or weekly: three sessions a week
 // covers about six weeks, one a week covers about five months.
 const RECENT_SESSION_COUNT = 20;
-// Safety net for sessions with many lifts: session blocks stop at this many
-// characters, newest first, so they never crowd the other sections out.
-const RECENT_SESSIONS_MAX_CHARS = 7000;
 // The lifter's own words on a set: how it felt, a cue, a niggle. Long notes
 // are cut so one essay cannot eat the session budget.
 const NOTE_MAX_CHARS = 120;
@@ -156,8 +153,13 @@ export function buildLiftingContext({
       )
     : {};
 
+  const recent =
+    hasTraining && (options.frequency || options.sessionData)
+      ? groupRecentSessions(tail)
+      : null;
   const sections = [
     buildAboutSection({ ctx, options, bio, latestDate, hasTraining, meetDays }),
+    recent && buildSessionCounts(recent, mainLifts, options.sessionData),
     bio && buildProfileSection(bio, unit),
     bio?.bodyweightSeries?.length > 0 &&
       step("Bodyweight", () =>
@@ -191,15 +193,24 @@ export function buildLiftingContext({
       step("Training load", () =>
         buildTrainingLoadSection({ sessionTonnageLookup, mainLifts, ctx }),
       ),
-    hasTraining &&
-      options.sessionData &&
-      step("Recent sessions", () =>
-        buildRecentSessionsSection({ tail, lifts, mainLifts, ctx }),
-      ),
     bio && buildStandardsSection({ mainLifts, standards, unit }),
   ];
 
-  const text = combineSections(sections, MAX_CHAT_METADATA_CHARS);
+  let text = combineSections(sections, MAX_CHAT_METADATA_CHARS);
+  // Spend the remaining space on whole sessions. A fixed allowance could
+  // drop the entire set history when the other sections ran long.
+  if (recent && options.sessionData) {
+    const details = step("Recent sessions", () =>
+      buildRecentSessionsSection(
+        recent,
+        lifts,
+        mainLifts,
+        ctx,
+        MAX_CHAT_METADATA_CHARS - text.length - 2,
+      ),
+    );
+    if (details) text += "\n\n" + details;
+  }
   // Only once there is training data: before the log loads, builds are empty
   // and would just be noise in the console.
   if (hasTraining)
@@ -224,7 +235,12 @@ function getRecentTail(parsedData, today) {
 
   for (let i = parsedData.length - 1; i >= 0; i -= 1) {
     const entry = parsedData[i];
-    if (!entry.date) continue;
+    if (
+      !entry.date ||
+      !entry.liftType ||
+      !(entry.reps > 0 || isMissedSet(entry))
+    )
+      continue;
     if (entry.date !== previousDate) {
       if (entry.date < cutoff12m && sessionCount >= RECENT_SESSION_COUNT) break;
       previousDate = entry.date;
@@ -232,7 +248,6 @@ function getRecentTail(parsedData, today) {
     }
     // Missed attempts (0 reps) stay in: a miss and its note are often what
     // the lifter most wants to talk about. Records and trends skip them.
-    if (!entry.liftType || !(entry.reps > 0 || isMissedSet(entry))) continue;
     tail.push(entry);
   }
 
@@ -558,7 +573,7 @@ function buildTrainingLoadSection({ sessionTonnageLookup, mainLifts, ctx }) {
   return section("training load (tonnage), last 12 months", lines);
 }
 
-function buildRecentSessionsSection({ tail, lifts, mainLifts, ctx }) {
+function groupRecentSessions(tail) {
   const byDate = new Map();
   for (let i = tail.length - 1; i >= 0; i -= 1) {
     const entry = tail[i];
@@ -569,8 +584,48 @@ function buildRecentSessionsSection({ tail, lifts, mainLifts, ctx }) {
     byDate.get(entry.date).unshift(entry);
   }
 
+  return byDate;
+}
+
+// Count dates here so a model needn't infer frequency from repeated sets,
+// partial session details or the separate six-week comparison.
+function buildSessionCounts(byDate, mainLifts, shareSessions) {
+  const dates = [...byDate.keys()];
+  const byLift = new Map(mainLifts.map((name) => [name, []]));
+  for (const [date, entries] of byDate) {
+    for (const name of new Set(entries.map((entry) => entry.liftType))) {
+      if (!byLift.has(name)) {
+        if (!shareSessions) continue;
+        byLift.set(name, []);
+      }
+      byLift.get(name).push(date);
+    }
+  }
+  const title = `sessions per lift in the last ${dates.length} training sessions (${dates.at(-1)} to ${dates[0]}), variations counted separately`;
+  const counts = [...byLift]
+    .filter(([, days]) => !shareSessions || days.length)
+    .map(([name, days]) => {
+      const detail =
+        shareSessions && days.length ? ` on ${days.join(", ")}` : "";
+      return `${name}: ${days.length} of ${dates.length} sessions${detail}`;
+    });
+  // Many unique custom exercises can fill the entire request. Preserve
+  // the main lift counts and leave space for the latest workout.
+  const summary = section(title, counts);
+  if (shareSessions && summary.length > MAX_CHAT_METADATA_CHARS / 3)
+    return buildSessionCounts(
+      byDate,
+      mainLifts.filter((name) => byLift.get(name).length),
+      false,
+    );
+  return summary;
+}
+
+function buildRecentSessionsSection(byDate, lifts, mainLifts, ctx, budget) {
+  const title = (count) =>
+    `last ${count} sessions, newest first, every set in logged order`;
   const blocks = [];
-  let chars = 0;
+  let chars = `## ${title(byDate.size)}`.length;
   for (const [date, sessionEntries] of byDate) {
     const block = formatSessionBlock(
       date,
@@ -579,16 +634,13 @@ function buildRecentSessionsSection({ tail, lifts, mainLifts, ctx }) {
       mainLifts,
       ctx,
     );
-    if (chars + block.length + 1 > RECENT_SESSIONS_MAX_CHARS) break;
+    if (chars + block.length + 1 > budget) break;
     blocks.push(block);
     chars += block.length + 1;
   }
 
   if (blocks.length === 0) return "";
-  return section(
-    `last ${blocks.length} sessions, newest first, every set in logged order`,
-    blocks,
-  );
+  return section(title(blocks.length), blocks);
 }
 
 function buildStandardsSection({ mainLifts, standards, unit }) {

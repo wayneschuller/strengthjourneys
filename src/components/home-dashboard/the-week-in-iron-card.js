@@ -574,10 +574,7 @@ export function TheWeekInIronCard({
   );
 
   const unit = stats?.nativeUnit ?? (isMetric ? "kg" : "lb");
-  const nextLiftPlan = useNextLiftPlan({
-    referenceDate: boundaries.todayStr,
-    dashboardStage,
-  });
+  const weekWon = boundaries.isCurrentWeek && stats?.sessions.current >= 3;
 
   const viewPreviousWeek = () => {
     setWeekOffset((prev) => Math.min(maxWeekOffset, prev + 1));
@@ -712,7 +709,7 @@ export function TheWeekInIronCard({
             <>
               {/* Celebrate only. A week short of three gets no banner at all,
                   so this never reads as a shortfall. */}
-              {boundaries.isCurrentWeek && stats.sessions.current >= 3 && (
+              {weekWon && (
                 <WeekWonBanner
                   sessionCount={stats.sessions.current}
                   mondayStr={boundaries.mondayStr}
@@ -746,20 +743,22 @@ export function TheWeekInIronCard({
                       weeklySessionRows,
                     )}
                   >
-                    {stats.sessions.current >= 3 &&
-                      stats.tonnage.current > 0 && (
-                        <WeekTonnageComparison
-                          weekTonnage={stats.tonnage.current}
-                          avgTonnage={avgTonnage}
-                          unit={unit}
-                        />
-                      )}
-                    <StartLiftPrompt
-                      showIntro={false}
-                      nextLiftPlan={nextLiftPlan}
-                      showStarterButtons={stats.sessions.current < 3}
-                      trainedLiftTypes={stats.liftTypes}
-                    />
+                    {weekWon && stats.tonnage.current > 0 && (
+                      <WeekTonnageComparison
+                        weekTonnage={stats.tonnage.current}
+                        avgTonnage={avgTonnage}
+                        unit={unit}
+                      />
+                    )}
+                    {weekWon ? (
+                      <LogAnyLiftButton />
+                    ) : (
+                      <WeeklyLiftPrompt
+                        referenceDate={boundaries.todayStr}
+                        dashboardStage={dashboardStage}
+                        trainedLiftTypes={stats.liftTypes}
+                      />
+                    )}
                   </WeekSection>
                   {/* Asks for a weigh-in when the last is over four weeks
                       old, or there has never been one; otherwise a
@@ -1340,11 +1339,12 @@ function getNextStepCopy(stats, streakStats, boundaries, weeklySessionRows) {
   if (boundaries.isCurrentWeek && hasLiftedToday) return null;
 
   if (boundaries.isCurrentWeek) {
+    if (stats.sessions.current >= 3) {
+      return "Solid week already. Rest if you need it, or log another session if your programming calls for it.";
+    }
     const missingCopy = getMissingBigFourCopy(stats.liftTypes);
     const base =
-      stats.sessions.current >= 3
-        ? "Solid week already. Rest if you need it, or log another session if your programming calls for it."
-        : "You’ve put work in this week. When you’re ready, pick your next session.";
+      "You’ve put work in this week. When you’re ready, pick your next session.";
     return missingCopy ? `${base} ${missingCopy}` : base;
   }
 
@@ -1353,9 +1353,21 @@ function getNextStepCopy(stats, streakStats, boundaries, weeklySessionRows) {
     : "A couple of sessions logged this week.";
 }
 
+// Once the week is won, leave the plan in /log so the recap doesn't
+// request another workout or keep nudging the lifter about skipped lifts.
+function WeeklyLiftPrompt({ referenceDate, dashboardStage, trainedLiftTypes }) {
+  const nextLiftPlan = useNextLiftPlan({ referenceDate, dashboardStage });
+  return (
+    <StartLiftPrompt
+      showIntro={false}
+      nextLiftPlan={nextLiftPlan}
+      trainedLiftTypes={trainedLiftTypes}
+    />
+  );
+}
+
 function StartLiftPrompt({
   showIntro = true,
-  showStarterButtons = true,
   showLiftCoaching = false,
   trainedLiftTypes = [],
   nextLiftPlan = null,
@@ -1390,15 +1402,13 @@ function StartLiftPrompt({
       {!showLiftCoaching && <CoachPlanStatus plan={nextLiftPlan} />}
       {/* A lifter with no sessions yet still needs to learn which lift is
           which, so the described starter tiles stay until the first log. */}
-      {/* Today's AI suggestion (the coach plan) shows whatever the week holds:
-          it has already weighed what was trained. */}
       {nextLiftPlan?.source === "coach" && !showLiftCoaching ? (
         <BigFourNextUp
           variant="compact"
           plan={nextLiftPlan}
           getHref={getStartLiftHref}
         />
-      ) : showStarterButtons && hasNextUp && !showLiftCoaching ? (
+      ) : hasNextUp && !showLiftCoaching ? (
         <BigFourNextUp
           variant="compact"
           plan={nextLiftPlan}
@@ -1407,7 +1417,7 @@ function StartLiftPrompt({
           // plan is the next workout, squat included, trained or not.
           excludeLiftTypes={trainedLiftTypes}
         />
-      ) : showStarterButtons && starters.length > 0 ? (
+      ) : starters.length > 0 ? (
         <div className="grid grid-cols-2 gap-3">
           {starters.map(({ liftType, icon }) => (
             <Link
@@ -1438,17 +1448,24 @@ function StartLiftPrompt({
           ))}
         </div>
       ) : null}
-      <Button
-        asChild
-        className="log-pill w-full justify-center gap-2 rounded-full bg-zinc-700 text-zinc-50 shadow-sm transition-colors hover:bg-zinc-600 focus-visible:ring-zinc-700 dark:bg-zinc-300 dark:text-zinc-950 dark:hover:bg-zinc-200"
-      >
-        <Link href="/log">
-          <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
-          <span className="sm:hidden">Log</span>
-          <span className="hidden sm:inline">Log any lift</span>
-        </Link>
-      </Button>
+      <LogAnyLiftButton />
     </div>
+  );
+}
+
+function LogAnyLiftButton() {
+  return (
+    <Button
+      data-copy-exclude
+      asChild
+      className="log-pill w-full justify-center gap-2 rounded-full bg-zinc-700 text-zinc-50 shadow-sm transition-colors hover:bg-zinc-600 focus-visible:ring-zinc-700 dark:bg-zinc-300 dark:text-zinc-950 dark:hover:bg-zinc-200"
+    >
+      <Link href="/log">
+        <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
+        <span className="sm:hidden">Log</span>
+        <span className="hidden sm:inline">Log any lift</span>
+      </Link>
+    </Button>
   );
 }
 

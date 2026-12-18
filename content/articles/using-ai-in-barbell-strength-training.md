@@ -2,7 +2,7 @@
 title: "What Happens When an AI Coach Can Read Your Training Log?"
 description: "Ask the AI coach about a stalled bench, a neglected lift or your next workout. Here’s how to choose which parts of your log it can see."
 publishedAt: "2024-09-14T21:49:42.893Z"
-updatedAt: "2026-12-18T01:54:00.000Z"
+updatedAt: "2026-12-18T02:02:00.000Z"
 featured: true
 categories:
   - "AI Lifting Assistant"
@@ -47,9 +47,13 @@ Check the answer against your [squat chart](/progress-guide/squat) and the summa
 
 ## Between sets
 
-It is easy to feel discouraged or mentally drained during a long-term strength journey. While [progress charts](https://www.strengthjourneys.xyz/visualizer) can be motivating, sometimes hearing a voice that acknowledges your data and reminds you of how far you've come can be even more powerful.
+I’ve often found the AI coach too conservative for my liking.
 
-If you’ve got half an hour left in the gym, tell the coach what you’ve done, what equipment is free and which lift matters most today. Ask what it would leave out.
+Then I had a few bouts of dizziness doing the strict press. I found the assistant very helpful. It helped me see it was time to back off.
+
+And I did.
+
+On a more ordinary day, if you’ve got half an hour left in the gym, tell the coach what you’ve done, what equipment is free and which lift matters most today. Ask what it would leave out.
 
 At the very least, an AI chat between sets provides more value than doomscrolling social media.
 

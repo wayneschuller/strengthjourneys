@@ -2,7 +2,7 @@
 title: "How Often Should I Test My One-Rep Max?"
 description: "A heavy single and a true max are different things. Here’s when I’d test a one-rep max, when I’d wait and why I still remember a bench triple I never followed up."
 publishedAt: "2024-08-10T17:25:00.000Z"
-updatedAt: "2026-12-18T01:54:00.000Z"
+updatedAt: "2026-12-18T02:02:00.000Z"
 featured: true
 categories:
   - "One Rep Max Calculator"
@@ -14,13 +14,15 @@ cover: "/articles/how-often-should-i-test-my-one-rep-max/cover.jpg"
 
 **You don’t have to test your one-rep max on a fixed schedule.** If you compete, meet day is an obvious time to find out what you can lift. If you’re curious, the end of a good training block is a sensible time to consider it. If you’re happy watching your sets of five improve, you can go years without testing a max.
 
-There is one occasion when I wish I’d done it.
+Mind you, there are two triples in my log that still make me wonder.
 
-## The bench single I missed
+## What could I have lifted for one?
 
-I hit a bench press triple PR but didn’t test a heavy single that month. I got sick shortly afterwards and didn’t reach that level again for two years.
+I benched **125 kg for three**. That was a PR, and I never tested my single while I was in that sort of form. My bench went backwards for a few years. By the time I finally benched 130 kg, I’d had plenty of time to wonder whether I could have done it back then.
 
-I know what I could bench for three that month. I’ll always wonder what I could have benched for one.
+I did much the same thing with my back squat. I got **175 kg for three** and left the single untested. My best single is still 182.5 kg.
+
+Could I have beaten 182.5 kg when I was squatting 175 kg for three? Maybe. I can put that triple into a calculator as often as I like, but I’ll never know.
 
 If you’ve been hitting [personal records](/lift-explorer) for reps and you’d love to know what you can do for a single, that might be a good reason to plan a test.
 

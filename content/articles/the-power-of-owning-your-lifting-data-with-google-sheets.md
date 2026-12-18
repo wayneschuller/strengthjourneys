@@ -2,7 +2,7 @@
 title: "The Power of Owning Your Lifting Data with Google Sheets"
 description: "I’ve kept twelve years of lifting history. Here’s how to bring old workouts into a Google Sheet you own, even if you still love the app you use in the gym."
 publishedAt: "2025-09-05T06:58:00.000Z"
-updatedAt: "2026-12-18T01:54:00.000Z"
+updatedAt: "2026-12-18T02:02:00.000Z"
 featured: true
 categories:
   - "Home Dashboard"
@@ -13,7 +13,11 @@ categories:
 cover: "/articles/the-power-of-owning-your-lifting-data-with-google-sheets/cover.jpg"
 ---
 
-I’ve got twelve years of barbell training in a Google Sheet. I’ve also built an entire web application around it.
+My gym used Wodify. I was also paying for my own BTWB subscription because it had some other features I liked.
+
+Then the gym closed.
+
+My training history was scattered across different places. With Strength Journeys I’ve been able to merge it all into one Google Sheet, right back to 2014.
 
 If Strength Journeys disappears tomorrow, I still have my workouts.
 

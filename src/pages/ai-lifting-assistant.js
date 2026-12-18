@@ -1713,7 +1713,8 @@ function getMostRecentSessionDate(parsedData) {
 }
 
 /**
- * The latest session's headline set, by the same checks as the log's badges:
+ * The latest session's headline set, from the log's badges that pass the
+ * stricter headline checks:
  * a lifetime best (heaviest wins), else the longest "best in", else the
  * highest place in the year before it. Warm-ups and first ever sets are
  * never milestones. See findSessionBestSince in lib/best-since.js.
@@ -1734,6 +1735,7 @@ function getLatestSessionPR(parsedData) {
   let best = null;
   for (const [set, answer] of findDayStandouts(parsedData, sets, latestDate, {
     includeLifetime: true,
+    headlineOnly: true,
   })) {
     const weight = getStandoutWeight(answer, latestDate);
     const kg = toKg(set.weight, set.unitType);

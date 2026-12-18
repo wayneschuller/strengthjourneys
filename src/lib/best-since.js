@@ -127,9 +127,10 @@ export function processBestSince(entries) {
  * @param {Array} sets - One lift's sets from the session, as drawn.
  * @param {string} liftType
  * @param {string} date - The session's day, YYYY-MM-DD.
- * @param {{includeLifetime?: boolean}} [options] - Also answer a set nothing
- *   earlier had matched, with `{lifetime: true}`. The log leaves these out
- *   because its lifetime rankings already celebrate them.
+ * @param {Object} [options]
+ * @param {boolean} [options.includeLifetime] Also return lifetime bests.
+ * @param {boolean} [options.headlineOnly] Require a substantial set with
+ *   enough history to lead the coach's greeting.
  * @returns {Array<{since?: string, previous?: Object, rank?: number,
  *   lifetime?: boolean}|null>} In the order of `sets`. `previous` is the last
  *   earlier entry that matched or beat the set. `rank` is set for a place in
@@ -140,7 +141,7 @@ export function findSessionBestSince(
   sets,
   liftType,
   date,
-  { includeLifetime = false } = {},
+  { includeLifetime = false, headlineOnly = false } = {},
 ) {
   const marks = sets.map((set) => {
     if (set._pending || !(set.reps > 0) || !(set.weight > 0)) return null;
@@ -166,6 +167,7 @@ export function findSessionBestSince(
   const yearStart = `${Number(date.slice(0, 4)) - 1}${date.slice(4)}`;
   let lastTrained = null;
   let yearEffort = 0;
+  let yearKg = 0;
   for (let n = (entries?.length ?? 0) - 1; n >= 0 && found.size; n--) {
     const entry = entries[n];
     const inYear = entry.date >= yearStart;
@@ -177,8 +179,10 @@ export function findSessionBestSince(
       kg: toKg(entry.weight, entry.unitType),
       reps: entry.reps,
     };
-    if (inYear)
+    if (inYear) {
       yearEffort = Math.max(yearEffort, estimateE1RM(earlier.reps, earlier.kg));
+      yearKg = Math.max(yearKg, earlier.kg);
+    }
     for (const [i, f] of found) {
       const isMatch = matches(earlier, marks[i]);
       if (isMatch && !f.previous) f.previous = entry;
@@ -191,6 +195,19 @@ export function findSessionBestSince(
   return sets.map((set, i) => {
     const f = found.get(i);
     if (!f || marks[i].effort < yearEffort * MIN_YEAR_EFFORT) return null;
+    // A badge can reward trying a new rep range. To lead the chat, the
+    // set also needs to hold up against this lift's stronger work. A load
+    // at the year's ceiling speaks for itself even with few comparable days.
+    if (headlineOnly) {
+      const mark = marks[i];
+      if (
+        !yearKg ||
+        mark.effort < Math.max(warmUpBelow, yearEffort * WARM_UP_EFFORT)
+      )
+        return null;
+      if (f.days.size < MIN_YEAR_RANK_DAYS && mark.kg + KG_EPSILON < yearKg)
+        return null;
+    }
     if (!f.previous)
       return includeLifetime && lastTrained ? { lifetime: true } : null;
     const since = f.previous.date;
@@ -215,7 +232,7 @@ export function findSessionBestSince(
  * @param {Array} entries - Parsed lift entries, oldest first.
  * @param {Array} sets - The day's sets, in the order they were logged.
  * @param {string} date - YYYY-MM-DD.
- * @param {{includeLifetime?: boolean}} [options]
+ * @param {{includeLifetime?: boolean, headlineOnly?: boolean}} [options]
  * @returns {Map<Object, Object>} Each set with an answer, to that answer.
  */
 export function findDayStandouts(entries, sets, date, options) {

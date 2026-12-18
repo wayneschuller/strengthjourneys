@@ -60,6 +60,53 @@ export const useTimer = () => useContext(TimerContext);
 // cheap. The display only reads a timestamp, so this is purely refresh rate.
 const TICK_INTERVAL_MS = 250;
 
+// One workout per tab. Save on controls, never on ticks or unload (mobile
+// browsers can discard a tab without giving it a chance to run cleanup).
+const CLOCK_KEY = "SJ_workoutClock";
+const MAX_CLOCK_AGE_MS = 12 * 60 * 60 * 1000;
+
+function saveClock(startedAt, bankedMs, restActive) {
+  try {
+    if (startedAt === null && !bankedMs && !restActive) {
+      sessionStorage.removeItem(CLOCK_KEY);
+      return;
+    }
+    sessionStorage.setItem(
+      CLOCK_KEY,
+      JSON.stringify({
+        running: startedAt !== null,
+        bankedMs,
+        restActive,
+        savedAt: startedAt ?? Date.now(),
+      }),
+    );
+  } catch {
+    // The in-memory clock still works when storage is blocked.
+  }
+}
+
+function loadClock() {
+  try {
+    const clock = JSON.parse(sessionStorage.getItem(CLOCK_KEY));
+    if (!clock) return null;
+    const { running, bankedMs, restActive, savedAt } = clock;
+    const age = Date.now() - savedAt;
+    if (
+      Number.isSafeInteger(savedAt) &&
+      age >= 0 &&
+      age < MAX_CLOCK_AGE_MS &&
+      typeof running === "boolean" &&
+      Number.isSafeInteger(bankedMs) &&
+      bankedMs >= 0 &&
+      typeof restActive === "boolean"
+    )
+      return clock;
+  } catch {
+    // Ignore unavailable or malformed storage.
+  }
+  return null;
+}
+
 // How long a ping stays visually lit after it comes due. Long enough to catch
 // from across a gym floor, short enough that the clock returns to normal before
 // the next set.
@@ -84,6 +131,7 @@ function useStopwatchTicks(running, refresh) {
 }
 
 export const TimerProvider = ({ children }) => {
+  const [clockReady, setClockReady] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [isRunning, setIsRunning] = useState(false);
 
@@ -130,19 +178,30 @@ export const TimerProvider = ({ children }) => {
     return bankedMsRef.current + runningLegMs;
   }, []);
 
-  const resetClock = useCallback((run) => {
+  const resetClock = useCallback((run, rest) => {
     bankedMsRef.current = 0;
     startedAtRef.current = run ? Date.now() : null;
     soundedPingsRef.current = 0;
     setElapsedMs(0);
+    setRestActive(rest);
+    setIsRunning(run);
+    saveClock(startedAtRef.current, 0, rest);
   }, []);
 
-  // Repair a missing start timestamp before the first refresh so a
-  // running clock can never be stranded at zero.
+  // Restore after hydration, before /timer can auto-start a fresh clock.
   useEffect(() => {
-    if (isRunning && startedAtRef.current === null)
-      startedAtRef.current = Date.now();
-  }, [isRunning]);
+    const clock = loadClock();
+    if (clock) {
+      startedAtRef.current = clock.running ? clock.savedAt : null;
+      bankedMsRef.current = clock.bankedMs;
+      soundedPingsRef.current = null;
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage is only available after hydration.
+      setElapsedMs(readElapsedMs());
+      setRestActive(clock.restActive);
+      setIsRunning(clock.running);
+    }
+    setClockReady(true);
+  }, [readElapsedMs]);
 
   const refreshClock = useCallback(
     () => setElapsedMs(readElapsedMs()),
@@ -207,6 +266,11 @@ export const TimerProvider = ({ children }) => {
 
   // Sound each ping once as it comes due.
   useEffect(() => {
+    // Seed from the restored preferences without replaying missed alarms.
+    if (clockReady && soundedPingsRef.current === null) {
+      soundedPingsRef.current = pingCount;
+      return;
+    }
     if (!isRunning) return;
     if (pingCount <= soundedPingsRef.current) return;
 
@@ -221,7 +285,7 @@ export const TimerProvider = ({ children }) => {
       ping_interval_seconds: pingIntervalSeconds,
       ping_number: pingCount,
     });
-  }, [pingCount, pingIntervalSeconds, isMuted, isRunning]);
+  }, [clockReady, pingCount, pingIntervalSeconds, isMuted, isRunning]);
 
   const handleStartStop = useCallback(() => {
     primeAudio();
@@ -237,36 +301,27 @@ export const TimerProvider = ({ children }) => {
       setIsRunning(true);
     }
 
+    saveClock(startedAtRef.current, bankedMsRef.current, restActive);
     gaEvent(GA_EVENT_TAGS.TIMER_START_STOP_TOGGLE);
-  }, [isRunning, readElapsedMs]);
+  }, [isRunning, readElapsedMs, restActive]);
 
   const handleReset = useCallback(() => {
-    setRestActive(false);
-    resetClock(false);
-    setIsRunning(false);
+    resetClock(false, false);
 
     gaEvent(GA_EVENT_TAGS.TIMER_RESET);
   }, [resetClock]);
 
   const handleRestart = useCallback(() => {
     primeAudio();
-    resetClock(true);
-    setIsRunning(true);
+    resetClock(true, restActive);
 
     gaEvent(GA_EVENT_TAGS.TIMER_RESTARTED);
+  }, [resetClock, restActive]);
+
+  const startIfIdle = useCallback(() => {
+    if (startedAtRef.current !== null || bankedMsRef.current > 0) return;
+    resetClock(true, false);
   }, [resetClock]);
-
-  // Used when a page wants the timer live on arrival without stomping on a
-  // count that is already under way.
-  const ensureRunning = useCallback(() => {
-    // Keep an in-progress leg rather than restarting it, but always assert the
-    // running state: React bails out of the re-render when it is already true,
-    // and an early return here would strand a clock whose timestamp survived
-    // while the running state did not.
-    if (startedAtRef.current === null) startedAtRef.current = Date.now();
-
-    setIsRunning(true);
-  }, []);
 
   const setPingInterval = useCallback(
     (seconds) => {
@@ -290,9 +345,7 @@ export const TimerProvider = ({ children }) => {
   // Sheet row counts can change during edits and sync retries.
   const restartRest = useCallback(() => {
     if (!restSeconds) return;
-    resetClock(true);
-    setRestActive(true);
-    setIsRunning(true);
+    resetClock(true, true);
   }, [restSeconds, resetClock]);
 
   const stopRest = useCallback(() => {
@@ -310,6 +363,11 @@ export const TimerProvider = ({ children }) => {
   // useLocalStorage also follows preference changes from other tabs.
   useEffect(() => {
     if (!restActive) return;
+    if (!restSeconds) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- rest was disabled in another tab while this one was unloaded.
+      stopRest();
+      return;
+    }
     const onStorage = (event) => {
       if (
         event.key === null ||
@@ -320,7 +378,7 @@ export const TimerProvider = ({ children }) => {
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
-  }, [restActive, stopRest]);
+  }, [restActive, restSeconds, stopRest]);
 
   const restControls = useMemo(
     () => ({
@@ -347,7 +405,8 @@ export const TimerProvider = ({ children }) => {
       isMuted,
       setIsMuted,
       setPingInterval,
-      ensureRunning,
+      clockReady,
+      startIfIdle,
       handleStartStop,
       handleReset,
       handleRestart,
@@ -363,7 +422,8 @@ export const TimerProvider = ({ children }) => {
       isMuted,
       setIsMuted,
       setPingInterval,
-      ensureRunning,
+      clockReady,
+      startIfIdle,
       handleStartStop,
       handleReset,
       handleRestart,

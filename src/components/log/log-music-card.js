@@ -17,6 +17,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { REVEAL_CLASSES, useDelayedReveal } from "@/hooks/use-delayed-reveal";
+import { toast } from "@/hooks/use-toast";
 import { journey } from "@/lib/analytics/journey";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import {
@@ -31,6 +32,7 @@ const ROTATION_SIZE = 5;
 const MORE_PICKS = 3;
 
 function getDailyPicks(picks, seedKey) {
+  if (!picks?.length) return {};
   const key = String(seedKey);
   let hash = 0;
   for (let index = 0; index < key.length; index += 1) {
@@ -71,64 +73,68 @@ function Cover({ pick, className, iconClassName }) {
   );
 }
 
-/**
- * Optimistic voting on one playlist, sharing the leaderboard's localStorage
- * vote record so a vote here shows on the board and the cooldown holds in both.
- */
-function usePlaylistVote(pick) {
+// The mobile row unmounts on collapse and the two rails switch at breakpoints.
+// Keep one vote at page level so all three show the same pending or confirmed score.
+export function useLogMusic(picks, today, ssid) {
+  const { featured, others } = getDailyPicks(picks, today);
   const [clientVotes, setClientVotes] = useLocalStorage(
     LOCAL_STORAGE_KEYS.PLAYLIST_VOTES,
     {},
     { initializeWithValue: false },
   );
-  const [sheetInfo] = useLocalStorage(LOCAL_STORAGE_KEYS.SHEET_INFO, null, {
-    initializeWithValue: false,
-  });
-  const [counts, setCounts] = useState({
-    upVotes: pick.upVotes ?? 0,
-    downVotes: pick.downVotes ?? 0,
-  });
+  const [pending, setPending] = useState(null);
+  const [totals, setTotals] = useState({});
+  if (!featured) return null;
+
+  const { id } = featured;
+  const counts = totals[id] ?? featured;
+  const pendingVote = pending?.id === id ? pending.vote : null;
+  const coolingDown = isVoteCoolingDown(clientVotes, id);
 
   const vote = async (isUpvote) => {
+    if (pending || coolingDown) return;
     const voteType = isUpvote ? "upVote" : "downVote";
     const field = isUpvote ? "upVotes" : "downVotes";
-    const undo = () =>
-      setCounts((prev) => ({ ...prev, [field]: prev[field] - 1 }));
-
     journey("music_vote");
-    setClientVotes((prev) => ({
-      ...prev,
-      [pick.id]: { vote: voteType, timestamp: Date.now() },
-    }));
-    setCounts((prev) => ({ ...prev, [field]: prev[field] + 1 }));
+    setPending({ id, vote: voteType });
 
     try {
-      const result = await sendPlaylistVote(pick.id, voteType, sheetInfo?.ssid);
-      if (result?.throttled) return undo();
-      // The server total includes vote weight and everyone else's votes.
-      if (Number.isFinite(result?.[field])) {
-        setCounts((prev) => ({ ...prev, [field]: result[field] }));
+      const result = await sendPlaylistVote(id, voteType, ssid);
+      if (result?.throttled) {
+        toast({ description: "You already voted for this playlist recently." });
+        return;
       }
+      // Only confirmed votes start the shared leaderboard cooldown.
+      setClientVotes((prev) => ({
+        ...prev,
+        [id]: { vote: voteType, timestamp: Date.now() },
+      }));
+      setTotals((prev) => ({
+        ...prev,
+        [id]: { ...counts, [field]: result[field] },
+      }));
     } catch {
-      undo();
-      setClientVotes((prev) => {
-        const next = { ...prev };
-        delete next[pick.id];
-        return next;
-      });
+      toast({ description: "Couldn’t save your vote. Please try again." });
+    } finally {
+      setPending(null);
     }
   };
 
+  const delta = pendingVote ? (pendingVote === "upVote" ? 1 : -1) : 0;
   return {
-    score: counts.upVotes - counts.downVotes,
-    userVote: clientVotes?.[pick.id]?.vote,
-    isCoolingDown: isVoteCoolingDown(clientVotes, pick.id),
-    vote,
+    featured,
+    others,
+    controls: {
+      score: counts.upVotes - counts.downVotes + delta,
+      userVote: pendingVote ?? (coolingDown ? clientVotes[id].vote : null),
+      disabled: Boolean(pending) || coolingDown,
+      vote,
+    },
   };
 }
 
-function VoteControls({ pick, className }) {
-  const { score, userVote, isCoolingDown, vote } = usePlaylistVote(pick);
+function VoteControls({ pick, controls, className }) {
+  const { score, userVote, disabled, vote } = controls;
   const arrow = (isUpvote) => {
     const Icon = isUpvote ? ArrowBigUp : ArrowBigDown;
     const isChosen = userVote === (isUpvote ? "upVote" : "downVote");
@@ -136,7 +142,7 @@ function VoteControls({ pick, className }) {
       <Button
         variant="ghost"
         size="icon"
-        disabled={isCoolingDown}
+        disabled={disabled}
         onClick={() => vote(isUpvote)}
         aria-label={`${isUpvote ? "Upvote" : "Downvote"} ${pick.title}`}
         aria-pressed={isChosen}
@@ -147,7 +153,7 @@ function VoteControls({ pick, className }) {
           className={cn(
             "size-4",
             isChosen && "text-primary fill-current",
-            isCoolingDown && !isChosen && "opacity-40",
+            disabled && !isChosen && "opacity-40",
           )}
         />
       </Button>
@@ -165,7 +171,7 @@ function VoteControls({ pick, className }) {
   );
 }
 
-function PickRow({ pick, withVotes = false }) {
+function PickRow({ pick, controls }) {
   return (
     <li className="flex items-center gap-1">
       <a
@@ -185,7 +191,7 @@ function PickRow({ pick, withVotes = false }) {
           </span>
         </span>
       </a>
-      {withVotes && <VoteControls pick={pick} />}
+      {controls && <VoteControls pick={pick} controls={controls} />}
     </li>
   );
 }
@@ -205,8 +211,7 @@ function BoardLink() {
 /**
  * Today's lifting music from the playlist leaderboard.
  * @param {Object} props
- * @param {Array} props.picks - Top-voted playlists from fetchTopPlaylistPicks.
- * @param {string} props.seedKey - The session date, so the pick holds for the day.
+ * @param {Object} props.music - Daily picks and shared vote controls from useLogMusic.
  * @param {"rail"|"line"} [props.variant] - "rail" for desktop side columns,
  *   "line" for a single collapsed row on smaller screens.
  * @param {boolean} [props.delayedReveal] - Fade in after revealDelayMs, like the quote card.
@@ -214,8 +219,7 @@ function BoardLink() {
  * @param {string} [props.className]
  */
 export function LogMusicCard({
-  picks,
-  seedKey,
+  music,
   variant = "rail",
   delayedReveal = false,
   revealDelayMs = 1500,
@@ -225,9 +229,7 @@ export function LogMusicCard({
   const isVisible = useDelayedReveal(delayedReveal, revealDelayMs);
   // The log mounts a rail card for laptops and another for wide screens.
   const listId = useId();
-  if (!picks?.length) return null;
-
-  const { featured, others } = getDailyPicks(picks, seedKey);
+  const { featured, others, controls } = music;
   const toggle = () => {
     if (!isOpen) journey("music_open");
     setIsOpen(!isOpen);
@@ -262,7 +264,7 @@ export function LogMusicCard({
         {isOpen && (
           <div id={listId} className="space-y-2 border-t px-2 pt-2 pb-3">
             <ul className="space-y-0.5">
-              <PickRow key={featured.id} pick={featured} withVotes />
+              <PickRow key={featured.id} pick={featured} controls={controls} />
               {others.map((pick) => (
                 <PickRow key={pick.id} pick={pick} />
               ))}
@@ -278,6 +280,7 @@ export function LogMusicCard({
 
   return (
     <Card
+      inert={!isVisible}
       className={cn(
         "border-border/35 bg-muted/8 p-4 shadow-sm",
         REVEAL_CLASSES.base,
@@ -311,6 +314,7 @@ export function LogMusicCard({
       <VoteControls
         key={featured.id}
         pick={featured}
+        controls={controls}
         className="mt-1 -ml-1.5"
       />
       {others.length > 0 && (

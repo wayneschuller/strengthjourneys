@@ -42,7 +42,7 @@ import { formatDateToYmdLocal, getDaysBetweenYmd } from "@/lib/date-utils";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { InspirationCard } from "@/components/log/inspiration-card";
-import { LogMusicCard } from "@/components/log/log-music-card";
+import { LogMusicCard, useLogMusic } from "@/components/log/log-music-card";
 import { getAnyLiftExamples } from "@/lib/any-lift-examples";
 import { AddLiftButton } from "@/components/log/add-controls";
 import { LogSessionSkeleton } from "@/components/log/session-summary";
@@ -875,12 +875,12 @@ export default function LogSessionPage({
   // Music is for the session about to happen, so only today offers it. In the
   // rails it fades in with the quote opposite; the mobile line sits where the
   // lifter is already looking, so it never waits.
+  const music = useLogMusic(musicPicks, todayIso, effectiveSsid);
   const renderMusicCard = (variant, className) =>
-    isToday ? (
+    isToday && music ? (
       <LogMusicCard
         key={sessionDate}
-        picks={musicPicks}
-        seedKey={sessionDate}
+        music={music}
         variant={variant}
         delayedReveal={variant === "rail"}
         revealDelayMs={1500}

@@ -42,6 +42,7 @@ import { formatDateToYmdLocal, getDaysBetweenYmd } from "@/lib/date-utils";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { InspirationCard } from "@/components/log/inspiration-card";
+import { LogMusicCard } from "@/components/log/log-music-card";
 import { getAnyLiftExamples } from "@/lib/any-lift-examples";
 import { AddLiftButton } from "@/components/log/add-controls";
 import { LogSessionSkeleton } from "@/components/log/session-summary";
@@ -90,6 +91,8 @@ import { MeetDayBanner } from "@/components/log/meet-day-banner";
 import { PreviewLogCta } from "@/components/log/preview-log-cta";
 
 import { DRAWN_LIFT_TYPES, getLiftArtwork } from "@/components/lift-artwork";
+// Server only: getStaticProps is its sole user, so it stays out of the browser bundle.
+import { fetchTopPlaylistPicks } from "@/lib/playlists/playlist-store";
 const BIG_FOUR = BIG_FOUR_LIFTS.map(({ liftType, slug }) => ({
   name: liftType,
   icon: getLiftArtwork(liftType),
@@ -205,6 +208,7 @@ export default function LogSessionPage({
   staticContent = LOG_PAGE_STATIC_CONTENT,
   demoAnchorDate,
   anyLiftExamples,
+  musicPicks = [],
 }) {
   // Route-level orchestration lives here: user data, URL date state, optimistic
   // sheet writes, and the static SEO block all meet in this page component.
@@ -868,6 +872,17 @@ export default function LogSessionPage({
     />
   );
 
+  // Music is for the session about to happen, so only today offers it.
+  const renderMusicCard = (variant, className) =>
+    isToday ? (
+      <LogMusicCard
+        picks={musicPicks}
+        seedKey={sessionDate}
+        variant={variant}
+        className={className}
+      />
+    ) : null;
+
   const canWriteNote = canWriteSessionNotes && !previewMode && !isWriteBlocked;
   // SessionNotes draws nothing without a note it could show or write.
   const hasVisibleNote =
@@ -1212,6 +1227,13 @@ export default function LogSessionPage({
                         previewCta={previewLogCta}
                         sessionDate={sessionDate}
                       />
+                      {/* Music gets picked before the first set, so on
+                          smaller screens it lives here and leaves once a
+                          lift is logged. Wider screens show it in a rail. */}
+                      {renderMusicCard(
+                        "line",
+                        "mx-auto mt-8 w-full max-w-sm lg:hidden",
+                      )}
                     </div>
                   )}
 
@@ -1361,13 +1383,18 @@ export default function LogSessionPage({
                 </div>
               </motion.div>
 
-              <div className="mt-10 hidden lg:block 2xl:hidden">
-                <div className="max-w-[11rem]">{secondaryQuoteCard}</div>
+              <div className="mt-10 hidden items-start gap-4 lg:flex 2xl:hidden">
+                <div className="w-[11rem]">{secondaryQuoteCard}</div>
+                {renderMusicCard("rail", "w-[11rem]")}
               </div>
             </div>
           </div>
 
-          <aside className="hidden 2xl:block" aria-hidden="true" />
+          <aside className="hidden 2xl:block">
+            <div className="sticky top-20 ml-auto w-full max-w-[10rem] pt-3">
+              {renderMusicCard("rail")}
+            </div>
+          </aside>
         </div>
         {authStatus !== "authenticated" && (
           <LogStaticContent content={staticContent} />
@@ -1390,6 +1417,9 @@ export async function getStaticProps() {
       demoAnchorDate: getDemoAnchorDate(),
       // The cached HTML and its first client render must share the same hour.
       anyLiftExamples: getAnyLiftExamples(),
+      // Read with the hourly rebuild, so the music card costs no request per
+      // visit. An empty list (KV down) just hides the card.
+      musicPicks: await fetchTopPlaylistPicks(),
     },
     revalidate: 3600,
   };

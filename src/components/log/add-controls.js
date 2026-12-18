@@ -3,6 +3,7 @@
  * in-session coaching, smart set suggestions, and custom lift entry.
  */
 
+import { LogCoachAvatar } from "@/components/log/log-coach-avatar";
 import { useId, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -395,7 +396,7 @@ function SmartAddButtonGrid({
                     leadSpansRow && i === 0 ? "col-span-2 sm:col-span-1" : ""
                   }`}
                 >
-                  <Sparkles className="text-primary/60 size-4 animate-pulse" />
+                  <LogCoachAvatar busy />
                   <span className="text-muted-foreground/70 text-[10px] tracking-wider uppercase">
                     AI suggestion
                   </span>

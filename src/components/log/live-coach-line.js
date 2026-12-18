@@ -7,7 +7,8 @@
  * The lift's goal for the day (CoachGoalLine) sits at the top of the block,
  * apart from this line, which is told the goal and coaches toward it.
  */
-import { ChevronDown, ChevronUp, Sparkles } from "lucide-react";
+import { LogCoachAvatar } from "@/components/log/log-coach-avatar";
+import { ChevronDown, ChevronUp } from "lucide-react";
 
 import { reachedCoachGoal } from "@/lib/ai/coach-session";
 import { cn } from "@/lib/utils";
@@ -24,10 +25,7 @@ export function CoachGoalLine({ goal, sets }) {
   const reached = reachedCoachGoal(goal, sets);
   return (
     <p className="bg-muted/50 mx-3 mt-3 flex items-start gap-2 rounded-lg px-3 py-2 text-sm sm:mx-4 md:mx-5">
-      <Sparkles
-        className="text-primary mt-0.5 h-3.5 w-3.5 shrink-0"
-        aria-hidden
-      />
+      <LogCoachAvatar celebrate={reached} />
       <span className="flex-1">
         <span className="font-medium">
           {reached
@@ -52,13 +50,7 @@ export function LiveCoachLine({ line, onToggle }) {
         aria-expanded={false}
         className="text-muted-foreground hover:text-foreground mx-3 mt-3 flex items-center gap-1.5 rounded text-xs transition-colors sm:mx-4 md:mx-5"
       >
-        <Sparkles
-          className={cn(
-            "h-3.5 w-3.5 shrink-0",
-            line.loading && "ai-thinking-icon",
-          )}
-          aria-hidden
-        />
+        <LogCoachAvatar busy={line.loading} className="h-5 w-7" />
         <span className={cn(line.loading && "ai-thinking-text")}>
           AI suggestion
         </span>
@@ -77,10 +69,7 @@ function LiveLine({ line, onToggle }) {
         className="text-muted-foreground mx-3 mt-3 flex items-center gap-2 text-sm sm:mx-4 md:mx-5"
         aria-live="polite"
       >
-        <Sparkles
-          className="ai-thinking-icon h-3.5 w-3.5 shrink-0"
-          aria-hidden
-        />
+        <LogCoachAvatar busy />
         <span className="ai-thinking-text">Thinking about your next set…</span>
       </p>
     );
@@ -90,13 +79,7 @@ function LiveLine({ line, onToggle }) {
       className="text-muted-foreground mx-3 mt-3 flex items-start gap-2 text-sm sm:mx-4 md:mx-5"
       aria-live="polite"
     >
-      <Sparkles
-        className={cn(
-          "mt-0.5 h-3.5 w-3.5 shrink-0",
-          loading && "ai-thinking-icon",
-        )}
-        aria-hidden
-      />
+      <LogCoachAvatar busy={loading} />
       <p className={cn("flex-1", loading && "ai-thinking-text")}>
         <span className="sr-only">AI suggestion: </span>
         {text}

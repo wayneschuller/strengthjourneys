@@ -8,6 +8,7 @@
  * lifter's preferred unit. Pure, so a script can build it from a sheet too.
  */
 
+import { findSessionBestSince, getStandoutBadgeText } from "@/lib/best-since";
 import { getDisplayWeight } from "@/lib/processing-utils";
 import { formatSetText, isMissedSet } from "@/lib/missed-sets";
 import { splitCoachReview } from "@/lib/session-notes";
@@ -150,6 +151,8 @@ export function buildLiftCoachContext({
   lines.push(
     ...describeJustLogged({
       today,
+      parsedData,
+      liftType,
       lastSession: recentDates[0] ? byDate.get(recentDates[0]) : null,
       lastSessionDate: recentDates[0] ?? null,
       sessionDate,
@@ -196,6 +199,8 @@ function heaviest(sets) {
 // Facts about the set just logged and the day so far, in plain words.
 function describeJustLogged({
   today,
+  parsedData,
+  liftType,
   lastSession,
   lastSessionDate,
   sessionDate,
@@ -218,6 +223,14 @@ function describeJustLogged({
     const sameRepsToday = earlier.filter(
       (set) => set.reps === reps && toKgValue(set) >= kg - 0.01,
     );
+    // The live request can precede the sheet acknowledgement. Sync alone
+    // does not change the signature, so project the badge after it lands.
+    const standout = findSessionBestSince(
+      parsedData,
+      today.map((set) => (set._pending ? { ...set, _pending: false } : set)),
+      liftType,
+      sessionDate,
+    ).at(-1);
     const ever = reps <= 10 ? everBest(reps) : null;
     const year = reps <= 10 ? yearBest(reps) : null;
     const compare = (record) =>
@@ -235,6 +248,11 @@ function describeJustLogged({
     } else if (compare(ever)) {
       facts.push(
         `It ${compare(ever)} the lifetime best ${reps}-rep set, ${setText(ever, isMetric)} on ${humanDate(ever.date)}.`,
+      );
+    } else if (standout) {
+      const badge = getStandoutBadgeText(standout, sessionDate);
+      facts.push(
+        `Log badge for ${lastText}: "${badge}". Last matched by ${setText(standout.previous, isMetric)} on ${humanDate(standout.since)} (at least this weight and reps).`,
       );
     } else if (compare(year)) {
       facts.push(

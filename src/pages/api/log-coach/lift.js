@@ -147,6 +147,7 @@ export default async function handler(req, res) {
   const { instructions, messages } = buildLogCoachPrompt({
     promptText: [
       stored?.text || LOG_COACH_BASELINE_PROMPTS.lift,
+      "When describing a record for the latest set, use its log badge wording and time span if supplied. The 12-month table covers only one year and cannot establish how long since a set was last matched.",
       "Earlier AI targets, plans and advice are optional. Base the line and nextSet on today's logged work and the lifter's latest stated intent for this lift. A newer set note overrides earlier plans. If they want to repeat the last set, keep its reps and weight unless they specify a change. If they settle on a working weight, respect it until they change their mind. Never push a heavier set just to reach an AI target. Respect pain, fatigue and requests to stop. Apply the same guidance to any new goal.",
     ].join("\n\n"),
     today: readLifterToday(today),

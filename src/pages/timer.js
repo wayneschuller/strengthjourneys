@@ -124,7 +124,8 @@ function LargeTimer() {
     activePingSeconds,
     nudgeSeed,
     activeRestSeconds,
-    ensureRunning,
+    clockReady,
+    startIfIdle,
     handleRestart,
   } = useTimer();
 
@@ -143,11 +144,12 @@ function LargeTimer() {
       ? ((time % pingIntervalSeconds) / pingIntervalSeconds) * 100
       : 0;
 
-  const openedDuringRest = useRef(Boolean(activeRestSeconds));
+  const opened = useRef(false);
   useEffect(() => {
-    // Respect a pause from the navbar when opening a log rest.
-    if (!openedDuringRest.current) ensureRunning();
-  }, [ensureRunning]); // It only needs to run on [] mount but eslint wants the dependency put in
+    if (!clockReady || opened.current) return;
+    opened.current = true;
+    if (!activeRestSeconds) startIfIdle();
+  }, [clockReady, activeRestSeconds, startIfIdle]);
 
   // Size the clock to fill the space it actually has. Digit widths vary by theme
   // font and by how many characters are showing, so we measure at a known size

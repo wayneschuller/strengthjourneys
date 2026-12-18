@@ -19,10 +19,11 @@
  * place, or `getHref` to link to it from elsewhere.
  */
 
+import { LogCoachAvatar } from "@/components/log/log-coach-avatar";
 import { useMemo } from "react";
 import Link from "next/link";
 import { useReadLocalStorage } from "usehooks-ts";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LiftArtwork } from "@/components/lift-artwork";
 import { useLiftColors } from "@/hooks/use-lift-colors";
@@ -251,7 +252,7 @@ export function CoachPlanStatus({ plan }) {
       role="status"
       className="text-muted-foreground flex flex-wrap items-center gap-x-2 text-sm"
     >
-      <Sparkles className="size-4" aria-hidden />
+      <LogCoachAvatar busy={plan.coachPending} />
       {plan.coachPending ? (
         "Preparing today’s AI suggestion…"
       ) : (
@@ -285,7 +286,7 @@ function CoachPlanHeading({ note, logged }) {
         id="big-four-next-up-heading"
         className="flex items-center gap-2 text-base font-semibold"
       >
-        <Sparkles className="text-primary h-4 w-4 shrink-0" aria-hidden />
+        <LogCoachAvatar className="h-8 w-11" />
         Today’s AI suggestions
       </h2>
       {logged.length > 0 && (

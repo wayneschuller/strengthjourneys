@@ -14,6 +14,7 @@
  * question never sits a thumb-width from the AI button.
  */
 
+import { LogCoachAvatar } from "@/components/log/log-coach-avatar";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -28,7 +29,6 @@ import {
   Copy,
   LayoutDashboard,
   Loader2,
-  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
@@ -119,7 +119,7 @@ export function SessionFooterActions({
       className={mainActionClass}
       onClick={onCoachReview}
     >
-      <Sparkles />
+      <LogCoachAvatar />
       <span>
         {isToday ? "AI review of today" : "AI review of this session"}
       </span>

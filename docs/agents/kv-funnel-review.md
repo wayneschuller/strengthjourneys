@@ -214,3 +214,23 @@ sender ID or lift values. They also count as shared arrivals. Do not add
 these cohorts together or infer who referred whom. The optional
 `comparisonGroup` records the initial preview group and subsequent choices.
 Story events do not contain the image, weights, bio or clipboard contents.
+
+## Gym playlist activity
+
+Read one UTC hash per day at `sj:metrics:playlists:prod:daily:YYYY-MM-DD`.
+Preview and local builds use `dev`. Count fields named
+`published_playlist:<id>` by their JSON `submitterType` and `submittedAtUtc`.
+These preserve successful additions after deletion. Owner is matched by
+the founder email before admin classification. Other authenticated accounts
+are `signed_in`. Anonymous submissions are unverified and can include the
+owner signed out. Older playlists have unknown attribution.
+
+Submission failures and accepted votes are counters by actor. Votes count
+actions before weighting. For `openai_moderation:<source>:<text|image>:<outcome>`
+sum clear, flagged and error for attempted requests. Exclude skipped_no_key.
+These describe OpenAI verdicts before the stricter local artwork filter.
+Metrics are best effort. They contain no email, IP or submitted content.
+
+Use anonymous journeys on `/gym-playlist-leaderboard` for visits, add-dialog
+opens, local saves, outbound clicks and inline player opens. An open does
+not establish playback. Count server publications separately.

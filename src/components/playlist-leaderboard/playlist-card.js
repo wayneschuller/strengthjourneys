@@ -1,3 +1,4 @@
+import { journey } from "@/lib/analytics/journey";
 import { useState, useEffect } from "react";
 import Image from "next/image";
 import { PlaylistAdminMenu } from "@/components/playlist-leaderboard/playlist-admin";
@@ -236,6 +237,7 @@ export function PlaylistCard({
         ) : (
           <a
             href={playlist.url}
+            onClick={() => journey("playlist_outbound")}
             target="_blank"
             rel="noopener noreferrer"
             className="relative shrink-0 self-start"
@@ -249,6 +251,7 @@ export function PlaylistCard({
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <a
             href={playlist.url}
+            onClick={() => journey("playlist_outbound")}
             target="_blank"
             rel="noopener noreferrer"
             className="line-clamp-2 leading-snug font-semibold hover:underline"
@@ -259,6 +262,7 @@ export function PlaylistCard({
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <a
               href={playlist.url}
+              onClick={() => journey("playlist_outbound")}
               target="_blank"
               rel="noopener noreferrer"
               className="text-muted-foreground hover:text-foreground flex w-fit items-center gap-1 text-xs"

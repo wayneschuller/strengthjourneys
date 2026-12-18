@@ -1,3 +1,4 @@
+import { playlistActor, trackPlaylist } from "@/lib/playlists/playlist-metrics";
 import { kv } from "@/lib/kv";
 import { authOptions } from "@/pages/api/auth/[...nextauth]";
 import { getServerSession } from "next-auth/next";
@@ -34,6 +35,7 @@ export default async function handler(req, res) {
   const { method } = req;
   const isAdmin = isLeaderboardAdminEmail(session?.user?.email);
 
+  const actor = playlistActor(session, isAdmin);
   switch (method) {
     case "GET":
       return res.status(400).json({ error: "Not available to the hoi polloi" });
@@ -45,6 +47,7 @@ export default async function handler(req, res) {
 
       // IP throttle the hoi polloi
       if (!isAdmin && (await isThrottled(`playlist-create:${clientIp}`))) {
+        await trackPlaylist("submission_rate_limited:" + actor);
         return res
           .status(429)
           .json({ error: "Too many requests. Please try again later." });
@@ -58,9 +61,9 @@ export default async function handler(req, res) {
         );
 
         if (errors) {
+          await trackPlaylist("submission_invalid:" + actor);
           return res.status(400).json({ errors });
         }
-
         const oembedData = await fetchPlaylistOembedData(validatedPlaylist.url);
         const candidateThumbnail = oembedData?.thumbnailUrl || null;
         const playlistRecord = {
@@ -83,6 +86,7 @@ export default async function handler(req, res) {
         ]);
 
         if (hasProfanity || isFlagged) {
+          await trackPlaylist("submission_rejected:" + actor);
           // Silently reject the submission without adding to the database
           console.log(
             `Content rejected for new playlist submission. ID: ${playlistRecord.id} (IP: ${clientIp}) profanity=${hasProfanity} ai=${isFlagged}`,
@@ -139,6 +143,7 @@ export default async function handler(req, res) {
             downVotes: 0,
           }),
         });
+        await trackPlaylist(actor, playlistRecord);
         await kv.hset(`playlists:${playlistRecord.id}`, {
           upVotes: 0,
           downVotes: 0,
@@ -290,7 +295,7 @@ export default async function handler(req, res) {
 
         const refreshVerdict = keepsAdminApproval
           ? { flagged: false, checked: true, reason: null }
-          : await moderateThumbnail(refreshedThumbnail);
+          : await moderateThumbnail(refreshedThumbnail, "refresh");
 
         const refreshedPlaylist = {
           ...existingPlaylist,

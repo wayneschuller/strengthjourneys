@@ -1,3 +1,4 @@
+import { journey } from "@/lib/analytics/journey";
 import { useState } from "react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
@@ -169,6 +170,7 @@ function PodiumTile({
       >
         <a
           href={playlist.url}
+          onClick={() => journey("playlist_outbound")}
           target="_blank"
           rel="noopener noreferrer"
           className={cn(

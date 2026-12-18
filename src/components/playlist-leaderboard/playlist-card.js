@@ -1,5 +1,6 @@
 // Playlist details and shared controls for the ranked list and podium.
 import { journey } from "@/lib/analytics/journey";
+import { isVoteCoolingDown } from "@/lib/playlists/playlist-vote-client";
 import { useState } from "react";
 import Image from "next/image";
 import { PlaylistAdminMenu } from "@/components/playlist-leaderboard/playlist-admin";
@@ -350,7 +351,7 @@ export function PlaylistActions({
   onRefresh,
   className,
 }) {
-  const inTimeout = !isAdmin && checkTimeout(votes, playlist.id);
+  const inTimeout = !isAdmin && isVoteCoolingDown(votes, playlist.id);
   const userVote = votes[playlist.id]?.vote;
   const score = playlist.upVotes - playlist.downVotes;
   return (
@@ -428,16 +429,4 @@ export function PlaylistActions({
       </div>
     </div>
   );
-}
-
-// Helper function to see if we are in the 10 minute timeout
-function checkTimeout(clientVotes, id) {
-  const TEN_MINUTES_IN_MS = 10 * 60 * 1000;
-  const vote = clientVotes[id];
-  if (!vote || !vote.timestamp) {
-    return false;
-  }
-
-  const currentTime = Date.now();
-  return currentTime - vote.timestamp < TEN_MINUTES_IN_MS;
 }

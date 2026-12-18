@@ -15,6 +15,7 @@ import {
   getPlaylistPlatform,
 } from "@/components/playlist-leaderboard/playlist-utils";
 import { fetchPlaylists } from "@/lib/playlists/playlist-store";
+import { sendPlaylistVote } from "@/lib/playlists/playlist-vote-client";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { PlaylistCard } from "@/components/playlist-leaderboard/playlist-card";
 import { PlaylistPodium } from "@/components/playlist-leaderboard/playlist-podium";
@@ -235,14 +236,12 @@ export default function GymPlaylistLeaderboard({
       timestamp: Date.now(),
     };
 
-    const action = "increment"; // In the API you can send decrements, but we are not doing this anymore
-
     // Set the new state optimistally before the API call
     if (!isAdmin) setClientVotes(updatedClientVotes);
     if (isAdmin) setClientVotes({}); // Just clear votes so UI doesn't get set
 
     try {
-      const result = await sendVote(id, voteType, action, sheetInfo?.ssid);
+      const result = await sendPlaylistVote(id, voteType, sheetInfo?.ssid);
       if (result?.throttled) {
         toast({ description: "You already voted for this recently." });
         return;
@@ -852,42 +851,6 @@ export default function GymPlaylistLeaderboard({
       </PageContainer>
     </>
   );
-}
-
-export async function sendVote(id, voteType, action, ssid) {
-  if (voteType !== "upVote" && voteType !== "downVote") {
-    throw new Error('Invalid voteType. Must be "upvote" or "downvote".');
-  }
-
-  if (action !== "increment") {
-    throw new Error('Invalid action. Must be "increment".');
-  }
-
-  try {
-    const response = await fetch("/api/vote-playlist", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ id, voteType, ssid }),
-    });
-
-    if (response.status === 429) {
-      return { throttled: true };
-    }
-
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => null);
-      throw new Error(errorData?.message || "Failed to send vote");
-    }
-
-    const result = await response.json();
-    devLog(`Vote successful: ${JSON.stringify(result)}`);
-    return result;
-  } catch (error) {
-    devLog(`Error: ${error.message}`);
-    throw error;
-  }
 }
 
 const scoreOf = (playlist) => playlist.upVotes - playlist.downVotes;

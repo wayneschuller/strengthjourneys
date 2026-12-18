@@ -9,6 +9,7 @@ export const storedEventNames = Object.freeze({
   music_open: "log_music_picks_expanded",
   music_outbound: "log_music_playlist_link_clicked",
   music_board: "log_music_leaderboard_link_clicked",
+  music_vote: "log_music_vote_sent",
   demo: "demo_page_viewed",
   slider: "slider_value_changed",
   calculator: "calculator_input_edited",

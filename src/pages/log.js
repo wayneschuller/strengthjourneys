@@ -872,13 +872,18 @@ export default function LogSessionPage({
     />
   );
 
-  // Music is for the session about to happen, so only today offers it.
+  // Music is for the session about to happen, so only today offers it. In the
+  // rails it fades in with the quote opposite; the mobile line sits where the
+  // lifter is already looking, so it never waits.
   const renderMusicCard = (variant, className) =>
     isToday ? (
       <LogMusicCard
+        key={sessionDate}
         picks={musicPicks}
         seedKey={sessionDate}
         variant={variant}
+        delayedReveal={variant === "rail"}
+        revealDelayMs={1500}
         className={className}
       />
     ) : null;

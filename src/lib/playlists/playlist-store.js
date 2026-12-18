@@ -72,7 +72,7 @@ let picksCache = null;
  * Cached per server instance for ten minutes, mainly so `next dev`, which runs
  * getStaticProps on every request, doesn't spend ~30 KV commands per reload.
  * @param {number} [limit=6]
- * @returns {Promise<Array<{id: string, title: string, url: string, thumbnailUrl: string|null, platform: string}>>}
+ * @returns {Promise<Array<{id: string, title: string, url: string, thumbnailUrl: string|null, platform: string, upVotes: number, downVotes: number}>>}
  */
 export async function fetchTopPlaylistPicks(limit = 6) {
   if (picksCache && Date.now() - picksCache.at < PICKS_CACHE_MS) {
@@ -95,6 +95,8 @@ export async function fetchTopPlaylistPicks(limit = 6) {
         url: playlist.url,
         thumbnailUrl: playlist.thumbnailUrl ?? null,
         platform: getPlaylistPlatform(playlist.url).name,
+        upVotes: playlist.upVotes,
+        downVotes: playlist.downVotes,
       }));
     picksCache = { at: Date.now(), picks };
     return picks;

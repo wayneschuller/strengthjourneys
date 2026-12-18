@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { useEffect, useState } from "react";
+import { REVEAL_CLASSES, useDelayedReveal } from "@/hooks/use-delayed-reveal";
 
 const INSPIRATIONAL_QUOTES = [
   {
@@ -110,32 +110,17 @@ export function InspirationCard({
   className = "",
   delayedReveal = false,
   revealDelayMs = 500,
-  revealTriggerKey = "default",
 }) {
   const quote = getSeededQuote(seedKey);
   const isRail = variant === "rail";
-  const [isVisible, setIsVisible] = useState(() => !delayedReveal);
-
-  useEffect(() => {
-    if (!delayedReveal) {
-      return undefined;
-    }
-
-    const timerId = window.setTimeout(() => {
-      setIsVisible(true);
-    }, revealDelayMs);
-
-    return () => window.clearTimeout(timerId);
-  }, [delayedReveal, revealDelayMs, revealTriggerKey, seedKey]);
+  const isVisible = useDelayedReveal(delayedReveal, revealDelayMs);
 
   return (
     <Card
       className={cn(
         isRail && "border-border/35 bg-muted/8 shadow-sm",
-        "transition-all duration-700 ease-out",
-        isVisible
-          ? "translate-y-0 opacity-100"
-          : "pointer-events-none translate-y-2 opacity-0",
+        REVEAL_CLASSES.base,
+        isVisible ? REVEAL_CLASSES.visible : REVEAL_CLASSES.hidden,
         className,
       )}
     >

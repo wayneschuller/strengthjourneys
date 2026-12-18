@@ -22,7 +22,10 @@ import { PlaylistCreateEditDialog } from "@/components/playlist-leaderboard/play
 import { PlaylistReportDialog } from "@/components/playlist-leaderboard/playlist-report";
 import { PlaylistArtReviewDialog } from "@/components/playlist-leaderboard/playlist-art-review";
 import { PlaylistAdminBanner } from "@/components/playlist-leaderboard/playlist-admin";
-import { VoteWeightBanner } from "@/components/playlist-leaderboard/playlist-vote-weight";
+import {
+  VoteWeightBanner,
+  useVoteWeight,
+} from "@/components/playlist-leaderboard/playlist-vote-weight";
 import { buildLeaderboardJsonLd } from "@/components/playlist-leaderboard/playlist-jsonld";
 import {
   TrendingUp,
@@ -133,12 +136,19 @@ export default function GymPlaylistLeaderboard({
   const [artReviewTarget, setArtReviewTarget] = useState(null);
   const [selectedCategories, setSelectedCategories] = useState([]);
 
+  // Rankings sort on scores frozen at the last view change, so a vote updates the number
+  // on the card without throwing the playlist up, down or onto another page under the
+  // lifter's thumb. Changing tab, search or filters re-ranks with the live scores.
+  const [rankScores, setRankScores] = useState(() =>
+    snapshotScores(initialPlaylists),
+  );
   const [search, setSearch] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const resultsRef = useRef(null);
   const { toast } = useToast();
   const prefersReducedMotion = useReducedMotion();
   const isAdmin = Boolean(session?.user?.isLeaderboardAdmin);
+  const voteWeight = useVoteWeight(authStatus, sheetInfo?.ssid);
 
   // On mount - delete all the localstorage votes older than 10 minutes so the user can vote again
   // FIXME: implement the 10 minute timeout on the server using IP throttling
@@ -173,6 +183,7 @@ export default function GymPlaylistLeaderboard({
   const resetResults = () => {
     setPlayingId(null);
     setCurrentPage(1);
+    setRankScores(snapshotScores(playlists));
   };
 
   const clearFilters = () => {
@@ -239,7 +250,7 @@ export default function GymPlaylistLeaderboard({
       devLog(result);
 
       // Update playlists based on the new vote state
-      const updatedPlaylists = playlists.map((playlist) => {
+      const applyVote = (playlist) => {
         if (playlist.id === id) {
           if (result.upVotes)
             return {
@@ -257,9 +268,9 @@ export default function GymPlaylistLeaderboard({
           return calculateVoteChange(playlist, isUpvote, currentVote);
         }
         return playlist;
-      });
+      };
 
-      setPlaylists(updatedPlaylists);
+      setPlaylists((prev) => prev.map(applyVote));
     } catch (error) {
       console.error("Error sending vote:", error);
       // Handle error (e.g., revert state, show an error message)
@@ -384,23 +395,20 @@ export default function GymPlaylistLeaderboard({
     );
   };
 
+  // Playlists added since the snapshot fall back to their live score.
+  const rankedScore = (playlist) =>
+    rankScores[playlist.id] ?? scoreOf(playlist);
+  const byRankedScore = (a, b) => rankedScore(b) - rankedScore(a);
+
   const sortFunctions = {
-    top: (a, b) => {
-      const scoreA = a.upVotes - a.downVotes;
-      const scoreB = b.upVotes - b.downVotes;
-      return scoreB - scoreA;
-    },
+    top: byRankedScore,
     new: (a, b) => {
       if (a.timestamp && b.timestamp) {
         return b.timestamp - a.timestamp;
       }
       return 0;
     },
-    saved: (a, b) => {
-      const scoreA = a.upVotes - a.downVotes;
-      const scoreB = b.upVotes - b.downVotes;
-      return scoreB - scoreA;
-    },
+    saved: byRankedScore,
   };
 
   const toggleSavePlaylist = (playlistId) => {
@@ -479,7 +487,7 @@ export default function GymPlaylistLeaderboard({
     toast({
       title: "Report sent",
       description:
-        "Thanks — that goes straight to the site owner. We'll take a look.",
+        "Thanks, that goes straight to the site owner. We'll take a look.",
     });
   };
 
@@ -574,11 +582,14 @@ export default function GymPlaylistLeaderboard({
           }}
         />
       </Head>
-      <PageContainer className="max-w-5xl">
+      <PageContainer>
         <header className="mb-5">
           <div className="flex items-center justify-between gap-2">
-            <PageHeaderHeading icon={AudioLines} className="text-2xl">
-              Gym Music
+            <PageHeaderHeading
+              icon={AudioLines}
+              className="text-2xl md:text-3xl"
+            >
+              Gym Music Playlists
             </PageHeaderHeading>
             <Button
               onClick={openAddDialog}
@@ -800,7 +811,8 @@ export default function GymPlaylistLeaderboard({
                       onRefresh={refreshPlaylistMetadata}
                     />
                   )}
-                  <div className="relative order-2 grid grid-cols-1 gap-4 empty:hidden md:grid-cols-2">
+                  {showPodium && <VoteWeightBanner info={voteWeight} />}
+                  <div className="relative grid grid-cols-1 gap-4 empty:hidden md:grid-cols-2">
                     <AnimatePresence initial={false} mode="popLayout">
                       {cardPlaylists.map((playlist, index) => (
                         <motion.div
@@ -844,12 +856,7 @@ export default function GymPlaylistLeaderboard({
                 totalPages={totalPages}
                 onPageChange={handlePageChange}
               />
-              <div className={showPodium ? "order-1 [&>*]:mb-0" : "order-last"}>
-                <VoteWeightBanner
-                  authStatus={authStatus}
-                  ssid={sheetInfo?.ssid}
-                />
-              </div>
+              {!showPodium && <VoteWeightBanner info={voteWeight} />}
             </TabsContent>
           </Tabs>
         </section>
@@ -894,6 +901,13 @@ export async function sendVote(id, voteType, action, ssid) {
     throw error;
   }
 }
+
+const scoreOf = (playlist) => playlist.upVotes - playlist.downVotes;
+
+const snapshotScores = (playlists) =>
+  Object.fromEntries(
+    playlists.map((playlist) => [playlist.id, scoreOf(playlist)]),
+  );
 
 const calculateVoteChange = (playlist, isUpvote, currentVote) => {
   let upVotesChange = 0;
@@ -1024,7 +1038,7 @@ const Pagination = ({ currentPage, totalPages, onPageChange }) => {
   const pages = Array.from({ length: totalPages }, (_, i) => i + 1);
 
   return (
-    <div className="order-3 flex flex-wrap items-center justify-center gap-1">
+    <div className="flex flex-wrap items-center justify-center gap-1">
       <Button
         variant="outline"
         size="icon"

@@ -408,10 +408,14 @@ export function PlaylistActions({
           size="icon"
           onClick={() => onReport(playlist)}
           disabled={isReported}
-          aria-label={isReported ? "Already reported" : "Report this playlist"}
+          aria-label={
+            isReported
+              ? `Already reported ${playlist.title}`
+              : `Report ${playlist.title}`
+          }
           title={
             isReported
-              ? "You've reported this — thanks, we're on it"
+              ? "Reported, thanks. We're on it"
               : "Report this playlist"
           }
           className={cn(

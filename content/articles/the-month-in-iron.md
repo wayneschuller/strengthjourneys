@@ -82,9 +82,11 @@ When you return partway through the month after a gap of at least ten days betwe
 
 ## What if you train different lifts?
 
-The card looks at the month you’re viewing and the two before it. A Big Four lift or one of its listed variations earns a place. We fill any remaining places with the weighted exercises you trained on the most days, with a minimum of three days in that window.
+The card automatically picks up to four lifts from your training history. You can’t choose them manually yet.
 
-So a front squat can put Back Squat on the card, while a leg press can earn a row of its own. If you’re a weightlifter preparing for a meet, you’ll probably care a great deal more about the snatch you made on Saturday. Fair enough. The card has a preference for general barbell strength. You get to decide what a good month means.
+We look at the month you’re viewing and the two before it. A Big Four lift or one of its listed variations earns a place. We fill any remaining places with the weighted exercises you trained on the most days, with a minimum of three days in that window.
+
+So a front squat can put Back Squat on the card, while a leg press can earn a row of its own. If you’re a weightlifter preparing for a meet, you’ll probably care a great deal more about the snatch you made on Saturday. Fair enough. The card has a preference for general barbell strength.
 
 ## When I’d happily take a red tick
 

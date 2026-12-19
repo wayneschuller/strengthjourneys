@@ -52,6 +52,7 @@ export function TrainingShareButton({
       <ShareCopyButton
         label={title}
         iconOnly={compact}
+        variant={weekly ? "outline" : "default"}
         aria-haspopup="dialog"
         className={compact ? "size-9 shrink-0" : "h-12 rounded-xl px-2 sm:px-5"}
         onClick={() => setSnapshot(getPreview())}

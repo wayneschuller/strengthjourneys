@@ -198,7 +198,6 @@ export function sessionHighlights({
     return [
       {
         badges,
-        repsBySet: saved.map((set) => Number(set.reps)),
         name,
         highlight,
         pr: top.isPR,

@@ -429,7 +429,6 @@ function getSessionLiftDetails(entries, isMetric) {
       return {
         liftType,
         topSets,
-        repsBySet: sets.map((set) => Number(set.reps)),
         hasHistoricalPR: sets.some(
           (set) => best.has(set) && set.isHistoricalPR,
         ),
@@ -864,18 +863,15 @@ function buildWeekShare({
         isMetric,
       }),
     );
-    for (const {
-      liftType,
-      topSets,
-      hasHistoricalPR,
-      repsBySet,
-    } of row.liftDetails) {
+    for (const { liftType, topSets, hasHistoricalPR } of row.liftDetails) {
       const lift = byLift.get(liftType) ?? {
         name: liftType,
-        repsBySet: [],
+        sets: stats.liftTypeSets[liftType],
+        reps: 0,
         badges: [],
       };
-      lift.repsBySet.push(...repsBySet);
+      for (const set of sessionLiftsWithPending[liftType])
+        lift.reps += Number(set.reps ?? 0);
       if (!lift.pr || hasHistoricalPR) {
         lift.highlight = topSets.join(" / ");
         lift.pr = hasHistoricalPR;
@@ -884,11 +880,7 @@ function buildWeekShare({
       byLift.set(liftType, lift);
     }
   }
-  const lifts = Array.from(byLift.values(), (lift) => ({
-    ...lift,
-    sets: lift.repsBySet.length,
-    reps: lift.repsBySet.reduce((sum, reps) => sum + reps, 0),
-  }));
+  const lifts = Array.from(byLift.values());
   const week = {
     sessions: stats.sessions.current,
     sets: stats.sets.current,

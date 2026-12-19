@@ -141,11 +141,12 @@ export async function drawSessionImage(
     const art = pictures[i];
     const tall = height > 490;
     const artWidth = Math.min(tall ? 600 : 374, height * (tall ? 0.69 : 1.48));
-    const cx = tall ? 540 : 90;
-    const align = tall ? "center" : "left";
-    const width = tall ? 890 : art ? 900 - artWidth : 620;
-    const rowHeight = tall ? height * 0.48 : height;
-    const base = tall ? y + height * 0.47 : y;
+    const centered = tall || !art;
+    const cx = centered ? 540 : 90;
+    const align = centered ? "center" : "left";
+    const width = centered ? 890 : 900 - artWidth;
+    const rowHeight = art && tall ? height * 0.48 : height;
+    const base = art && tall ? y + height * 0.47 : y;
     if (art) {
       const left = tall ? 540 - artWidth / 2 : 1000 - artWidth;
       const mid = y + height * (tall ? 0.25 : 0.5);
@@ -159,15 +160,6 @@ export async function drawSessionImage(
         0.12,
       );
       ctx.drawImage(art, left, mid - artWidth * 0.3, artWidth, artWidth * 0.6);
-    } else {
-      drawSets(
-        lift.repsBySet,
-        tall ? 190 : 762,
-        y + height * (tall ? 0.36 : 0.64),
-        tall ? 700 : 222,
-        height * (tall ? 0.26 : 0.35),
-        accent,
-      );
     }
     const result = weights
       ? lift.highlight
@@ -177,7 +169,7 @@ export async function drawSessionImage(
       lift.name,
       cx,
       base + rowHeight * (hasBadges ? 0.21 : 0.32),
-      Math.min(65, rowHeight * 0.22),
+      art ? Math.min(65, rowHeight * 0.22) : Math.min(108, rowHeight * 0.24),
       textColor,
       width,
       align,
@@ -187,20 +179,22 @@ export async function drawSessionImage(
       result,
       cx,
       base + rowHeight * (hasBadges ? 0.51 : 0.66),
-      Math.min(96, rowHeight * 0.3),
+      art ? Math.min(96, rowHeight * 0.3) : Math.min(164, rowHeight * 0.33),
       textColor,
       width,
       align,
     );
     if (hasBadges) {
-      const badgeHeight = Math.min(68, rowHeight * 0.24);
-      const size = Math.min(36, badgeHeight * 0.69);
+      const badgeHeight = Math.min(art ? 68 : 102, rowHeight * 0.24);
+      const size = Math.min(art ? 36 : 58, badgeHeight * 0.69);
       ctx.font = `700 ${size}px ${font}`;
       const badges = lift.badges.map(({ label, icon }) => `${icon} ${label}`);
       const lengths = badges.map((label) => ctx.measureText(label).width + 36);
       const full = lengths.reduce((a, b) => a + b, 0);
       const ratio = Math.min(1, (width - 14) / full);
-      let x = tall ? 540 - (full * ratio + 14 * (badges.length - 1)) / 2 : cx;
+      let x = centered
+        ? 540 - (full * ratio + 14 * (badges.length - 1)) / 2
+        : cx;
       badges.forEach((label, j) => {
         const w = lengths[j] * ratio;
         const mid = base + rowHeight * 0.81;
@@ -210,27 +204,6 @@ export async function drawSessionImage(
       });
     }
   });
-  // In place of a missing or disabled illustration, show the actual set sequence.
-  function drawSets(reps, x, bottom, width, height, color) {
-    const values = reps.slice(-24);
-    const max = Math.max(1, ...values);
-    const step = Math.min(width / values.length, height * 0.65);
-    const start = x + (width - step * values.length) / 2;
-    values.forEach((value, i) => {
-      const h = Math.max(4, (height * value) / max);
-      box(start + (i + 0.11) * step, bottom - h, step * 0.78, h, 8, color);
-    });
-    text(
-      "REPS / SET",
-      x + width / 2,
-      bottom + 32,
-      26,
-      textColor,
-      width,
-      "center",
-      600,
-    );
-  }
   text("strengthjourneys.xyz", 50, bottom - 24, 38, ink, 570);
   if (lifts.length > limit)
     text(
@@ -242,18 +215,6 @@ export async function drawSessionImage(
       400,
       "right",
     );
-  else {
-    box(838, bottom - 26, 190, 9, 4, ink);
-    for (const x of [853, 875, 973, 995])
-      box(
-        x,
-        bottom - (x === 875 || x === 973 ? 50 : 40),
-        18,
-        x === 875 || x === 973 ? 56 : 36,
-        6,
-        ink,
-      );
-  }
   return new Promise((resolve, reject) =>
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error("PNG export failed"))),

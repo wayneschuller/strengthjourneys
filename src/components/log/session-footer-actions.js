@@ -6,8 +6,7 @@
  * coach's button in place of the link to the chat, so there is one AI action,
  * and its review opens straight under this row (coachPanel).
  *
- * The main actions are tall and share the row. Share and delete sit on a
- * quieter line underneath, each only as wide as its label, share at the start
+ * Share and delete sit on their own line underneath, share at the start
  * and delete at the far end so the two never crowd each other. Delete turns red
  * on hover or keyboard focus.
  * Its confirm step sits on its own line underneath so the destructive
@@ -15,7 +14,6 @@
  */
 
 import { LogCoachAvatar } from "@/components/log/log-coach-avatar";
-import { SessionShareDialog } from "@/components/log/session-share-dialog";
 import Link from "next/link";
 import { Bot, LayoutDashboard, Loader2, Trash2, X } from "lucide-react";
 
@@ -40,11 +38,7 @@ export function SessionFooterActions({
   previewMode,
   sessionDate,
   showConfirm,
-  sessionCopyText,
-  rankings,
-  highlights,
-  sessionLiftsWithPending,
-  isMetric,
+  shareButton,
   embedded = false,
   onCoachReview = null,
   coachPanel = null,
@@ -110,18 +104,6 @@ export function SessionFooterActions({
       </Link>
     </Button>
   );
-
-  const shareButton = sessionCopyText ? (
-    <SessionShareDialog
-      key={sessionDate}
-      sessionDate={sessionDate}
-      details={sessionCopyText}
-      rankings={rankings}
-      highlights={highlights}
-      sessionLiftsWithPending={sessionLiftsWithPending}
-      isMetric={isMetric}
-    />
-  ) : null;
 
   const deleteButton =
     canDelete && !showConfirm ? (

@@ -62,6 +62,7 @@ import { useSessionSwipe } from "@/components/log/use-session-swipe";
 import { LiftBlock } from "@/components/log/lift-block";
 import { SessionCommentary } from "@/components/session-commentary";
 import { useLogHighlights } from "@/components/log/use-log-highlights";
+import { SessionShareDialog } from "@/components/log/session-share-dialog";
 import { SessionFooterActions } from "@/components/log/session-footer-actions";
 import { buildSessionCopyText } from "@/components/log/session-copy-text";
 import { EmptySessionState } from "@/components/log/empty-session-state";
@@ -493,6 +494,8 @@ export default function LogSessionPage({
     (asOf = null) => buildCoachLiftingSummary(coachSummaryInputs, asOf),
     [coachSummaryInputs],
   );
+  // Past sessions open for review. Backfilling a lift is still one tap away.
+  const isPastSession = sessionDate < todayIso;
   const buildCoachReviewRequest = useCallback(() => {
     const sessionSummaries = buildLogSessionPromptSummaries({
       sessionLiftsWithPending,
@@ -516,7 +519,6 @@ export default function LogSessionPage({
     });
     // An old session is reviewed as it stood that day: no later training,
     // and the server is told it is in the past.
-    const isPastSession = sessionDate < todayIso;
     return {
       liftingContext: buildCoachSummary(isPastSession ? sessionDate : null),
       request,
@@ -528,7 +530,7 @@ export default function LogSessionPage({
     bestSince,
     highlights,
     rankings,
-    todayIso,
+    isPastSession,
     isMetric,
     perLiftTonnageStats,
     savedSessionNoteTexts,
@@ -572,9 +574,6 @@ export default function LogSessionPage({
     sessionLiftsWithPending,
   ]);
 
-  // A week-old session is history. The artwork gallery stays behind one
-  // button, since that day is rarely where a new lift gets added.
-  const collapseAddLiftGallery = sessionAgeDays > 7;
   const effectiveSsid = sheetInfo?.ssid ?? persistedSheetInfo?.ssid ?? null;
   const { dashboardStage, sessionCount } = useMemo(
     () =>
@@ -1056,7 +1055,7 @@ export default function LogSessionPage({
       chips={addLiftChips}
       sessionDate={sessionDate}
       isToday={isToday}
-      startCollapsed={collapseAddLiftGallery}
+      startCollapsed={isPastSession}
     />
   ) : (
     <AddLiftButton
@@ -1067,9 +1066,21 @@ export default function LogSessionPage({
       sessionDate={sessionDate}
       isToday={isToday}
       disabled={isWriteBlocked}
-      startCollapsed={collapseAddLiftGallery}
+      startCollapsed={isPastSession}
     />
   );
+
+  const shareButton = sessionCopyText ? (
+    <SessionShareDialog
+      key={sessionDate}
+      sessionDate={sessionDate}
+      details={sessionCopyText}
+      rankings={rankings}
+      highlights={highlights}
+      sessionLiftsWithPending={sessionLiftsWithPending}
+      isMetric={isMetric}
+    />
+  ) : null;
 
   const sessionFooter = (
     <SessionFooterActions
@@ -1083,12 +1094,8 @@ export default function LogSessionPage({
       previewMode={previewMode}
       sessionDate={sessionDate}
       showConfirm={showDeleteConfirm}
-      sessionCopyText={sessionCopyText}
-      rankings={rankings}
-      highlights={highlights}
-      sessionLiftsWithPending={sessionLiftsWithPending}
-      isMetric={isMetric}
-      embedded={collapseAddLiftGallery}
+      shareButton={shareButton}
+      embedded={isPastSession}
       onCoachReview={showCoach ? coachReview.ask : null}
       coachPanel={coachPanel}
       notes={notesInFooter && hasVisibleNote ? renderSessionNotes(true) : null}
@@ -1214,18 +1221,31 @@ export default function LogSessionPage({
                   {/* The day's weigh-in sits above its lifts, apart from
                       them (see WeighInStrip). */}
                   {!showSessionBootstrap && !isLoading && (
-                    <WeighInStrip
-                      restControl={!rest.seconds && restControl}
-                      weighIn={weighIn}
-                      bodyweightSeries={bodyweightSeries}
-                      sessionDate={sessionDate}
-                      todayIso={todayIso}
-                      isMetric={isMetric}
-                      canWrite={!previewMode && !isWriteBlocked}
-                      isMeetDay={meetDays?.has(sessionDate) ?? false}
-                      onSave={saveWeighIn}
-                      onDelete={deleteWeighIn}
-                    />
+                    <div
+                      className={
+                        isPastSession && shareButton
+                          ? "flex flex-wrap items-start gap-x-2 [&>form]:w-full [&>section]:min-w-[min(100%,12rem)] [&>section]:flex-1"
+                          : undefined
+                      }
+                    >
+                      <WeighInStrip
+                        restControl={!rest.seconds && restControl}
+                        weighIn={weighIn}
+                        bodyweightSeries={bodyweightSeries}
+                        sessionDate={sessionDate}
+                        todayIso={todayIso}
+                        isMetric={isMetric}
+                        canWrite={!previewMode && !isWriteBlocked}
+                        isMeetDay={meetDays?.has(sessionDate) ?? false}
+                        onSave={saveWeighIn}
+                        onDelete={deleteWeighIn}
+                      />
+                      {isPastSession && shareButton && (
+                        <div className="mb-2 ml-auto sm:mb-4">
+                          {shareButton}
+                        </div>
+                      )}
+                    </div>
                   )}
 
                   {!showSessionBootstrap && !isLoading && !hasSession && (
@@ -1255,7 +1275,7 @@ export default function LogSessionPage({
                   day itself: mid-meet, the log must stay the one they know. */}
                   {!showSessionBootstrap &&
                     hasSession &&
-                    sessionDate < todayIso &&
+                    isPastSession &&
                     meetDays?.has(sessionDate) && (
                       <MeetDayBanner
                         meetDay={meetDays.get(sessionDate)}
@@ -1365,7 +1385,7 @@ export default function LogSessionPage({
                         />
                       )}
 
-                      {collapseAddLiftGallery ? (
+                      {isPastSession ? (
                         <div
                           className={
                             aiSessionReviewLink

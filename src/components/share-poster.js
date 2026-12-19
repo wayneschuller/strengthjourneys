@@ -291,14 +291,6 @@ export async function drawPoster(
         ctx.roundRect(cardX, y, cardW, height, radius);
         ctx.clip();
         box(panelX, y, panelW, height, 0, accent, 0.16);
-        // A soft edge where the panel meets the text side.
-        const edge = ctx.createLinearGradient(panelX, 0, panelX + 40, 0);
-        edge.addColorStop(0, card);
-        edge.addColorStop(1, "transparent");
-        ctx.globalAlpha = 0.6;
-        ctx.fillStyle = edge;
-        ctx.fillRect(panelX, y, 40, height);
-        ctx.globalAlpha = 1;
         const artW = Math.min(panelW, shortest / 0.6);
         ctx.drawImage(
           art,

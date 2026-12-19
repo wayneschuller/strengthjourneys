@@ -64,18 +64,18 @@ const GREETINGS = [
 
 const DRIVE_MISSING_LINES = [
   "One Google checkbox and your training log is ready, a free Google Sheet in your own Drive.",
-  "Tick the Drive box at Google and we'll make your training log, a Google Sheet you own.",
+  "Tick the Drive box at Google and we'll set up your training log, a Google Sheet you own.",
   "Your log lives in a Google Sheet in your own Drive. Allow Drive access and we'll set it up in seconds.",
   "Allow Google Sheets and every lift you log lands in a spreadsheet that's yours to keep.",
-  "Google needs one more yes from you, then your free training log is made.",
+  "Google needs one more yes from you, then your training log is ready.",
 ];
 
 const NO_SHEET_LINES = [
   "Your training log is one click away, a free Google Sheet in your own Drive.",
-  "Make your training log and every lift you save lands in a Google Sheet you own.",
-  "Start your log and these pages fill with your own lifts, PRs and progress.",
-  "One click makes your free training log in Google Sheets.",
-  "Set up your log and your own lifts show up across the app.",
+  "Set up your training log and every lift you save lands in a Google Sheet you own.",
+  "Set up your log and these pages fill with your own lifts, PRs and progress.",
+  "One click sets up your free training log in Google Sheets.",
+  "Link your Google Sheet, or start a fresh one, and your own lifts show up across the app.",
 ];
 
 export const DRIVE_PRIVACY_HINT =
@@ -172,7 +172,7 @@ export function SheetSetupBanner() {
                 className="h-4 w-4 shrink-0"
                 aria-hidden
               />
-              Create My Training Log
+              Set Up Google Sheet
             </Button>
           )}
           <Button size="sm" variant="outline" asChild>

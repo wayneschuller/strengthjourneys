@@ -21,7 +21,7 @@ export function drawSessionImage(
   const total = (key) => lifts.reduce((sum, lift) => sum + lift[key], 0);
   const stats = week
     ? [
-        [week.sessions, "DAY"],
+        [week.sessions, "SESSION"],
         [week.sets, "SET"],
         ...(week.prs > 0 ? [[week.prs, "PR"]] : []),
         // A streak label never takes a plural: "12 WEEK STREAK".

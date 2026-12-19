@@ -33,8 +33,15 @@ import {
 import { TrainingShareButton } from "@/components/log/session-share-dialog";
 import {
   buildSessionCopyText,
+  orderBigFourFirst,
+  sessionHighlights,
   socialSessionText,
 } from "@/components/log/session-copy-text";
+import {
+  computeLogHighlights,
+  useLogHighlightContext,
+} from "@/components/log/use-log-highlights";
+import { getSessionRankings } from "@/lib/log-session-selectors";
 import { getSheetSessionNotes } from "@/lib/import/parsers/strength-journeys-parser";
 import { getSessionTopSets } from "@/lib/session-highlights";
 import { GOOGLE_SHEETS_ICON_URL } from "@/lib/sheet/google-sheets-icon";
@@ -525,9 +532,16 @@ export function TheWeekInIronCard({
 }) {
   const cardRef = useRef(null);
   const { status: authStatus } = useSession();
-  const { dataSource, parsedData, sessionTonnageLookup, streakLeaderboard } =
-    useUserLiftingData();
+  const {
+    dataSource,
+    parsedData,
+    sessionTonnageLookup,
+    streakLeaderboard,
+    topLiftsByTypeAndReps,
+    topLiftsByTypeAndRepsLast12Months,
+  } = useUserLiftingData();
   const { isMetric } = useAthleteBio();
+  const highlightContext = useLogHighlightContext();
 
   const [weekOffset, setWeekOffset] = useState(0);
   const maxWeekOffset = useMemo(
@@ -646,6 +660,9 @@ export function TheWeekInIronCard({
             avgTonnage,
             unit,
             streak: getWeekShareStreak(streakStats, streakCelebration),
+            highlightContext,
+            topLiftsByTypeAndReps,
+            topLiftsByTypeAndRepsLast12Months,
             weekDetails,
             isMetric,
           })
@@ -857,6 +874,9 @@ function buildWeekShare({
   avgTonnage,
   unit,
   streak,
+  highlightContext,
+  topLiftsByTypeAndReps,
+  topLiftsByTypeAndRepsLast12Months,
 }) {
   const byLift = new Map();
   const details = [weekDetails];
@@ -875,24 +895,44 @@ function buildWeekShare({
         isMetric,
       }),
     );
-    for (const { liftType, topSets, hasHistoricalPR } of row.liftDetails) {
-      const lift = byLift.get(liftType) ?? {
-        name: liftType,
-        sets: stats.liftTypeSets[liftType],
-        reps: 0,
-        badges: [],
-      };
-      for (const set of sessionLiftsWithPending[liftType])
-        lift.reps += Number(set.reps ?? 0);
-      if (!lift.pr || hasHistoricalPR) {
-        lift.highlight = topSets.join(" / ");
-        lift.pr = hasHistoricalPR;
-        lift.badges = hasHistoricalPR ? [{ icon: "🏆", label: "PR" }] : [];
-      }
-      byLift.set(liftType, lift);
+    // The same headline and badges the log shows for each day. The week
+    // keeps each lift's best moment (a PR, then a "best since" record, then
+    // the latest day) and the highest strength level reached that week.
+    const day = sessionHighlights({
+      sessionLiftsWithPending,
+      isMetric,
+      highlights: computeLogHighlights(
+        sessionLiftsWithPending,
+        row.date,
+        isMetric,
+        highlightContext,
+      ),
+      rankings: getSessionRankings({
+        lifts: sessionLiftsWithPending,
+        isMetric,
+        topLiftsByTypeAndReps,
+        topLiftsByTypeAndRepsLast12Months,
+      }),
+    });
+    for (const lift of day) {
+      const previous = byLift.get(lift.name);
+      const score = (entry) => (entry.pr ? 2 : 0) + (entry.recordBadge ? 1 : 0);
+      const best =
+        !previous || score(lift) >= score(previous) ? lift : previous;
+      const levelBadge =
+        (previous?.levelBadge?.e1rm ?? -1) > (lift.levelBadge?.e1rm ?? -1)
+          ? previous.levelBadge
+          : (lift.levelBadge ?? previous?.levelBadge ?? null);
+      byLift.set(lift.name, {
+        ...best,
+        levelBadge,
+        badges: [best.recordBadge, levelBadge].filter(Boolean),
+        sets: (previous?.sets ?? 0) + lift.sets,
+        reps: (previous?.reps ?? 0) + lift.reps,
+      });
     }
   }
-  const lifts = Array.from(byLift.values());
+  const lifts = orderBigFourFirst(Array.from(byLift.values()));
   const week = {
     sessions: stats.sessions.current,
     sets: stats.sets.current,

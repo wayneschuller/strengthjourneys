@@ -18,7 +18,7 @@
  */
 
 import { isMissedSet } from "@/lib/missed-sets";
-import { getDisplayWeight } from "@/lib/processing-utils";
+import { BIG_FOUR_LIFT_TYPES, getDisplayWeight } from "@/lib/processing-utils";
 
 /**
  * @param {Object} args
@@ -190,14 +190,21 @@ export function sessionHighlights({
       : [top.load, result, repeats > 1 ? `${repeats} sets` : null]
           .filter(Boolean)
           .join(" × ");
-    const badges = [];
-    if (top.record)
-      badges.push({ icon: top.isPR ? "🏆" : "⚡", label: top.record });
-    if (level)
-      badges.push({ icon: level.ratingEmoji, label: level.ratingLabel });
+    const recordBadge = top.record
+      ? { icon: top.isPR ? "🏆" : "⚡", label: top.record }
+      : null;
+    const levelBadge = level
+      ? {
+          icon: level.ratingEmoji,
+          label: level.ratingLabel,
+          e1rm: level.bestE1RM ?? 0,
+        }
+      : null;
     return [
       {
-        badges,
+        badges: [recordBadge, levelBadge].filter(Boolean),
+        recordBadge,
+        levelBadge,
         name,
         highlight,
         pr: top.isPR,
@@ -227,4 +234,19 @@ export function socialSessionText(date, lifts, heading) {
     "",
     "strengthjourneys.xyz",
   ].join("\n");
+}
+
+/**
+ * The Big Four lead every share, in their usual order, then the other lifts
+ * as they were logged.
+ */
+export function orderBigFourFirst(lifts) {
+  const rank = (lift) => {
+    const index = BIG_FOUR_LIFT_TYPES.indexOf(lift.name);
+    return index === -1 ? BIG_FOUR_LIFT_TYPES.length : index;
+  };
+  return lifts
+    .map((lift, index) => ({ lift, index }))
+    .sort((a, b) => rank(a.lift) - rank(b.lift) || a.index - b.index)
+    .map(({ lift }) => lift);
 }

@@ -19,9 +19,11 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import ShareDialog, { ImageActions } from "@/components/share-dialog";
 import {
+  orderBigFourFirst,
   sessionHighlights,
   socialSessionText,
 } from "@/components/log/session-copy-text";
+import { BIG_FOUR_LIFT_TYPE_SET } from "@/lib/lifts/lift-registry";
 import { drawSessionImage } from "@/components/log/session-share-image";
 import { sendShareEvent, shareImageFormat } from "@/lib/share-telemetry";
 
@@ -35,7 +37,7 @@ export function SessionShareDialog({
     <TrainingShareButton
       surface={surface}
       getPreview={() => {
-        const lifts = sessionHighlights(session);
+        const lifts = orderBigFourFirst(sessionHighlights(session));
         return {
           date: sessionDate,
           details,
@@ -101,8 +103,14 @@ function Formats({
   const { resolvedTheme } = useTheme();
   const [illustrate, setIllustrate] = useState(true);
   const [weights, setWeights] = useState(true);
-  // A PR lift leads the image and gets the larger card; otherwise the first.
-  const featured = lifts.find((l) => l.pr) ?? lifts[0];
+  // The image leads with a Big Four PR, then a Big Four record, then any
+  // PR, then the first lift (a Big Four lift whenever one was trained).
+  const bigFour = (l) => BIG_FOUR_LIFT_TYPE_SET.has(l.name);
+  const featured =
+    lifts.find((l) => bigFour(l) && l.pr) ??
+    lifts.find((l) => bigFour(l) && l.recordBadge) ??
+    lifts.find((l) => l.pr) ??
+    lifts[0];
   return (
     <Tabs
       defaultValue="social"

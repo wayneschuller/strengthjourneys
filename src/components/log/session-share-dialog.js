@@ -8,7 +8,8 @@ import {
   Bot,
   Copy,
   ImageIcon,
-  MessageCircle,
+  MessageSquareText,
+  NotebookText,
   Share2,
   Smartphone,
   Square,
@@ -71,7 +72,7 @@ export function TrainingShareButton({
       {snapshot && (
         <ShareDialog
           title={title}
-          description="Only AI details include your saved notes."
+          description="Only Full Log includes your saved notes."
           onClose={() => setSnapshot(null)}
           formats={
             <Formats
@@ -110,9 +111,9 @@ function Formats({
     >
       <TabsList className="grid h-12 w-full grid-cols-3 rounded-xl">
         {[
-          ["social", MessageCircle, "Social"],
+          ["social", MessageSquareText, "Text"],
           ["image", ImageIcon, "Image"],
-          ["ai", Bot, "AI details"],
+          ["ai", NotebookText, "Full Log"],
         ].map(([key, Icon, label]) => (
           <TabsTrigger
             key={key}

@@ -1,6 +1,6 @@
 // Shared preview and PNG actions for social cards and stories.
 import { useState, useEffect, useRef } from "react";
-import { Download, Share2, Copy } from "lucide-react";
+import { Download, Share2, Copy, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -169,8 +169,21 @@ export function ImageActions({
           </Button>
         )}
         {children}
-        <p role="status" className="text-center text-xs font-medium">
-          {message || (!image ? "Preparing image…" : "")}
+        {/* Always one line tall, so the image never shifts as it renders. */}
+        <p
+          role="status"
+          className="flex min-h-4 items-center justify-center text-center text-xs font-medium"
+        >
+          {message ||
+            (!image && (
+              <>
+                <LoaderCircle
+                  aria-hidden="true"
+                  className="text-muted-foreground size-4 animate-spin"
+                />
+                <span className="sr-only">Preparing image</span>
+              </>
+            ))}
         </p>
       </div>
     </>

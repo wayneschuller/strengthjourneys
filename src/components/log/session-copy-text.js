@@ -1,5 +1,5 @@
 /**
- * The log session as text, for the "Copy today's session" button: the athlete
+ * The log session as text, for the sharing dialog: the athlete
  * pastes it into whatever AI or chat they like (Claude, ChatGPT), so it has to
  * read on its own with no app around it.
  *
@@ -74,8 +74,10 @@ function toCopySet(set, isMetric) {
 
   const weight = set.weight ?? 0;
   let load = null;
+  let displayWeight = 0;
   if (weight > 0) {
     const { value, unit } = getDisplayWeight(set, isMetric);
+    displayWeight = Number(value);
     load = `${formatNumber(value)} ${unit}`;
   } else if (isMissed) {
     return null;
@@ -84,6 +86,7 @@ function toCopySet(set, isMetric) {
   return {
     reps,
     load,
+    displayWeight,
     isMissed,
     isPR: Boolean(set.isHistoricalPR) && !isMissed,
     note:
@@ -149,4 +152,55 @@ function formatNumber(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return String(value);
   return String(Math.round(n * 10) / 10);
+}
+
+// Public previews only receive lift facts. Never forward raw entries, which
+// may carry private notes, links or a saved coach review.
+export function sessionHighlights(sessionLiftsWithPending, isMetric) {
+  return Object.entries(sessionLiftsWithPending).flatMap(([name, sets]) => {
+    const saved = sets
+      .filter((set) => !set._pending)
+      .map((set) => toCopySet(set, isMetric))
+      .filter(Boolean);
+    if (!saved.length) return [];
+    // Prefer a made PR, then the heaviest successful set, then more reps.
+    const top = saved.reduce((best, set) => {
+      if (set.isMissed !== best.isMissed) return set.isMissed ? best : set;
+      if (set.isPR !== best.isPR) return set.isPR ? set : best;
+      const difference = set.displayWeight - best.displayWeight;
+      return (difference || set.reps - best.reps) > 0 ? set : best;
+    });
+    const repeats = saved.filter(
+      (set) => set.load === top.load && set.reps === top.reps,
+    ).length;
+    const result = top.load
+      ? String(top.reps)
+      : `${top.reps} ${top.reps === 1 ? "rep" : "reps"}`;
+    const highlight = top.isMissed
+      ? `Missed ${top.load}`
+      : [top.load, result, repeats > 1 ? `${repeats} sets` : null]
+          .filter(Boolean)
+          .join(" × ");
+    return [
+      {
+        name,
+        highlight,
+        pr: top.isPR,
+        sets: saved.length,
+        reps: saved.reduce((total, set) => total + Number(set.reps), 0),
+      },
+    ];
+  });
+}
+
+export function socialSessionText(date, lifts) {
+  return [
+    `🏋️ ${formatFullDate(date)}`,
+    "",
+    ...lifts.map(
+      (lift) => `${lift.name} — ${lift.highlight}${lift.pr ? " 🏆 PR" : ""}`,
+    ),
+    "",
+    "strengthjourneys.xyz",
+  ].join("\n");
 }

@@ -1079,6 +1079,8 @@ export default function LogSessionPage({
       sessionDate={sessionDate}
       showConfirm={showDeleteConfirm}
       sessionCopyText={sessionCopyText}
+      sessionLiftsWithPending={sessionLiftsWithPending}
+      isMetric={isMetric}
       embedded={collapseAddLiftGallery}
       onCoachReview={showCoach ? coachReview.ask : null}
       coachPanel={coachPanel}

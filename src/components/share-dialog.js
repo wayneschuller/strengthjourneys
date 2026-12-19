@@ -1,3 +1,4 @@
+// Shared preview and PNG actions for social cards and stories.
 import { useState, useEffect, useRef } from "react";
 import { Download, Share2, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -43,7 +44,8 @@ export default function ShareDialog({
 
 // Render before tapping Share to keep the browser's transient activation.
 // A new key always starts with a fresh canvas and disabled actions.
-function ImageActions({
+export function ImageActions({
+  square = false,
   renderImage,
   wide,
   filename,
@@ -101,11 +103,11 @@ function ImageActions({
         aria-label={alt}
         role="img"
         width={wide ? 1920 : 1080}
-        height={wide ? 1080 : 1920}
-        className={`mx-auto h-auto rounded-xl bg-slate-950 shadow-lg sm:col-start-1 sm:row-span-2 sm:row-start-1 sm:w-full ${wide ? "w-full" : "w-[min(56vw,26dvh)]"}`}
+        height={wide || square ? 1080 : 1920}
+        className={`mx-auto h-auto rounded-xl bg-slate-950 shadow-lg sm:col-start-1 sm:row-span-2 sm:row-start-1 sm:w-full ${wide ? "w-full" : square ? "w-[min(80vw,46dvh)]" : "w-[min(56vw,26dvh)]"}`}
       />
       <div className="grid gap-2 sm:col-start-2 sm:row-start-2 sm:self-start">
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {native && (
             <Button
               className="flex-1 px-2"

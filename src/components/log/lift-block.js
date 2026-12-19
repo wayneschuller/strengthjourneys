@@ -21,7 +21,6 @@ import {
   getCelebrationTier,
   getTrainingAgeYears,
 } from "@/lib/celebration";
-import { findSessionBestSince, getStandoutBadgeText } from "@/lib/best-since";
 import { buzzForCelebration } from "@/lib/haptics";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import { estimateE1RM } from "@/lib/estimate-e1rm";
@@ -34,7 +33,6 @@ import {
 import { getVideoSourceMeta } from "@/lib/video-thumbnails";
 import { isValidLiftWeight } from "@/lib/import/parsers/parser-utilities";
 import {
-  getStrengthStandard,
   StrengthBar,
   StrengthLevelTooltipBody,
 } from "@/components/log/strength-bar";
@@ -64,6 +62,7 @@ export function LiftBlock({
   liftType,
   sets,
   rankings,
+  highlights,
   parsedData,
   sessionDate,
   isMetric,
@@ -92,7 +91,7 @@ export function LiftBlock({
   aiNextSet = null,
 }) {
   const { dataSource } = useUserLiftingData();
-  const { age, bodyWeight, sex, standards, bodyweightSeries } = useAthleteBio();
+  const { age, bodyWeight, sex, standards } = useAthleteBio();
   const { getColor } = useLiftColors();
   const prefersReducedMotion = useReducedMotion();
   const e1rmFormula =
@@ -166,26 +165,7 @@ export function LiftBlock({
     [sets],
   );
 
-  // Today's heaviest set. It headlines the card, and rows well under it read
-  // as warm-ups and sit back.
-  const { sessionTopWeight, topSetLabel } = useMemo(() => {
-    let top = null;
-    let topValue = 0;
-    for (const s of sets) {
-      if (!(s.reps > 0) || !(s.weight > 0)) continue;
-      const { value } = getDisplayWeight(s, isMetric);
-      if (value > topValue || (value === topValue && s.reps > top.reps)) {
-        top = s;
-        topValue = value;
-      }
-    }
-    if (!top) return { sessionTopWeight: 0, topSetLabel: null };
-    const { value, unit } = getDisplayWeight(top, isMetric);
-    return {
-      sessionTopWeight: topValue,
-      topSetLabel: `${top.reps}@${value}${unit}`,
-    };
-  }, [sets, isMetric]);
+  const { sessionTopWeight, topSetLabel, standouts, level } = highlights;
 
   // Recompute tonnage stats using optimistic reps/weight so the tonnage
   // row updates instantly as the user edits inline.
@@ -373,12 +353,6 @@ export function LiftBlock({
   }, [sets, canShowStrength, e1rmFormula, isMetric]);
 
   const prMeta = useMemo(() => {
-    const standouts = findSessionBestSince(
-      parsedData,
-      sets,
-      liftType,
-      sessionDate,
-    );
     return sets.map((s, index) => {
       const effectiveSet = s;
       const rankingMeta = rankings[index];
@@ -403,7 +377,7 @@ export function LiftBlock({
 
       const standout = standouts[index] && {
         scope: "since",
-        message: getStandoutBadgeText(standouts[index], sessionDate),
+        message: standouts[index].message,
         previous: standouts[index].previous,
         since: standouts[index].since,
         reps: effectiveSet.reps,
@@ -479,8 +453,7 @@ export function LiftBlock({
     topLiftsByTypeAndReps,
     trainingAgeYears,
     rankings,
-    parsedData,
-    sessionDate,
+    standouts,
   ]);
 
   const liftSessionHistory = useMemo(
@@ -757,16 +730,7 @@ export function LiftBlock({
                   <StrengthLevelTooltipBody
                     liftType={liftType}
                     e1rmValue={bestE1rmValue}
-                    standard={getStrengthStandard({
-                      liftType,
-                      standards,
-                      age,
-                      sessionDate,
-                      bodyWeight,
-                      sex,
-                      isMetric,
-                      bodyweightSeries,
-                    })}
+                    standard={level?.standard}
                     isMetric={isMetric}
                     reps={set.reps}
                     e1rmFormula={e1rmFormula}
@@ -776,6 +740,7 @@ export function LiftBlock({
               strengthBadge={
                 idx === bestE1rmIndex ? (
                   <LiftStrengthLevel
+                    badgeData={level}
                     liftType={liftType}
                     workouts={sets}
                     standards={standards}

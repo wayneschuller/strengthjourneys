@@ -74,10 +74,8 @@ function toCopySet(set, isMetric) {
 
   const weight = set.weight ?? 0;
   let load = null;
-  let displayWeight = 0;
   if (weight > 0) {
     const { value, unit } = getDisplayWeight(set, isMetric);
-    displayWeight = Number(value);
     load = `${formatNumber(value)} ${unit}`;
   } else if (isMissed) {
     return null;
@@ -86,7 +84,6 @@ function toCopySet(set, isMetric) {
   return {
     reps,
     load,
-    displayWeight,
     isMissed,
     isPR: Boolean(set.isHistoricalPR) && !isMissed,
     note:
@@ -156,20 +153,32 @@ function formatNumber(value) {
 
 // Public previews only receive lift facts. Never forward raw entries, which
 // may carry private notes, links or a saved coach review.
-export function sessionHighlights(sessionLiftsWithPending, isMetric) {
+export function sessionHighlights({
+  sessionLiftsWithPending,
+  isMetric,
+  highlights,
+  rankings,
+}) {
   return Object.entries(sessionLiftsWithPending).flatMap(([name, sets]) => {
-    const saved = sets
-      .filter((set) => !set._pending)
-      .map((set) => toCopySet(set, isMetric))
-      .filter(Boolean);
-    if (!saved.length) return [];
-    // Prefer a made PR, then the heaviest successful set, then more reps.
-    const top = saved.reduce((best, set) => {
-      if (set.isMissed !== best.isMissed) return set.isMissed ? best : set;
-      if (set.isPR !== best.isPR) return set.isPR ? set : best;
-      const difference = set.displayWeight - best.displayWeight;
-      return (difference || set.reps - best.reps) > 0 ? set : best;
+    const { standouts, level, top: headline } = highlights.get(name);
+    const ranks = rankings.get(name);
+    const saved = sets.flatMap((set, index) => {
+      if (set._pending) return [];
+      const copy = toCopySet(set, isMetric);
+      if (!copy) return [];
+      const isPR = copy.isPR || ranks?.[index]?.lifetime?.rank === 0;
+      const record = isPR ? "PR" : standouts[index]?.message;
+      return [{ ...copy, isPR, record, headline: set === headline }];
     });
+    if (!saved.length) return [];
+    // Keep a record attached to the exact set that earned it.
+    const top =
+      saved.find((set) => set.headline && set.record) ??
+      saved.find((set) => set.isPR) ??
+      saved.find((set) => set.record) ??
+      saved.find((set) => set.headline) ??
+      saved.find((set) => !set.isMissed) ??
+      saved[0];
     const repeats = saved.filter(
       (set) => set.load === top.load && set.reps === top.reps,
     ).length;
@@ -181,8 +190,15 @@ export function sessionHighlights(sessionLiftsWithPending, isMetric) {
       : [top.load, result, repeats > 1 ? `${repeats} sets` : null]
           .filter(Boolean)
           .join(" × ");
+    const badges = [];
+    if (top.record)
+      badges.push({ icon: top.isPR ? "🏆" : "⚡", label: top.record });
+    if (level)
+      badges.push({ icon: level.ratingEmoji, label: level.ratingLabel });
     return [
       {
+        badges,
+        repsBySet: saved.map((set) => Number(set.reps)),
         name,
         highlight,
         pr: top.isPR,
@@ -193,13 +209,22 @@ export function sessionHighlights(sessionLiftsWithPending, isMetric) {
   });
 }
 
-export function socialSessionText(date, lifts) {
+export function socialSessionText(date, lifts, heading) {
   return [
-    `🏋️ ${formatFullDate(date)}`,
+    heading ?? `🏋️ ${formatFullDate(date)}`,
     "",
-    ...lifts.map(
-      (lift) => `${lift.name} — ${lift.highlight}${lift.pr ? " 🏆 PR" : ""}`,
-    ),
+    lifts
+      .map((lift) =>
+        [
+          `${lift.name} — ${lift.highlight}`,
+          lift.badges
+            .map(({ icon, label }) => `${icon} ${label}`)
+            .join("  ·  "),
+        ]
+          .filter(Boolean)
+          .join("\n"),
+      )
+      .join("\n\n"),
     "",
     "strengthjourneys.xyz",
   ].join("\n");

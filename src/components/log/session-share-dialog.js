@@ -1,4 +1,8 @@
 // Keep a snapshot while the dialog is open so a sync cannot change a preview mid-share.
+import { useTheme } from "next-themes";
+import Link from "next/link";
+import { stashAiAssistantPrompt } from "@/lib/ai/review-prompts";
+import { ShareCopyButton } from "@/components/share-copy-button";
 import { useState } from "react";
 import {
   Bot,
@@ -9,74 +13,75 @@ import {
   Smartphone,
   Square,
 } from "lucide-react";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { ImageActions } from "@/components/share-dialog";
+import ShareDialog, { ImageActions } from "@/components/share-dialog";
 import {
   sessionHighlights,
   socialSessionText,
 } from "@/components/log/session-copy-text";
 import { drawSessionImage } from "@/components/log/session-share-image";
 
-export function SessionShareDialog({
-  sessionDate,
-  details,
-  sessionLiftsWithPending,
-  isMetric,
-}) {
-  const [snapshot, setSnapshot] = useState(null);
+export function SessionShareDialog({ sessionDate, details, ...session }) {
   return (
-    <Dialog
-      onOpenChange={(open) =>
-        setSnapshot(
-          open
-            ? {
-                details,
-                lifts: sessionHighlights(sessionLiftsWithPending, isMetric),
-              }
-            : null,
-        )
-      }
-    >
-      <DialogTrigger asChild>
-        <Button
-          variant="outline"
-          className="h-12 gap-2 rounded-xl px-2 sm:px-5"
-        >
-          <Share2 />
-          Share session
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-h-[96dvh] w-[94vw] gap-3 overflow-y-auto rounded-2xl p-4 sm:max-w-2xl sm:p-6">
-        <div>
-          <DialogTitle>Share session</DialogTitle>
-          <DialogDescription className="mt-1 text-xs">
-            Only AI details include your saved notes.
-          </DialogDescription>
-        </div>
-        {snapshot && <Formats date={sessionDate} {...snapshot} />}
-      </DialogContent>
-    </Dialog>
+    <TrainingShareButton
+      getPreview={() => {
+        const lifts = sessionHighlights(session);
+        return {
+          date: sessionDate,
+          details,
+          lifts,
+          social: socialSessionText(sessionDate, lifts),
+        };
+      }}
+    />
   );
 }
 
-function Formats({ date, lifts, details }) {
-  const [text, setText] = useState(() => socialSessionText(date, lifts));
+export function TrainingShareButton({
+  getPreview,
+  weekly = false,
+  aiReviewLink,
+  compact = false,
+}) {
+  const [snapshot, setSnapshot] = useState(null);
+  const title = weekly ? "Share week" : "Share session";
+  return (
+    <>
+      <ShareCopyButton
+        label={title}
+        iconOnly={compact}
+        aria-haspopup="dialog"
+        className={compact ? "size-9 shrink-0" : "h-12 rounded-xl px-2 sm:px-5"}
+        onClick={() => setSnapshot(getPreview())}
+      />
+      {snapshot && (
+        <ShareDialog
+          title={title}
+          description="Only AI details include your saved notes."
+          onClose={() => setSnapshot(null)}
+          formats={<Formats {...snapshot} aiReviewLink={aiReviewLink} />}
+        />
+      )}
+    </>
+  );
+}
+
+function Formats({ date, lifts, details, social, week, aiReviewLink }) {
+  const [text, setText] = useState(social);
   const [square, setSquare] = useState(false);
+  const { resolvedTheme } = useTheme();
+  const [illustrate, setIllustrate] = useState(true);
   const [weights, setWeights] = useState(true);
   const [featured, setFeatured] = useState(
     () => lifts.find((l) => l.pr) ?? lifts[0],
   );
   return (
-    <Tabs defaultValue="social" className="min-w-0">
+    <Tabs
+      defaultValue="social"
+      className="grid min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)]"
+    >
       <TabsList className="grid h-12 w-full grid-cols-3 rounded-xl">
         {[
           ["social", MessageCircle, "Social"],
@@ -93,15 +98,15 @@ function Formats({ date, lifts, details }) {
           </TabsTrigger>
         ))}
       </TabsList>
-      <TabsContent value="social">
+      <TabsContent value="social" className="min-h-0 overflow-auto">
         <TextPreview text={text} onChange={setText} />
       </TabsContent>
-      <TabsContent value="ai">
-        <TextPreview text={details} />
+      <TabsContent value="ai" className="min-h-0 overflow-auto">
+        <TextPreview text={details} aiReviewLink={aiReviewLink} />
       </TabsContent>
       <TabsContent
         value="image"
-        className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_16rem] sm:items-center"
+        className="grid min-h-0 grid-rows-[auto_minmax(12rem,1fr)_auto] gap-2 overflow-auto sm:grid-cols-[minmax(0,1fr)_16rem] sm:grid-rows-[minmax(14rem,1fr)_minmax(8rem,1fr)] sm:items-center"
       >
         <div className="grid min-w-0 gap-2 sm:col-start-2 sm:self-end">
           <div className="flex gap-1">
@@ -145,19 +150,40 @@ function Formats({ date, lifts, details }) {
               </select>
             </label>
           )}
-          <label className="flex items-center justify-between text-sm">
-            Show weights
-            <Switch checked={weights} onCheckedChange={setWeights} />
-          </label>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-1">
+            <label className="flex items-center justify-between text-sm">
+              Artwork
+              <Switch checked={illustrate} onCheckedChange={setIllustrate} />
+            </label>
+            <label className="flex items-center justify-between text-sm">
+              Weights
+              <Switch checked={weights} onCheckedChange={setWeights} />
+            </label>
+          </div>
         </div>
         <ImageActions
-          key={JSON.stringify([featured.name, square, weights])}
+          key={JSON.stringify([
+            featured.name,
+            square,
+            weights,
+            illustrate,
+            resolvedTheme,
+          ])}
+          canvasClassName="max-w-full max-h-full h-auto w-auto justify-self-center self-center rounded-xl shadow-md sm:col-start-1 sm:row-span-2 sm:row-start-1"
           square={square}
           copyImage
-          filename={`strength-journeys-${date}-${square ? "square" : "story"}.png`}
-          alt={`Training session on ${date} featuring ${featured.name}`}
+          filename={`strength-journeys-${week ? "week-" : ""}${date}-${square ? "square" : "story"}.png`}
+          alt={`${week ? "Week of" : "Training session on"} ${date} featuring ${featured.name}`}
           renderImage={(canvas) =>
-            drawSessionImage(canvas, { date, lifts, featured, square, weights })
+            drawSessionImage(canvas, {
+              date,
+              week,
+              lifts,
+              featured,
+              square,
+              weights,
+              illustrate,
+            })
           }
         />
       </TabsContent>
@@ -165,7 +191,7 @@ function Formats({ date, lifts, details }) {
   );
 }
 
-function TextPreview({ text, onChange }) {
+function TextPreview({ text, onChange, aiReviewLink }) {
   const [message, setMessage] = useState("");
   async function send(share) {
     try {
@@ -183,14 +209,14 @@ function TextPreview({ text, onChange }) {
     }
   }
   return (
-    <div className="grid gap-3 pt-1">
+    <div className="grid h-full grid-rows-[auto_minmax(7rem,1fr)_auto_auto] gap-3 pt-1">
       <p className="text-muted-foreground text-sm">
         {onChange
           ? "One highlight per lift. Edit your message before sharing."
           : "Every saved set, missed attempt and note. Review before pasting into an AI chat."}
       </p>
       <textarea
-        className="bg-muted/40 h-[min(35dvh,18rem)] w-full resize-y rounded-xl border p-3 text-base sm:text-sm"
+        className="bg-muted/40 h-full w-full resize-none rounded-xl border p-3 text-base sm:text-sm"
         aria-label={onChange ? "Social message" : "Full session details"}
         value={text}
         readOnly={!onChange}
@@ -208,6 +234,17 @@ function TextPreview({ text, onChange }) {
           <Copy />
           {onChange ? "Copy text" : "Copy full details"}
         </Button>
+        {aiReviewLink && (
+          <Button asChild variant="outline">
+            <Link
+              href={aiReviewLink.href}
+              onClick={() => stashAiAssistantPrompt(aiReviewLink)}
+            >
+              <Bot />
+              AI review
+            </Link>
+          </Button>
+        )}
         {onChange && typeof navigator !== "undefined" && navigator.share && (
           <Button
             className="flex-1"
@@ -220,7 +257,7 @@ function TextPreview({ text, onChange }) {
           </Button>
         )}
       </div>
-      <p role="status" className="text-center text-xs">
+      <p role="status" className="min-h-4 text-center text-xs">
         {message}
       </p>
     </div>

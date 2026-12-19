@@ -41,6 +41,8 @@ export function SessionFooterActions({
   sessionDate,
   showConfirm,
   sessionCopyText,
+  rankings,
+  highlights,
   sessionLiftsWithPending,
   isMetric,
   embedded = false,
@@ -114,6 +116,8 @@ export function SessionFooterActions({
       key={sessionDate}
       sessionDate={sessionDate}
       details={sessionCopyText}
+      rankings={rankings}
+      highlights={highlights}
       sessionLiftsWithPending={sessionLiftsWithPending}
       isMetric={isMetric}
     />

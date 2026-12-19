@@ -14,6 +14,7 @@ export default function ShareDialog({
   title,
   description,
   controls,
+  formats,
   onClose,
   wide = false,
   imageKey,
@@ -27,16 +28,26 @@ export default function ShareDialog({
       }}
     >
       <DialogContent
-        className={`max-h-[95dvh] w-[94vw] max-w-sm gap-3 overflow-y-auto rounded-2xl p-4 sm:grid-cols-[minmax(0,1fr)_18.5rem] sm:items-center sm:gap-6 sm:p-6 ${wide ? "sm:max-w-5xl" : "sm:max-w-2xl"}`}
+        className={
+          formats
+            ? "h-[min(94dvh,46rem)] w-[94vw] grid-rows-[auto_minmax(0,1fr)] gap-3 overflow-hidden rounded-2xl p-4 sm:max-w-2xl sm:p-6"
+            : `max-h-[95dvh] w-[94vw] max-w-sm gap-3 overflow-y-auto rounded-2xl p-4 sm:grid-cols-[minmax(0,1fr)_18.5rem] sm:items-center sm:gap-6 sm:p-6 ${wide ? "sm:max-w-5xl" : "sm:max-w-2xl"}`
+        }
       >
-        <div className="sm:col-start-2 sm:row-start-1 sm:self-end">
+        <div
+          className={
+            formats ? undefined : "sm:col-start-2 sm:row-start-1 sm:self-end"
+          }
+        >
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription className="mt-1 text-xs">
             {description}
           </DialogDescription>
           {controls}
         </div>
-        <ImageActions key={imageKey ?? String(wide)} wide={wide} {...props} />
+        {formats ?? (
+          <ImageActions key={imageKey ?? String(wide)} wide={wide} {...props} />
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -46,6 +57,7 @@ export default function ShareDialog({
 // A new key always starts with a fresh canvas and disabled actions.
 export function ImageActions({
   square = false,
+  canvasClassName,
   renderImage,
   wide,
   filename,
@@ -104,7 +116,10 @@ export function ImageActions({
         role="img"
         width={wide ? 1920 : 1080}
         height={wide || square ? 1080 : 1920}
-        className={`mx-auto h-auto rounded-xl bg-slate-950 shadow-lg sm:col-start-1 sm:row-span-2 sm:row-start-1 sm:w-full ${wide ? "w-full" : square ? "w-[min(80vw,46dvh)]" : "w-[min(56vw,26dvh)]"}`}
+        className={
+          canvasClassName ??
+          `mx-auto h-auto rounded-xl bg-slate-950 shadow-lg sm:col-start-1 sm:row-span-2 sm:row-start-1 sm:w-full ${wide ? "w-full" : square ? "w-[min(80vw,46dvh)]" : "w-[min(56vw,26dvh)]"}`
+        }
       />
       <div className="grid gap-2 sm:col-start-2 sm:row-start-2 sm:self-start">
         <div className="flex flex-wrap gap-2">

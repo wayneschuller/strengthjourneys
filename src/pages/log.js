@@ -61,6 +61,7 @@ import { useLogSheetSync } from "@/components/log/use-log-sheet-sync";
 import { useSessionSwipe } from "@/components/log/use-session-swipe";
 import { LiftBlock } from "@/components/log/lift-block";
 import { SessionCommentary } from "@/components/session-commentary";
+import { useLogHighlights } from "@/components/log/use-log-highlights";
 import { SessionFooterActions } from "@/components/log/session-footer-actions";
 import { buildSessionCopyText } from "@/components/log/session-copy-text";
 import { EmptySessionState } from "@/components/log/empty-session-state";
@@ -410,6 +411,12 @@ export default function LogSessionPage({
       return next;
     });
   }, []);
+  // Share the exact marks the log and coach use.
+  const highlights = useLogHighlights(
+    sessionLiftsWithPending,
+    sessionDate,
+    isMetric,
+  );
   const rankings = useMemo(
     () =>
       getSessionRankings({
@@ -444,8 +451,7 @@ export default function LogSessionPage({
     const sessionSummaries = buildLogSessionPromptSummaries({
       sessionLiftsWithPending,
       isMetric,
-      parsedData,
-      sessionDate,
+      highlights,
       rankings,
     });
     const meetSummary = buildLogSessionMeetSummary({
@@ -472,7 +478,7 @@ export default function LogSessionPage({
     sessionDate,
     sessionLiftsWithPending,
     savedSessionNoteTexts,
-    parsedData,
+    highlights,
     rankings,
     meetDays,
     bestSince,
@@ -491,8 +497,7 @@ export default function LogSessionPage({
     const sessionSummaries = buildLogSessionPromptSummaries({
       sessionLiftsWithPending,
       isMetric,
-      parsedData,
-      sessionDate,
+      highlights,
       rankings,
     });
     const meetSummary = buildLogSessionMeetSummary({
@@ -521,7 +526,7 @@ export default function LogSessionPage({
     buildCoachSummary,
     meetDays,
     bestSince,
-    parsedData,
+    highlights,
     rankings,
     todayIso,
     isMetric,
@@ -1079,6 +1084,8 @@ export default function LogSessionPage({
       sessionDate={sessionDate}
       showConfirm={showDeleteConfirm}
       sessionCopyText={sessionCopyText}
+      rankings={rankings}
+      highlights={highlights}
       sessionLiftsWithPending={sessionLiftsWithPending}
       isMetric={isMetric}
       embedded={collapseAddLiftGallery}
@@ -1286,6 +1293,7 @@ export default function LogSessionPage({
                                 liftType={liftType}
                                 sets={sets}
                                 rankings={rankings.get(liftType)}
+                                highlights={highlights.get(liftType)}
                                 aiNextSet={liveCoach.nextSets[liftType] ?? null}
                                 coachGoal={
                                   <CoachGoalLine

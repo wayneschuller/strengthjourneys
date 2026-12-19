@@ -13,6 +13,7 @@ import {
   getStrengthRatingForE1RM,
   STRENGTH_LEVEL_EMOJI,
   getStandardForLiftDate,
+  getStrengthLevelForWorkouts,
 } from "@/hooks/use-athlete-biodata";
 import { NEXT_TIER } from "@/lib/celebration";
 import { estimateE1RM, estimateWeightForReps } from "@/lib/estimate-e1rm";
@@ -53,6 +54,29 @@ export function getStrengthStandard({
         bodyweightSeries,
       )
     : standards?.[liftType];
+}
+
+// Log rows and shared cards must use the same historical standard and label.
+export function getSessionStrengthBadge({ workouts, formula, ...options }) {
+  const standard = getStrengthStandard(options);
+  if (!standard) return null;
+  const { liftType, isMetric } = options;
+  const result = getStrengthLevelForWorkouts(
+    workouts,
+    liftType,
+    { [liftType]: standard },
+    formula || "Brzycki",
+    isMetric ?? false,
+  );
+  if (!result) return null;
+  const { rating, bestE1RM } = result;
+  return {
+    ...result,
+    standard,
+    ratingEmoji: STRENGTH_LEVEL_EMOJI[rating] ?? "",
+    ratingLabel:
+      rating === "Elite" && bestE1RM > standard.elite ? "Beyond Elite" : rating,
+  };
 }
 
 // The lightest weight on the plate grid whose e1RM at `reps` reaches the

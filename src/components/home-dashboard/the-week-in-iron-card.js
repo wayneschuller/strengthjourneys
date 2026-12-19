@@ -30,6 +30,12 @@ import {
   AiReviewActions,
   buildCardCopyText,
 } from "@/components/ai-review-actions";
+import { TrainingShareButton } from "@/components/log/session-share-dialog";
+import {
+  buildSessionCopyText,
+  socialSessionText,
+} from "@/components/log/session-copy-text";
+import { getSheetSessionNotes } from "@/lib/import/parsers/strength-journeys-parser";
 import { getSessionTopSets } from "@/lib/session-highlights";
 import { GOOGLE_SHEETS_ICON_URL } from "@/lib/sheet/google-sheets-icon";
 import { calculateStreakFromDates } from "@/lib/home-dashboard/inspiration-card-metrics";
@@ -423,6 +429,7 @@ function getSessionLiftDetails(entries, isMetric) {
       return {
         liftType,
         topSets,
+        repsBySet: sets.map((set) => Number(set.reps)),
         hasHistoricalPR: sets.some(
           (set) => best.has(set) && set.isHistoricalPR,
         ),
@@ -612,6 +619,31 @@ export function TheWeekInIronCard({
     () => Array.isArray(parsedData) && parsedData.length > 0,
     [parsedData],
   );
+  const weekDetails = buildCardCopyText({
+    title,
+    subtitle,
+    lines: weekCopyLines,
+  });
+  const shareWeek =
+    weeklySessionRows.some((row) => row.liftDetails.length) && stats ? (
+      <TrainingShareButton
+        key={boundaries.mondayStr}
+        weekly
+        compact
+        aiReviewLink={aiReviewLink}
+        getPreview={() =>
+          buildWeekShare({
+            notes: getSheetSessionNotes(parsedData),
+            stats,
+            weeklySessionRows,
+            boundaries,
+            subtitle,
+            weekDetails,
+            isMetric,
+          })
+        }
+      />
+    ) : null;
   const shouldShowEarlyWeekCard =
     dataMaturityStage === "no_sessions" ||
     dashboardStage === "starter_sample" ||
@@ -623,6 +655,7 @@ export function TheWeekInIronCard({
   if (shouldShowEarlyWeekCard) {
     return (
       <EarlyWeekCard
+        shareWeek={shareWeek}
         authStatus={authStatus}
         dataSource={dataSource}
         dataMaturityStage={dataMaturityStage}
@@ -644,16 +677,14 @@ export function TheWeekInIronCard({
               <CardDescription>{subtitle}</CardDescription>
             </div>
             <div className="ml-auto flex shrink-0 items-center gap-1.5">
-              <AiReviewActions
-                shareTitle={title}
-                aiReviewLink={aiReviewLink}
-                contentRef={cardRef}
-                copyText={buildCardCopyText({
-                  title,
-                  subtitle,
-                  lines: weekCopyLines,
-                })}
-              />
+              {shareWeek || (
+                <AiReviewActions
+                  shareTitle={title}
+                  aiReviewLink={aiReviewLink}
+                  contentRef={cardRef}
+                  copyText={weekDetails}
+                />
+              )}
               <span
                 className="text-muted-foreground hidden text-xs font-medium tracking-wide italic"
                 data-copy-only
@@ -803,6 +834,83 @@ export function TheWeekInIronCard({
       </Card>
     </TooltipProvider>
   );
+}
+
+// Keep the dashboard's own top sets. For a repeated lift prefer a PR day,
+// otherwise display the most recent session and count all its week's sets.
+function buildWeekShare({
+  notes,
+  stats,
+  weeklySessionRows,
+  boundaries,
+  subtitle,
+  weekDetails,
+  isMetric,
+}) {
+  const byLift = new Map();
+  const details = [weekDetails];
+  for (const row of weeklySessionRows) {
+    const sessionLiftsWithPending = Object.create(null);
+    for (const entry of row.entries) {
+      (sessionLiftsWithPending[entry.liftType] ??= []).push(entry);
+    }
+    details.push(
+      buildSessionCopyText({
+        sessionDate: row.date,
+        sessionNotes: notes
+          .filter((note) => note.date === row.date)
+          .map((note) => note.notes),
+        sessionLiftsWithPending,
+        isMetric,
+      }),
+    );
+    for (const {
+      liftType,
+      topSets,
+      hasHistoricalPR,
+      repsBySet,
+    } of row.liftDetails) {
+      const lift = byLift.get(liftType) ?? {
+        name: liftType,
+        repsBySet: [],
+        badges: [],
+      };
+      lift.repsBySet.push(...repsBySet);
+      if (!lift.pr || hasHistoricalPR) {
+        lift.highlight = topSets.join(" / ");
+        lift.pr = hasHistoricalPR;
+        lift.badges = hasHistoricalPR ? [{ icon: "🏆", label: "PR" }] : [];
+      }
+      byLift.set(liftType, lift);
+    }
+  }
+  const lifts = Array.from(byLift.values(), (lift) => ({
+    ...lift,
+    sets: lift.repsBySet.length,
+    reps: lift.repsBySet.reduce((sum, reps) => sum + reps, 0),
+  }));
+  const week = {
+    sessions: stats.sessions.current,
+    sets: stats.sets.current,
+    prs: stats.prs,
+    range: subtitle,
+  };
+  const summary = [
+    `${week.sessions} training ${week.sessions === 1 ? "day" : "days"}`,
+    `${week.sets} ${week.sets === 1 ? "set" : "sets"}`,
+    week.prs ? `${week.prs} ${week.prs === 1 ? "PR" : "PRs"}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const heading = `🏋️ My week in iron · ${subtitle}
+${summary}`;
+  return {
+    week,
+    lifts,
+    details: details.join("\n\n"),
+    date: boundaries.mondayStr,
+    social: socialSessionText(boundaries.mondayStr, lifts, heading),
+  };
 }
 
 // ─── Supporting components ─────────────────────────────────────────────────
@@ -975,6 +1083,7 @@ function WeekSessionList({ authStatus, dataSource, rows }) {
 }
 
 function EarlyWeekCard({
+  shareWeek,
   authStatus,
   dataSource,
   dataMaturityStage,
@@ -1000,6 +1109,7 @@ function EarlyWeekCard({
         <CardTitle className="flex flex-wrap items-center gap-2 text-xl leading-tight min-[1650px]:text-2xl">
           {dataSource === "demo" && <DemoModeBadge size="sm" />}
           {title}
+          {shareWeek}
         </CardTitle>
         <CardDescription>{subtitle}</CardDescription>
       </CardHeader>

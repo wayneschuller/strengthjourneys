@@ -378,6 +378,9 @@ export function TheLongGameCard({
                       title: cardTitle,
                       consistency,
                       streakLeaderboard,
+                      // The view on screen, already narrowed to what this
+                      // athlete's history unlocks.
+                      view: effectiveViewMode,
                       details: buildCardCopyText({
                         title: cardTitle,
                         subtitle: "Long-term training consistency and history",
@@ -732,6 +735,7 @@ function buildLongGameShare({
   title,
   consistency,
   streakLeaderboard,
+  view,
   details,
 }) {
   const dates = [...new Set(parsedData.map((entry) => entry.date))].sort();
@@ -777,7 +781,7 @@ function buildLongGameShare({
     social,
     image: {
       toggles: [],
-      name: `long-game-${lastYear}`,
+      name: `long-game-${view}-${lastYear}`,
       alt: `${title}: ${dates.length} training days since ${firstYear}`,
       draw: (canvas, { square }) =>
         drawLongGameImage(canvas, {
@@ -788,6 +792,8 @@ function buildLongGameShare({
           longestStreak,
           activeStreak,
           today: todayStr,
+          view,
+          streaks,
         }),
     },
   };

@@ -179,37 +179,12 @@ export async function drawPoster(
     y += numberSize * 1.55 + (square ? 18 : 44);
   }
 
-  if (ribbonSpec?.value) {
-    const ribbon = square ? 66 : 104;
-    box(left - 8, y, inner + 16, ribbon, ribbon / 2, inverse, 0.13);
-    const mid = y + ribbon / 2;
-    const pad = square ? 30 : 44;
-    const drawn = text(
-      ribbonSpec.value,
-      left - 8 + pad,
-      mid,
-      square ? 36 : 54,
-      inverse,
-      square ? 260 : 340,
-    );
-    const comparison = ribbonSpec.note ?? "";
-    const startX = left - 8 + pad + drawn + (square ? 16 : 22);
-    text(
-      comparison,
-      startX,
-      mid + 2,
-      square ? 22 : 30,
-      inverse,
-      left + inner + 8 - pad - startX,
-      "left",
-      600,
-      font,
-      0.85,
-    );
-    y += ribbon + (square ? 18 : 40);
-  }
-
   const footer = square ? 58 : 84;
+  // The ribbon (a total, like the period's tonnage) sits under the content,
+  // just above the footer.
+  const ribbonH = ribbonSpec?.value ? (square ? 66 : 104) : 0;
+  const ribbonGap = square ? 18 : 28;
+  const contentBottom = bottom - footer - (ribbonH ? ribbonH + ribbonGap : 0);
   const poster = {
     ctx,
     square,
@@ -229,12 +204,12 @@ export async function drawPoster(
     inner,
   };
   if (body) {
-    await body(poster, { top: y, bottom: bottom - footer });
+    await body(poster, { top: y, bottom: contentBottom });
   } else {
     // The featured card gets a larger share so the story has a clear hero.
     const gap = square ? 18 : 28;
     const shares = cards.map((_, i) => (i === 0 && cards.length > 1 ? 1.4 : 1));
-    const free = bottom - footer - y - gap * (cards.length - 1);
+    const free = contentBottom - y - gap * (cards.length - 1);
     const unit = free / shares.reduce((a, b) => a + b, 0);
     // Artwork is a full-height panel built into each card's right side, one
     // width for every row: as wide as the art drawn at the shortest card's
@@ -409,6 +384,35 @@ export async function drawPoster(
       }
       y += height + gap;
     });
+  }
+
+  if (ribbonH) {
+    const ribbonY = contentBottom + ribbonGap;
+    box(left - 8, ribbonY, inner + 16, ribbonH, ribbonH / 2, inverse, 0.13);
+    const mid = ribbonY + ribbonH / 2;
+    const pad = square ? 30 : 44;
+    const drawn = text(
+      ribbonSpec.value,
+      left - 8 + pad,
+      mid,
+      square ? 34 : 50,
+      inverse,
+      square ? 380 : 520,
+    );
+    const startX = left - 8 + pad + drawn + (square ? 16 : 22);
+    if (ribbonSpec.note)
+      text(
+        ribbonSpec.note,
+        startX,
+        mid + 2,
+        square ? 22 : 30,
+        inverse,
+        left + inner + 8 - pad - startX,
+        "left",
+        600,
+        font,
+        0.85,
+      );
   }
 
   const footerY = bottom - footer / 2 + (square ? 6 : 14);

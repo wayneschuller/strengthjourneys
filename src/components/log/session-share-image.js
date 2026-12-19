@@ -49,10 +49,10 @@ export function drawSessionImage(
     stats,
     // Weekly volume, with the average comparison only when the week beats it.
     ribbon: week?.tonnage && {
-      value: week.tonnage,
+      value: `${week.tonnage} tonnage`,
       note: week.aboveAverage
         ? `▲ ${week.aboveAverage}% above my weekly average`
-        : "total volume",
+        : null,
     },
     cards: ordered.slice(0, limit).map((lift) => ({
       name: lift.name,

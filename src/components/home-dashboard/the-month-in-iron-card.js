@@ -2041,6 +2041,9 @@ function buildMonthShare({
   details,
 }) {
   const prev = boundaries.prevMonthName;
+  const prevShort = new Date(
+    boundaries.prevMonthStart + "T00:00:00Z",
+  ).toLocaleDateString(undefined, { month: "short", timeZone: "UTC" });
   const best = getMonthBestE1RMs(parsedData, boundaries, unit);
   const lifts = orderBigFourFirst(
     Object.entries(stats.tonnageByLift ?? {})
@@ -2102,8 +2105,8 @@ function buildMonthShare({
             [lifts.length, "MAIN LIFT"],
           ],
           ribbon: tonnage > 0 && {
-            value: formatTonnage(tonnage, unit),
-            note: up ? `▲ ${up}% above ${prev}` : "total volume",
+            value: `${formatTonnage(tonnage, unit)} tonnage`,
+            note: up ? `▲ ${up}% above ${prevShort}` : null,
           },
           cards: lifts.slice(0, limit).map((lift) => ({
             name: lift.name,

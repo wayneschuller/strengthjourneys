@@ -39,7 +39,9 @@ export function drawLongGameImage(
   const firstYear = Number(sorted[0].slice(0, 4));
   const lastYear = Number(sorted.at(-1).slice(0, 4));
   const trained = new Set(sorted);
-  const windows = (consistency ?? []).slice(0, square ? 4 : 5);
+  // One row of rings fits, so it shows the longest windows (the last ones,
+  // still in short to long order): years of consistency tell this story.
+  const windows = (consistency ?? []).slice(square ? -4 : -5);
   return drawPoster(canvas, {
     square,
     kicker:

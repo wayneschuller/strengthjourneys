@@ -630,6 +630,7 @@ export function TheWeekInIronCard({
         weekly
         compact
         aiReviewLink={aiReviewLink}
+        surface={boundaries.isCurrentWeek ? "week-current" : "week-past"}
         getPreview={() =>
           buildWeekShare({
             notes: getSheetSessionNotes(parsedData),

@@ -1075,6 +1075,7 @@ export default function LogSessionPage({
       key={sessionDate}
       sessionDate={sessionDate}
       details={sessionCopyText}
+      surface={isToday ? "log-today" : "log-past"}
       rankings={rankings}
       highlights={highlights}
       sessionLiftsWithPending={sessionLiftsWithPending}

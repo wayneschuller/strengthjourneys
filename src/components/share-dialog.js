@@ -160,6 +160,7 @@ export function ImageActions({
                 track?.("copy_image");
               } catch {
                 setMessage("Couldn’t copy. Try Save image.");
+                track?.("copy_image_failed");
               }
             }}
           >

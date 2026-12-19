@@ -1,5 +1,4 @@
-// The same themed poster is drawn for preview and download. Story margins
-// leave room for Instagram's controls above and below the actual session.
+// The same themed poster is drawn for preview and download.
 import { getCuratedLift } from "@/lib/lifts/lift-registry";
 import {
   inlineExternalSvgs,
@@ -18,18 +17,28 @@ export async function drawSessionImage(
   const pictures = await Promise.all(
     visible.map((lift) => (illustrate ? loadArt(lift.name, style) : null)),
   );
+  const font = token("font-sans") || style.fontFamily;
+  // Themes with a real display serif get it for the headline; the rest keep
+  // their own sans so the poster always matches the app.
+  const serif = token("font-serif");
+  const display = serif && !serif.startsWith("ui-serif") ? serif : font;
+  await Promise.all(
+    [`700 100px ${display}`, `800 100px ${font}`, `600 100px ${font}`].map(
+      (spec) => document.fonts.load(spec).catch(() => null),
+    ),
+  );
   await document.fonts.ready;
   canvas.width = RECAP_EXPORT_WIDTH;
   canvas.height = square ? 1080 : 1920;
+  const W = canvas.width,
+    H = canvas.height;
   const ctx = canvas.getContext("2d");
-  const paper = token("background"),
-    ink = token("foreground"),
-    primary = token("primary"),
+  const primary = token("primary"),
     inverse = token("primary-foreground"),
     card = token("card"),
     textColor = token("card-foreground");
-  const font = token("font-sans") || style.fontFamily;
-  const radius = parseFloat(token("radius")) === 0 ? 0 : 36;
+  const radius = parseFloat(token("radius")) === 0 ? 0 : square ? 30 : 40;
+
   function box(x, y, w, h, r, color, opacity = 1) {
     ctx.globalAlpha = opacity;
     ctx.fillStyle = color;
@@ -38,30 +47,80 @@ export async function drawSessionImage(
     ctx.fill();
     ctx.globalAlpha = 1;
   }
-  function text(value, x, y, size, color, width, align = "left", weight = 800) {
+  function text(
+    value,
+    x,
+    y,
+    size,
+    color,
+    width,
+    align = "left",
+    weight = 800,
+    family = font,
+    opacity = 1,
+    tracking = 0,
+  ) {
+    ctx.save();
+    ctx.globalAlpha = opacity;
     ctx.fillStyle = color;
     ctx.textAlign = align;
     ctx.textBaseline = "middle";
-    ctx.font = `${weight} ${size}px ${font}`;
+    ctx.letterSpacing = `${tracking}px`;
+    ctx.font = `${weight} ${size}px ${family}`;
     let label = String(value);
     // Fit long results before abbreviating unusually long custom lift names.
     const length = ctx.measureText(label).width;
     if (length > width)
-      ctx.font = `${weight} ${Math.max(28, (size * width) / length)}px ${font}`;
+      ctx.font = `${weight} ${Math.max(Math.min(28, size), (size * width) / length)}px ${family}`;
     if (ctx.measureText(label).width > width * 1.45) {
       while (label.length && ctx.measureText(label + "…").width > width * 1.45)
         label = label.slice(0, -1);
       label += "…";
     }
     ctx.fillText(label, x, y, width);
+    const drawn = Math.min(width, ctx.measureText(label).width);
+    ctx.restore();
+    return drawn;
   }
-  const top = square ? 38 : 226;
-  const bottom = canvas.height - top;
-  box(0, 0, 1080, canvas.height, 0, paper);
-  for (let i = 0; i < canvas.height; i += 54) {
-    box(0, i, 1080, 2, 0, ink, 0.055);
-    box(i, 0, 2, canvas.height, 0, ink, 0.055);
-  }
+
+  // Background: the theme's primary colour, lit from the top and grounded
+  // at the bottom, with faint weight-plate rings for texture.
+  box(0, 0, W, H, 0, primary);
+  const glow = ctx.createRadialGradient(W * 0.85, 0, 0, W * 0.85, 0, H * 0.9);
+  glow.addColorStop(0, inverse);
+  glow.addColorStop(1, "transparent");
+  ctx.globalAlpha = 0.16;
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+  const shade = ctx.createLinearGradient(0, H * 0.45, 0, H);
+  shade.addColorStop(0, "transparent");
+  shade.addColorStop(1, "#000");
+  ctx.globalAlpha = 0.22;
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = inverse;
+  const ringX = W - 40,
+    ringY = square ? 60 : 150;
+  [
+    [square ? 300 : 420, 0.07, square ? 44 : 60],
+    [square ? 190 : 270, 0.06, square ? 18 : 24],
+    [square ? 70 : 96, 0.08, square ? 22 : 30],
+  ].forEach(([r, alpha, lineWidth]) => {
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = lineWidth;
+    ctx.beginPath();
+    ctx.arc(ringX, ringY, r, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+  ctx.globalAlpha = 1;
+
+  // Story margins leave room for Instagram's own controls.
+  const top = square ? 52 : 236;
+  const bottom = H - (square ? 40 : 200);
+  const left = 72,
+    inner = W - left * 2;
+
   const day = new Date(date + "T00:00:00Z");
   const stamp = day.toLocaleDateString(undefined, {
     timeZone: "UTC",
@@ -73,34 +132,20 @@ export async function drawSessionImage(
     timeZone: "UTC",
     weekday: "long",
   });
-  const header = square ? 224 : 328;
-  box(48, top, 984, header, radius, primary);
-  for (let i = 0; i < 6; i++) {
-    ctx.save();
-    ctx.translate(666 + 65 * i, top);
-    ctx.rotate(0.42);
-    box(0, 0, 24, header * 0.45, 0, inverse, 0.1);
-    ctx.restore();
+  const kicker = (week?.range ?? stamp).toUpperCase();
+  const headline = week ? "Week in Iron" : weekday;
+
+  let y = top;
+  if (square) {
+    text(kicker, left, y + 14, 26, inverse, 600, "left", 600, font, 0.75, 4);
+    text(headline, left, y + 82, 92, inverse, inner, "left", 700, display);
+    y += 158;
+  } else {
+    text(kicker, left, y + 18, 32, inverse, 800, "left", 600, font, 0.75, 5);
+    text(headline, left, y + 120, 150, inverse, inner, "left", 700, display);
+    y += 230;
   }
-  text(
-    week ? "WEEK IN IRON" : weekday.toUpperCase(),
-    86,
-    top + header * 0.24,
-    square ? 60 : 78,
-    inverse,
-    570,
-  );
-  text(
-    week?.range ?? stamp,
-    992,
-    top + header * 0.24,
-    42,
-    inverse,
-    322,
-    "right",
-    600,
-  );
-  box(86, top + header * 0.46, 908, 2, 0, inverse, 0.3);
+
   const total = (key) => lifts.reduce((sum, lift) => sum + lift[key], 0);
   const stats = week
     ? [
@@ -113,107 +158,223 @@ export async function drawSessionImage(
         [total("sets"), "SET"],
         [total("reps"), "REP"],
       ];
+  const column = inner / stats.length;
+  const numberSize = square ? 64 : 92;
   stats.forEach(([count, label], i) => {
-    const x = stats.length === 2 ? 204 + i * 454 : 86 + i * 316;
-    text(count, x, top + header * 0.73, square ? 68 : 88, inverse, 140);
-    const offset = Math.min(140, ctx.measureText(String(count)).width);
+    const x = left + i * column;
+    if (i > 0) box(x - 28, y + 8, 3, numberSize * 1.35, 2, inverse, 0.25);
+    text(count, x, y + numberSize * 0.5, numberSize, inverse, column - 60);
     text(
       label + (count === 1 ? "" : "S"),
-      x + offset + 14,
-      top + header * 0.76,
-      32,
+      x + 2,
+      y + numberSize * 1.18,
+      square ? 22 : 28,
       inverse,
-      132,
+      column - 60,
       "left",
       600,
+      font,
+      0.7,
+      4,
     );
   });
-  const gap = square ? 14 : 24;
-  const start = top + header + gap;
-  const height =
-    (bottom - start - 74 - gap * (visible.length - 1)) / visible.length;
+  y += numberSize * 1.55 + (square ? 18 : 44);
+
+  // The featured lift gets a larger card so the story has a clear hero.
+  const footer = square ? 58 : 84;
+  const gap = square ? 18 : 28;
+  const shares = visible.map((_, i) =>
+    i === 0 && visible.length > 1 ? 1.4 : 1,
+  );
+  const free = bottom - footer - y - gap * (visible.length - 1);
+  const unit = free / shares.reduce((a, b) => a + b, 0);
   visible.forEach((lift, i) => {
-    const y = start + i * (height + gap);
+    const height = unit * shares[i];
+    const cardX = 48,
+      cardW = W - 96;
     const accent = token("chart-" + (i + 1));
-    box(48, y, 984, height, radius, card);
-    box(48, y, 984, height, radius, accent, 0.105);
-    box(48, y + height * 0.18, 12, height * 0.64, 6, accent);
+    ctx.save();
+    ctx.shadowColor = "rgba(0, 0, 0, 0.28)";
+    ctx.shadowBlur = square ? 30 : 48;
+    ctx.shadowOffsetY = square ? 10 : 16;
+    box(cardX, y, cardW, height, radius, card);
+    ctx.restore();
+
     const art = pictures[i];
-    const tall = height > 490;
-    const artWidth = Math.min(tall ? 600 : 374, height * (tall ? 0.69 : 1.48));
-    const centered = tall || !art;
-    const cx = centered ? 540 : 90;
-    const align = centered ? "center" : "left";
-    const width = centered ? 890 : 900 - artWidth;
-    const rowHeight = art && tall ? height * 0.48 : height;
-    const base = art && tall ? y + height * 0.47 : y;
-    if (art) {
-      const left = tall ? 540 - artWidth / 2 : 1000 - artWidth;
-      const mid = y + height * (tall ? 0.25 : 0.5);
+    const tall = height > 560;
+    const pad = square ? 26 : 34;
+    let textX, textW, align, areaTop, areaHeight;
+    if (art && tall) {
+      // One lift on a story: artwork above, result centred beneath it.
+      const panelW = cardW - pad * 2,
+        panelH = height * 0.52;
       box(
-        left,
-        mid - artWidth * 0.3,
-        artWidth,
-        artWidth * 0.6,
-        radius,
+        cardX + pad,
+        y + pad,
+        panelW,
+        panelH,
+        Math.max(0, radius - 12),
         accent,
-        0.12,
+        0.14,
       );
-      ctx.drawImage(art, left, mid - artWidth * 0.3, artWidth, artWidth * 0.6);
+      const artW = Math.min(panelW * 0.9, panelH * 1.6);
+      ctx.drawImage(
+        art,
+        W / 2 - artW / 2,
+        y + pad + panelH / 2 - artW * 0.3,
+        artW,
+        artW * 0.6,
+      );
+      textX = W / 2;
+      textW = cardW - pad * 4;
+      align = "center";
+      areaTop = y + pad + panelH;
+      areaHeight = height - panelH - pad * 2;
+    } else if (art) {
+      const panelH = height - pad * 2;
+      const panelW = Math.min(panelH * 1.5, square ? 340 : 400);
+      const panelX = cardX + cardW - pad - panelW;
+      box(
+        panelX,
+        y + pad,
+        panelW,
+        panelH,
+        Math.max(0, radius - 12),
+        accent,
+        0.14,
+      );
+      const artW = Math.min(panelW * 0.94, panelH * 1.55);
+      ctx.drawImage(
+        art,
+        panelX + (panelW - artW) / 2,
+        y + pad + panelH / 2 - artW * 0.3,
+        artW,
+        artW * 0.6,
+      );
+      textX = cardX + pad + 22;
+      textW = panelX - textX - 28;
+      align = "left";
+      areaTop = y;
+      areaHeight = height;
+    } else {
+      textX = cardX + pad + 22;
+      textW = cardW - pad * 2 - 44;
+      align = "left";
+      areaTop = y;
+      areaHeight = height;
     }
+    // Accent tick ties each card to its chart colour.
+    if (align === "left")
+      box(cardX + pad - 4, y + height * 0.24, 8, height * 0.52, 4, accent);
+
     const result = weights
       ? lift.highlight
       : `${lift.sets} ${lift.sets === 1 ? "set" : "sets"} · ${lift.reps} ${lift.reps === 1 ? "rep" : "reps"}`;
     const hasBadges = lift.badges.length > 0;
+    const scale = tall ? areaHeight : height;
+    const resultSize = Math.min(
+      tall ? 120 : square ? 64 : 84,
+      scale * (hasBadges ? 0.25 : 0.3),
+    );
+    const badgeHeight = hasBadges
+      ? Math.min(tall ? 72 : square ? 46 : 58, scale * 0.2)
+      : 0;
+    const nameLine = Math.max(
+      30,
+      Math.min(tall ? 64 : square ? 40 : 50, scale * 0.16),
+    );
+    const blocks = [
+      nameLine * 1.3,
+      resultSize * 1.2,
+      badgeHeight ? badgeHeight + 10 : 0,
+    ];
+    let cursor = areaTop + (areaHeight - blocks.reduce((a, b) => a + b, 0)) / 2;
     text(
       lift.name,
-      cx,
-      base + rowHeight * (hasBadges ? 0.21 : 0.32),
-      art ? Math.min(65, rowHeight * 0.22) : Math.min(108, rowHeight * 0.24),
+      textX,
+      cursor + blocks[0] / 2,
+      nameLine,
       textColor,
-      width,
+      textW,
       align,
-      650,
+      600,
+      font,
+      0.72,
     );
+    cursor += blocks[0];
     text(
       result,
-      cx,
-      base + rowHeight * (hasBadges ? 0.51 : 0.66),
-      art ? Math.min(96, rowHeight * 0.3) : Math.min(164, rowHeight * 0.33),
+      textX,
+      cursor + blocks[1] / 2,
+      resultSize,
       textColor,
-      width,
+      textW,
       align,
+      800,
     );
+    cursor += blocks[1];
+
     if (hasBadges) {
-      const badgeHeight = Math.min(art ? 68 : 102, rowHeight * 0.24);
-      const size = Math.min(art ? 36 : 58, badgeHeight * 0.69);
-      ctx.font = `700 ${size}px ${font}`;
+      // Reserve the gap and padding before fitting both labels at one size.
+      // Otherwise a long record squeezes the text against the pill edges.
+      const padding = Math.round(badgeHeight * 0.34);
+      const badgeGap = Math.round(badgeHeight * 0.26);
       const badges = lift.badges.map(({ label, icon }) => `${icon} ${label}`);
-      const lengths = badges.map((label) => ctx.measureText(label).width + 36);
-      const full = lengths.reduce((a, b) => a + b, 0);
-      const ratio = Math.min(1, (width - 14) / full);
-      let x = centered
-        ? 540 - (full * ratio + 14 * (badges.length - 1)) / 2
-        : cx;
+      const space =
+        badgeGap * (badges.length - 1) + 2 * padding * badges.length;
+      const size = Math.max(22, badgeHeight * 0.46);
+      ctx.font = `700 ${size}px ${font}`;
+      const lengths = badges.map((label) => ctx.measureText(label).width);
+      const sum = lengths.reduce((a, b) => a + b, 0);
+      const fit = Math.min(1, (textW - space) / sum);
+      let x = align === "center" ? textX - (sum * fit + space) / 2 : textX;
+      const mid = cursor + 10 + badgeHeight / 2;
       badges.forEach((label, j) => {
-        const w = lengths[j] * ratio;
-        const mid = base + rowHeight * 0.81;
+        const labelWidth = lengths[j] * fit;
+        const w = labelWidth + padding * 2;
         box(x, mid - badgeHeight / 2, w, badgeHeight, badgeHeight / 2, primary);
-        text(label, x + w / 2, mid, size, inverse, w - 18, "center", 700);
-        x += w + 14;
+        text(
+          label,
+          x + w / 2,
+          mid,
+          size * fit,
+          inverse,
+          labelWidth,
+          "center",
+          700,
+        );
+        x += w + badgeGap;
       });
     }
+    y += height + gap;
   });
-  text("strengthjourneys.xyz", 50, bottom - 24, 38, ink, 570);
+
+  const footerY = bottom - footer / 2 + (square ? 6 : 14);
+  text(
+    "strengthjourneys.xyz",
+    left,
+    footerY,
+    square ? 28 : 34,
+    inverse,
+    560,
+    "left",
+    700,
+    font,
+    0.9,
+    1,
+  );
   if (lifts.length > limit)
     text(
       `+ ${lifts.length - limit} more ${lifts.length - limit === 1 ? "lift" : "lifts"}`,
-      1030,
-      bottom - 24,
-      34,
-      ink,
+      W - left,
+      footerY,
+      square ? 26 : 32,
+      inverse,
       400,
       "right",
+      600,
+      font,
+      0.8,
     );
   return new Promise((resolve, reject) =>
     canvas.toBlob(

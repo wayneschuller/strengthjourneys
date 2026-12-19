@@ -22,10 +22,17 @@ import {
   socialSessionText,
 } from "@/components/log/session-copy-text";
 import { drawSessionImage } from "@/components/log/session-share-image";
+import { sendShareEvent, shareImageFormat } from "@/lib/share-telemetry";
 
-export function SessionShareDialog({ sessionDate, details, ...session }) {
+export function SessionShareDialog({
+  sessionDate,
+  details,
+  surface,
+  ...session
+}) {
   return (
     <TrainingShareButton
+      surface={surface}
       getPreview={() => {
         const lifts = sessionHighlights(session);
         return {
@@ -44,6 +51,7 @@ export function TrainingShareButton({
   weekly = false,
   aiReviewLink,
   compact = false,
+  surface,
 }) {
   const [snapshot, setSnapshot] = useState(null);
   const title = weekly ? "Share week" : "Share session";
@@ -55,21 +63,38 @@ export function TrainingShareButton({
         variant={weekly ? "outline" : "default"}
         aria-haspopup="dialog"
         className={compact ? "size-9 shrink-0" : "h-12 rounded-xl px-2 sm:px-5"}
-        onClick={() => setSnapshot(getPreview())}
+        onClick={() => {
+          setSnapshot(getPreview());
+          sendShareEvent(surface, "open");
+        }}
       />
       {snapshot && (
         <ShareDialog
           title={title}
           description="Only AI details include your saved notes."
           onClose={() => setSnapshot(null)}
-          formats={<Formats {...snapshot} aiReviewLink={aiReviewLink} />}
+          formats={
+            <Formats
+              {...snapshot}
+              aiReviewLink={aiReviewLink}
+              surface={surface}
+            />
+          }
         />
       )}
     </>
   );
 }
 
-function Formats({ date, lifts, details, social, week, aiReviewLink }) {
+function Formats({
+  date,
+  lifts,
+  details,
+  social,
+  week,
+  aiReviewLink,
+  surface,
+}) {
   const [text, setText] = useState(social);
   const [square, setSquare] = useState(false);
   const { resolvedTheme } = useTheme();
@@ -100,10 +125,14 @@ function Formats({ date, lifts, details, social, week, aiReviewLink }) {
         ))}
       </TabsList>
       <TabsContent value="social" className="min-h-0 overflow-auto">
-        <TextPreview text={text} onChange={setText} />
+        <TextPreview text={text} onChange={setText} surface={surface} />
       </TabsContent>
       <TabsContent value="ai" className="min-h-0 overflow-auto">
-        <TextPreview text={details} aiReviewLink={aiReviewLink} />
+        <TextPreview
+          text={details}
+          aiReviewLink={aiReviewLink}
+          surface={surface}
+        />
       </TabsContent>
       <TabsContent
         value="image"
@@ -173,6 +202,15 @@ function Formats({ date, lifts, details, social, week, aiReviewLink }) {
           canvasClassName="max-w-full max-h-full h-auto w-auto justify-self-center self-center rounded-xl shadow-md sm:col-start-1 sm:row-span-2 sm:row-start-1"
           square={square}
           copyImage
+          track={(event) =>
+            IMAGE_FAILURES[event]
+              ? sendShareEvent(surface, "failed", IMAGE_FAILURES[event])
+              : sendShareEvent(
+                  surface,
+                  IMAGE_EVENTS[event],
+                  shareImageFormat({ square, illustrate, weights }),
+                )
+          }
           filename={`strength-journeys-${week ? "week-" : ""}${date}-${square ? "square" : "story"}.png`}
           alt={`${week ? "Week of" : "Training session on"} ${date} featuring ${featured.name}`}
           renderImage={(canvas) =>
@@ -192,14 +230,32 @@ function Formats({ date, lifts, details, social, week, aiReviewLink }) {
   );
 }
 
-function TextPreview({ text, onChange, aiReviewLink }) {
+// ImageActions reports its own event names; map them onto our counters.
+const IMAGE_EVENTS = {
+  story_download: "save_image",
+  copy_image: "copy_image",
+  story_native: "share_image",
+  story_shared: "share_image_done",
+  story_cancel: "share_image_cancel",
+  story_error: "image_error",
+};
+const IMAGE_FAILURES = {
+  story_failed: "share_image",
+  copy_image_failed: "copy_image",
+};
+
+function TextPreview({ text, onChange, aiReviewLink, surface }) {
+  const copyAction = onChange ? "copy_text" : "copy_details";
   const [message, setMessage] = useState("");
   async function send(share) {
     try {
       if (share) await navigator.share({ text });
       else await navigator.clipboard.writeText(text);
       setMessage(share ? "" : "Copied to clipboard.");
+      sendShareEvent(surface, share ? "share_text" : copyAction);
     } catch (error) {
+      if (error.name !== "AbortError")
+        sendShareEvent(surface, "failed", share ? "share_text" : copyAction);
       setMessage(
         error.name === "AbortError"
           ? ""
@@ -239,7 +295,10 @@ function TextPreview({ text, onChange, aiReviewLink }) {
           <Button asChild variant="outline">
             <Link
               href={aiReviewLink.href}
-              onClick={() => stashAiAssistantPrompt(aiReviewLink)}
+              onClick={() => {
+                stashAiAssistantPrompt(aiReviewLink);
+                sendShareEvent(surface, "ai_review");
+              }}
             >
               <Bot />
               AI review

@@ -430,11 +430,11 @@ export function TheMonthInIronCard({
                 }
                 getPreview={() =>
                   buildMonthShare({
+                    parsedData,
                     stats,
                     boundaries,
                     unit,
                     strengthLevelStats,
-                    checksSummary,
                     details: buildCardCopyText({
                       title: monthCardTitle,
                       subtitle: motivationalPhrase,
@@ -2007,16 +2007,41 @@ function getMonthUp(current, last) {
   return Math.round((current / last - 1) * 100) || null;
 }
 
+// Each lift's best e1RM in the month, in the display unit. Missed sets
+// (0 reps) predict nothing; a single at the top counts as a real 1RM.
+function getMonthBestE1RMs(parsedData, boundaries, unit) {
+  const best = new Map();
+  for (const entry of parsedData ?? []) {
+    if (
+      entry.date < boundaries.currentMonthStart ||
+      entry.date > boundaries.todayStr ||
+      !(entry.reps >= 1) ||
+      !(entry.weight > 0)
+    )
+      continue;
+    const e1rm = estimateEntryE1RM(entry, undefined, unit);
+    const current = best.get(entry.liftType);
+    if (!current || e1rm > current.e1rm)
+      best.set(entry.liftType, { e1rm, single: entry.reps === 1 });
+  }
+  return best;
+}
+
+function formatNumber(value) {
+  return (Math.round(value * 10) / 10).toLocaleString();
+}
+
 /** The month's Text, Image and Full Log share, Big Four rows first. */
 function buildMonthShare({
+  parsedData,
   stats,
   boundaries,
   unit,
   strengthLevelStats,
-  checksSummary,
   details,
 }) {
   const prev = boundaries.prevMonthName;
+  const best = getMonthBestE1RMs(parsedData, boundaries, unit);
   const lifts = orderBigFourFirst(
     Object.entries(stats.tonnageByLift ?? {})
       .filter(([, tonnage]) => tonnage.current > 0)
@@ -2025,27 +2050,33 @@ function buildMonthShare({
           strengthLevelStats?.[liftType]?.current,
         );
         const up = getMonthUp(tonnage.current, tonnage.last);
+        const top = best.get(liftType);
+        const moved = `${formatTonnage(tonnage.current, unit)} moved`;
+        // The month's best e1RM leads, or a real single when that was the
+        // best; the tonnage, its gain on last month and the level follow.
         return {
           name: liftType,
-          highlight: `${formatTonnage(tonnage.current, unit)} moved`,
+          highlight: top
+            ? `${formatNumber(top.single ? top.e1rm : Math.round(top.e1rm))} ${unit} ${top.single ? "1RM" : "e1RM"}`
+            : moved,
           badges: [
-            up && { icon: "▲", label: `${up}% on ${prev}` },
+            top && {
+              icon: "🏋️",
+              label: up ? `${moved} · ▲ ${up}%` : moved,
+            },
+            !top && up && { icon: "▲", label: `${up}% on ${prev}` },
             level && { icon: level.emoji, label: level.label },
           ].filter(Boolean),
         };
       }),
   );
   const sessions = stats.sessions.current;
-  const allGreen =
-    stats.sessions.last > 0 &&
-    checksSummary?.checksTotal > 0 &&
-    checksSummary.checksMet === checksSummary.checksTotal;
   const tonnage = stats.tonnage.current;
   const up = getMonthUp(tonnage, stats.tonnage.last);
   const monthLabel = `${boundaries.currentMonthName} ${boundaries.currentMonthStart.slice(0, 4)}`;
   const heading = [
     `🏋️ My month in iron · ${monthLabel}`,
-    `${sessions} training ${sessions === 1 ? "day" : "days"}${allGreen ? " · every check green" : ""}`,
+    `${sessions} training ${sessions === 1 ? "day" : "days"}`,
     tonnage > 0 &&
       `💪 ${formatTonnage(tonnage, unit)} moved${up ? ` · ${up}% above ${prev}` : ""}`,
   ]
@@ -2069,15 +2100,6 @@ function buildMonthShare({
           stats: [
             [sessions, "DAY"],
             [lifts.length, "MAIN LIFT"],
-            ...(allGreen
-              ? [
-                  [
-                    `${checksSummary.checksMet}/${checksSummary.checksTotal}`,
-                    "ALL GREEN",
-                    true,
-                  ],
-                ]
-              : []),
           ],
           ribbon: tonnage > 0 && {
             value: formatTonnage(tonnage, unit),

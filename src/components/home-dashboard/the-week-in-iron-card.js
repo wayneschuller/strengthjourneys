@@ -645,6 +645,7 @@ export function TheWeekInIronCard({
             subtitle,
             avgTonnage,
             unit,
+            streak: getWeekShareStreak(streakStats, streakCelebration),
             weekDetails,
             isMetric,
           })
@@ -855,6 +856,7 @@ function buildWeekShare({
   isMetric,
   avgTonnage,
   unit,
+  streak,
 }) {
   const byLift = new Map();
   const details = [weekDetails];
@@ -897,6 +899,7 @@ function buildWeekShare({
     prs: stats.prs,
     range: subtitle,
     ...getWeekShareTonnage(stats.tonnage.current, avgTonnage, unit),
+    streak,
   };
   const summary = [
     `${week.sessions} training ${week.sessions === 1 ? "day" : "days"}`,
@@ -908,6 +911,8 @@ function buildWeekShare({
   const heading = [
     `🏋️ My week in iron · ${subtitle}`,
     summary,
+    streak &&
+      `🔥 ${streak.weeks}-week streak${streak.rank === 1 ? " · my longest ever" : streak.rank ? ` · top ${streak.rank} all-time` : ""}`,
     week.tonnage &&
       `💪 ${week.tonnage} moved${week.aboveAverage ? ` · ${week.aboveAverage}% above my weekly average` : ""}`,
   ]
@@ -920,6 +925,14 @@ function buildWeekShare({
     date: boundaries.mondayStr,
     social: socialSessionText(boundaries.mondayStr, lifts, heading),
   };
+}
+
+// A streak is worth sharing from three weeks on, with its all-time rank when
+// the card already celebrates one.
+function getWeekShareStreak(streakStats, streakCelebration) {
+  const weeks = streakStats?.currentStreak ?? 0;
+  if (weeks < 3) return null;
+  return { weeks, rank: streakCelebration?.rank ?? null };
 }
 
 // Shares only celebrate: the average comparison appears when the week beats it.
@@ -1385,12 +1398,14 @@ function getStreakCelebration({
 
   if (rank === 1) {
     return {
+      rank,
       text: "🔥🏆 LIFETIME RUN. This is your longest streak ever.",
       className: "text-amber-600 dark:text-amber-400",
     };
   }
 
   return {
+    rank,
     text: `🏆 Top ${rank} all-time streak.`,
     className: "text-primary",
   };

@@ -152,6 +152,16 @@ export async function drawSessionImage(
         [week.sessions, "DAY"],
         [week.sets, "SET"],
         ...(week.prs > 0 ? [[week.prs, "PR"]] : []),
+        // A streak label never takes a plural: "12 WEEK STREAK".
+        ...(week.streak
+          ? [
+              [
+                week.streak.weeks,
+                week.streak.rank === 1 ? "WEEKS · BEST EVER" : "WEEK STREAK",
+                true,
+              ],
+            ]
+          : []),
       ]
     : [
         [lifts.length, "LIFT"],
@@ -160,12 +170,12 @@ export async function drawSessionImage(
       ];
   const column = inner / stats.length;
   const numberSize = square ? 64 : 92;
-  stats.forEach(([count, label], i) => {
+  stats.forEach(([count, label, fixed], i) => {
     const x = left + i * column;
     if (i > 0) box(x - 28, y + 8, 3, numberSize * 1.35, 2, inverse, 0.25);
     text(count, x, y + numberSize * 0.5, numberSize, inverse, column - 60);
     text(
-      label + (count === 1 ? "" : "S"),
+      fixed || count === 1 ? label : label + "S",
       x + 2,
       y + numberSize * 1.18,
       square ? 22 : 28,

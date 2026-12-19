@@ -942,7 +942,7 @@ function buildWeekShare({
     streak,
   };
   const summary = [
-    `${week.sessions} training ${week.sessions === 1 ? "day" : "days"}`,
+    `${week.sessions} ${week.sessions === 1 ? "session" : "sessions"}`,
     `${week.sets} ${week.sets === 1 ? "set" : "sets"}`,
     week.prs ? `${week.prs} ${week.prs === 1 ? "PR" : "PRs"}` : null,
   ]

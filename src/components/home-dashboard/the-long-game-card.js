@@ -752,7 +752,7 @@ function buildLongGameShare({
   const range = firstYear === lastYear ? lastYear : `${firstYear}–${lastYear}`;
   const social = [
     `🏋️ My long game · ${range}`,
-    `${dates.length.toLocaleString()} training days across ${years} ${years === 1 ? "year" : "years"}`,
+    `${dates.length.toLocaleString()} sessions across ${years} ${years === 1 ? "year" : "years"}`,
     longestStreak >= 3 && `🏆 Longest streak: ${longestStreak} weeks`,
     activeStreak >= 3 && `🔥 ${activeStreak}-week streak and counting`,
     ...(windows.length
@@ -782,7 +782,7 @@ function buildLongGameShare({
     image: {
       toggles: [],
       name: `long-game-${view}-${lastYear}`,
-      alt: `${title}: ${dates.length} training days since ${firstYear}`,
+      alt: `${title}: ${dates.length} sessions since ${firstYear}`,
       draw: (canvas, { square }) =>
         drawLongGameImage(canvas, {
           square,

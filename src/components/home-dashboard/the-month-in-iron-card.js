@@ -2079,7 +2079,7 @@ function buildMonthShare({
   const monthLabel = `${boundaries.currentMonthName} ${boundaries.currentMonthStart.slice(0, 4)}`;
   const heading = [
     `🏋️ My month in iron · ${monthLabel}`,
-    `${sessions} training ${sessions === 1 ? "day" : "days"}`,
+    `${sessions} ${sessions === 1 ? "session" : "sessions"}`,
     tonnage > 0 &&
       `💪 ${formatTonnage(tonnage, unit)} moved${up ? ` · ${up}% above ${prev}` : ""}`,
   ]
@@ -2101,7 +2101,7 @@ function buildMonthShare({
           kicker: monthLabel.toUpperCase(),
           headline: "Month in Iron",
           stats: [
-            [sessions, "DAY"],
+            [sessions, "SESSION"],
             [lifts.length, "MAIN LIFT"],
           ],
           ribbon: tonnage > 0 && {

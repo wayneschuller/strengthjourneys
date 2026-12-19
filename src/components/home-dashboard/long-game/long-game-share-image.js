@@ -48,7 +48,7 @@ export function drawLongGameImage(
       firstYear === lastYear ? `${lastYear}` : `${firstYear} – ${lastYear}`,
     headline: title,
     stats: [
-      [sorted.length, "TRAINING DAY"],
+      [sorted.length, "SESSION"],
       [lastYear - firstYear + 1, "YEAR"],
       ...(longestStreak > 0 ? [[longestStreak, "WEEK BEST STREAK", true]] : []),
     ],

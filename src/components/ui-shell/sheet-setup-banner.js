@@ -12,7 +12,7 @@
  *
  * Shown on every page so an athlete who closed the setup dialog, or who
  * signed in from a page that never opened it, always has the next step in
- * view. "Not now" hides it for a week on this device.
+ * view. "Not now" hides it until tomorrow (local midnight) on this device.
  */
 
 import { useState } from "react";
@@ -41,7 +41,12 @@ import {
   persistPendingSheetAction,
 } from "@/lib/sheet/pending-sheet-action";
 
-const SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
+/** Local midnight tonight: "Not now" lasts for the rest of today. */
+function startOfTomorrow() {
+  const d = new Date();
+  d.setHours(24, 0, 0, 0);
+  return d.getTime();
+}
 
 /** The athlete's first name from the session, or "" when Google gave none. */
 export function useFirstName() {
@@ -129,7 +134,7 @@ export function SheetSetupBanner() {
     { initializeWithValue: false },
   );
 
-  // Read once per mount; a snooze is a week long, so a stale clock is fine.
+  // Read once per mount; the next page load picks up a snooze that ended.
   const [now] = useState(() => Date.now());
 
   if (Number(snoozedUntil) > now) return null;
@@ -190,7 +195,7 @@ export function SheetSetupBanner() {
           <Button
             size="sm"
             variant="ghost"
-            onClick={() => setSnoozedUntil(Date.now() + SNOOZE_MS)}
+            onClick={() => setSnoozedUntil(startOfTomorrow())}
           >
             <X className="mr-1 h-3.5 w-3.5" />
             Not now

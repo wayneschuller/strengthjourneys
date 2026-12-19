@@ -83,7 +83,7 @@ export const LOCAL_STORAGE_KEYS = {
   // The lifter closed sheet setup without a sheet, so it stops opening itself.
   // The stored name is from when closing setup also switched on demo data.
   SHEET_SETUP_DISMISSED: "SJ_signedInDemoMode",
-  // Until when the signed-in, no-sheet welcome banner stays hidden ("Not now").
+  // Until when the signed-in, no-sheet welcome banner stays hidden ("Not now", rest of today).
   SHEET_SETUP_BANNER_SNOOZED_UNTIL: "SJ_sheetSetupBannerSnoozedUntil",
   // Marks a browser that has completed (or attempted) a Google sign-in before.
   // Read at module load to suppress the sign-in education dialog for returners.

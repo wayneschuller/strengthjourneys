@@ -101,9 +101,8 @@ function Formats({
   const { resolvedTheme } = useTheme();
   const [illustrate, setIllustrate] = useState(true);
   const [weights, setWeights] = useState(true);
-  const [featured, setFeatured] = useState(
-    () => lifts.find((l) => l.pr) ?? lifts[0],
-  );
+  // A PR lift leads the image and gets the larger card; otherwise the first.
+  const featured = lifts.find((l) => l.pr) ?? lifts[0];
   return (
     <Tabs
       defaultValue="social"
@@ -163,24 +162,6 @@ function Formats({
               ? "Square post · 1080 × 1080"
               : "Instagram Story · 1080 × 1920"}
           </p>
-          {lifts.length > 1 && (
-            <label className="min-w-0 text-xs font-medium">
-              Featured lift
-              <select
-                className="bg-background mt-1 block w-full rounded-lg border p-2 text-sm"
-                value={featured.name}
-                onChange={(e) =>
-                  setFeatured(lifts.find((l) => l.name === e.target.value))
-                }
-              >
-                {lifts.map((l) => (
-                  <option key={l.name} value={l.name}>
-                    {l.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-1">
             <label className="flex items-center justify-between text-sm">
               Artwork

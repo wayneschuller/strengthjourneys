@@ -106,7 +106,7 @@ export async function drawSessionImage(
     ? [
         [week.sessions, "DAY"],
         [week.sets, "SET"],
-        [week.prs, "PR"],
+        ...(week.prs > 0 ? [[week.prs, "PR"]] : []),
       ]
     : [
         [lifts.length, "LIFT"],
@@ -114,7 +114,7 @@ export async function drawSessionImage(
         [total("reps"), "REP"],
       ];
   stats.forEach(([count, label], i) => {
-    const x = 86 + i * 316;
+    const x = stats.length === 2 ? 204 + i * 454 : 86 + i * 316;
     text(count, x, top + header * 0.73, square ? 68 : 88, inverse, 140);
     const offset = Math.min(140, ctx.measureText(String(count)).width);
     text(

@@ -236,11 +236,11 @@ export async function drawPoster(
     const shares = cards.map((_, i) => (i === 0 && cards.length > 1 ? 1.4 : 1));
     const free = bottom - footer - y - gap * (cards.length - 1);
     const unit = free / shares.reduce((a, b) => a + b, 0);
-    // One artwork size for every row, set by the shortest card, so the
-    // featured card's larger height goes to its text, not its picture.
-    const cardPad = square ? 26 : 34;
-    const artH = Math.min(...shares.map((share) => unit * share)) - cardPad * 2;
-    const artPanelW = Math.min(artH * 1.5, square ? 340 : 400);
+    // Artwork is a full-height panel built into each card's right side, one
+    // width for every row: as wide as the art drawn at the shortest card's
+    // height, so the featured card's extra height goes to its text.
+    const shortest = Math.min(...shares.map((share) => unit * share));
+    const artPanelW = Math.min(shortest / 0.6, (W - 96) * 0.42);
     cards.forEach((lift, i) => {
       const height = unit * shares[i];
       const cardX = 48,
@@ -284,27 +284,30 @@ export async function drawPoster(
         areaTop = y + pad + panelH;
         areaHeight = height - panelH - pad * 2;
       } else if (art) {
-        const panelH = artH;
         const panelW = artPanelW;
-        const panelX = cardX + cardW - pad - panelW;
-        const panelY = y + (height - panelH) / 2;
-        box(
-          panelX,
-          panelY,
-          panelW,
-          panelH,
-          Math.max(0, radius - 12),
-          accent,
-          0.14,
-        );
-        const artW = Math.min(panelW * 0.94, panelH * 1.55);
+        const panelX = cardX + cardW - panelW;
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(cardX, y, cardW, height, radius);
+        ctx.clip();
+        box(panelX, y, panelW, height, 0, accent, 0.16);
+        // A soft edge where the panel meets the text side.
+        const edge = ctx.createLinearGradient(panelX, 0, panelX + 40, 0);
+        edge.addColorStop(0, card);
+        edge.addColorStop(1, "transparent");
+        ctx.globalAlpha = 0.6;
+        ctx.fillStyle = edge;
+        ctx.fillRect(panelX, y, 40, height);
+        ctx.globalAlpha = 1;
+        const artW = Math.min(panelW, shortest / 0.6);
         ctx.drawImage(
           art,
           panelX + (panelW - artW) / 2,
-          panelY + panelH / 2 - artW * 0.3,
+          y + height / 2 - artW * 0.3,
           artW,
           artW * 0.6,
         );
+        ctx.restore();
         textX = cardX + pad + 22;
         textW = panelX - textX - 28;
         align = "left";

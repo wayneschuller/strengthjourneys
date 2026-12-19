@@ -352,7 +352,8 @@ const PAST_WEEK_RECAP_LINES = [
 
 /**
  * Compute average weekly tonnage for the 52 weeks preceding the given week.
- * Returns { avg, unit } or null if insufficient data.
+ * Only weeks with training count, so time off does not drag the average down.
+ * Returns { avg, unit, weeks } or null if insufficient data.
  */
 function computeAvgWeeklyTonnage(sessionTonnageLookup, boundaries, nativeUnit) {
   if (!sessionTonnageLookup?.sessionTonnageByDate) return null;
@@ -373,7 +374,11 @@ function computeAvgWeeklyTonnage(sessionTonnageLookup, boundaries, nativeUnit) {
   if (weekTonnages.size < 4) return null; // need at least 4 weeks of data
   let total = 0;
   for (const t of weekTonnages.values()) total += t;
-  return { avg: total / weekTonnages.size, unit: nativeUnit };
+  return {
+    avg: total / weekTonnages.size,
+    unit: nativeUnit,
+    weeks: weekTonnages.size,
+  };
 }
 
 function formatLiftSummary(liftTypes) {
@@ -465,7 +470,7 @@ function buildWeekCardPromptSummary({
 
   if (avgTonnage?.avg > 0) {
     lines.push(
-      `52_week_average_tonnage=${formatTonnage(avgTonnage.avg, avgTonnage.unit)}`,
+      `52_week_average_tonnage=${formatTonnage(avgTonnage.avg, avgTonnage.unit)} (mean of the ${avgTonnage.weeks} weeks with training)`,
     );
   }
 
@@ -638,6 +643,8 @@ export function TheWeekInIronCard({
             weeklySessionRows,
             boundaries,
             subtitle,
+            avgTonnage,
+            unit,
             weekDetails,
             isMetric,
           })
@@ -846,6 +853,8 @@ function buildWeekShare({
   subtitle,
   weekDetails,
   isMetric,
+  avgTonnage,
+  unit,
 }) {
   const byLift = new Map();
   const details = [weekDetails];
@@ -887,6 +896,7 @@ function buildWeekShare({
     sets: stats.sets.current,
     prs: stats.prs,
     range: subtitle,
+    ...getWeekShareTonnage(stats.tonnage.current, avgTonnage, unit),
   };
   const summary = [
     `${week.sessions} training ${week.sessions === 1 ? "day" : "days"}`,
@@ -895,14 +905,31 @@ function buildWeekShare({
   ]
     .filter(Boolean)
     .join(" · ");
-  const heading = `🏋️ My week in iron · ${subtitle}
-${summary}`;
+  const heading = [
+    `🏋️ My week in iron · ${subtitle}`,
+    summary,
+    week.tonnage &&
+      `💪 ${week.tonnage} moved${week.aboveAverage ? ` · ${week.aboveAverage}% above my weekly average` : ""}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
   return {
     week,
     lifts,
     details: details.join("\n\n"),
     date: boundaries.mondayStr,
     social: socialSessionText(boundaries.mondayStr, lifts, heading),
+  };
+}
+
+// Shares only celebrate: the average comparison appears when the week beats it.
+function getWeekShareTonnage(tonnage, avgTonnage, unit) {
+  if (!(tonnage > 0)) return {};
+  const delta = avgTonnage ? getTonnageDelta(tonnage, avgTonnage.avg) : null;
+  const aboveAverage = delta !== null ? Math.round(delta) : 0;
+  return {
+    tonnage: formatTonnage(tonnage, unit),
+    aboveAverage: aboveAverage > 0 ? aboveAverage : null,
   };
 }
 
@@ -1300,7 +1327,8 @@ function WeekTonnageComparison({ weekTonnage, avgTonnage, unit }) {
         {pct !== null && avgTonnage ? (
           <p className="text-muted-foreground text-xs">
             {pct}% {isUp ? "above" : "below"} your{" "}
-            {formatTonnage(avgTonnage.avg, avgTonnage.unit)}/wk average
+            {formatTonnage(avgTonnage.avg, avgTonnage.unit)}/wk average across{" "}
+            {avgTonnage.weeks} training weeks this past year
           </p>
         ) : (
           <p className="text-muted-foreground text-xs">

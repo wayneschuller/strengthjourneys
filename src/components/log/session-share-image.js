@@ -180,6 +180,40 @@ export async function drawSessionImage(
   });
   y += numberSize * 1.55 + (square ? 18 : 44);
 
+  // Weekly volume as a ribbon under the stats, with the average comparison
+  // only when the week beats it.
+  if (week?.tonnage) {
+    const ribbon = square ? 66 : 104;
+    box(left - 8, y, inner + 16, ribbon, ribbon / 2, inverse, 0.13);
+    const mid = y + ribbon / 2;
+    const pad = square ? 30 : 44;
+    const drawn = text(
+      week.tonnage,
+      left - 8 + pad,
+      mid,
+      square ? 36 : 54,
+      inverse,
+      square ? 260 : 340,
+    );
+    const comparison = week.aboveAverage
+      ? `▲ ${week.aboveAverage}% above my weekly average`
+      : "total volume";
+    const startX = left - 8 + pad + drawn + (square ? 16 : 22);
+    text(
+      comparison,
+      startX,
+      mid + 2,
+      square ? 22 : 30,
+      inverse,
+      left + inner + 8 - pad - startX,
+      "left",
+      600,
+      font,
+      0.85,
+    );
+    y += ribbon + (square ? 18 : 40);
+  }
+
   // The featured lift gets a larger card so the story has a clear hero.
   const footer = square ? 58 : 84;
   const gap = square ? 18 : 28;

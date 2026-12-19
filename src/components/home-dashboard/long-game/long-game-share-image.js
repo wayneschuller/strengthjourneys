@@ -99,6 +99,7 @@ function drawBody(
     ctx.shadowOffsetY = square ? 10 : 16;
     box(cardX, y, cardW, h, radius, card);
     ctx.restore();
+    poster.outline(cardX, y, cardW, h, radius);
   };
 
   let y = area.top;

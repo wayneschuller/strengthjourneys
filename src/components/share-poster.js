@@ -57,6 +57,8 @@ export async function drawPoster(
   const ctx = canvas.getContext("2d");
   const primary = token("primary"),
     inverse = token("primary-foreground"),
+    paper = token("background"),
+    ink = token("foreground"),
     card = token("card"),
     textColor = token("card-foreground");
   const radius = parseFloat(token("radius")) === 0 ? 0 : square ? 30 : 40;
@@ -68,6 +70,18 @@ export async function drawPoster(
     ctx.roundRect(x, y, w, h, r);
     ctx.fill();
     ctx.globalAlpha = 1;
+  }
+  // A hairline keeps cards apart from the page where a theme's card and
+  // background colours are close, as in most dark themes.
+  function outline(x, y, w, h, r) {
+    ctx.save();
+    ctx.globalAlpha = 0.1;
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(x + 1, y + 1, w - 2, h - 2, r);
+    ctx.stroke();
+    ctx.restore();
   }
   function text(
     value,
@@ -105,23 +119,24 @@ export async function drawPoster(
     return drawn;
   }
 
-  // Background: the theme's primary colour, lit from the top and grounded
-  // at the bottom, with faint weight-plate rings for texture.
-  box(0, 0, W, H, 0, primary);
+  // Background: the theme's own page colour, so a dark theme makes a dark
+  // poster and a light theme a light one, washed with its primary colour
+  // from the top corner and along the bottom, with faint weight-plate rings.
+  box(0, 0, W, H, 0, paper);
   const glow = ctx.createRadialGradient(W * 0.85, 0, 0, W * 0.85, 0, H * 0.9);
-  glow.addColorStop(0, inverse);
+  glow.addColorStop(0, primary);
   glow.addColorStop(1, "transparent");
-  ctx.globalAlpha = 0.16;
+  ctx.globalAlpha = 0.2;
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, W, H);
-  const shade = ctx.createLinearGradient(0, H * 0.45, 0, H);
-  shade.addColorStop(0, "transparent");
-  shade.addColorStop(1, "#000");
-  ctx.globalAlpha = 0.22;
-  ctx.fillStyle = shade;
+  const wash = ctx.createLinearGradient(0, H * 0.5, 0, H);
+  wash.addColorStop(0, "transparent");
+  wash.addColorStop(1, primary);
+  ctx.globalAlpha = 0.12;
+  ctx.fillStyle = wash;
   ctx.fillRect(0, 0, W, H);
   ctx.globalAlpha = 1;
-  ctx.strokeStyle = inverse;
+  ctx.strokeStyle = primary;
   const ringX = W - 40,
     ringY = square ? 60 : 150;
   [
@@ -145,12 +160,12 @@ export async function drawPoster(
 
   let y = top;
   if (square) {
-    text(kicker, left, y + 14, 26, inverse, 600, "left", 600, font, 0.75, 4);
-    text(headline, left, y + 82, 92, inverse, inner, "left", 700, display);
+    text(kicker, left, y + 14, 26, primary, 600, "left", 600, font, 0.75, 4);
+    text(headline, left, y + 82, 92, ink, inner, "left", 700, display);
     y += 158;
   } else {
-    text(kicker, left, y + 18, 32, inverse, 800, "left", 600, font, 0.75, 5);
-    text(headline, left, y + 120, 150, inverse, inner, "left", 700, display);
+    text(kicker, left, y + 18, 32, primary, 800, "left", 600, font, 0.75, 5);
+    text(headline, left, y + 120, 150, ink, inner, "left", 700, display);
     y += 230;
   }
 
@@ -159,15 +174,15 @@ export async function drawPoster(
     const numberSize = square ? 64 : 92;
     stats.forEach(([count, label, fixed], i) => {
       const x = left + i * column;
-      if (i > 0) box(x - 28, y + 8, 3, numberSize * 1.35, 2, inverse, 0.25);
+      if (i > 0) box(x - 28, y + 8, 3, numberSize * 1.35, 2, ink, 0.2);
       const figure = typeof count === "number" ? count.toLocaleString() : count;
-      text(figure, x, y + numberSize * 0.5, numberSize, inverse, column - 60);
+      text(figure, x, y + numberSize * 0.5, numberSize, ink, column - 60);
       text(
         fixed || count === 1 ? label : label + "S",
         x + 2,
         y + numberSize * 1.18,
         square ? 22 : 28,
-        inverse,
+        ink,
         column - 60,
         "left",
         600,
@@ -195,6 +210,7 @@ export async function drawPoster(
     display,
     radius,
     box,
+    outline,
     text,
     primary,
     inverse,
@@ -226,6 +242,7 @@ export async function drawPoster(
       ctx.shadowBlur = square ? 30 : 48;
       ctx.shadowOffsetY = square ? 10 : 16;
       box(cardX, y, cardW, height, radius, card);
+      outline(cardX, y, cardW, height, radius);
       ctx.restore();
 
       const art = pictures[i];
@@ -388,7 +405,7 @@ export async function drawPoster(
 
   if (ribbonH) {
     const ribbonY = contentBottom + ribbonGap;
-    box(left - 8, ribbonY, inner + 16, ribbonH, ribbonH / 2, inverse, 0.13);
+    box(left - 8, ribbonY, inner + 16, ribbonH, ribbonH / 2, primary, 0.14);
     const mid = ribbonY + ribbonH / 2;
     const pad = square ? 30 : 44;
     const drawn = text(
@@ -396,7 +413,7 @@ export async function drawPoster(
       left - 8 + pad,
       mid,
       square ? 34 : 50,
-      inverse,
+      ink,
       square ? 380 : 520,
     );
     const startX = left - 8 + pad + drawn + (square ? 16 : 22);
@@ -406,7 +423,7 @@ export async function drawPoster(
         startX,
         mid + 2,
         square ? 22 : 30,
-        inverse,
+        ink,
         left + inner + 8 - pad - startX,
         "left",
         600,
@@ -421,7 +438,7 @@ export async function drawPoster(
     left,
     footerY,
     square ? 28 : 34,
-    inverse,
+    ink,
     560,
     "left",
     700,
@@ -435,7 +452,7 @@ export async function drawPoster(
       W - left,
       footerY,
       square ? 26 : 32,
-      inverse,
+      ink,
       400,
       "right",
       600,

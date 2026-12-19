@@ -236,6 +236,11 @@ export async function drawPoster(
     const shares = cards.map((_, i) => (i === 0 && cards.length > 1 ? 1.4 : 1));
     const free = bottom - footer - y - gap * (cards.length - 1);
     const unit = free / shares.reduce((a, b) => a + b, 0);
+    // One artwork size for every row, set by the shortest card, so the
+    // featured card's larger height goes to its text, not its picture.
+    const cardPad = square ? 26 : 34;
+    const artH = Math.min(...shares.map((share) => unit * share)) - cardPad * 2;
+    const artPanelW = Math.min(artH * 1.5, square ? 340 : 400);
     cards.forEach((lift, i) => {
       const height = unit * shares[i];
       const cardX = 48,
@@ -279,12 +284,13 @@ export async function drawPoster(
         areaTop = y + pad + panelH;
         areaHeight = height - panelH - pad * 2;
       } else if (art) {
-        const panelH = height - pad * 2;
-        const panelW = Math.min(panelH * 1.5, square ? 340 : 400);
+        const panelH = artH;
+        const panelW = artPanelW;
         const panelX = cardX + cardW - pad - panelW;
+        const panelY = y + (height - panelH) / 2;
         box(
           panelX,
-          y + pad,
+          panelY,
           panelW,
           panelH,
           Math.max(0, radius - 12),
@@ -295,7 +301,7 @@ export async function drawPoster(
         ctx.drawImage(
           art,
           panelX + (panelW - artW) / 2,
-          y + pad + panelH / 2 - artW * 0.3,
+          panelY + panelH / 2 - artW * 0.3,
           artW,
           artW * 0.6,
         );
@@ -319,15 +325,21 @@ export async function drawPoster(
       const hasBadges = (lift.badges ?? []).length > 0;
       const scale = tall ? areaHeight : height;
       const resultSize = Math.min(
-        tall ? 120 : square ? 64 : 84,
+        tall ? 120 : square ? (art ? 64 : 84) : art ? 84 : 112,
         scale * (hasBadges ? 0.25 : 0.3),
       );
       const badgeHeight = hasBadges
-        ? Math.min(tall ? 72 : square ? 46 : 58, scale * 0.2)
+        ? Math.min(
+            tall ? 72 : square ? (art ? 46 : 54) : art ? 58 : 68,
+            scale * 0.2,
+          )
         : 0;
       const nameLine = Math.max(
         30,
-        Math.min(tall ? 64 : square ? 40 : 50, scale * 0.16),
+        Math.min(
+          tall ? 64 : square ? (art ? 40 : 48) : art ? 50 : 60,
+          scale * 0.16,
+        ),
       );
       const blocks = [
         nameLine * 1.3,

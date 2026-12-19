@@ -247,6 +247,11 @@ export const authOptions = {
 
           refreshToken: account.refresh_token,
           user,
+          // Whether Google's consent screen had the Drive box ticked. Null
+          // when Google did not say. Lets the app ask for that one box again
+          // without first failing a sheet request.
+          hasDriveAccess:
+            getGrantedScopeSupportMeta(account).hasRequiredDriveScope,
         };
       }
 
@@ -268,6 +273,7 @@ export const authOptions = {
       );
       session.accessToken = token.accessToken;
       session.error = token.error;
+      session.hasDriveAccess = token.hasDriveAccess ?? null;
 
       return session;
     },

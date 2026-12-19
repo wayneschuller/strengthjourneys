@@ -49,15 +49,23 @@ export function SessionShareDialog({
   );
 }
 
+/**
+ * The share button and its Text, Image and Full Log dialog. getPreview runs
+ * on open and returns { social, details } plus either the lifts of a session
+ * or week ({ date, lifts, week }) or its own `image`:
+ *   { draw(canvas, { square, illustrate, weights }), toggles, name, alt }
+ * where toggles lists the switches it uses ("illustrate", "weights").
+ */
 export function TrainingShareButton({
   getPreview,
   weekly = false,
   aiReviewLink,
   compact = false,
   surface,
+  title = weekly ? "Share week" : "Share session",
+  description = "Only Full Log includes your saved notes.",
 }) {
   const [snapshot, setSnapshot] = useState(null);
-  const title = weekly ? "Share week" : "Share session";
   return (
     <>
       <ShareCopyButton
@@ -74,7 +82,7 @@ export function TrainingShareButton({
       {snapshot && (
         <ShareDialog
           title={title}
-          description="Only Full Log includes your saved notes."
+          description={description}
           onClose={() => setSnapshot(null)}
           formats={
             <Formats
@@ -89,20 +97,8 @@ export function TrainingShareButton({
   );
 }
 
-function Formats({
-  date,
-  lifts,
-  details,
-  social,
-  week,
-  aiReviewLink,
-  surface,
-}) {
-  const [text, setText] = useState(social);
-  const [square, setSquare] = useState(false);
-  const { resolvedTheme } = useTheme();
-  const [illustrate, setIllustrate] = useState(true);
-  const [weights, setWeights] = useState(true);
+// The poster for a session or a week, from its lifts.
+function liftsImage({ date, lifts, week }) {
   // The image leads with a Big Four PR, then a Big Four record, then any
   // PR, then the first lift (a Big Four lift whenever one was trained).
   const bigFour = (l) => BIG_FOUR_LIFT_TYPE_SET.has(l.name);
@@ -111,6 +107,38 @@ function Formats({
     lifts.find((l) => bigFour(l) && l.recordBadge) ??
     lifts.find((l) => l.pr) ??
     lifts[0];
+  return {
+    toggles: ["illustrate", "weights"],
+    name: `${week ? "week-" : ""}${date}`,
+    alt: `${week ? "Week of" : "Training session on"} ${date} featuring ${featured.name}`,
+    draw: (canvas, options) =>
+      drawSessionImage(canvas, { date, week, lifts, featured, ...options }),
+  };
+}
+
+function Formats({
+  date,
+  lifts,
+  details,
+  social,
+  week,
+  image: customImage,
+  aiReviewLink,
+  surface,
+}) {
+  const [text, setText] = useState(social);
+  const [square, setSquare] = useState(false);
+  const { resolvedTheme } = useTheme();
+  const [illustrate, setIllustrate] = useState(true);
+  const [weights, setWeights] = useState(true);
+  const [image] = useState(
+    () => customImage ?? liftsImage({ date, lifts, week }),
+  );
+  const options = {
+    square,
+    ...(image.toggles.includes("illustrate") && { illustrate }),
+    ...(image.toggles.includes("weights") && { weights }),
+  };
   return (
     <Tabs
       defaultValue="social"
@@ -170,25 +198,28 @@ function Formats({
               ? "Square post · 1080 × 1080"
               : "Instagram Story · 1080 × 1920"}
           </p>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-1">
-            <label className="flex items-center justify-between text-sm">
-              Artwork
-              <Switch checked={illustrate} onCheckedChange={setIllustrate} />
-            </label>
-            <label className="flex items-center justify-between text-sm">
-              Weights
-              <Switch checked={weights} onCheckedChange={setWeights} />
-            </label>
-          </div>
+          {image.toggles.length > 0 && (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-1">
+              {image.toggles.includes("illustrate") && (
+                <label className="flex items-center justify-between text-sm">
+                  Artwork
+                  <Switch
+                    checked={illustrate}
+                    onCheckedChange={setIllustrate}
+                  />
+                </label>
+              )}
+              {image.toggles.includes("weights") && (
+                <label className="flex items-center justify-between text-sm">
+                  Weights
+                  <Switch checked={weights} onCheckedChange={setWeights} />
+                </label>
+              )}
+            </div>
+          )}
         </div>
         <ImageActions
-          key={JSON.stringify([
-            featured.name,
-            square,
-            weights,
-            illustrate,
-            resolvedTheme,
-          ])}
+          key={JSON.stringify([options, resolvedTheme])}
           canvasClassName="max-w-full max-h-full h-auto w-auto justify-self-center self-center rounded-xl shadow-md sm:col-start-1 sm:row-span-2 sm:row-start-1"
           square={square}
           copyImage
@@ -198,22 +229,12 @@ function Formats({
               : sendShareEvent(
                   surface,
                   IMAGE_EVENTS[event],
-                  shareImageFormat({ square, illustrate, weights }),
+                  shareImageFormat(options),
                 )
           }
-          filename={`strength-journeys-${week ? "week-" : ""}${date}-${square ? "square" : "story"}.png`}
-          alt={`${week ? "Week of" : "Training session on"} ${date} featuring ${featured.name}`}
-          renderImage={(canvas) =>
-            drawSessionImage(canvas, {
-              date,
-              week,
-              lifts,
-              featured,
-              square,
-              weights,
-              illustrate,
-            })
-          }
+          filename={`strength-journeys-${image.name}-${square ? "square" : "story"}.png`}
+          alt={image.alt}
+          renderImage={(canvas) => image.draw(canvas, options)}
         />
       </TabsContent>
     </Tabs>

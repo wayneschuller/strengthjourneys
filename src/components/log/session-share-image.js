@@ -1,126 +1,12 @@
-// The same themed poster is drawn for preview and download.
-import { getCuratedLift } from "@/lib/lifts/lift-registry";
-import {
-  inlineExternalSvgs,
-  RECAP_EXPORT_WIDTH,
-} from "@/lib/recap-share-image";
+// A log session or a week as a themed share poster.
+import { drawPoster } from "@/components/share-poster";
 
-export async function drawSessionImage(
+export function drawSessionImage(
   canvas,
   { date, week, lifts, featured, square, weights, illustrate },
 ) {
-  const style = getComputedStyle(canvas);
-  const token = (name) => style.getPropertyValue("--" + name).trim();
   const ordered = [featured, ...lifts.filter((lift) => lift !== featured)];
   const limit = square ? 4 : 5;
-  const visible = ordered.slice(0, limit);
-  const pictures = await Promise.all(
-    visible.map((lift) => (illustrate ? loadArt(lift.name, style) : null)),
-  );
-  const font = token("font-sans") || style.fontFamily;
-  // Themes with a real display serif get it for the headline; the rest keep
-  // their own sans so the poster always matches the app.
-  const serif = token("font-serif");
-  const display = serif && !serif.startsWith("ui-serif") ? serif : font;
-  await Promise.all(
-    [`700 100px ${display}`, `800 100px ${font}`, `600 100px ${font}`].map(
-      (spec) => document.fonts.load(spec).catch(() => null),
-    ),
-  );
-  await document.fonts.ready;
-  canvas.width = RECAP_EXPORT_WIDTH;
-  canvas.height = square ? 1080 : 1920;
-  const W = canvas.width,
-    H = canvas.height;
-  const ctx = canvas.getContext("2d");
-  const primary = token("primary"),
-    inverse = token("primary-foreground"),
-    card = token("card"),
-    textColor = token("card-foreground");
-  const radius = parseFloat(token("radius")) === 0 ? 0 : square ? 30 : 40;
-
-  function box(x, y, w, h, r, color, opacity = 1) {
-    ctx.globalAlpha = opacity;
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.roundRect(x, y, w, h, r);
-    ctx.fill();
-    ctx.globalAlpha = 1;
-  }
-  function text(
-    value,
-    x,
-    y,
-    size,
-    color,
-    width,
-    align = "left",
-    weight = 800,
-    family = font,
-    opacity = 1,
-    tracking = 0,
-  ) {
-    ctx.save();
-    ctx.globalAlpha = opacity;
-    ctx.fillStyle = color;
-    ctx.textAlign = align;
-    ctx.textBaseline = "middle";
-    ctx.letterSpacing = `${tracking}px`;
-    ctx.font = `${weight} ${size}px ${family}`;
-    let label = String(value);
-    // Fit long results before abbreviating unusually long custom lift names.
-    const length = ctx.measureText(label).width;
-    if (length > width)
-      ctx.font = `${weight} ${Math.max(Math.min(28, size), (size * width) / length)}px ${family}`;
-    if (ctx.measureText(label).width > width * 1.45) {
-      while (label.length && ctx.measureText(label + "…").width > width * 1.45)
-        label = label.slice(0, -1);
-      label += "…";
-    }
-    ctx.fillText(label, x, y, width);
-    const drawn = Math.min(width, ctx.measureText(label).width);
-    ctx.restore();
-    return drawn;
-  }
-
-  // Background: the theme's primary colour, lit from the top and grounded
-  // at the bottom, with faint weight-plate rings for texture.
-  box(0, 0, W, H, 0, primary);
-  const glow = ctx.createRadialGradient(W * 0.85, 0, 0, W * 0.85, 0, H * 0.9);
-  glow.addColorStop(0, inverse);
-  glow.addColorStop(1, "transparent");
-  ctx.globalAlpha = 0.16;
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, W, H);
-  const shade = ctx.createLinearGradient(0, H * 0.45, 0, H);
-  shade.addColorStop(0, "transparent");
-  shade.addColorStop(1, "#000");
-  ctx.globalAlpha = 0.22;
-  ctx.fillStyle = shade;
-  ctx.fillRect(0, 0, W, H);
-  ctx.globalAlpha = 1;
-  ctx.strokeStyle = inverse;
-  const ringX = W - 40,
-    ringY = square ? 60 : 150;
-  [
-    [square ? 300 : 420, 0.07, square ? 44 : 60],
-    [square ? 190 : 270, 0.06, square ? 18 : 24],
-    [square ? 70 : 96, 0.08, square ? 22 : 30],
-  ].forEach(([r, alpha, lineWidth]) => {
-    ctx.globalAlpha = alpha;
-    ctx.lineWidth = lineWidth;
-    ctx.beginPath();
-    ctx.arc(ringX, ringY, r, 0, Math.PI * 2);
-    ctx.stroke();
-  });
-  ctx.globalAlpha = 1;
-
-  // Story margins leave room for Instagram's own controls.
-  const top = square ? 52 : 236;
-  const bottom = H - (square ? 40 : 200);
-  const left = 72,
-    inner = W - left * 2;
-
   const day = new Date(date + "T00:00:00Z");
   const stamp = day.toLocaleDateString(undefined, {
     timeZone: "UTC",
@@ -132,20 +18,6 @@ export async function drawSessionImage(
     timeZone: "UTC",
     weekday: "long",
   });
-  const kicker = (week?.range ?? stamp).toUpperCase();
-  const headline = week ? "Week in Iron" : weekday;
-
-  let y = top;
-  if (square) {
-    text(kicker, left, y + 14, 26, inverse, 600, "left", 600, font, 0.75, 4);
-    text(headline, left, y + 82, 92, inverse, inner, "left", 700, display);
-    y += 158;
-  } else {
-    text(kicker, left, y + 18, 32, inverse, 800, "left", 600, font, 0.75, 5);
-    text(headline, left, y + 120, 150, inverse, inner, "left", 700, display);
-    y += 230;
-  }
-
   const total = (key) => lifts.reduce((sum, lift) => sum + lift[key], 0);
   const stats = week
     ? [
@@ -168,295 +40,29 @@ export async function drawSessionImage(
         [total("sets"), "SET"],
         [total("reps"), "REP"],
       ];
-  const column = inner / stats.length;
-  const numberSize = square ? 64 : 92;
-  stats.forEach(([count, label, fixed], i) => {
-    const x = left + i * column;
-    if (i > 0) box(x - 28, y + 8, 3, numberSize * 1.35, 2, inverse, 0.25);
-    text(count, x, y + numberSize * 0.5, numberSize, inverse, column - 60);
-    text(
-      fixed || count === 1 ? label : label + "S",
-      x + 2,
-      y + numberSize * 1.18,
-      square ? 22 : 28,
-      inverse,
-      column - 60,
-      "left",
-      600,
-      font,
-      0.7,
-      4,
-    );
+  const extra = lifts.length - limit;
+  return drawPoster(canvas, {
+    square,
+    illustrate,
+    kicker: (week?.range ?? stamp).toUpperCase(),
+    headline: week ? "Week in Iron" : weekday,
+    stats,
+    // Weekly volume, with the average comparison only when the week beats it.
+    ribbon: week?.tonnage && {
+      value: week.tonnage,
+      note: week.aboveAverage
+        ? `▲ ${week.aboveAverage}% above my weekly average`
+        : "total volume",
+    },
+    cards: ordered.slice(0, limit).map((lift) => ({
+      name: lift.name,
+      art: lift.name,
+      badges: lift.badges,
+      result: weights
+        ? lift.highlight
+        : `${lift.sets} ${lift.sets === 1 ? "set" : "sets"} · ${lift.reps} ${lift.reps === 1 ? "rep" : "reps"}`,
+    })),
+    more:
+      extra > 0 ? `+ ${extra} more ${extra === 1 ? "lift" : "lifts"}` : null,
   });
-  y += numberSize * 1.55 + (square ? 18 : 44);
-
-  // Weekly volume as a ribbon under the stats, with the average comparison
-  // only when the week beats it.
-  if (week?.tonnage) {
-    const ribbon = square ? 66 : 104;
-    box(left - 8, y, inner + 16, ribbon, ribbon / 2, inverse, 0.13);
-    const mid = y + ribbon / 2;
-    const pad = square ? 30 : 44;
-    const drawn = text(
-      week.tonnage,
-      left - 8 + pad,
-      mid,
-      square ? 36 : 54,
-      inverse,
-      square ? 260 : 340,
-    );
-    const comparison = week.aboveAverage
-      ? `▲ ${week.aboveAverage}% above my weekly average`
-      : "total volume";
-    const startX = left - 8 + pad + drawn + (square ? 16 : 22);
-    text(
-      comparison,
-      startX,
-      mid + 2,
-      square ? 22 : 30,
-      inverse,
-      left + inner + 8 - pad - startX,
-      "left",
-      600,
-      font,
-      0.85,
-    );
-    y += ribbon + (square ? 18 : 40);
-  }
-
-  // The featured lift gets a larger card so the story has a clear hero.
-  const footer = square ? 58 : 84;
-  const gap = square ? 18 : 28;
-  const shares = visible.map((_, i) =>
-    i === 0 && visible.length > 1 ? 1.4 : 1,
-  );
-  const free = bottom - footer - y - gap * (visible.length - 1);
-  const unit = free / shares.reduce((a, b) => a + b, 0);
-  visible.forEach((lift, i) => {
-    const height = unit * shares[i];
-    const cardX = 48,
-      cardW = W - 96;
-    const accent = token("chart-" + (i + 1));
-    ctx.save();
-    ctx.shadowColor = "rgba(0, 0, 0, 0.28)";
-    ctx.shadowBlur = square ? 30 : 48;
-    ctx.shadowOffsetY = square ? 10 : 16;
-    box(cardX, y, cardW, height, radius, card);
-    ctx.restore();
-
-    const art = pictures[i];
-    const tall = height > 560;
-    const pad = square ? 26 : 34;
-    let textX, textW, align, areaTop, areaHeight;
-    if (art && tall) {
-      // One lift on a story: artwork above, result centred beneath it.
-      const panelW = cardW - pad * 2,
-        panelH = height * 0.52;
-      box(
-        cardX + pad,
-        y + pad,
-        panelW,
-        panelH,
-        Math.max(0, radius - 12),
-        accent,
-        0.14,
-      );
-      const artW = Math.min(panelW * 0.9, panelH * 1.6);
-      ctx.drawImage(
-        art,
-        W / 2 - artW / 2,
-        y + pad + panelH / 2 - artW * 0.3,
-        artW,
-        artW * 0.6,
-      );
-      textX = W / 2;
-      textW = cardW - pad * 4;
-      align = "center";
-      areaTop = y + pad + panelH;
-      areaHeight = height - panelH - pad * 2;
-    } else if (art) {
-      const panelH = height - pad * 2;
-      const panelW = Math.min(panelH * 1.5, square ? 340 : 400);
-      const panelX = cardX + cardW - pad - panelW;
-      box(
-        panelX,
-        y + pad,
-        panelW,
-        panelH,
-        Math.max(0, radius - 12),
-        accent,
-        0.14,
-      );
-      const artW = Math.min(panelW * 0.94, panelH * 1.55);
-      ctx.drawImage(
-        art,
-        panelX + (panelW - artW) / 2,
-        y + pad + panelH / 2 - artW * 0.3,
-        artW,
-        artW * 0.6,
-      );
-      textX = cardX + pad + 22;
-      textW = panelX - textX - 28;
-      align = "left";
-      areaTop = y;
-      areaHeight = height;
-    } else {
-      textX = cardX + pad + 22;
-      textW = cardW - pad * 2 - 44;
-      align = "left";
-      areaTop = y;
-      areaHeight = height;
-    }
-    // Accent tick ties each card to its chart colour.
-    if (align === "left")
-      box(cardX + pad - 4, y + height * 0.24, 8, height * 0.52, 4, accent);
-
-    const result = weights
-      ? lift.highlight
-      : `${lift.sets} ${lift.sets === 1 ? "set" : "sets"} · ${lift.reps} ${lift.reps === 1 ? "rep" : "reps"}`;
-    const hasBadges = lift.badges.length > 0;
-    const scale = tall ? areaHeight : height;
-    const resultSize = Math.min(
-      tall ? 120 : square ? 64 : 84,
-      scale * (hasBadges ? 0.25 : 0.3),
-    );
-    const badgeHeight = hasBadges
-      ? Math.min(tall ? 72 : square ? 46 : 58, scale * 0.2)
-      : 0;
-    const nameLine = Math.max(
-      30,
-      Math.min(tall ? 64 : square ? 40 : 50, scale * 0.16),
-    );
-    const blocks = [
-      nameLine * 1.3,
-      resultSize * 1.2,
-      badgeHeight ? badgeHeight + 10 : 0,
-    ];
-    let cursor = areaTop + (areaHeight - blocks.reduce((a, b) => a + b, 0)) / 2;
-    text(
-      lift.name,
-      textX,
-      cursor + blocks[0] / 2,
-      nameLine,
-      textColor,
-      textW,
-      align,
-      600,
-      font,
-      0.72,
-    );
-    cursor += blocks[0];
-    text(
-      result,
-      textX,
-      cursor + blocks[1] / 2,
-      resultSize,
-      textColor,
-      textW,
-      align,
-      800,
-    );
-    cursor += blocks[1];
-
-    if (hasBadges) {
-      // Reserve the gap and padding before fitting both labels at one size.
-      // Otherwise a long record squeezes the text against the pill edges.
-      const padding = Math.round(badgeHeight * 0.34);
-      const badgeGap = Math.round(badgeHeight * 0.26);
-      const badges = lift.badges.map(({ label, icon }) => `${icon} ${label}`);
-      const space =
-        badgeGap * (badges.length - 1) + 2 * padding * badges.length;
-      const size = Math.max(22, badgeHeight * 0.46);
-      ctx.font = `700 ${size}px ${font}`;
-      const lengths = badges.map((label) => ctx.measureText(label).width);
-      const sum = lengths.reduce((a, b) => a + b, 0);
-      const fit = Math.min(1, (textW - space) / sum);
-      let x = align === "center" ? textX - (sum * fit + space) / 2 : textX;
-      const mid = cursor + 10 + badgeHeight / 2;
-      badges.forEach((label, j) => {
-        const labelWidth = lengths[j] * fit;
-        const w = labelWidth + padding * 2;
-        box(x, mid - badgeHeight / 2, w, badgeHeight, badgeHeight / 2, primary);
-        text(
-          label,
-          x + w / 2,
-          mid,
-          size * fit,
-          inverse,
-          labelWidth,
-          "center",
-          700,
-        );
-        x += w + badgeGap;
-      });
-    }
-    y += height + gap;
-  });
-
-  const footerY = bottom - footer / 2 + (square ? 6 : 14);
-  text(
-    "strengthjourneys.xyz",
-    left,
-    footerY,
-    square ? 28 : 34,
-    inverse,
-    560,
-    "left",
-    700,
-    font,
-    0.9,
-    1,
-  );
-  if (lifts.length > limit)
-    text(
-      `+ ${lifts.length - limit} more ${lifts.length - limit === 1 ? "lift" : "lifts"}`,
-      W - left,
-      footerY,
-      square ? 26 : 32,
-      inverse,
-      400,
-      "right",
-      600,
-      font,
-      0.8,
-    );
-  return new Promise((resolve, reject) =>
-    canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error("PNG export failed"))),
-      "image/png",
-    ),
-  );
-}
-
-// Inline the same registry symbol and kit colours that the log displays.
-async function loadArt(name, style) {
-  const art = getCuratedLift(name)?.artwork;
-  if (!art) return null;
-  let url;
-  try {
-    const image = new Image();
-    if (art.themed) {
-      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      svg.setAttribute("viewBox", "0 0 1000 600");
-      svg.setAttribute("width", "1000");
-      svg.setAttribute("height", "600");
-      const use = document.createElementNS(svg.namespaceURI, "use");
-      use.setAttribute("href", art.src + "#art");
-      svg.append(use);
-      await inlineExternalSvgs(svg, style);
-      if (!svg.querySelector("symbol")) return null;
-      url = URL.createObjectURL(
-        new Blob([new XMLSerializer().serializeToString(svg)], {
-          type: "image/svg+xml",
-        }),
-      );
-    }
-    image.src = url ?? art.src;
-    await image.decode();
-    return image;
-  } catch {
-    return null;
-  } finally {
-    if (url) URL.revokeObjectURL(url);
-  }
 }

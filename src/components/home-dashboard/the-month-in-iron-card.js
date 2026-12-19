@@ -14,10 +14,13 @@ import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { useAthleteBio } from "@/hooks/use-athlete-biodata";
 import { Button } from "@/components/ui/button";
 import { DemoModeBadge } from "@/components/demo-mode-badge";
+import { buildCardCopyText } from "@/components/ai-review-actions";
+import { TrainingShareButton } from "@/components/log/session-share-dialog";
 import {
-  AiReviewActions,
-  buildCardCopyText,
-} from "@/components/ai-review-actions";
+  orderBigFourFirst,
+  socialSessionText,
+} from "@/components/log/session-copy-text";
+import { drawPoster } from "@/components/share-poster";
 import {
   Card,
   CardContent,
@@ -415,22 +418,32 @@ export function TheMonthInIronCard({
             <CardDescription>{motivationalPhrase}</CardDescription>
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-1.5">
-            <AiReviewActions
-              shareTitle={monthCardTitle}
-              aiReviewLink={aiReviewLink}
-              contentRef={cardRef}
-              copyText={buildCardCopyText({
-                title: monthCardTitle,
-                subtitle: motivationalPhrase,
-                lines: monthCopyLines,
-              })}
-            />
-            <span
-              className="text-muted-foreground hidden text-xs font-medium tracking-wide italic"
-              data-copy-only
-            >
-              strengthjourneys.xyz
-            </span>
+            {stats && (
+              <TrainingShareButton
+                key={boundaries.currentMonthStart}
+                compact
+                title="Share month"
+                description="Full Log holds every number, ready for an AI review."
+                aiReviewLink={aiReviewLink}
+                surface={
+                  boundaries.isCurrentMonthView ? "month-current" : "month-past"
+                }
+                getPreview={() =>
+                  buildMonthShare({
+                    stats,
+                    boundaries,
+                    unit,
+                    strengthLevelStats,
+                    checksSummary,
+                    details: buildCardCopyText({
+                      title: monthCardTitle,
+                      subtitle: motivationalPhrase,
+                      lines: monthCopyLines,
+                    }),
+                  })
+                }
+              />
+            )}
             <div
               className="bg-muted/30 flex items-center gap-0.5 rounded-full border p-0.5"
               data-copy-exclude
@@ -1984,6 +1997,106 @@ function getRowVariations(variations, monthKey) {
   return Object.entries(variations ?? {})
     .filter(([, tally]) => tally[monthKey] > 0)
     .sort(([, a], [, b]) => b[monthKey] - a[monthKey]);
+}
+
+// ─── Share ─────────────────────────────────────────────────────────────────
+
+// Shares celebrate only: a comparison with last month appears when it is up.
+function getMonthUp(current, last) {
+  if (!(last > 0) || !(current > last)) return null;
+  return Math.round((current / last - 1) * 100) || null;
+}
+
+/** The month's Text, Image and Full Log share, Big Four rows first. */
+function buildMonthShare({
+  stats,
+  boundaries,
+  unit,
+  strengthLevelStats,
+  checksSummary,
+  details,
+}) {
+  const prev = boundaries.prevMonthName;
+  const lifts = orderBigFourFirst(
+    Object.entries(stats.tonnageByLift ?? {})
+      .filter(([, tonnage]) => tonnage.current > 0)
+      .map(([liftType, tonnage]) => {
+        const level = formatStrengthLevel(
+          strengthLevelStats?.[liftType]?.current,
+        );
+        const up = getMonthUp(tonnage.current, tonnage.last);
+        return {
+          name: liftType,
+          highlight: `${formatTonnage(tonnage.current, unit)} moved`,
+          badges: [
+            up && { icon: "▲", label: `${up}% on ${prev}` },
+            level && { icon: level.emoji, label: level.label },
+          ].filter(Boolean),
+        };
+      }),
+  );
+  const sessions = stats.sessions.current;
+  const allGreen =
+    stats.sessions.last > 0 &&
+    checksSummary?.checksTotal > 0 &&
+    checksSummary.checksMet === checksSummary.checksTotal;
+  const tonnage = stats.tonnage.current;
+  const up = getMonthUp(tonnage, stats.tonnage.last);
+  const monthLabel = `${boundaries.currentMonthName} ${boundaries.currentMonthStart.slice(0, 4)}`;
+  const heading = [
+    `🏋️ My month in iron · ${monthLabel}`,
+    `${sessions} training ${sessions === 1 ? "day" : "days"}${allGreen ? " · every check green" : ""}`,
+    tonnage > 0 &&
+      `💪 ${formatTonnage(tonnage, unit)} moved${up ? ` · ${up}% above ${prev}` : ""}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  return {
+    details,
+    social: socialSessionText(boundaries.currentMonthStart, lifts, heading),
+    image: {
+      toggles: ["illustrate"],
+      name: `month-${boundaries.currentMonthStart.slice(0, 7)}`,
+      alt: `Month in Iron for ${monthLabel}`,
+      draw: (canvas, { square, illustrate }) => {
+        const limit = square ? 4 : 5;
+        const extra = lifts.length - limit;
+        return drawPoster(canvas, {
+          square,
+          illustrate,
+          kicker: monthLabel.toUpperCase(),
+          headline: "Month in Iron",
+          stats: [
+            [sessions, "DAY"],
+            [lifts.length, "MAIN LIFT"],
+            ...(allGreen
+              ? [
+                  [
+                    `${checksSummary.checksMet}/${checksSummary.checksTotal}`,
+                    "ALL GREEN",
+                    true,
+                  ],
+                ]
+              : []),
+          ],
+          ribbon: tonnage > 0 && {
+            value: formatTonnage(tonnage, unit),
+            note: up ? `▲ ${up}% above ${prev}` : "total volume",
+          },
+          cards: lifts.slice(0, limit).map((lift) => ({
+            name: lift.name,
+            art: lift.name,
+            result: lift.highlight,
+            badges: lift.badges,
+          })),
+          more:
+            extra > 0
+              ? `+ ${extra} more ${extra === 1 ? "lift" : "lifts"}`
+              : null,
+        });
+      },
+    },
+  };
 }
 
 function formatLiftTypeLabel(liftType) {

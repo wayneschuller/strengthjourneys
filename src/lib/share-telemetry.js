@@ -17,6 +17,9 @@ export const SHARE_SURFACES = [
   "log-past",
   "week-current",
   "week-past",
+  "month-current",
+  "month-past",
+  "long-game",
 ];
 
 export const SHARE_ACTIONS = [
@@ -38,7 +41,13 @@ const ENDPOINT = "/api/share-event";
 
 /** Image detail token, e.g. "story-art-weights" or "square-plain-sets". */
 export function shareImageFormat({ square, illustrate, weights }) {
-  return `${square ? "square" : "story"}-${illustrate ? "art" : "plain"}-${weights ? "weights" : "sets"}`;
+  return [
+    square ? "square" : "story",
+    illustrate === undefined ? null : illustrate ? "art" : "plain",
+    weights === undefined ? null : weights ? "weights" : "sets",
+  ]
+    .filter(Boolean)
+    .join("-");
 }
 
 const DETAIL_PATTERN = /^[a-z_]+(-[a-z_]+){0,3}$/;

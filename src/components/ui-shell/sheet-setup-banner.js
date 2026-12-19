@@ -24,7 +24,6 @@ import { FileUp, X } from "lucide-react";
 
 import {
   AppBanner,
-  AppBannerActionGroup,
   AppBannerActions,
   AppBannerContent,
   AppBannerCopy,
@@ -149,56 +148,53 @@ export function SheetSetupBanner() {
               seed,
             )}
           </AppBannerMessage>
+          <AppBannerHint>
+            {driveMissing
+              ? DRIVE_PRIVACY_HINT
+              : "Free forever. Your data stays yours."}
+          </AppBannerHint>
         </AppBannerCopy>
-        <AppBannerActions>
-          <AppBannerActionGroup>
-            {driveMissing ? (
-              <AllowDriveButton />
-            ) : (
-              <Button
-                size="sm"
-                className="flex items-center gap-2"
-                onClick={() => openSheetSetupDialog("bootstrap")}
-              >
-                <img
-                  src={GOOGLE_SHEETS_ICON_URL}
-                  alt=""
-                  className="h-4 w-4 shrink-0"
-                  aria-hidden
-                />
-                Create My Training Log
-              </Button>
-            )}
-            <AppBannerHint className="mt-1.5">
-              {driveMissing
-                ? DRIVE_PRIVACY_HINT
-                : "Free forever. Your data stays yours."}
-            </AppBannerHint>
-          </AppBannerActionGroup>
-          <AppBannerActionGroup>
-            <div className="flex items-center gap-2">
-              <Button size="sm" variant="outline" asChild>
-                <Link
-                  href={{
-                    pathname: "/import",
-                    query: { returnTo: router.asPath },
-                  }}
-                  className="flex items-center gap-2"
-                >
-                  <FileUp className="h-4 w-4" />
-                  Import From Another App
-                </Link>
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => setSnoozedUntil(Date.now() + SNOOZE_MS)}
-              >
-                <X className="mr-1 h-3.5 w-3.5" />
-                Not now
-              </Button>
-            </div>
-          </AppBannerActionGroup>
+        {/* One row of equal-height buttons; the small print sits with the
+            message so no button carries a caption that pushes it out of line. */}
+        <AppBannerActions className="flex-row flex-wrap justify-center">
+          {driveMissing ? (
+            <AllowDriveButton />
+          ) : (
+            <Button
+              size="sm"
+              className="flex items-center gap-2"
+              onClick={() => openSheetSetupDialog("bootstrap")}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={GOOGLE_SHEETS_ICON_URL}
+                alt=""
+                className="h-4 w-4 shrink-0"
+                aria-hidden
+              />
+              Create My Training Log
+            </Button>
+          )}
+          <Button size="sm" variant="outline" asChild>
+            <Link
+              href={{
+                pathname: "/import",
+                query: { returnTo: router.asPath },
+              }}
+              className="flex items-center gap-2"
+            >
+              <FileUp className="h-4 w-4" />
+              Import From Another App
+            </Link>
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setSnoozedUntil(Date.now() + SNOOZE_MS)}
+          >
+            <X className="mr-1 h-3.5 w-3.5" />
+            Not now
+          </Button>
         </AppBannerActions>
       </AppBannerContent>
     </AppBanner>

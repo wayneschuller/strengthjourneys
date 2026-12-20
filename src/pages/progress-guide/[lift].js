@@ -1066,7 +1066,7 @@ function StrengthLevelsCard({ liftType, strengthLevelsPath }) {
           </CardDescription>
         )}
       </CardHeader>
-      <CardContent className="pb-0">
+      <CardContent className="pb-0 max-sm:px-3">
         <StandardsSlider
           liftType={liftType}
           standards={standards}

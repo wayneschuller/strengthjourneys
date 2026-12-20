@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useRef } from "react";
+import { useMemo, useRef } from "react";
 import { subMonths, subYears, format } from "date-fns";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import {
@@ -589,19 +589,7 @@ export function StandardsSlider({
 
   // Sort by percent position and group nearby notches into clusters
   allNotches.sort((a, b) => a.percent - b.percent);
-  const MERGE_THRESHOLD = 4; // percent
-  const notchClusters = [];
-  for (const notch of allNotches) {
-    const last = notchClusters[notchClusters.length - 1];
-    if (
-      last &&
-      Math.abs(notch.percent - last[last.length - 1].percent) <= MERGE_THRESHOLD
-    ) {
-      last.push(notch);
-    } else {
-      notchClusters.push([notch]);
-    }
-  }
+  const notchClusters = layoutNotches(allNotches, containerWidth);
 
   const shouldUseCompactActiveLabel =
     containerWidth > 0 ? containerWidth < 1200 : true;
@@ -659,93 +647,55 @@ export function StandardsSlider({
         })}
         {/* <div className="block md:hidden">Rating: </div> */}
       </div>
-      <div className="relative mb-7 w-full">
-        {/* Slider bar background */}
+      <div className="relative mb-1 grid w-full grid-cols-1">
         <div
           className={cn(
             "relative w-full rounded-full bg-gradient-to-r from-yellow-500 via-green-300 to-green-800",
             prominent ? "h-4 md:h-3" : "h-2",
           )}
-        />
+        >
+          {allNotches.map((notch) => (
+            <div
+              key={notch.key}
+              style={{ left: `${notch.percent}%`, zIndex: notch.zIndex }}
+              className={cn(
+                "absolute top-1/2 -translate-x-1/2 -translate-y-1/2 ring-1",
+                notch.isDominant
+                  ? "h-3.5 w-1.5 rounded-full shadow-sm"
+                  : "bg-foreground ring-background/70 h-full w-0.5",
+                notch.isDominant &&
+                  (notch.isNewPR
+                    ? "bg-yellow-400 ring-yellow-600/50"
+                    : "bg-foreground ring-background"),
+              )}
+            />
+          ))}
+        </div>
         {/* Lifetime 1RM and E1RM notches */}
         <TooltipProvider>
-          {notchClusters.map((cluster) => {
-            const maxZ = Math.max(...cluster.map((n) => n.zIndex));
-            const centerPercent =
-              cluster.reduce((sum, n) => sum + n.percent, 0) / cluster.length;
-            const mergedLabel = cluster.map((n) => n.shortLabel).join(" · ");
-            const clusterKey = cluster.map((n) => n.key).join("-");
-            const isMerged = cluster.length > 1;
-            const hasDominant = cluster.some((n) => n.isDominant);
+          {notchClusters.map(({ cluster, label, left, width }) => {
             const dominantNotch = cluster.find((n) => n.isDominant);
-
+            const hasDominant = Boolean(dominantNotch);
             return (
-              <Fragment key={clusterKey}>
-                {/* For merged clusters, render individual lines outside the group */}
-                {isMerged &&
-                  cluster.map((notch) => (
-                    <div
-                      key={`line-${notch.key}`}
-                      className="absolute top-0 h-full"
-                      style={{
-                        left: `${notch.percent}%`,
-                        zIndex: notch.zIndex,
-                      }}
-                    >
-                      {notch.isDominant ? (
-                        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
-                          <div
-                            className={`h-3.5 w-1.5 rounded-full shadow-sm ring-1 transition-[left] duration-300 ${
-                              notch.isNewPR
-                                ? "bg-yellow-400 ring-yellow-600/50"
-                                : "bg-foreground ring-background"
-                            }`}
-                          />
-                        </div>
-                      ) : (
-                        <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2">
-                          <div className="bg-foreground ring-background/70 h-full w-px ring-1" />
-                        </div>
-                      )}
-                    </div>
-                  ))}
+              <div
+                key={cluster.map((n) => n.key).join("-")}
+                className="col-start-1 row-start-2 mt-1.5 flex justify-center"
+                style={{ marginLeft: left, width: width || "100%" }}
+              >
                 <Tooltip>
-                  <div
-                    className="group absolute top-0 h-full w-6 -translate-x-1/2"
-                    style={{ left: `${centerPercent}%`, zIndex: maxZ }}
-                  >
-                    <TooltipTrigger asChild>
-                      <span
-                        className={`absolute -bottom-6 left-1/2 -translate-x-1/2 rounded-sm px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap shadow ${
-                          hasDominant && dominantNotch?.isNewPR
-                            ? "bg-yellow-400 text-yellow-950 group-hover:bg-yellow-300"
-                            : hasDominant
-                              ? "bg-foreground text-background group-hover:bg-primary group-hover:text-primary-foreground"
-                              : "bg-background/80 text-foreground group-hover:bg-primary group-hover:text-primary-foreground"
-                        }`}
-                      >
-                        {mergedLabel}
-                      </span>
-                    </TooltipTrigger>
-                    {/* For single notch, render line or dominant pill inside group */}
-                    {!isMerged && hasDominant ? (
-                      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
-                        <div
-                          className={`h-3.5 w-1.5 rounded-full shadow-sm ring-1 transition-[left] duration-300 ${
-                            dominantNotch?.isNewPR
-                              ? "bg-yellow-400 ring-yellow-600/50"
-                              : "bg-foreground ring-background"
-                          }`}
-                        />
-                      </div>
-                    ) : (
-                      !isMerged && (
-                        <div className="absolute top-0 bottom-0 left-1/2 -translate-x-1/2">
-                          <div className="bg-foreground ring-background/70 group-hover:bg-primary group-hover:ring-primary/30 h-full w-px ring-1" />
-                        </div>
-                      )
-                    )}
-                  </div>
+                  <TooltipTrigger asChild>
+                    <span
+                      className={`rounded-sm px-1.5 py-0.5 text-center text-xs font-medium shadow ${
+                        hasDominant && dominantNotch?.isNewPR
+                          ? "bg-yellow-400 text-yellow-950 hover:bg-yellow-300"
+                          : hasDominant
+                            ? "bg-foreground text-background hover:bg-primary hover:text-primary-foreground"
+                            : "bg-background/80 text-foreground hover:bg-primary hover:text-primary-foreground"
+                      }`}
+                    >
+                      {label}
+                    </span>
+                  </TooltipTrigger>
                   <TooltipContent
                     side="bottom"
                     sideOffset={6}
@@ -762,7 +712,7 @@ export function StandardsSlider({
                     )}
                   </TooltipContent>
                 </Tooltip>
-              </Fragment>
+              </div>
             );
           })}
         </TooltipProvider>
@@ -791,6 +741,37 @@ export function StandardsSlider({
       )}
     </div>
   );
+}
+
+// Reserve space for 12px labels and padding. Recheck the previous group
+// after each merge because the longer label can extend back over it.
+function layoutNotches(notches, trackWidth) {
+  const groups = [];
+  for (const notch of notches) {
+    let cluster = [notch];
+    while (true) {
+      const label = cluster.map((n) => n.shortLabel).join(" · ");
+      const center =
+        cluster.reduce((sum, n) => sum + n.percent, 0) / cluster.length;
+      const width = Math.min(trackWidth, 16 + label.length * 8);
+      const left = Math.max(
+        0,
+        Math.min(trackWidth - width, (trackWidth * center) / 100 - width / 2),
+      );
+      const previous = groups.at(-1);
+      if (!previous || left >= previous.left + previous.width + 4) {
+        groups.push({
+          cluster,
+          label,
+          left,
+          width,
+        });
+        break;
+      }
+      cluster = [...groups.pop().cluster, ...cluster];
+    }
+  }
+  return groups;
 }
 
 // Helper function to convert the object member names to more readable English labels

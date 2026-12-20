@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
-import { Check, CircleX, Trash2, X } from "lucide-react";
+import { Check, Trash2, X } from "lucide-react";
 
 import {
   isBodyweightLoadLiftName,
@@ -212,20 +212,16 @@ export function CustomSetDraftRow({
         {/* For an attempt that did not go up: a heavy single in training or
             a meet attempt. Fewer reps than planned is logged as the reps
             made, not as a miss. */}
-        <button
-          type="button"
-          aria-pressed={isMissed}
-          disabled={disabled}
-          className={`inline-flex h-11 shrink-0 items-center gap-1 rounded-md border-2 px-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 max-[350px]:text-xs md:h-7 md:px-2.5 md:text-xs ${
-            isMissed
-              ? "border-destructive bg-destructive text-destructive-foreground"
-              : "border-foreground/45 bg-background text-foreground hover:border-destructive hover:text-destructive"
-          }`}
-          onClick={toggleMissed}
-        >
-          <CircleX aria-hidden className="size-4" />
+        <label className="text-muted-foreground hover:text-foreground has-checked:text-foreground inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 px-2 text-xs transition-colors has-disabled:cursor-not-allowed has-disabled:opacity-50 md:h-7">
+          <input
+            type="checkbox"
+            checked={isMissed}
+            disabled={disabled}
+            onChange={toggleMissed}
+            className="accent-foreground cursor-inherit size-3.5"
+          />
           {MISSED_SET_LABEL}
-        </button>
+        </label>
 
         <div className="min-w-0 basis-full md:flex-1">
           {/* Two lines on a phone so a longer note can be read while it is

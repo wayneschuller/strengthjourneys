@@ -743,7 +743,8 @@ export function StandardsSlider({
   );
 }
 
-// Reserve space for 12px labels and padding. Recheck the previous group
+// Reserve space for 12px labels and padding.
+// Each narrow " · " separator uses about 12px. Recheck the previous group
 // after each merge because the longer label can extend back over it.
 function layoutNotches(notches, trackWidth) {
   const groups = [];
@@ -753,7 +754,10 @@ function layoutNotches(notches, trackWidth) {
       const label = cluster.map((n) => n.shortLabel).join(" · ");
       const center =
         cluster.reduce((sum, n) => sum + n.percent, 0) / cluster.length;
-      const width = Math.min(trackWidth, 14 + label.length * 7);
+      const width = Math.min(
+        trackWidth,
+        14 + label.length * 7 - (cluster.length - 1) * 9,
+      );
       const left = Math.max(
         0,
         Math.min(trackWidth - width, (trackWidth * center) / 100 - width / 2),

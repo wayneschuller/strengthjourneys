@@ -154,8 +154,8 @@ export function CustomSetDraftRow({
     >
       {/* Phone: numbers, then notes, each full width and thumb sized. From md
           up they share one line. */}
-      <div className="flex flex-col gap-3 md:flex-row md:items-start md:gap-4">
-        <div className="flex items-center">
+      <div className="flex flex-wrap items-center gap-2 md:flex-nowrap md:items-start md:gap-4">
+        <div className="flex min-w-0 flex-1 items-center md:flex-none">
           <input
             ref={repsInputRef}
             // Text, not number: a number input spends half this box on
@@ -163,7 +163,7 @@ export function CustomSetDraftRow({
             type="text"
             inputMode="numeric"
             aria-label="Reps"
-            className="border-primary h-14 w-20 rounded-sm border px-2 py-0.5 text-right text-3xl font-semibold tabular-nums focus:outline-none md:h-auto md:w-12 md:px-1 md:text-xl"
+            className="border-primary h-14 w-16 min-w-0 rounded-sm border px-1 py-0.5 text-right text-2xl font-semibold tabular-nums focus:outline-none min-[380px]:text-3xl md:h-auto md:w-12 md:px-1 md:text-xl"
             value={draftReps}
             disabled={disabled}
             placeholder="5"
@@ -180,7 +180,7 @@ export function CustomSetDraftRow({
               }
             }}
           />
-          <span className="text-muted-foreground mx-2 text-xl md:mx-0.5 md:text-base">
+          <span className="text-muted-foreground mx-1 text-xl md:mx-0.5 md:text-base">
             @
           </span>
           <input
@@ -189,7 +189,7 @@ export function CustomSetDraftRow({
             inputMode="decimal"
             aria-label="Weight"
             aria-describedby={isSuspectWeight ? weightHintId : undefined}
-            className={`h-14 w-32 rounded-sm border px-2 py-0.5 text-3xl font-semibold tabular-nums focus:outline-none md:h-auto md:w-20 md:px-1 md:text-xl ${
+            className={`h-14 w-28 min-w-0 rounded-sm border px-1 py-0.5 text-2xl font-semibold tabular-nums focus:outline-none min-[380px]:text-3xl md:h-auto md:w-20 md:px-1 md:text-xl ${
               isSuspectWeight ? "border-amber-500" : "border-primary"
             }`}
             value={draftWeight}
@@ -216,7 +216,7 @@ export function CustomSetDraftRow({
           type="button"
           aria-pressed={isMissed}
           disabled={disabled}
-          className={`h-11 shrink-0 self-start rounded-md border px-4 text-base transition-colors disabled:cursor-not-allowed disabled:opacity-50 md:h-7 md:px-2.5 md:text-xs ${
+          className={`h-11 shrink-0 rounded-md border px-2 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50 md:h-7 md:px-2.5 md:text-xs ${
             isMissed
               ? "border-destructive/40 bg-destructive/10 text-destructive font-semibold"
               : "border-input text-muted-foreground hover:text-foreground"
@@ -226,7 +226,7 @@ export function CustomSetDraftRow({
           {MISSED_SET_LABEL}
         </button>
 
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 basis-full md:flex-1">
           {/* Two lines on a phone so a longer note can be read while it is
               written, growing as it fills where the browser can size a field
               to its content. Enter still saves: a note is one sheet cell. */}
@@ -234,7 +234,7 @@ export function CustomSetDraftRow({
             ref={notesInputRef}
             rows={2}
             // 16px on a phone: smaller and iOS zooms the page on focus.
-            className="border-input text-muted-foreground focus:border-primary field-sizing-content max-h-40 min-h-16 w-full resize-none rounded-sm border bg-transparent px-2 py-2 text-base italic focus:outline-none md:max-h-none md:min-h-0 md:rounded-none md:border-0 md:border-b md:px-0 md:py-0.5 md:text-xs"
+            className="border-input text-muted-foreground focus:border-primary block field-sizing-content max-h-40 min-h-16 w-full resize-none rounded-sm border bg-transparent px-2 py-2 text-base italic focus:outline-none md:max-h-none md:min-h-0 md:rounded-none md:border-0 md:border-b md:px-0 md:py-0.5 md:text-xs"
             value={draftNotes}
             disabled={disabled}
             placeholder="notes..."
@@ -338,45 +338,49 @@ export function CustomSetDraftRow({
   );
 }
 
-// A phone keyboard covers the lower part of the screen, and the browser only
-// scrolls the focused field into view, leaving Cancel and Save set behind the
-// keys (Android Chrome most of all). While a field in the panel has focus,
-// lift the page until the panel's foot clears the keyboard, never so far that
-// the field being typed in goes off the top.
+// The editor can open above the tapped tile or below the keyboard.
+// Reserve the sticky date bar, including its optional rest timer.
 function useKeepPanelAboveKeyboard(panelRef) {
   useEffect(() => {
     const viewport = window.visualViewport;
-    if (!viewport) return;
-    let frame = null;
-
+    const header = document.querySelector("[data-log-date-header]");
+    const panel = panelRef.current;
+    if (!panel) return;
+    let frame;
     const reveal = () => {
-      const panel = panelRef.current;
       const active = document.activeElement;
-      if (!panel || !active || !panel.contains(active)) return;
-      const margin = 8;
-      const visibleTop = viewport.offsetTop;
-      const visibleBottom = viewport.offsetTop + viewport.height;
-      const overflow =
-        panel.getBoundingClientRect().bottom + margin - visibleBottom;
-      if (overflow <= 0) return;
-      const room = active.getBoundingClientRect().top - margin - visibleTop;
-      const distance = Math.min(overflow, room);
-      if (distance > 0) window.scrollBy({ top: distance, behavior: "smooth" });
+      if (!active || !panel.contains(active)) return;
+      const offset = viewport?.offsetTop ?? 0;
+      const top = Math.max(offset, header?.offsetHeight ?? 0) + 8;
+      const bottom = offset + (viewport?.height ?? window.innerHeight) - 8;
+      const rect = panel.getBoundingClientRect();
+      // On very short screens keep the active field accessible.
+      const target =
+        rect.height <= bottom - top ? rect : active.getBoundingClientRect();
+      const delta =
+        target.top < top
+          ? target.top - top
+          : Math.max(0, target.bottom - bottom);
+      if (Math.abs(delta) > 0.5)
+        window.scrollBy({ top: delta, behavior: "instant" });
     };
-    // The keyboard is still opening when focus lands; wait for the viewport
-    // to settle on its new size before measuring.
     const schedule = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(reveal);
     };
 
-    const panel = panelRef.current;
-    viewport.addEventListener("resize", schedule);
+    const observer = new ResizeObserver(schedule);
+    observer.observe(panel);
+    if (header) observer.observe(header);
+    viewport?.addEventListener("resize", schedule);
+    viewport?.addEventListener("scroll", schedule);
     panel?.addEventListener("focusin", schedule);
     schedule();
     return () => {
       cancelAnimationFrame(frame);
-      viewport.removeEventListener("resize", schedule);
+      observer.disconnect();
+      viewport?.removeEventListener("resize", schedule);
+      viewport?.removeEventListener("scroll", schedule);
       panel?.removeEventListener("focusin", schedule);
     };
   }, [panelRef]);

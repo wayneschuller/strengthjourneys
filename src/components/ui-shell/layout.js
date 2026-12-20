@@ -21,6 +21,13 @@ import {
 } from "@/components/ui-shell/sheet-connection-notice";
 import { GoogleSignInButton } from "@/components/onboarding/google-sign-in";
 import { SheetSetupDialogLoader } from "@/components/onboarding/sheet-setup-dialog-loader";
+import {
+  AllowDriveButton,
+  DRIVE_PRIVACY_HINT,
+  SheetSetupBanner,
+  useFirstName,
+  welcomeLine,
+} from "@/components/ui-shell/sheet-setup-banner";
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { useImportMerge } from "@/hooks/use-import-merge";
 import { useToast } from "@/hooks/use-toast";
@@ -45,7 +52,6 @@ import {
 import { AlertTriangle, FileUp, Loader2, X } from "lucide-react";
 import { devLog } from "@/lib/processing-utils";
 import { cn } from "@/lib/utils";
-import { GOOGLE_SHEETS_ICON_URL } from "@/lib/sheet/google-sheets-icon";
 import { openSheetSetupDialog } from "@/lib/sheet/open-sheet-setup";
 import { PENDING_SHEET_ACTIONS } from "@/lib/sheet/pending-sheet-action";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
@@ -281,6 +287,12 @@ export function Layout({ children }) {
             entryCount={parsedData?.length || 0}
             onClear={clearImportedData}
           />
+        ) : dataSource === "none" ? (
+          // Signed in, no sheet: a welcome and the one next step, on every
+          // page except those whose start-your-log card already says it.
+          !START_LOG_CARD_PATHS.includes(router.pathname) && (
+            <SheetSetupBanner />
+          )
         ) : (
           <DataAccessBanner
             pathname={router.pathname}
@@ -517,102 +529,52 @@ function useMissingDemoLiftName() {
   }, [router.pathname, parsedData, slug]);
 }
 
-// Internal banner shown on data pages when the user is unauthenticated or has no sheet connected.
+// Internal banner shown on data pages while a signed-out visitor sees the demo.
+// Signed in with no sheet is SheetSetupBanner's job.
 function DataAccessBanner({ pathname, currentPath }) {
   const { dataSource } = useUserLiftingData();
   const missingDemoLiftName = useMissingDemoLiftName();
 
   const isDataPage = PERSONALIZED_DATA_CTA_PATHS.includes(pathname);
-  const showSignInCta = isDataPage && dataSource === "demo";
-  // Pages with a start-your-log card in place of their charts say it there.
-  const showSetupSheetCta =
-    isDataPage &&
-    dataSource === "none" &&
-    !START_LOG_CARD_PATHS.includes(pathname);
-
-  if (!showSignInCta && !showSetupSheetCta) return null;
+  if (!isDataPage || dataSource !== "demo") return null;
 
   return (
     // The demo shows during server render on some pages, so a returning
     // lifter's pre-paint mark hides this banner until React takes over.
-    <AppBanner tint="amber" data-first-visit={showSignInCta ? "" : undefined}>
+    <AppBanner tint="amber" data-first-visit="">
       <AppBannerContent density="comfortable">
         <AppBannerMessage>
-          {showSignInCta
-            ? missingDemoLiftName
-              ? `Want to see your own ${missingDemoLiftName} progress here? Sign in with Google or import a data export from popular lifting apps instantly in preview mode.`
-              : "You are viewing demo data. Want to see your own lifts, trends, and PRs here? Sign in with Google or import a data export from popular lifting apps instantly in preview mode."
-            : "Start your lifting log, or import your history from another app, and this page fills in with your own lifts."}
+          {missingDemoLiftName
+            ? `Want to see your own ${missingDemoLiftName} progress here? Sign in with Google or import a data export from popular lifting apps instantly in preview mode.`
+            : "You are viewing demo data. Want to see your own lifts, trends, and PRs here? Sign in with Google or import a data export from popular lifting apps instantly in preview mode."}
         </AppBannerMessage>
-        {showSignInCta ? (
-          <AppBannerActions>
-            <AppBannerActionGroup>
-              <GoogleSignInButton size="sm" cta="demo_banner">
-                Sign in with Google
-              </GoogleSignInButton>
-              <AppBannerHint className="mt-1.5">
-                Free forever. Your data stays yours.
-              </AppBannerHint>
-            </AppBannerActionGroup>
-            <AppBannerActionGroup>
-              <Button size="sm" variant="outline" asChild>
-                <Link
-                  href={{
-                    pathname: "/import",
-                    query: { returnTo: currentPath },
-                  }}
-                  className="flex items-center gap-2"
-                >
-                  <FileUp className="h-4 w-4" />
-                  Import From Another Fitness App
-                </Link>
-              </Button>
-              <AppBannerHint className="mt-1.5">
-                Instant preview. No sign-in required.
-              </AppBannerHint>
-            </AppBannerActionGroup>
-          </AppBannerActions>
-        ) : (
-          <AppBannerActions>
-            <AppBannerActionGroup>
-              <Button
-                size="sm"
-                className="flex items-center gap-2"
-                onClick={() => {
-                  openSheetSetupDialog("bootstrap");
+        <AppBannerActions>
+          <AppBannerActionGroup>
+            <GoogleSignInButton size="sm" cta="demo_banner">
+              Sign in with Google
+            </GoogleSignInButton>
+            <AppBannerHint className="mt-1.5">
+              Free forever. Your data stays yours.
+            </AppBannerHint>
+          </AppBannerActionGroup>
+          <AppBannerActionGroup>
+            <Button size="sm" variant="outline" asChild>
+              <Link
+                href={{
+                  pathname: "/import",
+                  query: { returnTo: currentPath },
                 }}
+                className="flex items-center gap-2"
               >
-                <img
-                  src={GOOGLE_SHEETS_ICON_URL}
-                  alt=""
-                  className="h-4 w-4 shrink-0"
-                  aria-hidden
-                />
-                Set Up Google Sheet
-              </Button>
-              <AppBannerHint className="mt-1.5">
-                Free forever. Your data stays yours.
-              </AppBannerHint>
-            </AppBannerActionGroup>
-            <AppBannerActionGroup>
-              <Button size="sm" variant="outline" asChild>
-                <Link
-                  href={{
-                    pathname: "/import",
-                    query: { returnTo: currentPath },
-                  }}
-                  className="flex items-center gap-2"
-                >
-                  <FileUp className="h-4 w-4" />
-                  Import From Another Fitness App
-                </Link>
-              </Button>
-              <AppBannerHint className="mt-1.5">
-                Instant preview first. Save or merge when you&apos;re ready.
-              </AppBannerHint>
-            </AppBannerActionGroup>
-          </AppBannerActions>
-        )}
+                <FileUp className="h-4 w-4" />
+                Import From Another Fitness App
+              </Link>
+            </Button>
+            <AppBannerHint className="mt-1.5">
+              Instant preview. No sign-in required.
+            </AppBannerHint>
+          </AppBannerActionGroup>
+        </AppBannerActions>
       </AppBannerContent>
     </AppBanner>
   );
@@ -733,8 +695,18 @@ function DataQualityBanner({ warnings, onFix }) {
 // - Not signed in: sign-in CTA (data will be saved to a new GSheet)
 // - Signed in + no sheet: "Save to Google Sheet" button
 // - Signed in + has sheet: "Merge into your sheet" button
+const IMPORT_READY_LINES = [
+  "Your {lifts} are ready to save.",
+  "Your {lifts} are one click from your own training log.",
+  "Let's give your {lifts} a home in Google Sheets.",
+  "Your {lifts} are ready for a training log of their own.",
+  "Save your {lifts} and watch your level climb.",
+];
+
 function ImportedDataBanner({ entryCount, onClear }) {
-  const { status: authStatus } = useSession();
+  const router = useRouter();
+  const { data: session, status: authStatus } = useSession();
+  const firstName = useFirstName();
   const { hasLinkedSheet, parsedData } = useUserLiftingData();
   // The merge, the question it may ask first and what it says afterwards all
   // belong to the import writer; the banner shows the comparison and a button.
@@ -751,6 +723,10 @@ function ImportedDataBanner({ entryCount, onClear }) {
 
   const isAuthenticated = authStatus === "authenticated";
   const hasSsid = hasLinkedSheet;
+  // Signed in and nothing saved yet: greet them and name the one step left.
+  const isWelcome = isAuthenticated && !hasSsid;
+  const driveMissing = isWelcome && session?.hasDriveAccess === false;
+  const liftsLabel = `${entryCount.toLocaleString()} ${entryCount === 1 ? "lift" : "lifts"}`;
   const mergeEntryCount = importAnalysis?.newEntriesCount ?? 0;
   const duplicateCount = importAnalysis?.duplicateCount ?? 0;
   const conflictCount = importAnalysis?.conflictCount ?? 0;
@@ -790,8 +766,23 @@ function ImportedDataBanner({ entryCount, onClear }) {
                   ? `This preview adds ${mergeEntryCount.toLocaleString()} new ${mergeEntryCount === 1 ? "entry" : "entries"}; ${duplicateCount.toLocaleString()} already exist in your linked sheet.`
                   : hasSsid
                     ? `This preview has ${entryCount.toLocaleString()} ${entryCount === 1 ? "lift" : "lifts"} ready for your linked sheet.`
-                    : `You're in preview mode with ${entryCount.toLocaleString()} ${entryCount === 1 ? "lift" : "lifts"}.`}
-            {!hasSsid && (
+                    : isWelcome
+                      ? welcomeLine(
+                          IMPORT_READY_LINES.map((line) =>
+                            line.replace("{lifts}", liftsLabel),
+                          ),
+                          firstName,
+                          router.pathname,
+                        )
+                      : `You're in preview mode with ${entryCount.toLocaleString()} ${entryCount === 1 ? "lift" : "lifts"}.`}
+            {driveMissing && (
+              <>
+                {" "}
+                Allow Google Sheets and they go straight into a free log in your
+                own Drive.
+              </>
+            )}
+            {!hasSsid && !driveMissing && (
               <span className="hidden sm:inline">
                 {" "}
                 Save your data to turn this into a full training log with auto
@@ -802,7 +793,11 @@ function ImportedDataBanner({ entryCount, onClear }) {
           <AppBannerHint size="2xs">
             {hasSsid && isFullyDuplicate
               ? "No merge is needed unless you import a different file."
-              : "Preview data will be lost when you leave."}
+              : driveMissing
+                ? DRIVE_PRIVACY_HINT
+                : isWelcome
+                  ? "Your sheet lives in your own Drive. Free forever."
+                  : "Preview data will be lost when you leave."}
           </AppBannerHint>
         </AppBannerCopy>
         <AppBannerActions className="flex-row flex-wrap">
@@ -848,7 +843,17 @@ function ImportedDataBanner({ entryCount, onClear }) {
               </Button>
             )}
           {/* Signed in + no sheet: create */}
-          {isAuthenticated && !hasSsid && (
+          {driveMissing && (
+            <AllowDriveButton
+              action={PENDING_SHEET_ACTIONS.CREATE_SHEET_FROM_IMPORT}
+              className={cn(
+                "h-7 text-xs",
+                bannerAccentButtonClassName({ tint: "blue" }),
+              )}
+              iconSize={12}
+            />
+          )}
+          {isWelcome && !driveMissing && (
             <Button
               size="sm"
               className={cn(

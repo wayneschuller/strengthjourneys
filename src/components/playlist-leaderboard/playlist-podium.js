@@ -1,8 +1,8 @@
+// The top three share a single inline player below the podium.
 import { journey } from "@/lib/analytics/journey";
 import { useState } from "react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   getPlaylistEmbed,
@@ -10,19 +10,10 @@ import {
 } from "@/components/playlist-leaderboard/playlist-embed";
 import {
   RANK_STYLES,
-  scoreColor,
+  PlaylistActions,
 } from "@/components/playlist-leaderboard/playlist-card";
 import { getPlaylistPlatform } from "@/components/playlist-leaderboard/playlist-utils";
-import { PlaylistAdminMenu } from "@/components/playlist-leaderboard/playlist-admin";
-import {
-  ArrowBigUp,
-  ArrowBigDown,
-  Crown,
-  Heart,
-  Music,
-  Play,
-  Pause,
-} from "lucide-react";
+import { Crown, Music, Play, X, ExternalLink } from "lucide-react";
 
 // Stacked in rank order on mobile; CSS reorders to silver-gold-bronze once there are
 // three columns to play with.
@@ -63,14 +54,11 @@ function PodiumTile({
   const embed = getPlaylistEmbed(playlist.url);
   const platform = getPlaylistPlatform(playlist.url);
   const style = RANK_STYLES[rank];
-  const score = playlist.upVotes - playlist.downVotes;
-  const inTimeout = isAdmin ? false : checkPodiumTimeout(votes, playlist.id);
-  const userVote = votes[playlist.id]?.vote;
-
   const ArtTag = embed ? "button" : "a";
   const artProps = embed
     ? {
         type: "button",
+        "aria-expanded": isPlaying,
         onClick: () => onTogglePlay(playlist.id),
         "aria-label": isPlaying
           ? `Close ${playlist.title} player`
@@ -86,10 +74,7 @@ function PodiumTile({
   return (
     <div
       className={cn(
-        // Single column on mobile: the winner keeps a full-width square, the runners-up
-        // drop to compact rows so the podium doesn't eat three screens of scroll.
-        "relative flex min-w-0 gap-3 sm:flex-col sm:gap-2",
-        isFirst && "flex-col",
+        "relative flex min-w-0 gap-3 sm:flex-col",
         DESKTOP_ORDER[rank],
       )}
     >
@@ -97,7 +82,9 @@ function PodiumTile({
         {...artProps}
         className={cn(
           "group ring-offset-background focus-visible:ring-ring relative block aspect-square shrink-0 overflow-hidden rounded-xl ring-2 ring-offset-2 transition-transform hover:scale-[1.02] focus-visible:outline-none sm:w-full",
-          isFirst ? "w-full" : "w-24",
+          "w-20 self-start min-[370px]:w-24 sm:self-center",
+          // Cover art is usually about 300px, so stop growing before it goes soft.
+          isFirst ? "sm:max-w-72" : "sm:max-w-60",
           style.ring,
         )}
       >
@@ -107,7 +94,7 @@ function PodiumTile({
             alt={`${playlist.title} cover art`}
             fill
             unoptimized
-            sizes="(min-width: 768px) 320px, 33vw"
+            sizes="(min-width: 640px) 288px, 96px"
             className="object-cover"
             onError={() => setHasThumbnailError(true)}
           />
@@ -132,16 +119,11 @@ function PodiumTile({
         {embed && (
           <span
             data-playing={isPlaying}
-            className="absolute inset-0 flex items-center justify-center bg-black/30 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 data-[playing=true]:opacity-100"
+            className="absolute right-1 bottom-1 flex items-center justify-center rounded-full bg-black/10 transition-colors group-hover:bg-black/30 data-[playing=true]:bg-black/40 sm:right-3 sm:bottom-3"
           >
-            <span
-              className={cn(
-                "flex items-center justify-center rounded-full bg-white/95 text-black shadow-lg transition-transform group-hover:scale-110",
-                isFirst ? "h-11 w-11" : "h-9 w-9 sm:h-11 sm:w-11",
-              )}
-            >
+            <span className="flex size-9 items-center justify-center rounded-full bg-white/95 text-black shadow-lg transition-transform group-hover:scale-110 sm:size-11">
               {isPlaying ? (
-                <Pause className="h-5 w-5 fill-current" />
+                <X className="h-5 w-5" />
               ) : (
                 <Play className="ml-0.5 h-5 w-5 fill-current" />
               )}
@@ -150,103 +132,36 @@ function PodiumTile({
         )}
       </ArtTag>
 
-      {isAdmin && (
-        <div className="bg-background/80 absolute top-1 right-1 rounded-full backdrop-blur-sm">
-          <PlaylistAdminMenu
-            playlist={playlist}
-            onEdit={onEdit}
-            onDelete={onDelete}
-            onRefresh={onRefresh}
-            onReviewArt={onReviewArt}
-          />
-        </div>
-      )}
-
-      <div
-        className={cn(
-          "flex min-w-0 flex-1 flex-col justify-center gap-1 sm:block sm:flex-none",
-          isFirst ? "text-center" : "text-left sm:text-center",
-        )}
-      >
+      <div className="flex min-w-0 flex-1 flex-col justify-center sm:text-center">
         <a
           href={playlist.url}
           onClick={() => journey("playlist_outbound")}
           target="_blank"
           rel="noopener noreferrer"
-          className={cn(
-            "line-clamp-2 leading-snug font-semibold hover:underline sm:text-sm",
-            isFirst ? "text-sm" : "text-sm sm:text-sm",
-          )}
+          className="group sm:flex sm:min-h-16 sm:flex-col sm:justify-center"
         >
-          {playlist.title}
-        </a>
-        <p className="text-muted-foreground truncate text-[11px]">
-          {platform.name}
-        </p>
-
-        {/* Compact vote row — travels with the text beside a runner-up tile */}
-        <div
-          className={cn(
-            "flex items-center gap-0.5 sm:justify-center sm:pt-1",
-            isFirst ? "justify-center" : "justify-start",
-          )}
-        >
-          <Button
-            variant="ghost"
-            size="icon"
-            disabled={inTimeout}
-            onClick={() => handleVote(playlist.id, true)}
-            aria-label={`Upvote ${playlist.title}`}
-            title="Love this!"
-            className={cn(
-              "h-7 w-7",
-              userVote === "upVote" && "bg-primary/20 hover:bg-primary/30",
-              inTimeout && "opacity-50",
-            )}
-          >
-            <ArrowBigUp className="h-4 w-4" />
-          </Button>
-          <span
-            className={cn(
-              "min-w-6 text-center text-sm font-bold tabular-nums",
-              scoreColor(score),
-            )}
-          >
-            {score}
+          <span className="line-clamp-2 text-sm leading-snug font-semibold wrap-anywhere group-hover:underline lg:text-base">
+            {playlist.title}
           </span>
-          <Button
-            variant="ghost"
-            size="icon"
-            disabled={inTimeout}
-            onClick={() => handleVote(playlist.id, false)}
-            aria-label={`Downvote ${playlist.title}`}
-            title="Doesn't vibe"
-            className={cn(
-              "h-7 w-7",
-              userVote === "downVote" && "bg-primary/20 hover:bg-primary/30",
-              inTimeout && "opacity-50",
-            )}
-          >
-            <ArrowBigDown className="h-4 w-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => onSave(playlist.id)}
-            aria-label={
-              isSaved ? `Unsave ${playlist.title}` : `Save ${playlist.title}`
-            }
-            title={isSaved ? "Unsave playlist" : "Save for later"}
-            className="h-7 w-7"
-          >
-            <Heart
-              className={cn(
-                "h-4 w-4",
-                isSaved && "fill-yellow-400 text-yellow-400",
-              )}
-            />
-          </Button>
-        </div>
+          <span className="text-muted-foreground inline-flex items-center gap-1 text-xs sm:justify-center">
+            {platform.name} <ExternalLink className="size-3" />
+          </span>
+        </a>
+        <PlaylistActions
+          className="-mx-2 border-0 pt-0 sm:mx-auto sm:w-full sm:max-w-56 [&_button]:shrink"
+          playlist={playlist}
+          votes={votes}
+          handleVote={handleVote}
+          isAdmin={isAdmin}
+          isSaved={isSaved}
+          onSave={onSave}
+          onReport={onReport}
+          isReported={isReported}
+          onEdit={onEdit}
+          onDelete={onDelete}
+          onReviewArt={onReviewArt}
+          onRefresh={onRefresh}
+        />
       </div>
     </div>
   );
@@ -285,8 +200,8 @@ export function PlaylistPodium({
     : null;
 
   return (
-    <div className="mb-8">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_1.25fr_1fr] sm:items-end sm:gap-5">
+    <div className="mb-1">
+      <div className="mx-auto grid max-w-4xl grid-cols-1 gap-4 sm:grid-cols-[1fr_1.25fr_1fr] sm:items-end sm:gap-5">
         {PODIUM_RANKS.map((rank) => {
           const playlist = playlists[rank - 1];
           return (
@@ -336,12 +251,4 @@ export function PlaylistPodium({
       </AnimatePresence>
     </div>
   );
-}
-
-// Same ten minute client-side vote cooldown the cards use.
-function checkPodiumTimeout(clientVotes, id) {
-  const TEN_MINUTES_IN_MS = 10 * 60 * 1000;
-  const vote = clientVotes[id];
-  if (!vote || !vote.timestamp) return false;
-  return Date.now() - vote.timestamp < TEN_MINUTES_IN_MS;
 }

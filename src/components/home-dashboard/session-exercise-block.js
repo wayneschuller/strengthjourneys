@@ -1,3 +1,4 @@
+// Session exercises and their strength, record and volume badges.
 import Link from "next/link";
 import {
   Tooltip,
@@ -23,16 +24,14 @@ import {
   getLiftDetailUrl,
 } from "@/components/lift-type-indicator";
 import { getLiftArtwork, LiftArtworkImage } from "@/components/lift-artwork";
-import {
-  useAthleteBio,
-  getStrengthLevelForWorkouts,
-  getStandardForLiftDate,
-  STRENGTH_LEVEL_EMOJI,
-} from "@/hooks/use-athlete-biodata";
+import { useAthleteBio } from "@/hooks/use-athlete-biodata";
 import { getDisplayWeight } from "@/lib/processing-utils";
 import { unitTypeFor } from "@/lib/weight-units";
 import { getRatingBadgeVariant } from "@/lib/strength-level-ui";
-import { StrengthLevelTooltipBody } from "@/components/log/strength-bar";
+import {
+  StrengthLevelTooltipBody,
+  getSessionStrengthBadge,
+} from "@/components/log/strength-bar";
 
 export function getConsecutiveWorkoutGroups(workouts = []) {
   const groups = [];
@@ -691,34 +690,27 @@ export function LiftStrengthLevel({
   asBadge = false,
   badgeClassName = "",
   withTooltip = false,
+  badgeData: preparedBadge,
 }) {
   const { bodyweightSeries } = useAthleteBio();
   const formula = e1rmFormula || "Brzycki";
-  const standard =
-    sessionDate && age && bodyWeight != null && sex != null
-      ? getStandardForLiftDate(
+  const badgeData =
+    preparedBadge !== undefined
+      ? preparedBadge
+      : getSessionStrengthBadge({
+          workouts,
+          liftType,
+          standards,
           age,
-          sessionDate,
           bodyWeight,
           sex,
-          liftType,
-          isMetric ?? false,
+          sessionDate,
+          isMetric,
           bodyweightSeries,
-        )
-      : standards?.[liftType];
-  const standardsForLift = standard ? { [liftType]: standard } : {};
-  const result = getStrengthLevelForWorkouts(
-    workouts,
-    liftType,
-    standardsForLift,
-    formula,
-    isMetric ?? false,
-  );
-  if (!result) return null;
-
-  const { rating, bestE1RM } = result;
-  const eliteMax = standard?.elite ?? 0;
-  const isBeyondElite = rating === "Elite" && bestE1RM > eliteMax;
+          formula,
+        });
+  if (!badgeData) return null;
+  const { rating, bestE1RM, standard, ratingLabel, ratingEmoji } = badgeData;
 
   const LIFT_STRENGTH_SLUGS = {
     "Back Squat": "squat",
@@ -730,10 +722,6 @@ export function LiftStrengthLevel({
   const href = strengthSlug
     ? `/strength-levels/${strengthSlug}`
     : `/strength-levels`;
-  const ratingLabel = isBeyondElite ? "Beyond Elite" : rating;
-  const ratingEmoji = isBeyondElite
-    ? STRENGTH_LEVEL_EMOJI.Elite
-    : (STRENGTH_LEVEL_EMOJI[rating] ?? "");
   const ratingContent = (
     <span className="text-foreground font-semibold">
       {ratingEmoji} {ratingLabel}

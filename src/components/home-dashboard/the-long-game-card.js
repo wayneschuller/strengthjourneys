@@ -5,17 +5,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import { useLocalStorage } from "usehooks-ts";
-import { devLog, logTiming } from "@/lib/processing-utils";
+import { devLog } from "@/lib/processing-utils";
 import {
   gaEvent,
   GA_EVENT_TAGS,
   gaTrackHomeImportNudge,
 } from "@/lib/analytics/analytics";
 import { MiniFeedbackWidget } from "@/components/feedback";
-import {
-  AiReviewActions,
-  buildCardCopyText,
-} from "@/components/ai-review-actions";
+import { buildCardCopyText } from "@/components/ai-review-actions";
+import { TrainingShareButton } from "@/components/log/session-share-dialog";
+import { drawLongGameImage } from "@/components/home-dashboard/long-game/long-game-share-image";
 import { LiftResultCopyButton } from "@/components/lift-result-copy-button";
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import {
@@ -35,8 +34,6 @@ import {
 } from "@/components/ui/card";
 import {
   copyElementImageToClipboard,
-  captureFullLongGameCardImageFast,
-  captureElementPng,
   copyYearHeatmapImageFast,
 } from "@/components/home-dashboard/long-game/long-game-share-utils";
 import { getYearFromYmd } from "@/lib/date-utils";
@@ -91,7 +88,10 @@ export function TheLongGameCard({
   const dailyHeatmapScrollRef = useRef(null);
   const yearRowRefs = useRef({});
   const yearShareTimerRef = useRef(null);
-  const [isSharing, setIsSharing] = useState(false);
+  // The card's old screenshot share set this to lay itself out for capture.
+  // Shares are now drawn on canvas, so the card always renders live; the
+  // capture-mode branches below are left for a separate cleanup.
+  const isSharing = false;
   const [sharingYear, setSharingYear] = useState(null);
   const [sharedYear, setSharedYear] = useState(null);
   const trackedImportNudgeKeyRef = useRef(null);
@@ -249,36 +249,6 @@ export function TheLongGameCard({
 
   // if (!parsedData || parsedData.length === 0) { return null; }
 
-  const captureFullHeatmapImage = async () => {
-    const startTime = performance.now();
-    setIsSharing(true);
-    // Wait a couple of frames so capture-mode layout/animation state has settled before sampling bounds.
-    await new Promise((r) => requestAnimationFrame(r));
-    await new Promise((r) => requestAnimationFrame(r));
-
-    try {
-      const png = await captureFullLongGameCardImageFast({
-        shareRef,
-        viewMode,
-        dateRanges: intervals,
-        yearRowRefs,
-      });
-      if (png) return png;
-      // Keep capture mode active until the fallback has finished drawing.
-      return await captureElementPng(
-        shareRef.current,
-        (element) =>
-          element.id === "ignoreCopy" ||
-          element.dataset.shareIgnore === "true" ||
-          element.hasAttribute("data-copy-exclude"),
-        { scale: Math.max(2, Math.min(3, window.devicePixelRatio || 1)) },
-      );
-    } finally {
-      logTiming("html2canvas", performance.now() - startTime);
-      setIsSharing(false);
-    }
-  };
-
   const handleCopyYearHeatmapImage = useCallback(async (year) => {
     const yearNode = yearRowRefs.current[year];
     if (!yearNode) return;
@@ -396,17 +366,28 @@ export function TheLongGameCard({
             </div>
             {canShareHeatmaps && (
               <div className="flex shrink-0 items-center gap-2">
-                <AiReviewActions
+                <TrainingShareButton
+                  compact
+                  title="Share the long game"
+                  description="Full Log holds every number, ready for an AI review."
                   aiReviewLink={longGameAiReviewLink}
-                  contentRef={shareRef}
-                  shareTitle={cardTitle}
-                  captureImage={captureFullHeatmapImage}
-                  trackShare={trackHeatmapShare}
-                  copyText={buildCardCopyText({
-                    title: cardTitle,
-                    subtitle: "Long-term training consistency and history",
-                    lines: longGameCopyLines,
-                  })}
+                  surface="long-game"
+                  getPreview={() =>
+                    buildLongGameShare({
+                      parsedData,
+                      title: cardTitle,
+                      consistency,
+                      streakLeaderboard,
+                      // The view on screen, already narrowed to what this
+                      // athlete's history unlocks.
+                      view: effectiveViewMode,
+                      details: buildCardCopyText({
+                        title: cardTitle,
+                        subtitle: "Long-term training consistency and history",
+                        lines: longGameCopyLines,
+                      }),
+                    })
+                  }
                 />
               </div>
             )}
@@ -748,7 +729,72 @@ function buildLongGameCopyLines({
   return lines;
 }
 
-function trackHeatmapShare(action) {
-  if (action === "copy_image")
-    gaEvent(GA_EVENT_TAGS.HEATMAP_SHARE_CLIPBOARD, { page: "/" });
+/** The long game's Text, Image and Full Log share. */
+function buildLongGameShare({
+  parsedData,
+  title,
+  consistency,
+  streakLeaderboard,
+  view,
+  details,
+}) {
+  const dates = [...new Set(parsedData.map((entry) => entry.date))].sort();
+  const firstYear = dates[0].slice(0, 4);
+  const lastYear = dates.at(-1).slice(0, 4);
+  const years = Number(lastYear) - Number(firstYear) + 1;
+  const streaks = Array.isArray(streakLeaderboard) ? streakLeaderboard : [];
+  const longestStreak = streaks.reduce(
+    (longest, streak) => Math.max(longest, streak.weeks ?? 0),
+    0,
+  );
+  const activeStreak = streaks.find((streak) => streak.isActive)?.weeks ?? 0;
+  const windows = consistency ?? [];
+  const range = firstYear === lastYear ? lastYear : `${firstYear}–${lastYear}`;
+  const social = [
+    `🏋️ My long game · ${range}`,
+    `${dates.length.toLocaleString()} sessions across ${years} ${years === 1 ? "year" : "years"}`,
+    longestStreak >= 3 && `🏆 Longest streak: ${longestStreak} weeks`,
+    activeStreak >= 3 && `🔥 ${activeStreak}-week streak and counting`,
+    ...(windows.length
+      ? [
+          "",
+          "Consistency",
+          ...windows.map(
+            (window) =>
+              `${window.label}: ${getGradeAndColor(window.percentage)?.grade ?? ""}`,
+          ),
+        ]
+      : []),
+    "",
+    "strengthjourneys.xyz",
+  ]
+    .filter((line) => line !== false)
+    .join("\n");
+  const today = new Date();
+  const todayStr = [
+    today.getFullYear(),
+    String(today.getMonth() + 1).padStart(2, "0"),
+    String(today.getDate()).padStart(2, "0"),
+  ].join("-");
+  return {
+    details,
+    social,
+    image: {
+      toggles: [],
+      name: `long-game-${view}-${lastYear}`,
+      alt: `${title}: ${dates.length} sessions since ${firstYear}`,
+      draw: (canvas, { square }) =>
+        drawLongGameImage(canvas, {
+          square,
+          title,
+          dates,
+          consistency: windows,
+          longestStreak,
+          activeStreak,
+          today: todayStr,
+          view,
+          streaks,
+        }),
+    },
+  };
 }

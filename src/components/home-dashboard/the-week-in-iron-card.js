@@ -30,6 +30,19 @@ import {
   AiReviewActions,
   buildCardCopyText,
 } from "@/components/ai-review-actions";
+import { TrainingShareButton } from "@/components/log/session-share-dialog";
+import {
+  buildSessionCopyText,
+  orderBigFourFirst,
+  sessionHighlights,
+  socialSessionText,
+} from "@/components/log/session-copy-text";
+import {
+  computeLogHighlights,
+  useLogHighlightContext,
+} from "@/components/log/use-log-highlights";
+import { getSessionRankings } from "@/lib/log-session-selectors";
+import { getSheetSessionNotes } from "@/lib/import/parsers/strength-journeys-parser";
 import { getSessionTopSets } from "@/lib/session-highlights";
 import { GOOGLE_SHEETS_ICON_URL } from "@/lib/sheet/google-sheets-icon";
 import { calculateStreakFromDates } from "@/lib/home-dashboard/inspiration-card-metrics";
@@ -346,7 +359,8 @@ const PAST_WEEK_RECAP_LINES = [
 
 /**
  * Compute average weekly tonnage for the 52 weeks preceding the given week.
- * Returns { avg, unit } or null if insufficient data.
+ * Only weeks with training count, so time off does not drag the average down.
+ * Returns { avg, unit, weeks } or null if insufficient data.
  */
 function computeAvgWeeklyTonnage(sessionTonnageLookup, boundaries, nativeUnit) {
   if (!sessionTonnageLookup?.sessionTonnageByDate) return null;
@@ -367,7 +381,11 @@ function computeAvgWeeklyTonnage(sessionTonnageLookup, boundaries, nativeUnit) {
   if (weekTonnages.size < 4) return null; // need at least 4 weeks of data
   let total = 0;
   for (const t of weekTonnages.values()) total += t;
-  return { avg: total / weekTonnages.size, unit: nativeUnit };
+  return {
+    avg: total / weekTonnages.size,
+    unit: nativeUnit,
+    weeks: weekTonnages.size,
+  };
 }
 
 function formatLiftSummary(liftTypes) {
@@ -459,7 +477,7 @@ function buildWeekCardPromptSummary({
 
   if (avgTonnage?.avg > 0) {
     lines.push(
-      `52_week_average_tonnage=${formatTonnage(avgTonnage.avg, avgTonnage.unit)}`,
+      `52_week_average_tonnage=${formatTonnage(avgTonnage.avg, avgTonnage.unit)} (mean of the ${avgTonnage.weeks} weeks with training)`,
     );
   }
 
@@ -514,9 +532,16 @@ export function TheWeekInIronCard({
 }) {
   const cardRef = useRef(null);
   const { status: authStatus } = useSession();
-  const { dataSource, parsedData, sessionTonnageLookup, streakLeaderboard } =
-    useUserLiftingData();
+  const {
+    dataSource,
+    parsedData,
+    sessionTonnageLookup,
+    streakLeaderboard,
+    topLiftsByTypeAndReps,
+    topLiftsByTypeAndRepsLast12Months,
+  } = useUserLiftingData();
   const { isMetric } = useAthleteBio();
+  const highlightContext = useLogHighlightContext();
 
   const [weekOffset, setWeekOffset] = useState(0);
   const maxWeekOffset = useMemo(
@@ -612,6 +637,38 @@ export function TheWeekInIronCard({
     () => Array.isArray(parsedData) && parsedData.length > 0,
     [parsedData],
   );
+  const weekDetails = buildCardCopyText({
+    title,
+    subtitle,
+    lines: weekCopyLines,
+  });
+  const shareWeek =
+    weeklySessionRows.some((row) => row.liftDetails.length) && stats ? (
+      <TrainingShareButton
+        key={boundaries.mondayStr}
+        weekly
+        compact
+        aiReviewLink={aiReviewLink}
+        surface={boundaries.isCurrentWeek ? "week-current" : "week-past"}
+        getPreview={() =>
+          buildWeekShare({
+            notes: getSheetSessionNotes(parsedData),
+            stats,
+            weeklySessionRows,
+            boundaries,
+            subtitle,
+            avgTonnage,
+            unit,
+            streak: getWeekShareStreak(streakStats, streakCelebration),
+            highlightContext,
+            topLiftsByTypeAndReps,
+            topLiftsByTypeAndRepsLast12Months,
+            weekDetails,
+            isMetric,
+          })
+        }
+      />
+    ) : null;
   const shouldShowEarlyWeekCard =
     dataMaturityStage === "no_sessions" ||
     dashboardStage === "starter_sample" ||
@@ -623,6 +680,7 @@ export function TheWeekInIronCard({
   if (shouldShowEarlyWeekCard) {
     return (
       <EarlyWeekCard
+        shareWeek={shareWeek}
         authStatus={authStatus}
         dataSource={dataSource}
         dataMaturityStage={dataMaturityStage}
@@ -644,16 +702,14 @@ export function TheWeekInIronCard({
               <CardDescription>{subtitle}</CardDescription>
             </div>
             <div className="ml-auto flex shrink-0 items-center gap-1.5">
-              <AiReviewActions
-                shareTitle={title}
-                aiReviewLink={aiReviewLink}
-                contentRef={cardRef}
-                copyText={buildCardCopyText({
-                  title,
-                  subtitle,
-                  lines: weekCopyLines,
-                })}
-              />
+              {shareWeek || (
+                <AiReviewActions
+                  shareTitle={title}
+                  aiReviewLink={aiReviewLink}
+                  contentRef={cardRef}
+                  copyText={weekDetails}
+                />
+              )}
               <span
                 className="text-muted-foreground hidden text-xs font-medium tracking-wide italic"
                 data-copy-only
@@ -803,6 +859,131 @@ export function TheWeekInIronCard({
       </Card>
     </TooltipProvider>
   );
+}
+
+// Keep the dashboard's own top sets. For a repeated lift prefer a PR day,
+// otherwise display the most recent session and count all its week's sets.
+function buildWeekShare({
+  notes,
+  stats,
+  weeklySessionRows,
+  boundaries,
+  subtitle,
+  weekDetails,
+  isMetric,
+  avgTonnage,
+  unit,
+  streak,
+  highlightContext,
+  topLiftsByTypeAndReps,
+  topLiftsByTypeAndRepsLast12Months,
+}) {
+  const byLift = new Map();
+  const details = [weekDetails];
+  for (const row of weeklySessionRows) {
+    const sessionLiftsWithPending = Object.create(null);
+    for (const entry of row.entries) {
+      (sessionLiftsWithPending[entry.liftType] ??= []).push(entry);
+    }
+    details.push(
+      buildSessionCopyText({
+        sessionDate: row.date,
+        sessionNotes: notes
+          .filter((note) => note.date === row.date)
+          .map((note) => note.notes),
+        sessionLiftsWithPending,
+        isMetric,
+      }),
+    );
+    // The same headline and badges the log shows for each day. The week
+    // keeps each lift's best moment (a PR, then a "best since" record, then
+    // the latest day) and the highest strength level reached that week.
+    const day = sessionHighlights({
+      sessionLiftsWithPending,
+      isMetric,
+      highlights: computeLogHighlights(
+        sessionLiftsWithPending,
+        row.date,
+        isMetric,
+        highlightContext,
+      ),
+      rankings: getSessionRankings({
+        lifts: sessionLiftsWithPending,
+        isMetric,
+        topLiftsByTypeAndReps,
+        topLiftsByTypeAndRepsLast12Months,
+      }),
+    });
+    for (const lift of day) {
+      const previous = byLift.get(lift.name);
+      const score = (entry) => (entry.pr ? 2 : 0) + (entry.recordBadge ? 1 : 0);
+      const best =
+        !previous || score(lift) >= score(previous) ? lift : previous;
+      const levelBadge =
+        (previous?.levelBadge?.e1rm ?? -1) > (lift.levelBadge?.e1rm ?? -1)
+          ? previous.levelBadge
+          : (lift.levelBadge ?? previous?.levelBadge ?? null);
+      byLift.set(lift.name, {
+        ...best,
+        levelBadge,
+        badges: [best.recordBadge, levelBadge].filter(Boolean),
+        sets: (previous?.sets ?? 0) + lift.sets,
+        reps: (previous?.reps ?? 0) + lift.reps,
+      });
+    }
+  }
+  const lifts = orderBigFourFirst(Array.from(byLift.values()));
+  const week = {
+    sessions: stats.sessions.current,
+    sets: stats.sets.current,
+    prs: stats.prs,
+    range: subtitle,
+    ...getWeekShareTonnage(stats.tonnage.current, avgTonnage, unit),
+    streak,
+  };
+  const summary = [
+    `${week.sessions} ${week.sessions === 1 ? "session" : "sessions"}`,
+    `${week.sets} ${week.sets === 1 ? "set" : "sets"}`,
+    week.prs ? `${week.prs} ${week.prs === 1 ? "PR" : "PRs"}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const heading = [
+    `🏋️ My week in iron · ${subtitle}`,
+    summary,
+    streak &&
+      `🔥 ${streak.weeks}-week streak${streak.rank === 1 ? " · my longest ever" : streak.rank ? ` · top ${streak.rank} all-time` : ""}`,
+    week.tonnage &&
+      `💪 ${week.tonnage} moved${week.aboveAverage ? ` · ${week.aboveAverage}% above my weekly average` : ""}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  return {
+    week,
+    lifts,
+    details: details.join("\n\n"),
+    date: boundaries.mondayStr,
+    social: socialSessionText(boundaries.mondayStr, lifts, heading),
+  };
+}
+
+// A streak is worth sharing from three weeks on, with its all-time rank when
+// the card already celebrates one.
+function getWeekShareStreak(streakStats, streakCelebration) {
+  const weeks = streakStats?.currentStreak ?? 0;
+  if (weeks < 3) return null;
+  return { weeks, rank: streakCelebration?.rank ?? null };
+}
+
+// Shares only celebrate: the average comparison appears when the week beats it.
+function getWeekShareTonnage(tonnage, avgTonnage, unit) {
+  if (!(tonnage > 0)) return {};
+  const delta = avgTonnage ? getTonnageDelta(tonnage, avgTonnage.avg) : null;
+  const aboveAverage = delta !== null ? Math.round(delta) : 0;
+  return {
+    tonnage: formatTonnage(tonnage, unit),
+    aboveAverage: aboveAverage > 0 ? aboveAverage : null,
+  };
 }
 
 // ─── Supporting components ─────────────────────────────────────────────────
@@ -975,6 +1156,7 @@ function WeekSessionList({ authStatus, dataSource, rows }) {
 }
 
 function EarlyWeekCard({
+  shareWeek,
   authStatus,
   dataSource,
   dataMaturityStage,
@@ -1000,6 +1182,7 @@ function EarlyWeekCard({
         <CardTitle className="flex flex-wrap items-center gap-2 text-xl leading-tight min-[1650px]:text-2xl">
           {dataSource === "demo" && <DemoModeBadge size="sm" />}
           {title}
+          {shareWeek}
         </CardTitle>
         <CardDescription>{subtitle}</CardDescription>
       </CardHeader>
@@ -1197,7 +1380,8 @@ function WeekTonnageComparison({ weekTonnage, avgTonnage, unit }) {
         {pct !== null && avgTonnage ? (
           <p className="text-muted-foreground text-xs">
             {pct}% {isUp ? "above" : "below"} your{" "}
-            {formatTonnage(avgTonnage.avg, avgTonnage.unit)}/wk average
+            {formatTonnage(avgTonnage.avg, avgTonnage.unit)}/wk average across{" "}
+            {avgTonnage.weeks} training weeks this past year
           </p>
         ) : (
           <p className="text-muted-foreground text-xs">
@@ -1254,12 +1438,14 @@ function getStreakCelebration({
 
   if (rank === 1) {
     return {
+      rank,
       text: "🔥🏆 LIFETIME RUN. This is your longest streak ever.",
       className: "text-amber-600 dark:text-amber-400",
     };
   }
 
   return {
+    rank,
     text: `🏆 Top ${rank} all-time streak.`,
     className: "text-primary",
   };

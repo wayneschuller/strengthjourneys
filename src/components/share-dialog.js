@@ -1,5 +1,6 @@
+// Shared preview and PNG actions for social cards and stories.
 import { useState, useEffect, useRef } from "react";
-import { Download, Share2, Copy } from "lucide-react";
+import { Download, Share2, Copy, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -13,6 +14,7 @@ export default function ShareDialog({
   title,
   description,
   controls,
+  formats,
   onClose,
   wide = false,
   imageKey,
@@ -26,16 +28,26 @@ export default function ShareDialog({
       }}
     >
       <DialogContent
-        className={`max-h-[95dvh] w-[94vw] max-w-sm gap-3 overflow-y-auto rounded-2xl p-4 sm:grid-cols-[minmax(0,1fr)_18.5rem] sm:items-center sm:gap-6 sm:p-6 ${wide ? "sm:max-w-5xl" : "sm:max-w-2xl"}`}
+        className={
+          formats
+            ? "h-[min(94dvh,46rem)] w-[94vw] grid-rows-[auto_minmax(0,1fr)] gap-3 overflow-hidden rounded-2xl p-4 sm:max-w-2xl sm:p-6"
+            : `max-h-[95dvh] w-[94vw] max-w-sm gap-3 overflow-y-auto rounded-2xl p-4 sm:grid-cols-[minmax(0,1fr)_18.5rem] sm:items-center sm:gap-6 sm:p-6 ${wide ? "sm:max-w-5xl" : "sm:max-w-2xl"}`
+        }
       >
-        <div className="sm:col-start-2 sm:row-start-1 sm:self-end">
+        <div
+          className={
+            formats ? undefined : "sm:col-start-2 sm:row-start-1 sm:self-end"
+          }
+        >
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription className="mt-1 text-xs">
             {description}
           </DialogDescription>
           {controls}
         </div>
-        <ImageActions key={imageKey ?? String(wide)} wide={wide} {...props} />
+        {formats ?? (
+          <ImageActions key={imageKey ?? String(wide)} wide={wide} {...props} />
+        )}
       </DialogContent>
     </Dialog>
   );
@@ -43,7 +55,9 @@ export default function ShareDialog({
 
 // Render before tapping Share to keep the browser's transient activation.
 // A new key always starts with a fresh canvas and disabled actions.
-function ImageActions({
+export function ImageActions({
+  square = false,
+  canvasClassName,
   renderImage,
   wide,
   filename,
@@ -101,11 +115,14 @@ function ImageActions({
         aria-label={alt}
         role="img"
         width={wide ? 1920 : 1080}
-        height={wide ? 1080 : 1920}
-        className={`mx-auto h-auto rounded-xl bg-slate-950 shadow-lg sm:col-start-1 sm:row-span-2 sm:row-start-1 sm:w-full ${wide ? "w-full" : "w-[min(56vw,26dvh)]"}`}
+        height={wide || square ? 1080 : 1920}
+        className={
+          canvasClassName ??
+          `mx-auto h-auto rounded-xl bg-slate-950 shadow-lg sm:col-start-1 sm:row-span-2 sm:row-start-1 sm:w-full ${wide ? "w-full" : square ? "w-[min(80vw,46dvh)]" : "w-[min(56vw,26dvh)]"}`
+        }
       />
       <div className="grid gap-2 sm:col-start-2 sm:row-start-2 sm:self-start">
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {native && (
             <Button
               className="flex-1 px-2"
@@ -143,6 +160,7 @@ function ImageActions({
                 track?.("copy_image");
               } catch {
                 setMessage("Couldn’t copy. Try Save image.");
+                track?.("copy_image_failed");
               }
             }}
           >
@@ -151,8 +169,21 @@ function ImageActions({
           </Button>
         )}
         {children}
-        <p role="status" className="text-center text-xs font-medium">
-          {message || (!image ? "Preparing image…" : "")}
+        {/* Always one line tall, so the image never shifts as it renders. */}
+        <p
+          role="status"
+          className="flex min-h-4 items-center justify-center text-center text-xs font-medium"
+        >
+          {message ||
+            (!image && (
+              <>
+                <LoaderCircle
+                  aria-hidden="true"
+                  className="text-muted-foreground size-4 animate-spin"
+                />
+                <span className="sr-only">Preparing image</span>
+              </>
+            ))}
         </p>
       </div>
     </>

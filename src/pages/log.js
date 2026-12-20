@@ -42,6 +42,7 @@ import { formatDateToYmdLocal, getDaysBetweenYmd } from "@/lib/date-utils";
 import { useToast } from "@/hooks/use-toast";
 import { ToastAction } from "@/components/ui/toast";
 import { InspirationCard } from "@/components/log/inspiration-card";
+import { LogMusicCard, useLogMusic } from "@/components/log/log-music-card";
 import { getAnyLiftExamples } from "@/lib/any-lift-examples";
 import { AddLiftButton } from "@/components/log/add-controls";
 import { LogSessionSkeleton } from "@/components/log/session-summary";
@@ -60,6 +61,8 @@ import { useLogSheetSync } from "@/components/log/use-log-sheet-sync";
 import { useSessionSwipe } from "@/components/log/use-session-swipe";
 import { LiftBlock } from "@/components/log/lift-block";
 import { SessionCommentary } from "@/components/session-commentary";
+import { useLogHighlights } from "@/components/log/use-log-highlights";
+import { SessionShareDialog } from "@/components/log/session-share-dialog";
 import { SessionFooterActions } from "@/components/log/session-footer-actions";
 import { buildSessionCopyText } from "@/components/log/session-copy-text";
 import { EmptySessionState } from "@/components/log/empty-session-state";
@@ -90,6 +93,8 @@ import { MeetDayBanner } from "@/components/log/meet-day-banner";
 import { PreviewLogCta } from "@/components/log/preview-log-cta";
 
 import { DRAWN_LIFT_TYPES, getLiftArtwork } from "@/components/lift-artwork";
+// Server only: getStaticProps is its sole user, so it stays out of the browser bundle.
+import { fetchTopPlaylistPicks } from "@/lib/playlists/playlist-store";
 const BIG_FOUR = BIG_FOUR_LIFTS.map(({ liftType, slug }) => ({
   name: liftType,
   icon: getLiftArtwork(liftType),
@@ -205,6 +210,7 @@ export default function LogSessionPage({
   staticContent = LOG_PAGE_STATIC_CONTENT,
   demoAnchorDate,
   anyLiftExamples,
+  musicPicks = [],
 }) {
   // Route-level orchestration lives here: user data, URL date state, optimistic
   // sheet writes, and the static SEO block all meet in this page component.
@@ -406,6 +412,12 @@ export default function LogSessionPage({
       return next;
     });
   }, []);
+  // Share the exact marks the log and coach use.
+  const highlights = useLogHighlights(
+    sessionLiftsWithPending,
+    sessionDate,
+    isMetric,
+  );
   const rankings = useMemo(
     () =>
       getSessionRankings({
@@ -440,8 +452,7 @@ export default function LogSessionPage({
     const sessionSummaries = buildLogSessionPromptSummaries({
       sessionLiftsWithPending,
       isMetric,
-      parsedData,
-      sessionDate,
+      highlights,
       rankings,
     });
     const meetSummary = buildLogSessionMeetSummary({
@@ -468,7 +479,7 @@ export default function LogSessionPage({
     sessionDate,
     sessionLiftsWithPending,
     savedSessionNoteTexts,
-    parsedData,
+    highlights,
     rankings,
     meetDays,
     bestSince,
@@ -483,12 +494,13 @@ export default function LogSessionPage({
     (asOf = null) => buildCoachLiftingSummary(coachSummaryInputs, asOf),
     [coachSummaryInputs],
   );
+  // Past sessions open for review. Backfilling a lift is still one tap away.
+  const isPastSession = sessionDate < todayIso;
   const buildCoachReviewRequest = useCallback(() => {
     const sessionSummaries = buildLogSessionPromptSummaries({
       sessionLiftsWithPending,
       isMetric,
-      parsedData,
-      sessionDate,
+      highlights,
       rankings,
     });
     const meetSummary = buildLogSessionMeetSummary({
@@ -507,7 +519,6 @@ export default function LogSessionPage({
     });
     // An old session is reviewed as it stood that day: no later training,
     // and the server is told it is in the past.
-    const isPastSession = sessionDate < todayIso;
     return {
       liftingContext: buildCoachSummary(isPastSession ? sessionDate : null),
       request,
@@ -517,9 +528,9 @@ export default function LogSessionPage({
     buildCoachSummary,
     meetDays,
     bestSince,
-    parsedData,
+    highlights,
     rankings,
-    todayIso,
+    isPastSession,
     isMetric,
     perLiftTonnageStats,
     savedSessionNoteTexts,
@@ -563,9 +574,6 @@ export default function LogSessionPage({
     sessionLiftsWithPending,
   ]);
 
-  // A week-old session is history. The artwork gallery stays behind one
-  // button, since that day is rarely where a new lift gets added.
-  const collapseAddLiftGallery = sessionAgeDays > 7;
   const effectiveSsid = sheetInfo?.ssid ?? persistedSheetInfo?.ssid ?? null;
   const { dashboardStage, sessionCount } = useMemo(
     () =>
@@ -868,6 +876,22 @@ export default function LogSessionPage({
     />
   );
 
+  // Music is for the session about to happen, so only today offers it. In the
+  // rails it fades in with the quote opposite; the mobile line sits where the
+  // lifter is already looking, so it never waits.
+  const music = useLogMusic(musicPicks, todayIso, effectiveSsid);
+  const renderMusicCard = (variant, className) =>
+    isToday && music ? (
+      <LogMusicCard
+        key={sessionDate}
+        music={music}
+        variant={variant}
+        delayedReveal={variant === "rail"}
+        revealDelayMs={1500}
+        className={className}
+      />
+    ) : null;
+
   const canWriteNote = canWriteSessionNotes && !previewMode && !isWriteBlocked;
   // SessionNotes draws nothing without a note it could show or write.
   const hasVisibleNote =
@@ -1031,7 +1055,7 @@ export default function LogSessionPage({
       chips={addLiftChips}
       sessionDate={sessionDate}
       isToday={isToday}
-      startCollapsed={collapseAddLiftGallery}
+      startCollapsed={isPastSession}
     />
   ) : (
     <AddLiftButton
@@ -1042,9 +1066,22 @@ export default function LogSessionPage({
       sessionDate={sessionDate}
       isToday={isToday}
       disabled={isWriteBlocked}
-      startCollapsed={collapseAddLiftGallery}
+      startCollapsed={isPastSession}
     />
   );
+
+  const shareButton = sessionCopyText ? (
+    <SessionShareDialog
+      key={sessionDate}
+      sessionDate={sessionDate}
+      details={sessionCopyText}
+      surface={isToday ? "log-today" : "log-past"}
+      rankings={rankings}
+      highlights={highlights}
+      sessionLiftsWithPending={sessionLiftsWithPending}
+      isMetric={isMetric}
+    />
+  ) : null;
 
   const sessionFooter = (
     <SessionFooterActions
@@ -1058,8 +1095,8 @@ export default function LogSessionPage({
       previewMode={previewMode}
       sessionDate={sessionDate}
       showConfirm={showDeleteConfirm}
-      sessionCopyText={sessionCopyText}
-      embedded={collapseAddLiftGallery}
+      shareButton={shareButton}
+      embedded={isPastSession}
       onCoachReview={showCoach ? coachReview.ask : null}
       coachPanel={coachPanel}
       notes={notesInFooter && hasVisibleNote ? renderSessionNotes(true) : null}
@@ -1185,18 +1222,31 @@ export default function LogSessionPage({
                   {/* The day's weigh-in sits above its lifts, apart from
                       them (see WeighInStrip). */}
                   {!showSessionBootstrap && !isLoading && (
-                    <WeighInStrip
-                      restControl={!rest.seconds && restControl}
-                      weighIn={weighIn}
-                      bodyweightSeries={bodyweightSeries}
-                      sessionDate={sessionDate}
-                      todayIso={todayIso}
-                      isMetric={isMetric}
-                      canWrite={!previewMode && !isWriteBlocked}
-                      isMeetDay={meetDays?.has(sessionDate) ?? false}
-                      onSave={saveWeighIn}
-                      onDelete={deleteWeighIn}
-                    />
+                    <div
+                      className={
+                        isPastSession && shareButton
+                          ? "flex flex-wrap items-start gap-x-2 [&>form]:w-full [&>section]:min-w-[min(100%,12rem)] [&>section]:flex-1"
+                          : undefined
+                      }
+                    >
+                      <WeighInStrip
+                        restControl={!rest.seconds && restControl}
+                        weighIn={weighIn}
+                        bodyweightSeries={bodyweightSeries}
+                        sessionDate={sessionDate}
+                        todayIso={todayIso}
+                        isMetric={isMetric}
+                        canWrite={!previewMode && !isWriteBlocked}
+                        isMeetDay={meetDays?.has(sessionDate) ?? false}
+                        onSave={saveWeighIn}
+                        onDelete={deleteWeighIn}
+                      />
+                      {isPastSession && shareButton && (
+                        <div className="mb-2 ml-auto sm:mb-4">
+                          {shareButton}
+                        </div>
+                      )}
+                    </div>
                   )}
 
                   {!showSessionBootstrap && !isLoading && !hasSession && (
@@ -1212,6 +1262,13 @@ export default function LogSessionPage({
                         previewCta={previewLogCta}
                         sessionDate={sessionDate}
                       />
+                      {/* Music gets picked before the first set, so on
+                          smaller screens it lives here and leaves once a
+                          lift is logged. Wider screens show it in a rail. */}
+                      {renderMusicCard(
+                        "line",
+                        "mx-auto mt-8 w-full max-w-sm lg:hidden",
+                      )}
                     </div>
                   )}
 
@@ -1219,7 +1276,7 @@ export default function LogSessionPage({
                   day itself: mid-meet, the log must stay the one they know. */}
                   {!showSessionBootstrap &&
                     hasSession &&
-                    sessionDate < todayIso &&
+                    isPastSession &&
                     meetDays?.has(sessionDate) && (
                       <MeetDayBanner
                         meetDay={meetDays.get(sessionDate)}
@@ -1257,6 +1314,7 @@ export default function LogSessionPage({
                                 liftType={liftType}
                                 sets={sets}
                                 rankings={rankings.get(liftType)}
+                                highlights={highlights.get(liftType)}
                                 aiNextSet={liveCoach.nextSets[liftType] ?? null}
                                 coachGoal={
                                   <CoachGoalLine
@@ -1328,7 +1386,7 @@ export default function LogSessionPage({
                         />
                       )}
 
-                      {collapseAddLiftGallery ? (
+                      {isPastSession ? (
                         <div
                           className={
                             aiSessionReviewLink
@@ -1361,13 +1419,18 @@ export default function LogSessionPage({
                 </div>
               </motion.div>
 
-              <div className="mt-10 hidden lg:block 2xl:hidden">
-                <div className="max-w-[11rem]">{secondaryQuoteCard}</div>
+              <div className="mt-10 hidden items-start gap-4 lg:flex 2xl:hidden">
+                <div className="w-[11rem]">{secondaryQuoteCard}</div>
+                {renderMusicCard("rail", "w-[11rem]")}
               </div>
             </div>
           </div>
 
-          <aside className="hidden 2xl:block" aria-hidden="true" />
+          <aside className="hidden 2xl:block">
+            <div className="sticky top-20 ml-auto w-full max-w-[10rem] pt-3">
+              {renderMusicCard("rail")}
+            </div>
+          </aside>
         </div>
         {authStatus !== "authenticated" && (
           <LogStaticContent content={staticContent} />
@@ -1390,6 +1453,9 @@ export async function getStaticProps() {
       demoAnchorDate: getDemoAnchorDate(),
       // The cached HTML and its first client render must share the same hour.
       anyLiftExamples: getAnyLiftExamples(),
+      // Read with the hourly rebuild, so the music card costs no request per
+      // visit. An empty list (KV down) just hides the card.
+      musicPicks: await fetchTopPlaylistPicks(),
     },
     revalidate: 3600,
   };

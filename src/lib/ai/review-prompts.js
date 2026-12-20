@@ -7,11 +7,7 @@
 
 import { getDisplayWeight } from "@/lib/processing-utils";
 import { formatSetText, isMissedSet } from "@/lib/missed-sets";
-import {
-  describeMeetStandouts,
-  findSessionBestSince,
-  getStandoutBadgeText,
-} from "@/lib/best-since";
+import { describeMeetStandouts } from "@/lib/best-since";
 import { MEET_LIFTS } from "@/lib/meet-detection";
 import { splitCoachReview } from "@/lib/session-notes";
 
@@ -165,22 +161,18 @@ export function buildLogSessionMeetSummary({
  *
  * The brackets carry the badges the log shows on each set, from the same
  * checks: a lifetime ranking (`rankings`, from getSessionRankings) and how
- * long since the set was last matched (`parsedData`). Both are optional.
+ * long since the set was last matched (the log’s prepared highlights).
  */
 export function buildLogSessionPromptSummaries({
   sessionLiftsWithPending,
   isMetric,
-  parsedData,
-  sessionDate,
+  highlights,
   rankings,
 }) {
   return Object.entries(sessionLiftsWithPending)
     .map(([liftType, allSets]) => {
       const sets = Array.isArray(allSets) ? allSets : [];
-      const standouts =
-        parsedData && sessionDate
-          ? findSessionBestSince(parsedData, sets, liftType, sessionDate)
-          : [];
+      const standouts = highlights?.get(liftType)?.standouts ?? [];
       const liftRankings = rankings?.get(liftType) ?? [];
       const recordsBySet = new Map(
         sets.map((set, index) => [
@@ -189,7 +181,6 @@ export function buildLogSessionPromptSummaries({
             set,
             lifetime: liftRankings[index]?.lifetime,
             standout: standouts[index],
-            sessionDate,
             isMetric,
           }),
         ]),
@@ -222,7 +213,7 @@ export function buildLogSessionPromptSummaries({
 }
 
 // The facts behind one set's badges on the log, in words for the coach.
-function getSetRecords({ set, lifetime, standout, sessionDate, isMetric }) {
+function getSetRecords({ set, lifetime, standout, isMetric }) {
   if (isMissedSet(set)) return [];
   const records = [];
   if (lifetime?.rank === 0 || set.isHistoricalPR) {
@@ -238,7 +229,7 @@ function getSetRecords({ set, lifetime, standout, sessionDate, isMetric }) {
       unit,
     });
     records.push(
-      `${getStandoutBadgeText(standout, sessionDate).toLowerCase()}, last matched by ${last} on ${standout.since}`,
+      `${standout.message.toLowerCase()}, last matched by ${last} on ${standout.since}`,
     );
   }
   return records;

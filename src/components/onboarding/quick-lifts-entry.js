@@ -15,9 +15,14 @@
 
 import { journey } from "@/lib/analytics/journey";
 import { useState } from "react";
+import { useRouter } from "next/router";
 import { useSession } from "next-auth/react";
 import { useLocalStorage } from "usehooks-ts";
 import { GoogleSignInButton } from "@/components/onboarding/google-sign-in";
+import {
+  AllowDriveButton,
+  useFirstName,
+} from "@/components/ui-shell/sheet-setup-banner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAthleteBio } from "@/hooks/use-athlete-biodata";
@@ -271,9 +276,12 @@ export function QuickLiftsSavePrompt({
   cta = "quick_lifts_ranked",
   showOriginalEntries = false,
 }) {
-  const { status: authStatus } = useSession();
+  const router = useRouter();
+  const { data: session, status: authStatus } = useSession();
   const { parsedData, clearImportedData } = useUserLiftingData();
   const count = parsedData?.length || 0;
+  const driveMissing =
+    authStatus === "authenticated" && session?.hasDriveAccess === false;
 
   return (
     <div
@@ -325,13 +333,21 @@ export function QuickLiftsSavePrompt({
         {authStatus === "unauthenticated" && (
           <GoogleSignInButton
             cta={cta}
+            callbackUrl={router.asPath}
             className="min-h-11 w-full sm:w-auto"
             iconSize={16}
           >
             Continue with Google
           </GoogleSignInButton>
         )}
-        {authStatus === "authenticated" && (
+        {driveMissing && (
+          <AllowDriveButton
+            action={PENDING_SHEET_ACTIONS.CREATE_SHEET_FROM_IMPORT}
+            size="default"
+            className="min-h-11 w-full sm:w-auto"
+          />
+        )}
+        {authStatus === "authenticated" && !driveMissing && (
           <Button
             onClick={() =>
               openSheetSetupDialog("bootstrap", {
@@ -361,15 +377,28 @@ export function QuickLiftsSavePrompt({
  * One line, straight under a fresh ranking: the full report below runs long on
  * a phone, and the Save prompt after it was out of sight (Dec 2026: about 90
  * strangers ranked their lifts on the standards pages in four days and none
- * pressed Save). Signed-out visitors only; it carries its own cta tag so the
- * funnel can tell it apart from the prompt under the report.
+ * pressed Save). It carries its own cta tag so the funnel can tell it apart
+ * from the prompt under the report.
+ *
+ * Signed out it offers Google and brings the athlete back to this page. Signed
+ * in with nothing saved yet it stays put and greets them with the one step
+ * left: Dec 2026 sign-ins from here came back to a strip that had vanished,
+ * and none of them set up a sheet.
  */
 export function QuickLiftsSaveStrip({
   className,
   cta = "quick_lifts_ranked_top",
 }) {
-  const { status: authStatus } = useSession();
-  if (authStatus !== "unauthenticated") return null;
+  const router = useRouter();
+  const { data: session, status: authStatus } = useSession();
+  const { hasLinkedSheet } = useUserLiftingData();
+  const firstName = useFirstName();
+
+  const signedOut = authStatus === "unauthenticated";
+  const welcome = authStatus === "authenticated" && !hasLinkedSheet;
+  if (!signedOut && !welcome) return null;
+  const driveMissing = welcome && session?.hasDriveAccess === false;
+  const hello = firstName ? `Welcome, ${firstName}.` : "Welcome.";
 
   return (
     <div
@@ -379,19 +408,61 @@ export function QuickLiftsSaveStrip({
       )}
     >
       <p className="text-sm">
-        <span className="font-semibold">Keep these lifts.</span>{" "}
-        <span className="text-muted-foreground">
-          Save them to your own free training log and watch your level climb.
-        </span>
+        {signedOut ? (
+          <>
+            <span className="font-semibold">Keep these lifts.</span>{" "}
+            <span className="text-muted-foreground">
+              Save them to your own free training log and watch your level
+              climb.
+            </span>
+          </>
+        ) : driveMissing ? (
+          <>
+            <span className="font-semibold">{hello}</span>{" "}
+            <span className="text-muted-foreground">
+              Allow Google Sheets and these lifts go straight into a free
+              training log in your own Drive.
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="font-semibold">{hello}</span>{" "}
+            <span className="text-muted-foreground">
+              One click puts these lifts in a free training log in your own
+              Google Sheet.
+            </span>
+          </>
+        )}
       </p>
-      <GoogleSignInButton
-        cta={cta}
-        size="sm"
-        className="flex shrink-0 items-center gap-2"
-        iconSize={14}
-      >
-        Continue with Google
-      </GoogleSignInButton>
+      {signedOut ? (
+        <GoogleSignInButton
+          cta={cta}
+          callbackUrl={router.asPath}
+          size="sm"
+          className="flex shrink-0 items-center gap-2"
+          iconSize={14}
+        >
+          Continue with Google
+        </GoogleSignInButton>
+      ) : driveMissing ? (
+        <AllowDriveButton
+          action={PENDING_SHEET_ACTIONS.CREATE_SHEET_FROM_IMPORT}
+          className="flex shrink-0 items-center gap-2"
+          iconSize={14}
+        />
+      ) : (
+        <Button
+          size="sm"
+          className="shrink-0"
+          onClick={() =>
+            openSheetSetupDialog("bootstrap", {
+              action: PENDING_SHEET_ACTIONS.CREATE_SHEET_FROM_IMPORT,
+            })
+          }
+        >
+          Save My Lifts
+        </Button>
+      )}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 /**
- * The log session as text, for the "Copy today's session" button: the athlete
+ * The log session as text, for the sharing dialog: the athlete
  * pastes it into whatever AI or chat they like (Claude, ChatGPT), so it has to
  * read on its own with no app around it.
  *
@@ -18,7 +18,7 @@
  */
 
 import { isMissedSet } from "@/lib/missed-sets";
-import { getDisplayWeight } from "@/lib/processing-utils";
+import { BIG_FOUR_LIFT_TYPES, getDisplayWeight } from "@/lib/processing-utils";
 
 /**
  * @param {Object} args
@@ -149,4 +149,104 @@ function formatNumber(value) {
   const n = Number(value);
   if (!Number.isFinite(n)) return String(value);
   return String(Math.round(n * 10) / 10);
+}
+
+// Public previews only receive lift facts. Never forward raw entries, which
+// may carry private notes, links or a saved coach review.
+export function sessionHighlights({
+  sessionLiftsWithPending,
+  isMetric,
+  highlights,
+  rankings,
+}) {
+  return Object.entries(sessionLiftsWithPending).flatMap(([name, sets]) => {
+    const { standouts, level, top: headline } = highlights.get(name);
+    const ranks = rankings.get(name);
+    const saved = sets.flatMap((set, index) => {
+      if (set._pending) return [];
+      const copy = toCopySet(set, isMetric);
+      if (!copy) return [];
+      const isPR = copy.isPR || ranks?.[index]?.lifetime?.rank === 0;
+      const record = isPR ? "PR" : standouts[index]?.message;
+      return [{ ...copy, isPR, record, headline: set === headline }];
+    });
+    if (!saved.length) return [];
+    // Keep a record attached to the exact set that earned it.
+    const top =
+      saved.find((set) => set.headline && set.record) ??
+      saved.find((set) => set.isPR) ??
+      saved.find((set) => set.record) ??
+      saved.find((set) => set.headline) ??
+      saved.find((set) => !set.isMissed) ??
+      saved[0];
+    const repeats = saved.filter(
+      (set) => set.load === top.load && set.reps === top.reps,
+    ).length;
+    const result = top.load
+      ? String(top.reps)
+      : `${top.reps} ${top.reps === 1 ? "rep" : "reps"}`;
+    const highlight = top.isMissed
+      ? `Missed ${top.load}`
+      : [top.load, result, repeats > 1 ? `${repeats} sets` : null]
+          .filter(Boolean)
+          .join(" × ");
+    const recordBadge = top.record
+      ? { icon: top.isPR ? "🏆" : "⚡", label: top.record }
+      : null;
+    const levelBadge = level
+      ? {
+          icon: level.ratingEmoji,
+          label: level.ratingLabel,
+          e1rm: level.bestE1RM ?? 0,
+        }
+      : null;
+    return [
+      {
+        badges: [recordBadge, levelBadge].filter(Boolean),
+        recordBadge,
+        levelBadge,
+        name,
+        highlight,
+        pr: top.isPR,
+        sets: saved.length,
+        reps: saved.reduce((total, set) => total + Number(set.reps), 0),
+      },
+    ];
+  });
+}
+
+export function socialSessionText(date, lifts, heading) {
+  return [
+    heading ?? `🏋️ ${formatFullDate(date)}`,
+    "",
+    lifts
+      .map((lift) =>
+        [
+          `${lift.name} — ${lift.highlight}`,
+          lift.badges
+            .map(({ icon, label }) => `${icon} ${label}`)
+            .join("  ·  "),
+        ]
+          .filter(Boolean)
+          .join("\n"),
+      )
+      .join("\n\n"),
+    "",
+    "strengthjourneys.xyz",
+  ].join("\n");
+}
+
+/**
+ * The Big Four lead every share, in their usual order, then the other lifts
+ * as they were logged.
+ */
+export function orderBigFourFirst(lifts) {
+  const rank = (lift) => {
+    const index = BIG_FOUR_LIFT_TYPES.indexOf(lift.name);
+    return index === -1 ? BIG_FOUR_LIFT_TYPES.length : index;
+  };
+  return lifts
+    .map((lift, index) => ({ lift, index }))
+    .sort((a, b) => rank(a.lift) - rank(b.lift) || a.index - b.index)
+    .map(({ lift }) => lift);
 }

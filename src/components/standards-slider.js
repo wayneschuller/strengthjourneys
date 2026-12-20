@@ -595,7 +595,7 @@ export function StandardsSlider({
     containerWidth > 0 ? containerWidth < 1200 : true;
 
   return (
-    <div ref={containerRef} className="mx-auto w-full">
+    <div ref={containerRef} className="max-sm:-mx-3 sm:mx-auto sm:w-full">
       {/* Lift level labels */}
       <div className="relative mb-2 h-14 w-full">
         {levelLabels.map((level, index) => {

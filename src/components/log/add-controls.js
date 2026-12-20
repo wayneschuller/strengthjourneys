@@ -4,7 +4,7 @@
  */
 
 import { LogCoachAvatar } from "@/components/log/log-coach-avatar";
-import { useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -358,28 +358,58 @@ function SmartAddButtonGrid({
   showHint,
   disabled = false,
 }) {
-  // Resolve on release so a scroll can cancel the hold and the same
-  // gesture can never both open a draft and log a set.
+  // Mobile browsers may swallow the click after a long press. Open the
+  // draft while held and consume any follow-up click from that gesture.
   const press = useRef(null);
-  const holdHandlers = {
+  useEffect(() => () => clearTimeout(press.current?.timer), []);
+  function cancelHold() {
+    if (!press.current) return;
+    clearTimeout(press.current.timer);
+    press.current.ignoreClick = true;
+  }
+  const holdHandlers = (suggestion, index) => ({
     onContextMenu: (event) => event.preventDefault(),
     onPointerDown(event) {
-      if (!event.isPrimary || event.button !== 0) return;
+      if (!event.isPrimary || event.button !== 0 || disabled) return;
+      cancelHold();
+      const button = event.currentTarget;
+      button.setPointerCapture(event.pointerId);
       press.current = {
-        start: performance.now(),
         x: event.clientX,
         y: event.clientY,
+        timer: setTimeout(() => {
+          if (!button.isConnected || button.disabled) return;
+          press.current.ignoreClick = true;
+          // The draft moves the tile. Suppress the synthetic tap at its
+          // old position so it cannot blur Notes or hit another control.
+          if (event.pointerType === "touch") {
+            const controller = new AbortController();
+            const signal = controller.signal;
+            button.addEventListener(
+              "touchend",
+              (end) => {
+                end.preventDefault();
+                controller.abort();
+              },
+              { signal, passive: false },
+            );
+            button.addEventListener("touchcancel", () => controller.abort(), {
+              signal,
+            });
+          }
+          onStartCustomSet({ ...suggestion, index });
+        }, 450),
       };
     },
     onPointerMove(event) {
       const p = press.current;
-      if (p && Math.hypot(event.clientX - p.x, event.clientY - p.y) > 10)
-        p.cancelled = true;
+      if (p && Math.hypot(event.clientX - p.x, event.clientY - p.y) > 12)
+        cancelHold();
     },
-    onPointerCancel() {
-      press.current = null;
-    },
-  };
+    onPointerUp: () => clearTimeout(press.current?.timer),
+    onPointerCancel: cancelHold,
+    onLostPointerCapture: () => clearTimeout(press.current?.timer),
+  });
   const visibleButtons = buttons.slice(0, 4);
   // Every option is a tile with an edge and a fill, so the row reads as
   // buttons to press rather than a table of figures like the readouts above.
@@ -436,7 +466,7 @@ function SmartAddButtonGrid({
 
             return (
               <button
-                key={i}
+                key={s.ai ? `ai-${i}-${s.reps}-${s.weight}-${s.unitType}` : i}
                 type="button"
                 disabled={disabled}
                 aria-label={`Add a set of ${s.reps} at ${s.weight}${s.unitType}${
@@ -447,21 +477,11 @@ function SmartAddButtonGrid({
                 } ${
                   leadSpansRow && i === 0 ? "col-span-2 sm:col-span-1" : ""
                 } bg-background/40 border-[color-mix(in_srgb,var(--lift-color)_28%,var(--border))]`}
-                title={
-                  s.ai
-                    ? "Hold to add a note, or press Shift and Enter."
-                    : undefined
-                }
-                {...(s.ai && holdHandlers)}
+                {...(s.ai && holdHandlers(s, i))}
                 onClick={(event) => {
-                  const p = press.current;
-                  press.current = null;
-                  if (s.ai && event.detail && p?.cancelled) return;
-                  if (
-                    s.ai &&
-                    (event.shiftKey ||
-                      (event.detail && p && performance.now() - p.start >= 500))
-                  ) {
+                  if (s.ai && event.detail && press.current?.ignoreClick)
+                    return;
+                  if (s.ai && event.shiftKey) {
                     onStartCustomSet({ ...s, index: i });
                     return;
                   }
@@ -506,11 +526,6 @@ function SmartAddButtonGrid({
                   )}
                   {s.sublabel}
                 </span>
-                {s.ai && (
-                  <span className="text-muted-foreground text-xs">
-                    Hold to add note
-                  </span>
-                )}
                 {s.rankingMessage && (
                   <span
                     className={`text-[10px] font-normal tracking-wide uppercase ${

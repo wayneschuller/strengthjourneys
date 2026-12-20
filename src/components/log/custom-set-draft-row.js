@@ -144,6 +144,19 @@ export function CustomSetDraftRow({
     wasQueried,
   ]);
 
+  const missedOption = (
+    <label className="text-muted-foreground hover:text-foreground has-checked:text-foreground inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 px-1 text-xs transition-colors has-disabled:cursor-not-allowed has-disabled:opacity-50 md:h-7 md:px-2">
+      <input
+        type="checkbox"
+        checked={isMissed}
+        disabled={disabled}
+        onChange={toggleMissed}
+        className="accent-foreground cursor-inherit size-3.5"
+      />
+      {MISSED_SET_LABEL}
+    </label>
+  );
+
   return (
     // data-no-swipe: a flick across a half-typed set must not turn the log
     // to another session and take the draft with it.
@@ -163,7 +176,7 @@ export function CustomSetDraftRow({
             type="text"
             inputMode="numeric"
             aria-label="Reps"
-            className="border-primary h-14 w-16 min-w-0 rounded-sm border px-1 py-0.5 text-right text-2xl font-semibold tabular-nums focus:outline-none min-[380px]:text-3xl md:h-auto md:w-12 md:px-1 md:text-xl"
+            className="border-primary h-14 w-16 min-w-0 flex-[2] rounded-sm border px-1 py-0.5 text-right text-3xl font-semibold tabular-nums focus:outline-none md:h-auto md:w-12 md:flex-none md:px-1 md:text-xl"
             value={draftReps}
             disabled={disabled}
             placeholder="5"
@@ -189,7 +202,7 @@ export function CustomSetDraftRow({
             inputMode="decimal"
             aria-label="Weight"
             aria-describedby={isSuspectWeight ? weightHintId : undefined}
-            className={`h-14 w-28 min-w-0 rounded-sm border px-1 py-0.5 text-2xl font-semibold tabular-nums focus:outline-none min-[380px]:text-3xl md:h-auto md:w-20 md:px-1 md:text-xl ${
+            className={`h-14 w-28 min-w-0 flex-[3] rounded-sm border px-1 py-0.5 text-3xl font-semibold tabular-nums focus:outline-none md:h-auto md:w-20 md:flex-none md:px-1 md:text-xl ${
               isSuspectWeight ? "border-amber-500" : "border-primary"
             }`}
             value={draftWeight}
@@ -209,19 +222,7 @@ export function CustomSetDraftRow({
           <UnitLabel unitType={unitType} mismatch={false} />
         </div>
 
-        {/* For an attempt that did not go up: a heavy single in training or
-            a meet attempt. Fewer reps than planned is logged as the reps
-            made, not as a miss. */}
-        <label className="text-muted-foreground hover:text-foreground has-checked:text-foreground inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 px-2 text-xs transition-colors has-disabled:cursor-not-allowed has-disabled:opacity-50 md:h-7">
-          <input
-            type="checkbox"
-            checked={isMissed}
-            disabled={disabled}
-            onChange={toggleMissed}
-            className="accent-foreground cursor-inherit size-3.5"
-          />
-          {MISSED_SET_LABEL}
-        </label>
+        <div className="hidden md:block">{missedOption}</div>
 
         <div className="min-w-0 basis-full md:flex-1">
           {/* Two lines on a phone so a longer note can be read while it is
@@ -300,34 +301,34 @@ export function CustomSetDraftRow({
         </p>
       )}
 
-      <div className="mt-3 flex items-center gap-3 md:hidden">
+      <div className="mt-3 flex items-center gap-1 min-[380px]:gap-2 md:hidden">
         {onDelete && (
           <button
             type="button"
             disabled={disabled || isDeleteDisabled}
-            className="border-input text-muted-foreground active:bg-destructive/10 active:text-destructive flex h-12 w-12 shrink-0 items-center justify-center rounded-md border transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+            className="border-input text-muted-foreground active:bg-destructive/10 active:text-destructive flex h-12 w-11 shrink-0 items-center justify-center rounded-md border transition-colors disabled:cursor-not-allowed disabled:opacity-50"
             onClick={onDelete}
             aria-label="Delete set"
           >
             <Trash2 className="h-5 w-5" />
           </button>
         )}
+        {missedOption}
         <button
           type="button"
           disabled={disabled}
-          className="border-input text-muted-foreground active:bg-muted flex h-12 w-24 items-center justify-center gap-1 rounded-md border text-base transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+          className="text-muted-foreground active:bg-muted h-12 rounded-md px-2 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50"
           onClick={onCancel}
         >
-          <X className="h-5 w-5" />
           Cancel
         </button>
         <button
           type="button"
           disabled={!canSubmit}
-          className="bg-primary text-primary-foreground active:bg-primary/80 disabled:bg-muted disabled:text-muted-foreground flex h-12 flex-1 items-center justify-center gap-1 rounded-md text-base font-semibold transition-colors disabled:cursor-not-allowed"
+          className="bg-primary text-primary-foreground active:bg-primary/80 disabled:bg-muted disabled:text-muted-foreground flex h-12 flex-1 items-center justify-center gap-1 rounded-md text-sm font-semibold transition-colors disabled:cursor-not-allowed min-[380px]:text-base"
           onClick={commitDraft}
         >
-          <Check className="h-5 w-5" />
+          <Check className="hidden size-5 min-[380px]:block" />
           {submitLabel}
         </button>
       </div>

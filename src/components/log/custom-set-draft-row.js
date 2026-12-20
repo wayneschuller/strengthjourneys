@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
-import { Check, Trash2, X } from "lucide-react";
+import { Check, CircleX, Trash2, X } from "lucide-react";
 
 import {
   isBodyweightLoadLiftName,
@@ -216,13 +216,14 @@ export function CustomSetDraftRow({
           type="button"
           aria-pressed={isMissed}
           disabled={disabled}
-          className={`h-11 shrink-0 rounded-md border px-2 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50 md:h-7 md:px-2.5 md:text-xs ${
+          className={`inline-flex h-11 shrink-0 items-center gap-1 rounded-md border-2 px-1.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 max-[350px]:text-xs md:h-7 md:px-2.5 md:text-xs ${
             isMissed
-              ? "border-destructive/40 bg-destructive/10 text-destructive font-semibold"
-              : "border-input text-muted-foreground hover:text-foreground"
+              ? "border-destructive bg-destructive text-destructive-foreground"
+              : "border-foreground/45 bg-background text-foreground hover:border-destructive hover:text-destructive"
           }`}
           onClick={toggleMissed}
         >
+          <CircleX aria-hidden className="size-4" />
           {MISSED_SET_LABEL}
         </button>
 

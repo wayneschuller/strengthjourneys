@@ -466,22 +466,19 @@ function SmartAddButtonGrid({
 
             return (
               <button
-                key={s.ai ? `ai-${i}-${s.reps}-${s.weight}-${s.unitType}` : i}
+                key={`${i}-${s.reps}-${s.weight}-${s.unitType}`}
                 type="button"
                 disabled={disabled}
                 aria-label={`Add a set of ${s.reps} at ${s.weight}${s.unitType}${
                   s.sublabel ? `, ${s.sublabel}` : ""
                 }`}
-                className={`${tileClass} ${tileStateClass} min-h-[7.5rem] flex-col items-center justify-start gap-1.5 px-2 py-3 text-center ${
-                  s.ai ? "select-none [-webkit-touch-callout:none]" : ""
-                } ${
+                className={`${tileClass} ${tileStateClass} min-h-[7.5rem] flex-col items-center justify-start gap-1.5 px-2 py-3 text-center select-none [-webkit-touch-callout:none] ${
                   leadSpansRow && i === 0 ? "col-span-2 sm:col-span-1" : ""
                 } bg-background/40 border-[color-mix(in_srgb,var(--lift-color)_28%,var(--border))]`}
-                {...(s.ai && holdHandlers(s, i))}
+                {...holdHandlers(s, i)}
                 onClick={(event) => {
-                  if (s.ai && event.detail && press.current?.ignoreClick)
-                    return;
-                  if (s.ai && event.shiftKey) {
+                  if (event.detail && press.current?.ignoreClick) return;
+                  if (event.shiftKey) {
                     onStartCustomSet({ ...s, index: i });
                     return;
                   }

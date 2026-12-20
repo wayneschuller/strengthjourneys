@@ -358,6 +358,28 @@ function SmartAddButtonGrid({
   showHint,
   disabled = false,
 }) {
+  // Resolve on release so a scroll can cancel the hold and the same
+  // gesture can never both open a draft and log a set.
+  const press = useRef(null);
+  const holdHandlers = {
+    onContextMenu: (event) => event.preventDefault(),
+    onPointerDown(event) {
+      if (!event.isPrimary || event.button !== 0) return;
+      press.current = {
+        start: performance.now(),
+        x: event.clientX,
+        y: event.clientY,
+      };
+    },
+    onPointerMove(event) {
+      const p = press.current;
+      if (p && Math.hypot(event.clientX - p.x, event.clientY - p.y) > 10)
+        p.cancelled = true;
+    },
+    onPointerCancel() {
+      press.current = null;
+    },
+  };
   const visibleButtons = buttons.slice(0, 4);
   // Every option is a tile with an edge and a fill, so the row reads as
   // buttons to press rather than a table of figures like the readouts above.
@@ -421,11 +443,28 @@ function SmartAddButtonGrid({
                   s.sublabel ? `, ${s.sublabel}` : ""
                 }`}
                 className={`${tileClass} ${tileStateClass} min-h-[7.5rem] flex-col items-center justify-start gap-1.5 px-2 py-3 text-center ${
+                  s.ai ? "select-none [-webkit-touch-callout:none]" : ""
+                } ${
                   leadSpansRow && i === 0 ? "col-span-2 sm:col-span-1" : ""
                 } bg-background/40 border-[color-mix(in_srgb,var(--lift-color)_28%,var(--border))]`}
-                onClick={() =>
-                  // The slot travels with the set so suggestion telemetry
-                  // knows which of our offers was taken.
+                title={
+                  s.ai
+                    ? "Hold to add a note, or press Shift and Enter."
+                    : undefined
+                }
+                {...(s.ai && holdHandlers)}
+                onClick={(event) => {
+                  const p = press.current;
+                  press.current = null;
+                  if (s.ai && event.detail && p?.cancelled) return;
+                  if (
+                    s.ai &&
+                    (event.shiftKey ||
+                      (event.detail && p && performance.now() - p.start >= 500))
+                  ) {
+                    onStartCustomSet({ ...s, index: i });
+                    return;
+                  }
                   onAddSet(
                     {
                       reps: s.reps,
@@ -433,8 +472,8 @@ function SmartAddButtonGrid({
                       unitType: s.unitType,
                     },
                     { index: i },
-                  )
-                }
+                  );
+                }}
               >
                 <span aria-hidden="true" className={actionCircleClass}>
                   {repeat ? (
@@ -467,6 +506,11 @@ function SmartAddButtonGrid({
                   )}
                   {s.sublabel}
                 </span>
+                {s.ai && (
+                  <span className="text-muted-foreground text-xs">
+                    Hold to add note
+                  </span>
+                )}
                 {s.rankingMessage && (
                   <span
                     className={`text-[10px] font-normal tracking-wide uppercase ${
@@ -488,7 +532,7 @@ function SmartAddButtonGrid({
             // always applies; one more column beside the suggestions from sm.
             // The dashed edge marks it as the open-ended choice.
             className={`${tileClass} ${tileStateClass} border-muted-foreground/50 col-span-2 min-h-16 items-center justify-center gap-3 border-dashed px-4 py-3 sm:col-span-1 sm:min-h-[7.5rem] sm:flex-col sm:justify-start sm:gap-1.5 sm:px-2`}
-            onClick={onStartCustomSet}
+            onClick={() => onStartCustomSet()}
           >
             <span aria-hidden="true" className={actionCircleClass}>
               <PenLine className="size-4" />

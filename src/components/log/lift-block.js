@@ -227,14 +227,18 @@ export function LiftBlock({
     return heaviest > 0 ? heaviest : null;
   }, [topLiftsByTypeAndReps, liftType, customSetUnitType]);
 
-  const openCustomSetDraft = useCallback(() => {
-    if (!canAddSets) return;
-    setCustomDraftSeed((prev) => prev + 1);
-    setCustomDraftConfig({
-      unitType: customSetUnitType,
-      notes: getAutoTimestampNotes(),
-    });
-  }, [canAddSets, customSetUnitType]);
+  const openCustomSetDraft = useCallback(
+    (suggestion) => {
+      if (!canAddSets) return;
+      setCustomDraftSeed((prev) => prev + 1);
+      setCustomDraftConfig({
+        suggestion,
+        unitType: suggestion?.unitType ?? customSetUnitType,
+        notes: getAutoTimestampNotes(),
+      });
+    },
+    [canAddSets, customSetUnitType],
+  );
 
   // Read warmup settings from localStorage (shared with warmup calculator page)
   const storedBarType =
@@ -341,11 +345,28 @@ export function LiftBlock({
   const handleCustomDraftCommit = useCallback(
     async (setFields) => {
       if (!canAddSets) return;
+      const suggestion = customDraftConfig?.suggestion;
+      if (
+        suggestion &&
+        suggestion.reps === setFields.reps &&
+        suggestion.weight === setFields.weight &&
+        inSessionCoachState?.buttons?.[suggestion.index]?.kind ===
+          suggestion.kind
+      ) {
+        return handleSuggestedAddSet(setFields, suggestion);
+      }
       setCustomDraftConfig(null);
       recordSuggestionTelemetry("custom", { entered: setFields });
       await onAddSet(setFields);
     },
-    [canAddSets, onAddSet, recordSuggestionTelemetry],
+    [
+      canAddSets,
+      onAddSet,
+      recordSuggestionTelemetry,
+      customDraftConfig,
+      handleSuggestedAddSet,
+      inSessionCoachState,
+    ],
   );
 
   // Find the set index with the heaviest e1RM for the strength badge
@@ -800,6 +821,9 @@ export function LiftBlock({
             unitType={customDraftConfig.unitType}
             defaultWeight={defaultBarWeight}
             defaultNotes={customDraftConfig.notes}
+            initialReps={customDraftConfig.suggestion?.reps}
+            initialWeight={customDraftConfig.suggestion?.weight}
+            focusField={customDraftConfig.suggestion ? "notes" : "reps"}
             heaviestWeight={heaviestWeight}
             onCommit={handleCustomDraftCommit}
             onCancel={closeCustomSetDraft}

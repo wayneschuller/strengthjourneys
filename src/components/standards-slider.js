@@ -753,7 +753,7 @@ function layoutNotches(notches, trackWidth) {
       const label = cluster.map((n) => n.shortLabel).join(" · ");
       const center =
         cluster.reduce((sum, n) => sum + n.percent, 0) / cluster.length;
-      const width = Math.min(trackWidth, 16 + label.length * 8);
+      const width = Math.min(trackWidth, 14 + label.length * 7);
       const left = Math.max(
         0,
         Math.min(trackWidth - width, (trackWidth * center) / 100 - width / 2),

@@ -20,6 +20,7 @@
  */
 
 import { LogCoachAvatar } from "@/components/log/log-coach-avatar";
+import { CoachVote } from "@/components/log/coach-vote";
 import { useMemo } from "react";
 import Link from "next/link";
 import { useReadLocalStorage } from "usehooks-ts";
@@ -118,6 +119,7 @@ export function BigFourNextUp({
         logged={logged}
         comparePlan={plan.comparePlan}
         model={plan.coachModel}
+        voteText={plan.coachNote}
         onStart={onStart}
         getHref={getHref}
         disabled={disabled}
@@ -187,6 +189,7 @@ export function BigFourNextUp({
           note={coachNote}
           logged={logged}
           model={plan.coachModel}
+          voteText={plan.coachNote}
         />
       ) : (
         <div className="space-y-0.5">
@@ -273,6 +276,12 @@ function ComparePlan({ plan }) {
       <p className="flex items-center gap-2 text-sm font-medium">
         <ModelLabel model={plan.model} />
         Its plan for today
+        <CoachVote
+          feature="plan"
+          model={plan.model}
+          text={plan.note || plan.lifts.map((lift) => lift.liftType).join()}
+          className="ml-auto"
+        />
       </p>
       {plan.note && (
         <p className="text-muted-foreground text-sm leading-relaxed">
@@ -314,6 +323,12 @@ export function CoachNextSessionPlan({ plan, compare = false }) {
         {!compare && <LogCoachAvatar className="h-6 w-8" />}
         <ModelLabel model={plan.model} />
         Next session: {capitalize(plan.day)}
+        <CoachVote
+          feature="next"
+          model={plan.model}
+          text={`${plan.day} ${plan.note ?? ""}`}
+          className="ml-auto"
+        />
       </p>
       {plan.note && (
         <p className="text-muted-foreground text-sm leading-relaxed">
@@ -385,7 +400,7 @@ export function CoachPlanStatus({ plan }) {
  * The heading over the SJ AI Coach's plan: whose plan it is, then the
  * coach's note on the session as a whole.
  */
-function CoachPlanHeading({ note, logged, model }) {
+function CoachPlanHeading({ note, logged, model, voteText }) {
   return (
     <div className="space-y-1">
       <h2
@@ -395,6 +410,12 @@ function CoachPlanHeading({ note, logged, model }) {
         <LogCoachAvatar className="h-8 w-11" />
         Today’s AI suggestions
         <ModelLabel model={model ?? LOG_COACH_PRIMARY_MODEL_ID} />
+        <CoachVote
+          feature="plan"
+          model={model ?? LOG_COACH_PRIMARY_MODEL_ID}
+          text={voteText || "today"}
+          className="ml-auto font-normal"
+        />
       </h2>
       {logged.length > 0 && (
         <p className="text-muted-foreground text-sm">
@@ -424,6 +445,7 @@ function CoachPlanCompact({
   note,
   comparePlan,
   model,
+  voteText,
   onStart,
   getHref,
   disabled,
@@ -434,7 +456,12 @@ function CoachPlanCompact({
       aria-labelledby="big-four-next-up-heading"
       className="w-full space-y-3"
     >
-      <CoachPlanHeading note={note} logged={logged} model={model} />
+      <CoachPlanHeading
+        note={note}
+        logged={logged}
+        model={model}
+        voteText={voteText}
+      />
       {!lifts.length && (
         <Link
           href="/log"

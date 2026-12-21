@@ -23,6 +23,7 @@ import { Loader2, NotebookPen, RotateCcw, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { CHAT_MODELS, PROVIDER_NAMES } from "@/lib/ai/chat-model-catalog";
+import { CoachVote } from "@/components/log/coach-vote";
 import {
   LOG_COACH_COMPARE_MODEL,
   findLogCoachModel,
@@ -211,6 +212,14 @@ function ReviewEntry({
             <RotateCcw className="h-4 w-4" aria-hidden />
             Try again
           </Button>
+          {state === "done" && model && (
+            <CoachVote
+              feature="review"
+              model={model.id}
+              text={text}
+              className="ml-auto"
+            />
+          )}
         </div>
       )}
     </article>

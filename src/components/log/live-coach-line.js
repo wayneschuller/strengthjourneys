@@ -22,6 +22,7 @@ import {
   getLogCoachModelShortLabel,
 } from "@/lib/ai/log-coach-models";
 import { formatNextUpSet } from "@/components/log/big-four-next-up-utils";
+import { CoachVote } from "@/components/log/coach-vote";
 
 /**
  * Today's AI goal for a lift, at the top of its block under the header: the
@@ -71,6 +72,12 @@ function GoalRow({ goal, sets, defaultModel, compact = false }) {
           <span className="text-muted-foreground"> {goal.coachReason}</span>
         )}
       </span>
+      <CoachVote
+        feature="goal"
+        model={goal.model ?? defaultModel}
+        text={`${target} ${goal.coachReason ?? ""}`}
+        className="-my-0.5 shrink-0"
+      />
     </p>
   );
 }
@@ -121,6 +128,14 @@ function CompareLine({ line }) {
         <ModelLabel model={model} />
         {text || "Thinking…"}
       </p>
+      {!loading && (
+        <CoachVote
+          feature="line"
+          model={model}
+          text={text}
+          className="-my-0.5 shrink-0"
+        />
+      )}
     </div>
   );
 }
@@ -154,6 +169,14 @@ function LiveLine({ line, onToggle }) {
         <ModelLabel model={model} />
         {text}
       </p>
+      {!loading && (
+        <CoachVote
+          feature="line"
+          model={model}
+          text={text}
+          className="-my-0.5 shrink-0"
+        />
+      )}
       <button
         type="button"
         onClick={() => onToggle(true)}

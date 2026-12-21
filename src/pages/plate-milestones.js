@@ -2502,15 +2502,6 @@ function PlateImportCtaCard() {
     if (!file) return;
     journey("file");
 
-    const ext = file.name.split(".").pop()?.toLowerCase();
-    if (!["csv", "txt", "xls", "xlsx"].includes(ext)) {
-      journey("invalid_file");
-      setImportError(
-        "Unsupported file type. Use a .csv, .xls, or .xlsx export.",
-      );
-      return;
-    }
-
     setImporting(true);
     setImportError(null);
 
@@ -2521,7 +2512,11 @@ function PlateImportCtaCard() {
         description: `Parsed ${count} entries from ${formatName}. Your plate milestones are ready.`,
       });
     } catch (err) {
-      journey("import_error");
+      journey(
+        err.importFailure?.reason === "file_type"
+          ? "invalid_file"
+          : "import_error",
+      );
       setImportError(err.message || "Could not parse that export.");
     } finally {
       setImporting(false);

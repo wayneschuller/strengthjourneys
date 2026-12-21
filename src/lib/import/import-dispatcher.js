@@ -216,10 +216,17 @@ export function detectFormat(headers) {
  * @param {{ preferredUnit?: "lb"|"kg" }} [context] The lifter's unit setting,
  *   for a file that does not say its unit
  * @returns {Promise<{ data: ParsedData, formatId: string, formatName: string, diagnostics: ImportDiagnostics | null }>}
- * @throws {Error} If the file can't be parsed or format is unrecognized
+ * @throws {Error} If the file can't be parsed or format is unrecognized. See
+ *   importFailure below for what the error carries.
  */
 export async function parseImportedFile(file, context = {}) {
   const ext = file.name.split(".").pop()?.toLowerCase();
+  if (!["csv", "txt", "xls", "xlsx"].includes(ext)) {
+    throw importFailure(
+      "file_type",
+      "Unsupported file type. Please use a .csv, .xls, or .xlsx file.",
+    );
+  }
   let rows;
 
   if (["xls", "xlsx"].includes(ext)) {
@@ -251,7 +258,10 @@ export function parseImportedRows(
   { importedAt = new Date(), preferredUnit } = {},
 ) {
   if (rows.length < 2) {
-    throw new Error("File appears to be empty or has no data rows.");
+    throw importFailure(
+      "empty",
+      "File appears to be empty or has no data rows.",
+    );
   }
 
   const headers = rows[0];
@@ -278,22 +288,30 @@ export function parseImportedRows(
   }
 
   if (!format) {
-    throw new Error(
+    throw importFailure(
+      "unrecognized",
       "Unrecognized file format. Supported formats: Hevy export, Strong export, StrongLifts 5x5 export, Wodify export, BTWB export, Strength Journeys CSV export, TurnKey export, FitNotes export, or your own spreadsheet with one set per row: a date, a lift name, reps and a weight.",
     );
   }
 
   if (!parsed) {
-    parsed =
-      format === strengthJourneysFormat
-        ? { data: format.parse(rows).entries, diagnostics: null }
-        : parseAppExport(format, rows, { importedAt, preferredUnit });
+    try {
+      parsed =
+        format === strengthJourneysFormat
+          ? { data: format.parse(rows).entries, diagnostics: null }
+          : parseAppExport(format, rows, { importedAt, preferredUnit });
+    } catch (error) {
+      error.importFailure = { reason: "parser_error", formatId: format.id };
+      throw error;
+    }
   }
 
   if (!parsed.data || parsed.data.length === 0) {
-    throw new Error(
+    throw importFailure(
+      "no_entries",
       `File was recognized as ${format.name} format but no valid entries were found. ` +
         "Check that the file contains workout data with dates, exercises, reps, and weights.",
+      format.id,
     );
   }
 
@@ -305,6 +323,15 @@ export function parseImportedRows(
     diagnostics: parsed.diagnostics,
     bodyweightEntries: parsed.bodyweights ?? [],
   };
+}
+
+// An error to show the lifter that also says, in fixed words, why the file was
+// turned away and which app it matched. The pre-sign-in funnel counts those
+// (lib/preview-funnel.js). Never put anything from the file in them.
+function importFailure(reason, message, formatId = null) {
+  return Object.assign(new Error(message), {
+    importFailure: { reason, formatId },
+  });
 }
 
 // Runs one app's parser and holds what comes back to the contract: only valid

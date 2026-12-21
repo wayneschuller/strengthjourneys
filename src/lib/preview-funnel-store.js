@@ -12,6 +12,15 @@
  *   firstGoogleAt, googleTrips              times they left for Google's consent
  *   signedInAt                              set when the id arrives at sign-in
  *   driveGrantedAtSignIn                    whether that sign-in granted Drive
+ *   failures, firstFailedAt, lastFailedAt   files turned away, from 2026-12-22
+ *   failedFiles                             the last few: { at, reason, source,
+ *                                           fileKind, page }. The page often
+ *                                           names the app they meant, such as
+ *                                           /import/strong
+ *   signedInAfterFailureAt                  signed in with no preview, only
+ *                                           failed files
+ *
+ * A record with failures and no firstStartedAt never saw a preview.
  *
  * So: saved but never went to Google = the primer lost them; went to Google
  * but never signed in = Google's screen lost them (cancel or tab closed look
@@ -26,7 +35,7 @@
 
 import { kv } from "@/lib/kv";
 import { IMPORT_SOURCES } from "@/lib/import/import-sources";
-import { isPreviewVisitorId } from "@/lib/preview-funnel";
+import { cleanFileKind, isPreviewVisitorId } from "@/lib/preview-funnel";
 
 const RECORD_TTL_SECONDS = 180 * 24 * 60 * 60;
 // Every import app, lifts typed from memory ("quick-entry"), and a lifter's
@@ -73,6 +82,56 @@ export async function recordPreviewStart({ id, source, page }) {
       lastSource: cleanedSource,
       firstPage: current.firstPage || cleanPage(page),
       signedInAt: current.signedInAt || null,
+    },
+    { ex: RECORD_TTL_SECONDS },
+  );
+  return true;
+}
+
+// Why a file was turned away: the dispatcher's reasons, or "unreadable" when
+// it broke before that (a damaged workbook, say).
+const FAILURE_REASONS = new Set([
+  "file_type",
+  "empty",
+  "unrecognized",
+  "no_entries",
+  "parser_error",
+  "unreadable",
+]);
+const MAX_FAILED_FILES = 5;
+
+/**
+ * Records a file that could not be read, whether or not a preview ever starts.
+ * @returns {Promise<boolean>} false when the request was not valid.
+ */
+export async function recordImportFailure({
+  id,
+  reason,
+  source,
+  fileKind,
+  page,
+}) {
+  if (!isPreviewVisitorId(id)) return false;
+  const key = previewKey(id);
+  const now = new Date().toISOString();
+  const current = (await kv.get(key)) || {};
+  await kv.set(
+    key,
+    {
+      ...current,
+      failures: (Number(current.failures) || 0) + 1,
+      firstFailedAt: current.firstFailedAt || now,
+      lastFailedAt: now,
+      failedFiles: [
+        ...(current.failedFiles || []),
+        {
+          at: now,
+          reason: FAILURE_REASONS.has(reason) ? reason : "unreadable",
+          source: source ? cleanSource(source) : null,
+          fileKind: cleanFileKind(fileKind),
+          page: cleanPage(page),
+        },
+      ].slice(-MAX_FAILED_FILES),
     },
     { ex: RECORD_TTL_SECONDS },
   );
@@ -133,7 +192,16 @@ export async function linkPreviewToSignIn(id, { driveGranted = null } = {}) {
   if (!isPreviewVisitorId(id)) return null;
   const key = previewKey(id);
   const record = await kv.get(key);
-  if (!record?.firstStartedAt) return null;
+  if (!record?.firstStartedAt) {
+    if (record?.failures && !record.signedInAfterFailureAt) {
+      await kv.set(
+        key,
+        { ...record, signedInAfterFailureAt: new Date().toISOString() },
+        { ex: RECORD_TTL_SECONDS },
+      );
+    }
+    return null;
+  }
   if (!record.signedInAt) {
     await kv.set(
       key,

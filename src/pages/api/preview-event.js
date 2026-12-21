@@ -2,6 +2,7 @@ import { incrementWindow } from "@/lib/kv";
 import { getRequestClientIp } from "@/lib/playlists/playlist-security";
 import {
   isPreviewStep,
+  recordImportFailure,
   recordPreviewStart,
   recordPreviewStep,
 } from "@/lib/preview-funnel-store";
@@ -33,7 +34,8 @@ export default async function handler(req, res) {
   if (
     !body ||
     typeof body !== "object" ||
-    (body.event !== "started" && !isPreviewStep(body.event)) ||
+    (!["started", "failed"].includes(body.event) &&
+      !isPreviewStep(body.event)) ||
     JSON.stringify(body).length > MAX_BODY_BYTES
   ) {
     return res.status(400).end();
@@ -42,6 +44,7 @@ export default async function handler(req, res) {
   try {
     if (await isThrottled(req)) return res.status(429).end();
     if (body.event === "started") await recordPreviewStart(body);
+    else if (body.event === "failed") await recordImportFailure(body);
     else await recordPreviewStep(body);
   } catch (error) {
     console.error("Preview funnel event failed:", error);

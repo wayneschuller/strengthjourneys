@@ -99,12 +99,15 @@ const pct = (n, d) => (d ? `${Math.round((n / d) * 100)}%` : "-");
 
 // --- Previews (anonymous) ----------------------------------------------------
 const previewPattern = useDev ? "sj:preview:dev:*" : "sj:preview:*";
-const previews = (
+const records = (
   await scanValues(
     previewPattern,
     (key) => useDev || !key.startsWith("sj:preview:dev:"),
   )
-).filter((p) => p?.firstStartedAt && day(p.firstStartedAt) >= since);
+).filter(Boolean);
+const previews = records.filter(
+  (p) => p.firstStartedAt && day(p.firstStartedAt) >= since,
+);
 
 const signedIn = previews.filter((p) => p.signedInAt);
 console.log(
@@ -141,6 +144,33 @@ console.log(
 console.log(
   `  time in preview before sign-in: ${summarise(signedIn.map((p) => hours(p.firstStartedAt, p.signedInAt)))}`,
 );
+
+// --- Files turned away ------------------------------------------------------
+// Signed-out visitors only, tracked from 2026-12-22. A visitor's last five
+// failed files are kept, so the breakdowns can add up to less than the total.
+const failed = records.filter(
+  (p) => p.lastFailedAt && day(p.lastFailedAt) >= since,
+);
+console.log(
+  `\nVisitors with a file we could not read (tracked from 2026-12-22): ${failed.length}`,
+);
+if (failed.length) {
+  const files = failed
+    .flatMap((p) => p.failedFiles || [])
+    .filter((file) => day(file.at) >= since);
+  const workedLater = failed.filter((p) => p.lastStartedAt > p.firstFailedAt);
+  console.log(`  files turned away: ${files.length}`);
+  console.log(`  by reason: ${tally(files, (f) => f.reason)}`);
+  console.log(`  by app matched: ${tally(files, (f) => f.source)}`);
+  console.log(`  by kind of file: ${tally(files, (f) => f.fileKind)}`);
+  console.log(`  by page: ${tally(files, (f) => f.page)}`);
+  console.log(
+    `  saw a preview afterwards: ${workedLater.length} (${pct(workedLater.length, failed.length)})`,
+  );
+  console.log(
+    `  never saw one: ${failed.filter((p) => !p.firstStartedAt).length}, of whom signed in anyway: ${failed.filter((p) => p.signedInAfterFailureAt).length}`,
+  );
+}
 
 // --- The athletes they became ---------------------------------------------
 const users = (

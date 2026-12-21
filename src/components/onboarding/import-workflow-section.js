@@ -724,14 +724,6 @@ export function ImportWorkflowSection({
     async (file) => {
       if (!file) return;
       journey("file");
-      const ext = file.name.split(".").pop()?.toLowerCase();
-      if (!["csv", "txt", "xls", "xlsx"].includes(ext)) {
-        journey("invalid_file");
-        setImportError(
-          "Unsupported file type. Please use a .csv, .xls, or .xlsx file.",
-        );
-        return;
-      }
 
       setImporting(true);
       setImportError(null);
@@ -746,7 +738,11 @@ export function ImportWorkflowSection({
           description: `Parsed ${count} entries from ${formatName} format.${skippedNote}`,
         });
       } catch (err) {
-        journey("import_error");
+        journey(
+          err.importFailure?.reason === "file_type"
+            ? "invalid_file"
+            : "import_error",
+        );
         setImportError(err.message);
       } finally {
         setImporting(false);

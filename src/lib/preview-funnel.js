@@ -5,7 +5,8 @@
  *
  * What leaves the browser: a random id, the source (an import format id such
  * as "hevy" or "quick-entry"), the page path, and, on the way to sign-in, the
- * step reached and the button's short cta tag. Never lifts, file names or
+ * step reached and the button's short cta tag. A file that could not be read
+ * sends why, the app it matched if any, and its kind ("pdf"). Never lifts, file names or
  * anything about the person. At sign-in the id rides in the sign-in source
  * cookie, so the athlete's record can say when their preview began and the
  * funnel can be read end to end. See lib/preview-funnel-store.js.
@@ -56,6 +57,46 @@ export function notePreviewStarted({ source }) {
       id,
       event: "started",
       source: source || "unknown",
+      page: window.location.pathname,
+    }),
+    keepalive: true,
+  }).catch(() => {});
+}
+
+// Kinds of file worth telling apart. Only the kind leaves the browser, and
+// anything not listed is "other", since an odd ending could be personal.
+const FILE_KINDS = new Set(
+  "csv txt xls xlsx pdf json zip numbers ods tsv xml html image".split(" "),
+);
+const IMAGE_ENDING = /^(png|jpe?g|heic|webp|gif)$/;
+
+export function cleanFileKind(value) {
+  const ending = String(value || "").toLowerCase();
+  if (IMAGE_ENDING.test(ending)) return "image";
+  return FILE_KINDS.has(ending) ? ending : "other";
+}
+
+/**
+ * Fire and forget: a file was turned away, so no preview started. The file's
+ * name is only read here for its ending and is never sent.
+ */
+export function noteImportFailed({ reason, formatId, fileName }) {
+  if (typeof window === "undefined") return;
+  const id = ensurePreviewVisitorId();
+  if (!id) return;
+  fetch("/api/preview-event", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      id,
+      event: "failed",
+      reason: reason || "unreadable",
+      source: formatId || null,
+      fileKind: cleanFileKind(
+        String(fileName || "")
+          .split(".")
+          .pop(),
+      ),
       page: window.location.pathname,
     }),
     keepalive: true,

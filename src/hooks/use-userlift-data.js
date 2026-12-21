@@ -11,7 +11,7 @@ import {
 } from "react";
 import { useSessionJourney } from "@/hooks/use-session-journey";
 import { useSession } from "next-auth/react";
-import { notePreviewStarted } from "@/lib/preview-funnel";
+import { noteImportFailed, notePreviewStarted } from "@/lib/preview-funnel";
 import useSWR from "swr";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import {
@@ -443,6 +443,15 @@ export const UserLiftingDataProvider = ({ children, demoAnchorDate }) => {
 
   const importFile = useCallback(
     async (file) => {
+      const result = await parseImportedFile(file, {
+        preferredUnit: readChosenUnitPreference(),
+      }).catch((error) => {
+        // Only strangers are in the funnel, as with a preview that works.
+        if (authStatus === "unauthenticated") {
+          noteImportFailed({ ...error?.importFailure, fileName: file?.name });
+        }
+        throw error;
+      });
       const {
         data: parsed,
         formatId,
@@ -450,9 +459,7 @@ export const UserLiftingDataProvider = ({ children, demoAnchorDate }) => {
         diagnostics,
         bodyweightEntries,
         ownSpreadsheet,
-      } = await parseImportedFile(file, {
-        preferredUnit: readChosenUnitPreference(),
-      });
+      } = result;
       const processed = storeImportedPreview({
         entries: parsed,
         formatName,
@@ -475,7 +482,7 @@ export const UserLiftingDataProvider = ({ children, demoAnchorDate }) => {
         bodyweightEntries: bodyweightEntries ?? [],
       };
     },
-    [storeImportedPreview],
+    [storeImportedPreview, authStatus],
   );
 
   // Lifts an athlete typed in rather than a file: the same preview, so every

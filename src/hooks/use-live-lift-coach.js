@@ -22,14 +22,14 @@
  * for, and holds the tile's place while a new one is on its way.
  *
  * While the coach is tried, each ask also goes to the compare model (see
- * lib/ai/log-coach-models.js) with the same facts. Its line and next set are
- * kept beside Sonnet's as `compare` and shown labeled; only Sonnet's line
- * sets the day's goal and is carried into the next ask.
+ * lib/ai/log-coach-models.js) with the same facts. Its line, next set and
+ * goal are kept beside Sonnet's as `compare` and shown labeled; only
+ * Sonnet's line and goal are carried into the next ask.
  *
  * @param {Object} args
  * @param {string|null} args.coachKey Sheet, day and units, or null when inactive.
  * @param {Record<string, string>} args.signatures liftType -> getLiftSetsSignature.
- * @param {(liftType: string, previous: Object) => { context: string, liftingContext?: string, wantGoal?: boolean } | null} args.buildContext
+ * @param {(liftType: string, previous: Object) => { context: string, liftingContext?: string, wantGoal?: boolean, canHaveGoal?: boolean } | null} args.buildContext
  *   previous holds today's goal and the last comment when sets were appended.
  * @param {(liftType: string, goal: Object) => Object|null} [args.checkGoal]
  *   Turns a goal from the server into { nextTopSet, coachReason, unit }, or
@@ -38,6 +38,7 @@
  *   Turns a suggested next set into { reps, weight }, or null.
  * @returns {{ lines: Record<string, { text: string, loading: boolean, model: string|null, compare: { text: string, loading: boolean, model: string|null }|null }>,
  *   goals: Record<string, Object>,
+ *   compareGoals: Record<string, Object>,
  *   nextSets: Record<string, { set: Object|null, pending: boolean, compareSet: Object|null, compareModel: string|null }>,
  *   setHidden: (liftType: string, hidden: boolean) => void }}
  */
@@ -118,10 +119,11 @@ export function useLiveLiftCoach({
     };
   }, [coachKey]);
 
-  // The compare model's line for the same facts. It never sets a goal, and
-  // shares the main ask's abort, so a newer set cancels both.
+  // The compare model's line for the same facts. It is asked for a goal
+  // when Sonnet is, keeps its own all day, and shares the main ask's
+  // abort, so a newer set cancels both.
   const askCompare = useCallback(
-    async (liftType, sig, body, controller) => {
+    async (liftType, sig, body, controller, wantGoal) => {
       setComparing((prev) => ({ ...prev, [liftType]: true }));
       try {
         const response = await fetch("/api/log-coach/lift", {
@@ -129,20 +131,25 @@ export function useLiveLiftCoach({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             ...body,
-            wantGoal: false,
+            wantGoal,
             modelId: LOG_COACH_COMPARE_MODEL_ID,
           }),
           signal: controller.signal,
         });
         if (!response.ok) return;
-        const { text, nextSet, model } = await response.json();
+        const { text, nextSet, goal, model } = await response.json();
         if (controller.signal.aborted) return;
         const checkedNext =
           nextSet && checkNextSetRef.current
             ? checkNextSetRef.current(liftType, nextSet)
             : null;
+        const checkedGoal =
+          goal && checkGoalRef.current
+            ? checkGoalRef.current(liftType, goal)
+            : null;
         setLines((prev) => {
           const line = prev[liftType] ?? { sig: "", text: "" };
+          const compareModel = model ?? LOG_COACH_COMPARE_MODEL_ID;
           const next = {
             ...prev,
             [liftType]: {
@@ -151,8 +158,11 @@ export function useLiveLiftCoach({
                 sig,
                 text: text ?? "",
                 nextSet: checkedNext,
-                model: model ?? LOG_COACH_COMPARE_MODEL_ID,
+                model: compareModel,
               },
+              compareGoal: checkedGoal
+                ? { ...checkedGoal, model: compareModel }
+                : (line.compareGoal ?? null),
             },
           };
           writeStore(coachKey, next);
@@ -189,11 +199,15 @@ export function useLiveLiftCoach({
       const controller = new AbortController();
       abortsRef.current[liftType] = controller;
       setLoading((prev) => ({ ...prev, [liftType]: true }));
+      const { canHaveGoal, ...facts } = payload;
       const body = {
-        ...payload,
+        ...facts,
         today: new Intl.DateTimeFormat("en-CA").format(new Date()),
       };
-      askCompare(liftType, sig, body, controller);
+      // The compare model asks for its own goal until it has one.
+      const wantCompareGoal =
+        !previous?.compareGoal && Boolean(payload.wantGoal || canHaveGoal);
+      askCompare(liftType, sig, body, controller, wantCompareGoal);
       try {
         const response = await fetch("/api/log-coach/lift", {
           method: "POST",
@@ -223,6 +237,7 @@ export function useLiveLiftCoach({
               goal: checked ?? prev[liftType]?.goal ?? null,
               hidden: isHidden(prev[liftType]),
               compare: prev[liftType]?.compare ?? null,
+              compareGoal: prev[liftType]?.compareGoal ?? null,
             },
           };
           writeStore(coachKey, next);
@@ -284,10 +299,12 @@ export function useLiveLiftCoach({
   // all day.
   const visible = {};
   const goals = {};
+  const compareGoals = {};
   const nextSets = {};
   if (coachKey && loadedKey === coachKey) {
     for (const [liftType, line] of Object.entries(lines)) {
       if (line?.goal) goals[liftType] = line.goal;
+      if (line?.compareGoal) compareGoals[liftType] = line.compareGoal;
     }
     for (const [liftType, sig] of Object.entries(signatures ?? {})) {
       const line = lines[liftType];
@@ -333,7 +350,7 @@ export function useLiveLiftCoach({
       }
     }
   }
-  return { lines: visible, goals, nextSets, setHidden };
+  return { lines: visible, goals, compareGoals, nextSets, setHidden };
 }
 
 // "dismissed" is the old word, from before a line could be opened again.

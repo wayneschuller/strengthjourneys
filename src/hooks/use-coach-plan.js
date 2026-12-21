@@ -309,11 +309,20 @@ async function loadPlan({
 export function useTodaysCoachPlanByLift({ rulesPlan, enabled }) {
   return useMemo(() => {
     const byLift = new Map();
-    if (!enabled || rulesPlan?.source !== "coach")
-      return { byLift, note: null };
-    for (const lift of rulesPlan.lifts.slice(0, rulesPlan.coachLiftCount)) {
-      byLift.set(lift.liftType, lift);
+    // The compare model's targets, shown beside Sonnet's on each lift.
+    const compareByLift = new Map();
+    if (!enabled) return { byLift, compareByLift, note: null };
+    for (const lift of rulesPlan?.comparePlan?.lifts ?? []) {
+      compareByLift.set(lift.liftType, {
+        ...lift,
+        model: rulesPlan.comparePlan.model,
+      });
     }
-    return { byLift, note: rulesPlan.coachNote };
+    if (rulesPlan?.source !== "coach")
+      return { byLift, compareByLift, note: null };
+    for (const lift of rulesPlan.lifts.slice(0, rulesPlan.coachLiftCount)) {
+      byLift.set(lift.liftType, { ...lift, model: rulesPlan.coachModel });
+    }
+    return { byLift, compareByLift, note: rulesPlan.coachNote };
   }, [enabled, rulesPlan]);
 }

@@ -16,22 +16,52 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 
 import { reachedCoachGoal } from "@/lib/ai/coach-session";
 import { cn } from "@/lib/utils";
-import { getLogCoachModelShortLabel } from "@/lib/ai/log-coach-models";
+import {
+  LOG_COACH_COMPARE_MODEL_ID,
+  LOG_COACH_PRIMARY_MODEL_ID,
+  getLogCoachModelShortLabel,
+} from "@/lib/ai/log-coach-models";
 import { formatNextUpSet } from "@/components/log/big-four-next-up-utils";
 
 /**
  * Today's AI goal for a lift, at the top of its block under the header: the
  * top set to work up to, asked as a question, and its reason. It stays all
- * session; the live line under the sets coaches toward it.
+ * session; the live line under the sets coaches toward it. While the coach
+ * is tried, the compare model's goal sits under Sonnet's, each labeled.
  */
-export function CoachGoalLine({ goal, sets }) {
+export function CoachGoalLine({ goal, compareGoal, sets }) {
+  if (!goal && !compareGoal) return null;
+  return (
+    <>
+      <GoalRow
+        goal={goal}
+        sets={sets}
+        defaultModel={LOG_COACH_PRIMARY_MODEL_ID}
+      />
+      <GoalRow
+        goal={compareGoal}
+        sets={sets}
+        defaultModel={LOG_COACH_COMPARE_MODEL_ID}
+        compact={Boolean(goal)}
+      />
+    </>
+  );
+}
+
+function GoalRow({ goal, sets, defaultModel, compact = false }) {
   const target = goal ? formatNextUpSet(goal.nextTopSet, goal.unit) : null;
   if (!target) return null;
   const reached = reachedCoachGoal(goal, sets);
   return (
-    <p className="bg-muted/50 mx-3 mt-3 flex items-start gap-2 rounded-lg px-3 py-2 text-sm sm:mx-4 md:mx-5">
+    <p
+      className={cn(
+        "bg-muted/50 mx-3 flex items-start gap-2 rounded-lg px-3 py-2 text-sm sm:mx-4 md:mx-5",
+        compact ? "mt-1.5" : "mt-3",
+      )}
+    >
       <LogCoachAvatar celebrate={reached} />
       <span className="flex-1">
+        <ModelLabel model={goal.model ?? defaultModel} />
         <span className="font-medium">
           {reached
             ? `AI target reached · ${target}`

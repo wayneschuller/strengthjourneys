@@ -933,11 +933,14 @@ export default function LogSessionPage({
     [sessionLiftsWithPending],
   );
   // Today's plan for each lift in it, kept on the lift once started.
-  const { byLift: coachPlanByLift, note: coachPlanNote } =
-    useTodaysCoachPlanByLift({
-      rulesPlan: nextLiftPlan,
-      enabled: hasLogCoach && hasLinkedSheet && isToday,
-    });
+  const {
+    byLift: coachPlanByLift,
+    compareByLift: comparePlanByLift,
+    note: coachPlanNote,
+  } = useTodaysCoachPlanByLift({
+    rulesPlan: nextLiftPlan,
+    enabled: hasLogCoach && hasLinkedSheet && isToday,
+  });
   const heaviestByLift = useMemo(
     () => getHeaviestByLift(parsedData, isMetric),
     [parsedData, isMetric],
@@ -992,6 +995,8 @@ export default function LogSessionPage({
             }),
             // Only a lift with some history can be given a weight to aim for.
             wantGoal: !goal && Boolean(heaviestByLift[liftType]),
+            // For the compare model, which asks for its own goal.
+            canHaveGoal: Boolean(heaviestByLift[liftType]),
           }
         : null;
     },
@@ -1322,6 +1327,10 @@ export default function LogSessionPage({
                                     goal={
                                       coachPlanByLift.get(liftType) ??
                                       liveCoach.goals[liftType]
+                                    }
+                                    compareGoal={
+                                      comparePlanByLift.get(liftType) ??
+                                      liveCoach.compareGoals[liftType]
                                     }
                                   />
                                 }

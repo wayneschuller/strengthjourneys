@@ -863,11 +863,13 @@ export function LiftBlock({
  * is held by a quiet placeholder, so no tile moves under a thumb. Every tile
  * keeps equal weight: the AI's is marked, never ranked.
  *
- * While the coach is tried, the compare model's next set (see
+ * When one is set, the compare model's next set (see
  * lib/ai/log-coach-models.js) is offered the same way, in the place before
- * Sonnet's, and each AI tile names its model. A set both models chose is one
- * tile naming both. Telemetry tells them apart by kind: Sonnet's stay
- * "ai-...", the compare model's are "ds-...", and a shared one "ai-ds-...".
+ * the coach's, and each AI tile names its model. A set both models chose is one
+ * tile naming both. Telemetry tells them apart by kind: DeepSeek
+ * Flash's are "ds-...", as they were while it was the compare model. Sonnet's
+ * were "ai-..." and shared ones "ai-ds-..." until Dec 22 2026; a compare
+ * model now takes "ai-...".
  */
 function withAiNextSetTile(
   state,
@@ -892,7 +894,7 @@ function withAiNextSetTile(
       : null;
   const primary = toTile(aiNextSet.set);
   const compare = toTile(aiNextSet.compareSet);
-  const sonnet = getLogCoachModelShortLabel(LOG_COACH_PRIMARY_MODEL_ID);
+  const coach = getLogCoachModelShortLabel(LOG_COACH_PRIMARY_MODEL_ID);
   const other = getLogCoachModelShortLabel(
     aiNextSet.compareModel ?? LOG_COACH_COMPARE_MODEL_ID,
   );
@@ -924,10 +926,10 @@ function withAiNextSetTile(
       unitType,
     });
   };
-  if (both) pick(primary, "ai-ds", `${sonnet} + ${other}`);
+  if (both) pick(primary, "ai-ds", `${coach} + ${other}`);
   else {
-    if (compare) pick(compare, "ds", other);
-    if (primary) pick(primary, "ai", sonnet);
+    if (compare) pick(compare, "ai", other);
+    if (primary) pick(primary, "ds", coach);
   }
   const pending =
     !primary && aiNextSet.pending

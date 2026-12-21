@@ -10,9 +10,9 @@
  * up, the rules plan shows unchanged. Logging today keeps the plan,
  * with each lift already logged today marked doneToday.
  *
- * While the coach is tried, the compare model (lib/ai/log-coach-models.js)
+ * When one is set, the compare model (lib/ai/log-coach-models.js)
  * writes its own plan from the same facts, kept apart under its own key and
- * returned as `comparePlan` to show beside Sonnet's. It never drives the
+ * returned as `comparePlan` to show beside the coach's. It never drives the
  * cards or the lift blocks' targets.
  *
  * @param {Object} args
@@ -193,7 +193,9 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
     swrOptions,
   );
   const { data: compareCoach } = useSWR(
-    planKey ? [...planKey, LOG_COACH_COMPARE_MODEL_ID] : null,
+    planKey && LOG_COACH_COMPARE_MODEL_ID
+      ? [...planKey, LOG_COACH_COMPARE_MODEL_ID]
+      : null,
     () =>
       fetchPlan(
         LOCAL_STORAGE_KEYS.LOG_COACH_PLAN_COMPARE,
@@ -272,7 +274,7 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
 /**
  * The coach's plan for the session after today's, once the lifter has
  * trained today: the day to lift again, a note for the days between, and
- * the lifts with targets. Sonnet and the compare model each write one (see
+ * the lifts with targets. The compare model, when set, writes one too (see
  * lib/ai/log-coach-models.js), kept for the day in localStorage and asked
  * again only when today's lifts change. Null for anyone without the coach.
  *
@@ -370,7 +372,9 @@ export function useCoachNextSession({ rulesPlan, referenceDate, rhythm }) {
     swrOptions,
   );
   const compare = useSWR(
-    key ? [...key, LOG_COACH_COMPARE_MODEL_ID] : null,
+    key && LOG_COACH_COMPARE_MODEL_ID
+      ? [...key, LOG_COACH_COMPARE_MODEL_ID]
+      : null,
     () =>
       fetchPlan(
         LOCAL_STORAGE_KEYS.LOG_COACH_NEXT_PLAN_COMPARE,
@@ -520,7 +524,7 @@ async function loadPlan({
 export function useTodaysCoachPlanByLift({ rulesPlan, enabled }) {
   return useMemo(() => {
     const byLift = new Map();
-    // The compare model's targets, shown beside Sonnet's on each lift.
+    // The compare model's targets, shown beside the coach's on each lift.
     const compareByLift = new Map();
     if (!enabled) return { byLift, compareByLift, note: null };
     for (const lift of rulesPlan?.comparePlan?.lifts ?? []) {

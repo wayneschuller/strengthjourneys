@@ -241,8 +241,8 @@ export function BigFourNextUp({
 
 /**
  * The compare model's plan from the same facts (see
- * lib/ai/log-coach-models.js), under Sonnet's while the coach is tried: its
- * heading and note, then its lifts as the same cards Sonnet's get, so the
+ * lib/ai/log-coach-models.js), under the coach's when one is set: its
+ * heading and note, then its lifts as the same cards the coach's get, so the
  * two can be judged side by side and either started.
  */
 function ComparePlan({

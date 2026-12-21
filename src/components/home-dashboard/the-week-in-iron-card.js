@@ -1555,7 +1555,7 @@ function getNextStepCopy(stats, streakStats, boundaries, weeklySessionRows) {
 
 // After today's session: a word on recovery and a good day for the next
 // one, from the athlete's usual gap between sessions. With the AI coach,
-// its plans for the next session (Sonnet and the compare model) instead.
+// its plans for the next session (one per model) instead.
 function NextSessionPrompt({ referenceDate, dashboardStage, sessionDates }) {
   const rulesPlan = useRulesLiftPlan({ referenceDate, dashboardStage });
   const rhythm = useMemo(

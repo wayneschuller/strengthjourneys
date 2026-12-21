@@ -21,10 +21,7 @@ import {
   findChatModel,
   resolveChatModelId,
 } from "@/lib/ai/chat-model-catalog";
-import {
-  LOG_COACH_COMPARE_MODEL,
-  LOG_COACH_PRIMARY_MODEL_ID,
-} from "@/lib/ai/log-coach-models";
+import { LOG_COACH_PRIMARY_MODEL } from "@/lib/ai/log-coach-models";
 
 // Anthropic, DeepSeek and Meta have no key of their own: they are reached
 // through the Vercel AI Gateway, which bills every provider to one credit balance.
@@ -99,25 +96,24 @@ export function getChatModel(requestedId, { isSignedIn = false } = {}) {
 
 /**
  * The model for one of the gated /log coach endpoints: the chat catalog
- * model asked for, the compare model (lib/ai/log-coach-models.js), or the
- * shared primary model. Coach lifters are always signed in.
+ * model asked for, or the coach's own (lib/ai/log-coach-models.js). Without
+ * a gateway key the fallback chat model answers. Coach lifters are always
+ * signed in.
  *
  * @param {unknown} requestedId From the request body; anything unknown means the default.
  */
 export function getLogCoachModel(requestedId) {
-  if (requestedId === LOG_COACH_COMPARE_MODEL.id) {
-    if (!process.env.AI_GATEWAY_API_KEY) return null;
-    return {
-      id: LOG_COACH_COMPARE_MODEL.id,
-      model: gateway(LOG_COACH_COMPARE_MODEL.gatewayId),
-      reasoning: "none",
-    };
+  if (typeof requestedId === "string" && findChatModel(requestedId)) {
+    return getChatModel(requestedId, { isSignedIn: true });
   }
-  const id =
-    typeof requestedId === "string" && findChatModel(requestedId)
-      ? requestedId
-      : LOG_COACH_PRIMARY_MODEL_ID;
-  return getChatModel(id, { isSignedIn: true });
+  if (!process.env.AI_GATEWAY_API_KEY) {
+    return getFallbackChatModel({ isSignedIn: true });
+  }
+  return {
+    id: LOG_COACH_PRIMARY_MODEL.id,
+    model: gateway(LOG_COACH_PRIMARY_MODEL.gatewayId),
+    reasoning: "none",
+  };
 }
 
 /**

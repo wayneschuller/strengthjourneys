@@ -21,10 +21,10 @@
  * the add-set tiles, only while the sets on screen are the ones it was made
  * for, and holds the tile's place while a new one is on its way.
  *
- * While the coach is tried, each ask also goes to the compare model (see
+ * When one is set, each ask also goes to the compare model (see
  * lib/ai/log-coach-models.js) with the same facts. Its line, next set and
- * goal are kept beside Sonnet's as `compare` and shown labeled; only
- * Sonnet's line and goal are carried into the next ask.
+ * goal are kept beside the coach's as `compare` and shown labeled; only
+ * the coach's line and goal are carried into the next ask.
  *
  * @param {Object} args
  * @param {string|null} args.coachKey Sheet, day and units, or null when inactive.
@@ -129,7 +129,7 @@ export function useLiveLiftCoach({
   }, [coachKey, scope]);
 
   // The compare model's line for the same facts. It is asked for a goal
-  // when Sonnet is, keeps its own all day, and shares the main ask's
+  // when the coach is, keeps its own all day, and shares the main ask's
   // abort, so a newer set cancels both.
   const askCompare = useCallback(
     async (liftType, sig, body, controller, wantGoal) => {
@@ -216,7 +216,9 @@ export function useLiveLiftCoach({
       // The compare model asks for its own goal until it has one.
       const wantCompareGoal =
         !previous?.compareGoal && Boolean(payload.wantGoal || canHaveGoal);
-      askCompare(liftType, sig, body, controller, wantCompareGoal);
+      if (LOG_COACH_COMPARE_MODEL_ID) {
+        askCompare(liftType, sig, body, controller, wantCompareGoal);
+      }
       try {
         const response = await fetch("/api/log-coach/lift", {
           method: "POST",
@@ -280,7 +282,9 @@ export function useLiveLiftCoach({
       clearTimeout(timersRef.current[liftType]);
       // Pending from now: the old line fades until the new one lands.
       setLoading((prev) => ({ ...prev, [liftType]: true }));
-      setComparing((prev) => ({ ...prev, [liftType]: true }));
+      if (LOG_COACH_COMPARE_MODEL_ID) {
+        setComparing((prev) => ({ ...prev, [liftType]: true }));
+      }
       timersRef.current[liftType] = setTimeout(() => {
         delete timersRef.current[liftType];
         ask(liftType, sig);

@@ -25,9 +25,15 @@ import { Button } from "@/components/ui/button";
 import { CHAT_MODELS, PROVIDER_NAMES } from "@/lib/ai/chat-model-catalog";
 import { CoachVote } from "@/components/log/coach-vote";
 import {
-  LOG_COACH_COMPARE_MODEL,
+  LOG_COACH_PRIMARY_MODEL,
   findLogCoachModel,
 } from "@/lib/ai/log-coach-models";
+
+// Sonnet is left out: many times the price (see lib/ai/log-coach-models.js).
+const REVIEW_MODELS = [
+  LOG_COACH_PRIMARY_MODEL,
+  ...CHAT_MODELS.filter(({ id }) => !id.startsWith("claude-sonnet")),
+];
 
 /**
  * @param {Object} props
@@ -95,7 +101,7 @@ export function CoachReviewPanel({
           Add a review from another model
         </p>
         <div className="flex flex-wrap gap-2">
-          {[...CHAT_MODELS, LOG_COACH_COMPARE_MODEL].map((entry) => (
+          {REVIEW_MODELS.map((entry) => (
             <Button
               key={entry.id}
               type="button"

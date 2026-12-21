@@ -4,8 +4,8 @@
  * fresh one is on its way. It can be folded to a small "AI coaching tip" row
  * and opened again; new lines keep coming while it is folded. It sits above the suggestion tiles and never marks one of them.
  *
- * While the coach is tried, each line carries a small label naming its model,
- * and the compare model's line for the same sets sits under Sonnet's (see
+ * Each line carries a small label naming its model, and when a compare model
+ * is set its line for the same sets sits under the coach's (see
  * lib/ai/log-coach-models.js).
  *
  * The lift's goal for the day (CoachGoalLine) sits at the top of the block,
@@ -27,8 +27,8 @@ import { CoachVote } from "@/components/log/coach-vote";
 /**
  * Today's AI goal for a lift, at the top of its block under the header: the
  * top set to work up to, asked as a question, and its reason. It stays all
- * session; the live line under the sets coaches toward it. While the coach
- * is tried, the compare model's goal sits under Sonnet's, each labeled.
+ * session; the live line under the sets coaches toward it. A compare
+ * model's goal, when one is set, sits under the coach's, each labeled.
  */
 export function CoachGoalLine({ goal, compareGoal, sets }) {
   if (!goal && !compareGoal) return null;
@@ -142,7 +142,7 @@ function CompareLine({ line }) {
 
 function LiveLine({ line, onToggle }) {
   const { text, loading, model } = line;
-  // Sonnet had nothing to say while the compare model did.
+  // The coach had nothing to say while the compare model did.
   if (!text && !loading) return null;
   if (!text) {
     return (

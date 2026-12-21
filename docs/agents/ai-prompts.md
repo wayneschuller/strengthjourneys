@@ -132,7 +132,7 @@ one account) and is set with:
     node scripts/log-coach-prompt.mjs show review|reviewPast|lift
 
 `lift` is the live line under each lift on today's session
-(`sj:ai:log-coach:lift-prompt`, `/api/log-coach/lift`, Sonnet, own daily cap;
+(`sj:ai:log-coach:lift-prompt`, `/api/log-coach/lift`, own daily cap;
 it reads the same full training summary as the review).
 Its context (`src/lib/ai/lift-coach-context.js`) states the comparisons
 itself, what the set just logged beats or ties and how today's top set sits

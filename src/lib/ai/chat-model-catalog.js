@@ -101,18 +101,6 @@ export const CHAT_MODELS = [
     access: "everyone",
   },
   {
-    id: "claude-sonnet-5.6",
-    label: "Claude Sonnet 5.6",
-    provider: "anthropic",
-    gatewayId: "anthropic/claude-sonnet-5.6",
-    // The lowest effort advertised by Gateway for Sonnet 5.6.
-    reasoning: "low",
-    blurb: "The model behind live coaching tips and training plans",
-    openWeights: false,
-    cost: "Highest cost",
-    access: "signed-in",
-  },
-  {
     id: "claude-sonnet-5.5",
     label: "Claude Sonnet 5.5",
     provider: "anthropic",
@@ -201,6 +189,7 @@ export function canUseChatModel(model, isSignedIn) {
 // remembered pick carries over instead of falling back to the default.
 const REPLACED_CHAT_MODEL_IDS = {
   "deepseek-v4-flash-0731": "deepseek-v4.1-flash-1017",
+  "claude-sonnet-5.6": "claude-sonnet-5.5",
 };
 
 /**

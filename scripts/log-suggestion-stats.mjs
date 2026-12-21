@@ -94,7 +94,8 @@ for (const [kind, row] of [...kinds.entries()].sort(
 // the sets added while one was on offer, how many were the AI's set, another
 // tile, or typed. Its kind is ai-next, or ai-<rule> when it marked a rules
 // tile offering the same set.
-const isAiKind = (kind) => typeof kind === "string" && kind.startsWith("ai-");
+// DeepSeek Flash's tiles are ds-, the coach's own since Dec 22 2026.
+const isAiKind = (kind) => /^(ai|ds)-/.test(kind ?? "");
 const withAi = records.filter((record) =>
   record.offered.some((button) => isAiKind(button.kind)),
 );

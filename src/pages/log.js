@@ -984,7 +984,7 @@ export default function LogSessionPage({
             }),
             // Only a lift with some history can be given a weight to aim for.
             wantGoal: !goal && Boolean(heaviestByLift[liftType]),
-            // For the compare model, which asks for its own goal.
+            // For a compare model, which asks for its own goal.
             canHaveGoal: Boolean(heaviestByLift[liftType]),
           }
         : null;

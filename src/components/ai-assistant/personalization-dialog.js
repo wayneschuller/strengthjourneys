@@ -37,7 +37,6 @@ import { openSheetSetupDialog } from "@/lib/sheet/open-sheet-setup";
 import {
   getLogCoachModelShortLabel,
   LOG_COACH_PRIMARY_MODEL_ID,
-  LOG_COACH_COMPARE_MODEL_ID,
 } from "@/lib/ai/log-coach-models";
 
 export function PersonalizationDialog({ inputs, surface = "chat" }) {
@@ -155,10 +154,10 @@ function SharingChoices({ inputs, dataSource, coach }) {
                     {turnsOnCoach
                       ? "Turn on AI coaching below to let"
                       : "When on,"}{" "}
-                    {getLogCoachModelShortLabel(LOG_COACH_PRIMARY_MODEL_ID)} and{" "}
-                    {getLogCoachModelShortLabel(LOG_COACH_COMPARE_MODEL_ID)}{" "}
-                    automatically use this sheet’s summary and session details
-                    for plans and live tips. You can also ask for a review.
+                    {getLogCoachModelShortLabel(LOG_COACH_PRIMARY_MODEL_ID)}{" "}
+                    automatically {turnsOnCoach ? "use" : "uses"} this sheet’s
+                    summary and session details for plans and live tips. You can
+                    also ask for a review.
                   </>
                 )}
               </p>

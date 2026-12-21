@@ -33,8 +33,30 @@ import { CoachVote } from "@/components/log/coach-vote";
  *
  * `pending` holds the row's place while a lift outside today's plan waits
  * for its first answer, so the goal doesn't push the sets down as it lands.
+ * `firstTime` is a lift the log has never held before today: there is nothing
+ * to base a target on, so a fixed line stands in its place.
  */
-export function CoachGoalLine({ goal, compareGoal, sets, pending = false }) {
+export function CoachGoalLine({
+  goal,
+  compareGoal,
+  sets,
+  pending = false,
+  firstTime = false,
+}) {
+  if (!goal && !compareGoal && firstTime) {
+    return (
+      <p className="bg-muted/50 mx-3 mt-3 flex items-start gap-2 rounded-lg px-3 py-2 text-sm sm:mx-4 md:mx-5">
+        <LogCoachAvatar />
+        <span className="flex-1">
+          <span className="font-medium">First time logging this lift.</span>
+          <span className="text-muted-foreground">
+            {" "}
+            Build up until it feels like work.
+          </span>
+        </span>
+      </p>
+    );
+  }
   if (!goal && !compareGoal) {
     return pending ? (
       <p

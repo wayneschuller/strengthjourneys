@@ -22,7 +22,10 @@ import { getActivePromptEdition } from "@/lib/ai/prompt-editions";
 import { getChatModel, getFallbackChatModel } from "@/lib/ai/models";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/pages/api/auth/[...nextauth]";
-import { MAX_CHAT_METADATA_CHARS as MAX_METADATA_CHARS } from "@/lib/ai/chat-metadata-limit";
+import {
+  MAX_CHAT_MESSAGE_CHARS as MAX_MESSAGE_CHARS,
+  MAX_CHAT_METADATA_CHARS as MAX_METADATA_CHARS,
+} from "@/lib/ai/chat-metadata-limit";
 import {
   MAX_OUTPUT_TOKENS,
   SYSTEM_PROMPT,
@@ -32,7 +35,6 @@ import {
 
 const MAX_MESSAGES = 20;
 const DATA_SOURCES = new Set(["demo", "import", "none", "sheet"]);
-const MAX_MESSAGE_CHARS = 3000;
 const MAX_TOTAL_MESSAGE_CHARS = 12000;
 const ALLOWED_CLIENT_ROLES = new Set(["user", "assistant"]);
 

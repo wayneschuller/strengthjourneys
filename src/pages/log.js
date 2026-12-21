@@ -25,6 +25,7 @@ import {
   buildLiftCoachContext,
   getLiftSetsSignature,
 } from "@/lib/ai/lift-coach-context";
+import { startReviewFollowUpChat } from "@/lib/ai/chat-session";
 import { splitCoachReview, withCoachReview } from "@/lib/session-notes";
 
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
@@ -34,6 +35,7 @@ import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import { getDashboardStage } from "@/lib/home-dashboard/dashboard-stage";
 import { getDemoAnchorDate } from "@/lib/import/sample-parsed-data";
 import {
+  AI_ASSISTANT_PATH,
   buildAiAssistantPromptLink,
   buildLogSessionMeetSummary,
   buildLogSessionPromptSummaries,
@@ -875,6 +877,32 @@ export default function LogSessionPage({
       />
     ) : null;
 
+  // The same date can belong to different logs. A unit switch also
+  // invalidates suggested loads, which the tiles display in the active unit.
+  const coachKey =
+    hasLogCoach && hasLinkedSheet && sheetInfo?.ssid
+      ? JSON.stringify([
+          sheetInfo.ssid,
+          sessionDate,
+          isMetric,
+          LOG_COACH_PRIMARY_MODEL_ID,
+        ])
+      : null;
+  const showCoach = Boolean(coachKey && sessionReviewPrompt);
+
+  // Take a review and its session into the AI Coach chat, nothing sent yet.
+  const openReviewFollowUp = (review) => {
+    if (!startReviewFollowUpChat({ request: sessionReviewPrompt, review })) {
+      toast({
+        title: "The chat could not open",
+        description: "This browser is blocking storage for the site.",
+      });
+      return;
+    }
+    router.push(AI_ASSISTANT_PATH);
+  };
+  const savedCoachReview = splitCoachReview(savedNoteText).coach;
+
   const canWriteNote = canWriteSessionNotes && !previewMode && !isWriteBlocked;
   // SessionNotes draws nothing without a note it could show or write.
   const hasVisibleNote =
@@ -888,25 +916,17 @@ export default function LogSessionPage({
       isToday={isToday}
       onSave={saveSessionNote}
       asAction={asAction}
+      onFollowUp={
+        showCoach && savedCoachReview
+          ? () => openReviewFollowUp(savedCoachReview)
+          : null
+      }
     />
   );
   const sessionNotesBlock = renderSessionNotes(false);
   // A day with lifts keeps its note among the footer actions, under the
   // review; a past day's note leads the session instead (sessionNotesOnTop).
   const notesInFooter = hasSession && !sessionNotesOnTop;
-
-  // The same date can belong to different logs. A unit switch also
-  // invalidates suggested loads, which the tiles display in the active unit.
-  const coachKey =
-    hasLogCoach && hasLinkedSheet && sheetInfo?.ssid
-      ? JSON.stringify([
-          sheetInfo.ssid,
-          sessionDate,
-          isMetric,
-          LOG_COACH_PRIMARY_MODEL_ID,
-        ])
-      : null;
-  const showCoach = Boolean(coachKey && sessionReviewPrompt);
 
   // The live line under each lift: today only, since it coaches a session in
   // progress.
@@ -933,6 +953,15 @@ export default function LogSessionPage({
     () => getHeaviestByLift(parsedData, isMetric),
     [parsedData, isMetric],
   );
+  // What each lift had before today. Today's own first sets are no basis for a
+  // target, and a lift with no earlier rows at all is brand new.
+  const { heaviestBeforeToday, liftsBeforeToday } = useMemo(() => {
+    const earlier = (parsedData ?? []).filter(({ date }) => date < sessionDate);
+    return {
+      heaviestBeforeToday: getHeaviestByLift(earlier, isMetric),
+      liftsBeforeToday: new Set(earlier.map(({ liftType }) => liftType)),
+    };
+  }, [parsedData, sessionDate, isMetric]);
   const checkLiftGoal = useCallback(
     (liftType, goal) =>
       checkCoachGoal(liftType, goal, { heaviestByLift, isMetric }),
@@ -940,8 +969,12 @@ export default function LogSessionPage({
   );
   const checkLiftNextSet = useCallback(
     (liftType, set) =>
-      checkCoachNextSet(liftType, set, { heaviestByLift, isMetric }),
-    [heaviestByLift, isMetric],
+      checkCoachNextSet(liftType, set, {
+        heaviestByLift,
+        isMetric,
+        isFirstDay: !heaviestBeforeToday[liftType],
+      }),
+    [heaviestByLift, heaviestBeforeToday, isMetric],
   );
   // One goal per lift today: the morning suggestion's when it chose the
   // lift, otherwise the one the first live line set. Without
@@ -983,9 +1016,9 @@ export default function LogSessionPage({
               beforeToday: true,
             }),
             // Only a lift with some history can be given a weight to aim for.
-            wantGoal: !goal && Boolean(heaviestByLift[liftType]),
+            wantGoal: !goal && Boolean(heaviestBeforeToday[liftType]),
             // For a compare model, which asks for its own goal.
-            canHaveGoal: Boolean(heaviestByLift[liftType]),
+            canHaveGoal: Boolean(heaviestBeforeToday[liftType]),
           }
         : null;
     },
@@ -993,7 +1026,7 @@ export default function LogSessionPage({
       coachSummaryInputs,
       coachPlanByLift,
       coachPlanNote,
-      heaviestByLift,
+      heaviestBeforeToday,
       isMetric,
       parsedData,
       includeNotes,
@@ -1035,6 +1068,7 @@ export default function LogSessionPage({
         review={coachReview}
         canSave={canWriteSessionNotes && !isWriteBlocked}
         onSaveToNote={saveCoachReviewToNote}
+        onFollowUp={openReviewFollowUp}
         hasSavedReview={hasSavedCoachReview}
       />
     ) : null;
@@ -1321,7 +1355,13 @@ export default function LogSessionPage({
                                     sets={sets}
                                     pending={Boolean(
                                       liveCoach.goalsPending[liftType] &&
-                                      heaviestByLift[liftType],
+                                      heaviestBeforeToday[liftType],
+                                    )}
+                                    firstTime={Boolean(
+                                      isToday &&
+                                      coachKey &&
+                                      parsedData &&
+                                      !liftsBeforeToday.has(liftType),
                                     )}
                                     goal={
                                       coachPlanByLift.get(liftType) ??

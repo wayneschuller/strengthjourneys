@@ -46,6 +46,8 @@ export const MAX_PLAN_NOTE_CHARS = 240;
 // A target may beat the heaviest weight ever lifted on that lift by this
 // much and no more; past it the coach has misread something.
 const MAX_OVER_HEAVIEST = 1.05;
+// On a lift's first day its heaviest is only today's sets, often an empty bar.
+const MAX_OVER_FIRST_DAY = 2;
 
 function formatShortDate(ymd) {
   const date = parseYmdUtc(ymd);
@@ -330,16 +332,21 @@ function tidyText(value, max) {
  * @param {Object} limits
  * @param {Record<string, number>} limits.heaviestByLift From getHeaviestByLift.
  * @param {boolean} limits.isMetric
+ * @param {number} [limits.maxOverHeaviest] How far past the heaviest to allow.
  * @returns {{ nextTopSet: { reps: number, weight: number },
  *   coachReason: string|null, unit: string }|null}
  */
-export function checkCoachGoal(liftType, goal, { heaviestByLift, isMetric }) {
+export function checkCoachGoal(
+  liftType,
+  goal,
+  { heaviestByLift, isMetric, maxOverHeaviest = MAX_OVER_HEAVIEST },
+) {
   const increment = isMetric ? 2.5 : 5;
   const reps = Math.round(Number(goal?.reps));
   const weight = Math.round(Number(goal?.weight) / increment) * increment;
   const heaviest = heaviestByLift?.[liftType];
   if (!(reps >= 1 && reps <= 20) || !(weight > 0)) return null;
-  if (!heaviest || weight > heaviest * MAX_OVER_HEAVIEST) return null;
+  if (!heaviest || weight > heaviest * maxOverHeaviest) return null;
   return {
     nextTopSet: { reps, weight },
     coachReason: tidyText(goal.reason, MAX_PLAN_REASON_CHARS) || null,
@@ -350,17 +357,27 @@ export function checkCoachGoal(liftType, goal, { heaviestByLift, isMetric }) {
 /**
  * The next set a live line suggests, checked like a goal: whole reps from 1
  * to 20, a weight on the plates, no more than 5% past the heaviest weight
- * ever lifted on the lift (today's sets included).
+ * ever lifted on the lift (today's sets included). On the lift's first day
+ * there is only today to go by, so up to double today's heaviest is allowed.
  *
  * @param {string} liftType
  * @param {{ reps: number, weight: number }} set
  * @param {Object} limits
  * @param {Record<string, number>} limits.heaviestByLift From getHeaviestByLift.
  * @param {boolean} limits.isMetric
+ * @param {boolean} [limits.isFirstDay]
  * @returns {{ reps: number, weight: number }|null}
  */
-export function checkCoachNextSet(liftType, set, { heaviestByLift, isMetric }) {
-  const goal = checkCoachGoal(liftType, set, { heaviestByLift, isMetric });
+export function checkCoachNextSet(
+  liftType,
+  set,
+  { heaviestByLift, isMetric, isFirstDay = false },
+) {
+  const goal = checkCoachGoal(liftType, set, {
+    heaviestByLift,
+    isMetric,
+    maxOverHeaviest: isFirstDay ? MAX_OVER_FIRST_DAY : MAX_OVER_HEAVIEST,
+  });
   return goal ? goal.nextTopSet : null;
 }
 

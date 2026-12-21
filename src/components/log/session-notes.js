@@ -17,7 +17,7 @@
  * one note, a line each.
  */
 import { useState } from "react";
-import { NotebookPen, Pencil, Trash2 } from "lucide-react";
+import { MessageCircle, NotebookPen, Pencil, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -34,6 +34,8 @@ import { logFatActionClass } from "@/components/log/session-footer-actions";
  * @param {Function} props.onSave (text) => void; empty text deletes the note.
  * @param {boolean} [props.asAction] Sits among the session's footer actions,
  *   so an empty note is one of their tall outline buttons, not a quiet line.
+ * @param {(() => void)|null} [props.onFollowUp] Opens the AI Coach chat about
+ *   the review saved in this note; left out when it holds none.
  */
 export function SessionNotes({
   notes,
@@ -41,6 +43,7 @@ export function SessionNotes({
   isToday,
   onSave,
   asAction = false,
+  onFollowUp = null,
 }) {
   const [editing, setEditing] = useState(false);
 
@@ -128,6 +131,18 @@ export function SessionNotes({
         </button>
       ) : (
         <NoteText text={text} isPending={isPending} />
+      )}
+      {onFollowUp && !editing && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="mt-3 gap-2"
+          onClick={onFollowUp}
+        >
+          <MessageCircle className="h-4 w-4" aria-hidden />
+          Ask a follow-up
+        </Button>
       )}
     </section>
   );

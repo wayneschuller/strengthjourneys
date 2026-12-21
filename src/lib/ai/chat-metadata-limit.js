@@ -8,3 +8,6 @@
  * No imports on purpose, so the page bundles nothing extra.
  */
 export const MAX_CHAT_METADATA_CHARS = 16000;
+
+/** The longest single chat message /api/chat accepts. */
+export const MAX_CHAT_MESSAGE_CHARS = 3000;

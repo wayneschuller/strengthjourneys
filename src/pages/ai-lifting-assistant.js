@@ -31,6 +31,14 @@ import {
   AI_CHAT_AUTH_WARN_AT_REMAINING,
   parseAiChatQuotaFromHeaders,
 } from "@/lib/ai/chat-quota-limits";
+import {
+  CHAT_CONTEXT_STORAGE_KEY,
+  CHAT_STORAGE_KEY,
+  CHAT_SUGGESTIONS_STORAGE_KEY,
+  clearStoredChat,
+  hasEarlierChat,
+  swapEarlierChat,
+} from "@/lib/ai/chat-session";
 import { devLog } from "@/lib/processing-utils";
 import { RelatedArticles } from "@/components/articles/article-cards";
 import { AiReplyFeedback } from "@/components/feedback/ai-reply-feedback";
@@ -510,7 +518,6 @@ function CopyButton({ text, ...props }) {
 }
 
 // The lifting summary sent with the latest message, saved beside the chat.
-const CHAT_CONTEXT_STORAGE_KEY = "chat:/ai:context";
 
 /**
  * Chat card that drives the AI lifting assistant conversation. Handles message streaming via the
@@ -879,6 +886,8 @@ function AILiftingAssistantCard({
   // slow suggestion model can never hold the main chat stream open.
   const [suggestionsByMessageId, setSuggestionsByMessageId] = useState({});
   const suggestionRequestRef = useRef(null);
+  // A chat set aside when /log opened a session review here.
+  const [canReturnToEarlierChat, setCanReturnToEarlierChat] = useState(false);
   const clearPromptQueryParams = useCallback(() => {
     if (!router.isReady) return;
     if (
@@ -946,11 +955,7 @@ function AILiftingAssistantCard({
     if (consumedAiPromptRef.current === consumedMarker) return;
 
     if (shouldResetChatForPrompt) {
-      try {
-        sessionStorage.removeItem("chat:/ai");
-        sessionStorage.removeItem("chat:/ai:suggestions");
-        sessionStorage.removeItem(CHAT_CONTEXT_STORAGE_KEY);
-      } catch {}
+      clearStoredChat();
       setMessages([]);
       setSentContext("");
       setSuggestionsByMessageId({});
@@ -970,10 +975,12 @@ function AILiftingAssistantCard({
   // Hydrate once on mount (client only)
   useEffect(() => {
     try {
-      const raw = sessionStorage.getItem("chat:/ai");
+      const raw = sessionStorage.getItem(CHAT_STORAGE_KEY);
       if (raw) setMessages(JSON.parse(raw));
       setSentContext(sessionStorage.getItem(CHAT_CONTEXT_STORAGE_KEY) ?? "");
-      const rawSuggestions = sessionStorage.getItem("chat:/ai:suggestions");
+      const rawSuggestions = sessionStorage.getItem(
+        CHAT_SUGGESTIONS_STORAGE_KEY,
+      );
       if (rawSuggestions) {
         setSuggestionsByMessageId(JSON.parse(rawSuggestions));
         // Restored suggestions belong to the restored last answer; don't refetch.
@@ -981,6 +988,7 @@ function AILiftingAssistantCard({
       }
     } catch {
     } finally {
+      setCanReturnToEarlierChat(hasEarlierChat());
       setIsChatHydrated(true);
     }
   }, [setMessages]);
@@ -991,7 +999,7 @@ function AILiftingAssistantCard({
     if (!Array.isArray(messages) || messages.length === 0) return; // Avoid saving empty messages on mount
     try {
       const capped = messages.slice(-20); // Cap to avoid AI bills
-      sessionStorage.setItem("chat:/ai", JSON.stringify(capped));
+      sessionStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(capped));
     } catch {}
   }, [messages]);
 
@@ -1001,7 +1009,7 @@ function AILiftingAssistantCard({
     if (Object.keys(suggestionsByMessageId).length === 0) return;
     try {
       sessionStorage.setItem(
-        "chat:/ai:suggestions",
+        CHAT_SUGGESTIONS_STORAGE_KEY,
         JSON.stringify(suggestionsByMessageId),
       );
     } catch {}
@@ -1076,11 +1084,7 @@ function AILiftingAssistantCard({
   // devLog(messages);
 
   const handleResetChat = () => {
-    if (typeof window !== "undefined") {
-      sessionStorage.removeItem("chat:/ai");
-      sessionStorage.removeItem("chat:/ai:suggestions");
-      sessionStorage.removeItem(CHAT_CONTEXT_STORAGE_KEY);
-    }
+    clearStoredChat();
     setMessages([]);
     setSentContext("");
     setSuggestionsByMessageId({});
@@ -1088,6 +1092,15 @@ function AILiftingAssistantCard({
     drawFreshSuggestions(true);
     clearPromptQueryParams();
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleSwapEarlierChat = () => {
+    const chat = swapEarlierChat();
+    setCanReturnToEarlierChat(hasEarlierChat());
+    if (!chat) return;
+    setMessages(chat.messages);
+    setSentContext(chat.context ?? "");
+    setSuggestionsByMessageId(chat.suggestions ?? {});
   };
 
   const handleDownloadChat = () => {
@@ -1353,6 +1366,21 @@ function AILiftingAssistantCard({
             </div>
           )}
         </div>
+        {canReturnToEarlierChat && (
+          <p className="text-muted-foreground mx-auto flex w-full max-w-3xl flex-wrap items-center gap-x-2 pb-2 text-sm">
+            Your other chat is still here.
+            <Button
+              type="button"
+              variant="link"
+              size="sm"
+              className="h-auto px-0 py-1"
+              disabled={status === "submitted" || status === "streaming"}
+              onClick={handleSwapEarlierChat}
+            >
+              Switch to it
+            </Button>
+          </p>
+        )}
         {!hasConversation ? (
           <div className="flex flex-1 flex-col items-center justify-center py-5 sm:py-8">
             <CoachWelcome

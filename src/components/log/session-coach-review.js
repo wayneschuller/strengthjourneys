@@ -17,9 +17,18 @@
  * the coach's heading line (see withCoachReview in src/lib/session-notes.js),
  * replacing any earlier review, and closes this panel: the note card right
  * under it now shows the same words. The lifter can edit them there.
+ *
+ * "Ask a follow-up" takes that review and its session into the AI Coach chat
+ * (see lib/ai/chat-session.js). The saved note offers the same.
  */
 import { LogCoachAvatar } from "@/components/log/log-coach-avatar";
-import { Loader2, NotebookPen, RotateCcw, X } from "lucide-react";
+import {
+  Loader2,
+  MessageCircle,
+  NotebookPen,
+  RotateCcw,
+  X,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { CHAT_MODELS, PROVIDER_NAMES } from "@/lib/ai/chat-model-catalog";
@@ -40,12 +49,14 @@ const REVIEW_MODELS = [
  * @param {ReturnType<import("@/hooks/use-coach-review").useCoachReview>} props.review
  * @param {boolean} props.canSave False while the sheet cannot be written.
  * @param {(review: string) => void} props.onSaveToNote
+ * @param {(review: string) => void} props.onFollowUp
  * @param {boolean} props.hasSavedReview The day's note already holds a review.
  */
 export function CoachReviewPanel({
   review,
   canSave,
   onSaveToNote,
+  onFollowUp,
   hasSavedReview,
 }) {
   const { reviews, ask, dismiss, close } = review;
@@ -88,6 +99,7 @@ export function CoachReviewPanel({
               onSaveToNote(entry.text.trim());
               close();
             }}
+            onFollowUp={() => onFollowUp(entry.text)}
             onTryAgain={() =>
               ask(entry.modelId ?? entry.requestedModelId ?? undefined)
             }
@@ -134,6 +146,7 @@ function ReviewEntry({
   canSave,
   hasSavedReview,
   onSave,
+  onFollowUp,
   onTryAgain,
   onDismiss,
 }) {
@@ -206,6 +219,18 @@ function ReviewEntry({
               {hasSavedReview
                 ? "Replace the review in the note"
                 : "Save to session note"}
+            </Button>
+          )}
+          {state === "done" && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="gap-2"
+              onClick={onFollowUp}
+            >
+              <MessageCircle className="h-4 w-4" aria-hidden />
+              Ask a follow-up
             </Button>
           )}
           <Button

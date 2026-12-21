@@ -25,7 +25,11 @@ import { LiftingDataCard } from "@/components/ai-assistant/lifting-data-card";
 import { useAthleteBio } from "@/hooks/use-athlete-biodata";
 import { useLogCoachAccessStatus } from "@/hooks/use-log-coach-access";
 import { useUserLiftingData, isOwnData } from "@/hooks/use-userlift-data";
-import { coachSharing, trainingSelection } from "@/lib/ai/coach-sharing";
+import {
+  coachSharing,
+  nextCoachSheet,
+  trainingSelection,
+} from "@/lib/ai/coach-sharing";
 import { buildCoachLiftingSummary } from "@/lib/ai/coach-lifting-summary";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import { GoogleSignInButton } from "@/components/onboarding/google-sign-in";
@@ -84,19 +88,26 @@ function SharingChoices({ inputs, dataSource, coach }) {
   const [draft, setDraft] = useState({
     ...sharing.options,
     bio: sharing.bio,
-    notes: sharing.notes,
+    notes: sharing.notesWanted,
   });
   const selection = coachSharing(draft, false, sheetId);
   const { any, full, bio, notes, options } = selection;
   const update = (patch) => setDraft((current) => ({ ...current, ...patch }));
   const own = isOwnData(dataSource);
+  // Chat may already share everything while plans still wait for a yes.
+  const turnsOnCoach = coach && full && !sharing.automatic;
   const save = () =>
     saveSharing({
       ...options,
       all: full,
       bio,
-      notes,
-      coachSheet: coach && full ? sheetId : null,
+      notes: draft.notes,
+      coachSheet: nextCoachSheet({
+        full,
+        canCoach: coach,
+        sheetId,
+        previous: sharing.coachSheet,
+      }),
     });
   const [height, setHeight] = useLocalStorage(
     LOCAL_STORAGE_KEYS.ATHLETE_HEIGHT,
@@ -126,32 +137,24 @@ function SharingChoices({ inputs, dataSource, coach }) {
               Use my training data
               <Switch
                 className="ml-auto"
-                checked={any || bio}
-                onCheckedChange={(value) =>
-                  update(
-                    value
-                      ? trainingSelection(true)
-                      : {
-                          ...trainingSelection(false),
-                          notes: false,
-                          bio: false,
-                        },
-                  )
-                }
+                checked={any}
+                onCheckedChange={(value) => update(trainingSelection(value))}
               />
             </label>
             <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
-              {(any || bio) && !full
+              {any && !full
                 ? "Custom summary for chat. Choose what to include in Advanced."
                 : "Include records, meets, workload, training patterns and recent sets with each chat message."}
             </p>
             {coach && (
               <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
-                {(any || bio) && !full ? (
+                {any && !full ? (
                   "Plans, live tips and log reviews need all five sections and will stay off."
                 ) : (
                   <>
-                    When enabled,{" "}
+                    {turnsOnCoach
+                      ? "Turn on AI coaching below to let"
+                      : "When on,"}{" "}
                     {getLogCoachModelShortLabel(LOG_COACH_PRIMARY_MODEL_ID)} and{" "}
                     {getLogCoachModelShortLabel(LOG_COACH_COMPARE_MODEL_ID)}{" "}
                     automatically use this sheet’s summary and session details
@@ -159,6 +162,17 @@ function SharingChoices({ inputs, dataSource, coach }) {
                   </>
                 )}
               </p>
+            )}
+            {any && !full && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-3"
+                onClick={() => update(trainingSelection(true))}
+              >
+                Include all five sections
+              </Button>
             )}
             <p className="mt-2 text-xs font-medium">
               {bio ? "Profile included" : "Profile off"} ·{" "}
@@ -226,7 +240,9 @@ function SharingChoices({ inputs, dataSource, coach }) {
         </DialogClose>
         {(own || dataSource === "none") && (
           <DialogClose asChild>
-            <Button onClick={save}>Save choices</Button>
+            <Button onClick={save}>
+              {turnsOnCoach ? "Turn on AI coaching" : "Save choices"}
+            </Button>
           </DialogClose>
         )}
       </DialogFooter>

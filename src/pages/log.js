@@ -903,7 +903,6 @@ export default function LogSessionPage({
           sheetInfo.ssid,
           sessionDate,
           isMetric,
-          sharing.cacheKey,
           LOG_COACH_PRIMARY_MODEL_ID,
         ])
       : null;
@@ -1007,13 +1006,14 @@ export default function LogSessionPage({
   );
   const liveCoach = useLiveLiftCoach({
     coachKey: isToday ? coachKey : null,
+    scope: sharing.cacheKey,
     signatures: liftSignatures,
     buildContext: buildLiftCoachRequest,
     checkGoal: checkLiftGoal,
     checkNextSet: checkLiftNextSet,
   });
   const coachReview = useCoachReview({
-    resetKey: coachKey,
+    resetKey: coachKey && `${coachKey}:${sharing.cacheKey}`,
     buildRequest: () => {
       if (!showCoach) return null;
       const payload = buildCoachReviewRequest();

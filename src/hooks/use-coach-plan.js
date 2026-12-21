@@ -37,6 +37,7 @@ import {
   mergeCoachPlan,
 } from "@/lib/ai/coach-plan";
 import { reachedCoachGoal } from "@/lib/ai/coach-session";
+import { planTargetsOnly, sharesLess } from "@/lib/ai/coach-sharing";
 import {
   LOG_COACH_COMPARE_MODEL_ID,
   LOG_COACH_PRIMARY_MODEL_ID,
@@ -96,7 +97,9 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
               entry.reps,
               entry.weight,
               entry.unitType,
-              summaryInputs.sharing.notes ? entry.notes : null,
+              // Hashed below. Always counted, so switching notes on or off
+              // doesn't look like an edited log.
+              entry.notes,
             ]);
           }
         }
@@ -112,7 +115,6 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
         historyKey: hashSeed(
           JSON.stringify([
             LOG_COACH_PRIMARY_MODEL_ID,
-            summaryInputs.sharing.cacheKey,
             last,
             recent,
             fit,
@@ -124,7 +126,7 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
           ]),
         ),
       };
-    }, [eligible, parsedData, today, rulesPlan, summaryInputs.sharing]);
+    }, [eligible, parsedData, today, rulesPlan]);
 
   const heaviestByLift = useMemo(
     () => (eligible ? getHeaviestByLift(parsedData, isMetric) : null),
@@ -147,6 +149,7 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
       isMetric,
       trainedToday,
       historyKey,
+      scope: summaryInputs.sharing.cacheKey,
       storageKey,
       modelId,
       valid: (plan) =>
@@ -171,7 +174,14 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
     shouldRetryOnError: false,
   };
   const planKey = eligible
-    ? ["/api/log-coach/plan", ssid, today, isMetric, historyKey]
+    ? [
+        "/api/log-coach/plan",
+        ssid,
+        today,
+        isMetric,
+        historyKey,
+        summaryInputs.sharing.cacheKey,
+      ]
     : null;
   const {
     data: coach,
@@ -425,6 +435,7 @@ async function loadPlan({
   isMetric,
   trainedToday,
   historyKey,
+  scope = null,
   storageKey,
   modelId,
   valid,
@@ -437,11 +448,16 @@ async function loadPlan({
       saved?.date === today &&
       saved.ssid === ssid &&
       saved.isMetric === isMetric &&
-      saved.historyKey === historyKey
+      saved.historyKey === historyKey &&
+      // Before training, a sharing change earns a fresh plan. Once training
+      // has started, keep the day's targets.
+      ((saved.scope ?? null) === scope || trainedToday)
     ) {
       if (valid(saved.plan)) {
         devLog("[coach-plan] Using today's saved suggestion");
-        return saved.plan;
+        return (saved.scope ?? null) !== scope && sharesLess(saved.scope, scope)
+          ? planTargetsOnly(saved.plan)
+          : saved.plan;
       }
       devLog("[coach-plan] No usable targets in saved suggestion");
       localStorage.removeItem(key);
@@ -479,7 +495,14 @@ async function loadPlan({
     try {
       localStorage.setItem(
         key,
-        JSON.stringify({ date: today, ssid, isMetric, historyKey, plan }),
+        JSON.stringify({
+          date: today,
+          ssid,
+          isMetric,
+          historyKey,
+          scope,
+          plan,
+        }),
       );
     } catch {
       devLog("[coach-plan] Could not save suggestion on this device");

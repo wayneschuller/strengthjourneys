@@ -38,8 +38,14 @@ assert.match(context([{ ...double, weight: 185 }]), /beats the lifetime best/);
 assert.match(context([double], [year]), /beats the 12-month best/);
 console.log("Live coach record checks passed");
 
-const { coachSharing, trainingSelection } =
-  await import("../src/lib/ai/coach-sharing.js");
+const {
+  coachSharing,
+  liveGoalsOnly,
+  nextCoachSheet,
+  planTargetsOnly,
+  sharesLess,
+  trainingSelection,
+} = await import("../src/lib/ai/coach-sharing.js");
 const { buildLogSessionPromptSummaries } =
   await import("../src/lib/ai/review-prompts.js");
 const { buildCoachLiftingSummary } =
@@ -49,6 +55,42 @@ const saved = { ...full, coachSheet: "test" };
 assert.equal(coachSharing(null, null, "test").any, false);
 assert.equal(coachSharing(full, true, "test").bio, true);
 assert.equal(coachSharing(full, true, "test").automatic, false);
+// Notes go along unless switched off, but never on their own.
+assert.equal(coachSharing(full, false, "test").notes, true);
+assert.equal(
+  coachSharing({ ...full, notes: false }, false, "test").notes,
+  false,
+);
+assert.equal(coachSharing(null, false, "test").notes, false);
+// A save that can't offer coaching must not withdraw an earlier yes.
+const save = { full: true, canCoach: false, sheetId: null, previous: "test" };
+assert.equal(nextCoachSheet(save), "test");
+assert.equal(nextCoachSheet({ ...save, previous: null }), null);
+assert.equal(nextCoachSheet({ ...save, full: false }), null);
+assert.equal(
+  nextCoachSheet({ ...save, canCoach: true, sheetId: "new" }),
+  "new",
+);
+// Sharing less keeps the numbers and drops the wording.
+assert.equal(sharesLess("[true,true]", "[true,false]"), true);
+assert.equal(sharesLess("[false,true]", "[true,true]"), false);
+assert.equal(sharesLess(undefined, "[true,true]"), true);
+const secret = "private wording";
+const bare = JSON.stringify([
+  planTargetsOnly({
+    note: secret,
+    lifts: [{ liftType, reps: 5, weight: 100, reason: secret }],
+  }),
+  liveGoalsOnly({
+    [liftType]: {
+      text: secret,
+      goal: { nextTopSet: { reps: 5, weight: 100 }, coachReason: secret },
+      compare: { text: secret },
+      compareGoal: { coachReason: secret },
+    },
+  }),
+]);
+assert.ok(!bare.includes(secret) && bare.includes("100"));
 assert.equal(coachSharing(saved, false, "other").automatic, false);
 assert.equal(coachSharing(saved, false, "test").automatic, true);
 for (const key of Object.keys(full)) {

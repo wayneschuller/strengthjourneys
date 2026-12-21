@@ -229,6 +229,7 @@ export function BigFourNextUp({
       <ComparePlan
         plan={plan?.comparePlan}
         variant="featured"
+        dayLabel={plan.coachDayLabel}
         doneLiftTypes={logged.map(({ liftType }) => liftType)}
         onStart={onStart}
         getHref={getHref}
@@ -247,6 +248,7 @@ export function BigFourNextUp({
 function ComparePlan({
   plan,
   variant,
+  dayLabel,
   doneLiftTypes = [],
   onStart,
   getHref,
@@ -260,8 +262,11 @@ function ComparePlan({
     <div className="border-border/70 space-y-3 border-t border-dashed pt-3">
       <div className="space-y-1">
         <p className="flex items-center gap-2 text-base font-semibold">
+          <LogCoachAvatar className="h-8 w-11" />
+          {dayLabel
+            ? `AI suggestions for ${dayLabel}`
+            : "Today’s AI suggestions"}
           <ModelLabel model={plan.model} />
-          Its suggestions
           <CoachVote
             feature="plan"
             model={plan.model}
@@ -583,6 +588,7 @@ function CoachPlanCompact({
       <ComparePlan
         plan={comparePlan}
         variant="compact"
+        dayLabel={dayLabel}
         doneLiftTypes={logged.map(({ liftType }) => liftType)}
         onStart={onStart}
         getHref={getHref}

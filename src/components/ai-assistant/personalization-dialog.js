@@ -1,7 +1,13 @@
 // One saved decision for the assistant, dashboard and log. Previewing a draft
 // must never start a live coach request.
 import { useState } from "react";
-import { ChevronDown, SlidersHorizontal, Dumbbell, Check } from "lucide-react";
+import {
+  ChevronDown,
+  SlidersHorizontal,
+  Dumbbell,
+  Check,
+  LockKeyhole,
+} from "lucide-react";
 import { useLocalStorage } from "usehooks-ts";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -231,6 +237,17 @@ function SharingChoices({ inputs, dataSource, coach }) {
           AI still sees your conversation and any cards you send.
         </p>
       </div>
+      {/* Outside the scroll area so the promise is always in view. */}
+      <p className="flex items-start gap-2.5 border-t px-5 py-3 text-sm leading-relaxed sm:px-6">
+        <LockKeyhole
+          className="text-primary mt-1 size-4 shrink-0"
+          aria-hidden
+        />
+        <span>
+          We don’t store your training data or the AI’s replies on our servers.
+          Replies stream to your browser.
+        </span>
+      </p>
       <DialogFooter className="flex-row items-center justify-end gap-2 border-t px-5 py-3 sm:px-6">
         <DialogClose asChild>
           <Button variant="ghost">

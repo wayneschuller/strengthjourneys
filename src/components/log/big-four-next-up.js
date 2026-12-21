@@ -33,6 +33,10 @@ import { getDefaultBarbellWeight } from "@/lib/barbell-defaults";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import { useCoachPlan } from "@/hooks/use-coach-plan";
 import {
+  LOG_COACH_PRIMARY_MODEL_ID,
+  getLogCoachModelShortLabel,
+} from "@/lib/ai/log-coach-models";
+import {
   formatNextUpSet,
   getNextLiftPlan,
 } from "@/components/log/big-four-next-up-utils";
@@ -106,6 +110,8 @@ export function BigFourNextUp({
         lifts={lifts}
         note={coachNote}
         logged={logged}
+        comparePlan={plan.comparePlan}
+        model={plan.coachModel}
         onStart={onStart}
         getHref={getHref}
         disabled={disabled}
@@ -171,7 +177,11 @@ export function BigFourNextUp({
     >
       <CoachPlanStatus plan={plan} />
       {isCoach ? (
-        <CoachPlanHeading note={coachNote} logged={logged} />
+        <CoachPlanHeading
+          note={coachNote}
+          logged={logged}
+          model={plan.coachModel}
+        />
       ) : (
         <div className="space-y-0.5">
           <h2 id="big-four-next-up-heading" className="text-base font-semibold">
@@ -240,7 +250,52 @@ export function BigFourNextUp({
           );
         })}
       </div>
+      <ComparePlan plan={plan?.comparePlan} />
     </section>
+  );
+}
+
+/**
+ * The compare model's plan from the same facts (see
+ * lib/ai/log-coach-models.js), under Sonnet's cards while the coach is
+ * tried: its note and each lift's target and reason, to read, not to start.
+ */
+function ComparePlan({ plan }) {
+  if (!plan?.lifts?.length) return null;
+  return (
+    <div className="border-border/70 bg-muted/30 space-y-1.5 rounded-xl border border-dashed px-4 py-3">
+      <p className="flex items-center gap-2 text-sm font-medium">
+        <ModelLabel model={plan.model} />
+        Its plan for today
+      </p>
+      {plan.note && (
+        <p className="text-muted-foreground text-sm leading-relaxed">
+          {plan.note}
+        </p>
+      )}
+      <ol className="space-y-1 text-sm">
+        {plan.lifts.map((lift) => (
+          <li key={lift.liftType}>
+            <span className="font-medium">{lift.liftType}</span>{" "}
+            <span className="tabular-nums">
+              {getTargetLine(lift, { tentative: true })}
+            </span>
+            {lift.coachReason && (
+              <span className="text-muted-foreground"> {lift.coachReason}</span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+// The model's short name, beside its plan.
+function ModelLabel({ model }) {
+  return (
+    <span className="border-border/70 text-foreground/70 rounded border px-1 py-px text-[10px] leading-none font-medium">
+      {getLogCoachModelShortLabel(model)}
+    </span>
   );
 }
 
@@ -279,7 +334,7 @@ export function CoachPlanStatus({ plan }) {
  * The heading over the SJ AI Coach's plan: whose plan it is, then the
  * coach's note on the session as a whole.
  */
-function CoachPlanHeading({ note, logged }) {
+function CoachPlanHeading({ note, logged, model }) {
   return (
     <div className="space-y-1">
       <h2
@@ -288,6 +343,7 @@ function CoachPlanHeading({ note, logged }) {
       >
         <LogCoachAvatar className="h-8 w-11" />
         Today’s AI suggestions
+        <ModelLabel model={model ?? LOG_COACH_PRIMARY_MODEL_ID} />
       </h2>
       {logged.length > 0 && (
         <p className="text-muted-foreground text-sm">
@@ -311,14 +367,23 @@ function CoachPlanHeading({ note, logged }) {
  * chose, in its order, each with the target and its reason. Shown whatever
  * was trained earlier in the week, since the coach already weighed that.
  */
-function CoachPlanCompact({ lifts, logged, note, onStart, getHref, disabled }) {
+function CoachPlanCompact({
+  lifts,
+  logged,
+  note,
+  comparePlan,
+  model,
+  onStart,
+  getHref,
+  disabled,
+}) {
   const { getColor } = useLiftColors();
   return (
     <section
       aria-labelledby="big-four-next-up-heading"
       className="w-full space-y-3"
     >
-      <CoachPlanHeading note={note} logged={logged} />
+      <CoachPlanHeading note={note} logged={logged} model={model} />
       {!lifts.length && (
         <Link
           href="/log"
@@ -369,6 +434,7 @@ function CoachPlanCompact({ lifts, logged, note, onStart, getHref, disabled }) {
           </li>
         ))}
       </ol>
+      <ComparePlan plan={comparePlan} />
     </section>
   );
 }

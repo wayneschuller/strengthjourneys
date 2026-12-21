@@ -14,9 +14,9 @@
  *   liftingContext  the training summary before today, optional
  *   today           the lifter's local date, YYYY-MM-DD
  *   wantGoal        the lift has no goal today yet: also suggest one
- *   modelId         optional chat catalog ID (lib/ai/chat-model-catalog.js),
- *                   to compare models while the coach is tried; anything
- *                   else gets the line's default
+ *   modelId         optional chat catalog ID or the compare model
+ *                   (lib/ai/log-coach-models.js), to compare models while the
+ *                   coach is tried; anything else gets the line's default
  * Answer: { text, nextSet, goal, model } — model is the catalog ID that
  *   wrote it, which differs from modelId when it fell back; text "" when the coach has nothing worth
  *   saying; nextSet { reps, weight } is the set the line suggests next (the
@@ -33,8 +33,7 @@ import {
   buildLogCoachPrompt,
   readLifterToday,
 } from "@/lib/ai/chat-instructions";
-import { findChatModel } from "@/lib/ai/chat-model-catalog";
-import { getChatModel, getFallbackChatModel } from "@/lib/ai/models";
+import { getFallbackChatModel, getLogCoachModel } from "@/lib/ai/models";
 import {
   LOG_COACH_BASELINE_PROMPTS,
   getLogCoachPrompt,
@@ -165,12 +164,7 @@ export default async function handler(req, res) {
     cacheLiftingContext: true,
   });
 
-  const model = getChatModel(
-    typeof modelId === "string" && findChatModel(modelId)
-      ? modelId
-      : LINE_MODEL_ID,
-    { isSignedIn: true },
-  );
+  const model = getLogCoachModel(modelId, LINE_MODEL_ID);
   const fallback = getFallbackChatModel({ isSignedIn: true });
   for (const picked of [model, fallback]) {
     if (!picked || (picked !== model && picked.id === model?.id)) continue;

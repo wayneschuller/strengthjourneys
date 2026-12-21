@@ -12,9 +12,9 @@
  *   today           the lifter's local date, YYYY-MM-DD
  *   pastSessionDate an older session's date, YYYY-MM-DD, when they look back
  *                   at one; the summary then stops at that date
- *   modelId         optional chat catalog ID (lib/ai/chat-model-catalog.js),
- *                   to compare models while the coach is tried; anything
- *                   else gets the review's default
+ *   modelId         optional chat catalog ID or the compare model
+ *                   (lib/ai/log-coach-models.js), to compare models while the
+ *                   coach is tried; anything else gets the review's default
  *
  * The X-Log-Coach-Model header names the catalog model that wrote the review,
  * which differs from the one asked for when it fell back.
@@ -29,8 +29,7 @@ import {
   readLifterToday,
 } from "@/lib/ai/chat-instructions";
 import { MAX_CHAT_METADATA_CHARS } from "@/lib/ai/chat-metadata-limit";
-import { findChatModel } from "@/lib/ai/chat-model-catalog";
-import { getChatModel, getFallbackChatModel } from "@/lib/ai/models";
+import { getFallbackChatModel, getLogCoachModel } from "@/lib/ai/models";
 import {
   LOG_COACH_BASELINE_PROMPTS,
   getLogCoachPrompt,
@@ -89,12 +88,7 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "Training summary too long." });
   }
 
-  const model = getChatModel(
-    typeof modelId === "string" && findChatModel(modelId)
-      ? modelId
-      : REVIEW_MODEL_ID,
-    { isSignedIn: true },
-  );
+  const model = getLogCoachModel(modelId, REVIEW_MODEL_ID);
   if (!model) return res.status(500).json({ error: "No AI API key is set" });
 
   try {

@@ -10,6 +10,11 @@
  * up, the rules plan shows unchanged. Logging today keeps the plan,
  * with each lift already logged today marked doneToday.
  *
+ * While the coach is tried, the compare model (lib/ai/log-coach-models.js)
+ * writes its own plan from the same facts, kept apart under its own key and
+ * returned as `comparePlan` to show beside Sonnet's. It never drives the
+ * cards or the lift blocks' targets.
+ *
  * @param {Object} args
  * @param {Object|null} args.rulesPlan From getNextLiftPlan.
  * @param {string} args.referenceDate YYYY-MM-DD.
@@ -30,6 +35,7 @@ import {
   mergeCoachPlan,
 } from "@/lib/ai/coach-plan";
 import { reachedCoachGoal } from "@/lib/ai/coach-session";
+import { LOG_COACH_COMPARE_MODEL_ID } from "@/lib/ai/log-coach-models";
 import { hashSeed } from "@/lib/copy-variants";
 import { formatDateToYmdLocal, shiftYmd } from "@/lib/date-utils";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
@@ -110,44 +116,73 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
   // Share pending and successful requests across the dashboard and /log.
   // A failed generation costs a model call too. Only retry on user action
   // or a new visit, never in a background loop.
+  const fetchPlan = (storageKey, modelId) =>
+    loadPlan({
+      today,
+      ssid,
+      isMetric,
+      trainedToday,
+      historyKey,
+      storageKey,
+      modelId,
+      valid: (plan) =>
+        mergeCoachPlan(rulesPlan, plan, { heaviestByLift, isMetric }),
+      buildBody: (buildCoachLiftingSummary) => ({
+        request: buildCoachPlanRequest({
+          plan: rulesPlan,
+          today,
+          isMetric,
+          lastSessionDate,
+          parsedData,
+        }),
+        liftingContext: buildCoachLiftingSummary(summaryInputs),
+        today,
+      }),
+    });
+  const swrOptions = {
+    revalidateIfStale: false,
+    revalidateOnFocus: false,
+    revalidateOnReconnect: false,
+    shouldRetryOnError: false,
+  };
+  const planKey = eligible
+    ? ["/api/log-coach/plan", ssid, today, isMetric, historyKey]
+    : null;
   const {
     data: coach,
     isValidating,
     mutate,
   } = useSWR(
-    eligible
-      ? ["/api/log-coach/plan", ssid, today, isMetric, historyKey]
-      : null,
+    planKey,
+    () => fetchPlan(LOCAL_STORAGE_KEYS.LOG_COACH_PLAN, null),
+    swrOptions,
+  );
+  const { data: compareCoach } = useSWR(
+    planKey ? [...planKey, LOG_COACH_COMPARE_MODEL_ID] : null,
     () =>
-      loadPlan({
-        today,
-        ssid,
-        isMetric,
-        trainedToday,
-        historyKey,
-        valid: (plan) =>
-          mergeCoachPlan(rulesPlan, plan, { heaviestByLift, isMetric }),
-        buildBody: (buildCoachLiftingSummary) => ({
-          request: buildCoachPlanRequest({
-            plan: rulesPlan,
-            today,
-            isMetric,
-            lastSessionDate,
-            parsedData,
-          }),
-          liftingContext: buildCoachLiftingSummary(summaryInputs),
-          today,
-        }),
-      }),
-    {
-      revalidateIfStale: false,
-      revalidateOnFocus: false,
-      revalidateOnReconnect: false,
-      shouldRetryOnError: false,
-    },
+      fetchPlan(
+        LOCAL_STORAGE_KEYS.LOG_COACH_PLAN_COMPARE,
+        LOG_COACH_COMPARE_MODEL_ID,
+      ),
+    swrOptions,
   );
 
-  return useMemo(() => {
+  // The compare model's plan as it would stand, for showing only.
+  const comparePlan = useMemo(() => {
+    if (!eligible || !compareCoach) return null;
+    const merged = mergeCoachPlan(rulesPlan, compareCoach, {
+      heaviestByLift,
+      isMetric,
+    });
+    if (!merged) return null;
+    return {
+      model: compareCoach.model ?? LOG_COACH_COMPARE_MODEL_ID,
+      note: merged.coachNote,
+      lifts: merged.lifts.slice(0, merged.coachLiftCount),
+    };
+  }, [eligible, compareCoach, rulesPlan, heaviestByLift, isMetric]);
+
+  const plan = useMemo(() => {
     if (!eligible) return rulesPlan;
     const merged = mergeCoachPlan(rulesPlan, coach, {
       heaviestByLift,
@@ -163,6 +198,7 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
     }
     return {
       ...merged,
+      coachModel: coach?.model ?? null,
       lifts: merged.lifts.map((lift) =>
         liftsDoneToday.has(lift.liftType)
           ? {
@@ -187,6 +223,11 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
     isValidating,
     mutate,
   ]);
+
+  return useMemo(
+    () => (plan && comparePlan ? { ...plan, comparePlan } : plan),
+    [plan, comparePlan],
+  );
 }
 
 // Only keep answers that produce at least one usable target. A rejected
@@ -197,10 +238,12 @@ async function loadPlan({
   isMetric,
   trainedToday,
   historyKey,
+  storageKey,
+  modelId,
   valid,
   buildBody,
 }) {
-  const key = LOCAL_STORAGE_KEYS.LOG_COACH_PLAN;
+  const key = storageKey;
   try {
     const saved = JSON.parse(localStorage.getItem(key) ?? "null");
     if (
@@ -225,7 +268,10 @@ async function loadPlan({
   try {
     const { buildCoachLiftingSummary } =
       await import("@/lib/ai/coach-lifting-summary");
-    const body = JSON.stringify(buildBody(buildCoachLiftingSummary));
+    const body = JSON.stringify({
+      ...buildBody(buildCoachLiftingSummary),
+      ...(modelId ? { modelId } : {}),
+    });
     stage = "requesting suggestion";
     const response = await fetch("/api/log-coach/plan", {
       method: "POST",
@@ -238,7 +284,8 @@ async function loadPlan({
       throw new Error(stage);
     }
     stage = "reading suggestion";
-    const { plan } = await response.json();
+    const { plan: answer, model } = await response.json();
+    const plan = answer ? { ...answer, model: model ?? modelId } : answer;
     stage = "validating targets";
     if (!valid(plan)) throw new Error("No usable targets");
     try {

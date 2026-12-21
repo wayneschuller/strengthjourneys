@@ -151,6 +151,7 @@ export const LOCAL_STORAGE_KEYS = {
   // The SJ AI Coach's live line per lift on /log, for one day: { date, lines }.
   LOG_COACH_LINES: "SJ_LogCoachLines",
   LOG_COACH_PLAN: "SJ_LogCoachPlan",
+  LOG_COACH_PLAN_COMPARE: "SJ_LogCoachPlanCompare",
   // Catalog ID from lib/ai/chat-model-catalog.js; the server re-validates it.
   AI_CHAT_MODEL: "SJ_AIChatModel",
   // The adaptive opening chips this browser showed lately, so a returning

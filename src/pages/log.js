@@ -1097,7 +1097,7 @@ export default function LogSessionPage({
       showConfirm={showDeleteConfirm}
       shareButton={shareButton}
       embedded={isPastSession}
-      onCoachReview={showCoach ? coachReview.ask : null}
+      onCoachReview={showCoach ? coachReview.askPair : null}
       coachPanel={coachPanel}
       notes={notesInFooter && hasVisibleNote ? renderSessionNotes(true) : null}
     />

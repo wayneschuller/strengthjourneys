@@ -55,6 +55,11 @@ import {
 } from "@/lib/log-suggestion-telemetry";
 import { SetRow } from "@/components/log/set-row";
 import { getLiftBlockCoachingState } from "@/components/log/lift-block-coaching-state";
+import {
+  LOG_COACH_COMPARE_MODEL_ID,
+  LOG_COACH_PRIMARY_MODEL_ID,
+  getLogCoachModelShortLabel,
+} from "@/lib/ai/log-coach-models";
 import { getAutoTimestampNotes } from "@/components/log/sheet-snapshot-utils";
 import { getLiftArtwork, LiftArtworkImage } from "@/components/lift-artwork";
 
@@ -857,6 +862,12 @@ export function LiftBlock({
  * the last of the four places. While a new line is on its way the last place
  * is held by a quiet placeholder, so no tile moves under a thumb. Every tile
  * keeps equal weight: the AI's is marked, never ranked.
+ *
+ * While the coach is tried, the compare model's next set (see
+ * lib/ai/log-coach-models.js) is offered the same way, in the place before
+ * Sonnet's, and each AI tile names its model. A set both models chose is one
+ * tile naming both. Telemetry tells them apart by kind: Sonnet's stay
+ * "ai-...", the compare model's are "ds-...", and a shared one "ai-ds-...".
  */
 function withAiNextSetTile(
   state,
@@ -867,55 +878,73 @@ function withAiNextSetTile(
   // "history" means the lift has prior sessions, even when logging today.
   if (!aiNextSet || !buttons?.length || isPastSession) return state;
   const unitType = buttons[0]?.unitType ?? fallbackUnitType;
-  const lastPlace = buttons.length >= 4 ? 3 : buttons.length;
-  const keep = buttons.slice(0, lastPlace);
-  if (!aiNextSet.set) {
-    if (!aiNextSet.pending) return state;
-    return {
-      ...state,
-      buttons: [...keep, { kind: "ai-pending", pending: true, unitType }],
-    };
-  }
   const increment = unitType === "kg" ? 2.5 : 5;
-  const weight =
-    Math.round(
-      convertWeight(aiNextSet.set.weight, isMetric ? "kg" : "lb", unitType) /
-        increment,
-    ) * increment;
-  const { reps } = aiNextSet.set;
-  const match = buttons.findIndex(
-    (button) => button.reps === reps && button.weight === weight,
+  const toTile = (set) =>
+    set
+      ? {
+          reps: set.reps,
+          weight:
+            Math.round(
+              convertWeight(set.weight, isMetric ? "kg" : "lb", unitType) /
+                increment,
+            ) * increment,
+        }
+      : null;
+  const primary = toTile(aiNextSet.set);
+  const compare = toTile(aiNextSet.compareSet);
+  const sonnet = getLogCoachModelShortLabel(LOG_COACH_PRIMARY_MODEL_ID);
+  const other = getLogCoachModelShortLabel(
+    aiNextSet.compareModel ?? LOG_COACH_COMPARE_MODEL_ID,
   );
-  if (match !== -1) {
-    return {
-      ...state,
-      buttons: buttons.map((button, index) =>
-        index === match
-          ? {
-              ...button,
-              kind: `ai-${button.kind ?? "rule"}`,
-              ai: true,
-              sublabel: "AI suggestion",
-            }
-          : button,
-      ),
-    };
-  }
-  return {
-    ...state,
-    buttons: [
-      ...keep,
-      {
-        kind: "ai-next",
+  const same = (a, b) => a && b && a.reps === b.reps && a.weight === b.weight;
+  const both = same(primary, compare);
+
+  // Each pick: mark a matching rules tile, or add its own tile.
+  let tiles = buttons.map((button) => ({ ...button }));
+  const extra = [];
+  const pick = (set, prefix, label) => {
+    const match = tiles.findIndex((button) => same(button, set));
+    if (match !== -1) {
+      const tile = tiles[match];
+      tiles[match] = {
+        ...tile,
+        kind: `${prefix}-${tile.kind ?? "rule"}`,
         ai: true,
-        label: `${reps}@${weight}${unitType}`,
-        sublabel: "AI suggestion",
-        reps,
-        weight,
-        unitType,
-      },
-    ],
+        sublabel: `AI · ${label}`,
+      };
+      return;
+    }
+    extra.push({
+      kind: `${prefix}-next`,
+      ai: true,
+      label: `${set.reps}@${set.weight}${unitType}`,
+      sublabel: `AI · ${label}`,
+      reps: set.reps,
+      weight: set.weight,
+      unitType,
+    });
   };
+  if (both) pick(primary, "ai-ds", `${sonnet} + ${other}`);
+  else {
+    if (compare) pick(compare, "ds", other);
+    if (primary) pick(primary, "ai", sonnet);
+  }
+  const pending =
+    !primary && aiNextSet.pending
+      ? [{ kind: "ai-pending", pending: true, unitType }]
+      : [];
+  const added = [...extra, ...pending];
+  if (!added.length) return { ...state, buttons: tiles };
+  // The added tiles take the last places of the four, keeping marked tiles.
+  const room = Math.max(
+    1,
+    Math.min(4, tiles.length + added.length) - added.length,
+  );
+  const marked = tiles.filter((tile) => tile.ai).slice(0, room);
+  const plain = tiles.filter((tile) => !tile.ai).slice(0, room - marked.length);
+  const keptSet = new Set([...marked, ...plain]);
+  tiles = tiles.filter((tile) => keptSet.has(tile));
+  return { ...state, buttons: [...tiles, ...added] };
 }
 
 // One line of context for a PR badge's tooltip. A "best in" badge names the

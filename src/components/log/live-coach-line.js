@@ -4,6 +4,10 @@
  * fresh one is on its way. It can be folded to a small "AI suggestion" row
  * and opened again; new lines keep coming while it is folded. It sits above the suggestion tiles and never marks one of them.
  *
+ * While the coach is tried, each line carries a small label naming its model,
+ * and the compare model's line for the same sets sits under Sonnet's (see
+ * lib/ai/log-coach-models.js).
+ *
  * The lift's goal for the day (CoachGoalLine) sits at the top of the block,
  * apart from this line, which is told the goal and coaches toward it.
  */
@@ -12,6 +16,7 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 
 import { reachedCoachGoal } from "@/lib/ai/coach-session";
 import { cn } from "@/lib/utils";
+import { getLogCoachModelShortLabel } from "@/lib/ai/log-coach-models";
 import { formatNextUpSet } from "@/components/log/big-four-next-up-utils";
 
 /**
@@ -58,11 +63,42 @@ export function LiveCoachLine({ line, onToggle }) {
       </button>
     );
   }
-  return <LiveLine line={line} onToggle={onToggle} />;
+  return (
+    <>
+      <LiveLine line={line} onToggle={onToggle} />
+      {line.compare && <CompareLine line={line.compare} />}
+    </>
+  );
+}
+
+// The model's short name, ahead of its line.
+function ModelLabel({ model }) {
+  return (
+    <span className="border-border/70 text-foreground/70 mr-1.5 inline-block rounded border px-1 py-px align-[1px] text-[10px] leading-none font-medium">
+      {getLogCoachModelShortLabel(model)}
+    </span>
+  );
+}
+
+function CompareLine({ line }) {
+  const { text, loading, model } = line;
+  return (
+    <div
+      className="text-muted-foreground mx-3 mt-1.5 flex items-start gap-2 pl-9 text-sm sm:mx-4 md:mx-5"
+      aria-live="polite"
+    >
+      <p className={cn("flex-1", (loading || !text) && "ai-thinking-text")}>
+        <ModelLabel model={model} />
+        {text || "Thinking…"}
+      </p>
+    </div>
+  );
 }
 
 function LiveLine({ line, onToggle }) {
-  const { text, loading } = line;
+  const { text, loading, model } = line;
+  // Sonnet had nothing to say while the compare model did.
+  if (!text && !loading) return null;
   if (!text) {
     return (
       <p
@@ -70,7 +106,10 @@ function LiveLine({ line, onToggle }) {
         aria-live="polite"
       >
         <LogCoachAvatar busy />
-        <span className="ai-thinking-text">Thinking about your next set…</span>
+        <span className="ai-thinking-text">
+          <ModelLabel model={model} />
+          Thinking about your next set…
+        </span>
       </p>
     );
   }
@@ -82,6 +121,7 @@ function LiveLine({ line, onToggle }) {
       <LogCoachAvatar busy={loading} />
       <p className={cn("flex-1", loading && "ai-thinking-text")}>
         <span className="sr-only">AI suggestion: </span>
+        <ModelLabel model={model} />
         {text}
       </p>
       <button

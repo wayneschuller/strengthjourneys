@@ -8,11 +8,16 @@
  * (see lib/user-entitlements.js), checked here on every request. The client
  * asks once a day and keeps the answer; the cap here only stops a loop.
  *
- * Body: { request, liftingContext, today }
+ * Body: { request, liftingContext, today, modelId }
  *   request         the plain facts from buildCoachPlanRequest
  *   liftingContext  the whole training summary the review reads
  *   today           the lifter's local date, YYYY-MM-DD
- * Answer: { plan: { note, lifts: [{ liftType, reps, weight, reason }] } }
+ *   modelId         optional chat catalog ID or the compare model
+ *                   (lib/ai/log-coach-models.js); anything else gets the
+ *                   plan's default
+ * Answer: { plan: { note, lifts: [{ liftType, reps, weight, reason }] },
+ *   model } — model is the catalog ID that wrote it, which differs from
+ *   modelId when it fell back
  */
 
 import { Output, generateText } from "ai";
@@ -24,7 +29,7 @@ import {
   buildLogCoachPrompt,
   readLifterToday,
 } from "@/lib/ai/chat-instructions";
-import { getChatModel, getFallbackChatModel } from "@/lib/ai/models";
+import { getFallbackChatModel, getLogCoachModel } from "@/lib/ai/models";
 import {
   LOG_COACH_BASELINE_PROMPTS,
   getLogCoachPrompt,
@@ -83,7 +88,7 @@ export default async function handler(req, res) {
     return res.status(403).json({ error: "Not available on this account." });
   }
 
-  const { request, liftingContext, today } = req.body ?? {};
+  const { request, liftingContext, today, modelId } = req.body ?? {};
   if (
     typeof request !== "string" ||
     !request.trim() ||
@@ -117,7 +122,7 @@ export default async function handler(req, res) {
     request,
   });
 
-  const model = getChatModel(PLAN_MODEL_ID, { isSignedIn: true });
+  const model = getLogCoachModel(modelId, PLAN_MODEL_ID);
   const fallback = getFallbackChatModel({ isSignedIn: true });
   for (const picked of [model, fallback]) {
     if (!picked || (picked !== model && picked.id === model?.id)) continue;
@@ -137,7 +142,7 @@ export default async function handler(req, res) {
         model: picked.id,
         usage: result.totalUsage ?? result.usage,
       });
-      return res.status(200).json({ plan: result.output });
+      return res.status(200).json({ plan: result.output, model: picked.id });
     } catch (error) {
       console.error(
         `Log coach plan model ${picked.id} failed:`,

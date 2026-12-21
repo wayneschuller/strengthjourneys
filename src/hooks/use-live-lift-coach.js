@@ -21,6 +21,11 @@
  * the add-set tiles, only while the sets on screen are the ones it was made
  * for, and holds the tile's place while a new one is on its way.
  *
+ * While the coach is tried, each ask also goes to the compare model (see
+ * lib/ai/log-coach-models.js) with the same facts. Its line and next set are
+ * kept beside Sonnet's as `compare` and shown labeled; only Sonnet's line
+ * sets the day's goal and is carried into the next ask.
+ *
  * @param {Object} args
  * @param {string|null} args.coachKey Sheet, day and units, or null when inactive.
  * @param {Record<string, string>} args.signatures liftType -> getLiftSetsSignature.
@@ -31,14 +36,18 @@
  *   null when it doesn't hold up.
  * @param {(liftType: string, set: Object) => Object|null} [args.checkNextSet]
  *   Turns a suggested next set into { reps, weight }, or null.
- * @returns {{ lines: Record<string, { text: string, loading: boolean }>,
+ * @returns {{ lines: Record<string, { text: string, loading: boolean, model: string|null, compare: { text: string, loading: boolean, model: string|null }|null }>,
  *   goals: Record<string, Object>,
- *   nextSets: Record<string, { set: Object|null, pending: boolean }>,
+ *   nextSets: Record<string, { set: Object|null, pending: boolean, compareSet: Object|null, compareModel: string|null }>,
  *   setHidden: (liftType: string, hidden: boolean) => void }}
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
+import {
+  LOG_COACH_COMPARE_MODEL_ID,
+  LOG_COACH_PRIMARY_MODEL_ID,
+} from "@/lib/ai/log-coach-models";
 
 const SETTLE_MS = 3000;
 
@@ -75,6 +84,7 @@ export function useLiveLiftCoach({
   const [loadedKey, setLoadedKey] = useState(null);
   const [lines, setLines] = useState({});
   const [loading, setLoading] = useState({});
+  const [comparing, setComparing] = useState({});
   const seenRef = useRef({});
   const timersRef = useRef({});
   const abortsRef = useRef({});
@@ -97,6 +107,7 @@ export function useLiveLiftCoach({
     setLines(readStore(coachKey));
     setLoadedKey(coachKey);
     setLoading({});
+    setComparing({});
     const timers = timersRef.current;
     const aborts = abortsRef.current;
     return () => {
@@ -106,6 +117,57 @@ export function useLiveLiftCoach({
       abortsRef.current = {};
     };
   }, [coachKey]);
+
+  // The compare model's line for the same facts. It never sets a goal, and
+  // shares the main ask's abort, so a newer set cancels both.
+  const askCompare = useCallback(
+    async (liftType, sig, body, controller) => {
+      setComparing((prev) => ({ ...prev, [liftType]: true }));
+      try {
+        const response = await fetch("/api/log-coach/lift", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...body,
+            wantGoal: false,
+            modelId: LOG_COACH_COMPARE_MODEL_ID,
+          }),
+          signal: controller.signal,
+        });
+        if (!response.ok) return;
+        const { text, nextSet, model } = await response.json();
+        if (controller.signal.aborted) return;
+        const checkedNext =
+          nextSet && checkNextSetRef.current
+            ? checkNextSetRef.current(liftType, nextSet)
+            : null;
+        setLines((prev) => {
+          const line = prev[liftType] ?? { sig: "", text: "" };
+          const next = {
+            ...prev,
+            [liftType]: {
+              ...line,
+              compare: {
+                sig,
+                text: text ?? "",
+                nextSet: checkedNext,
+                model: model ?? LOG_COACH_COMPARE_MODEL_ID,
+              },
+            },
+          };
+          writeStore(coachKey, next);
+          return next;
+        });
+      } catch {
+        // Offline, aborted or failed: no compare line this time.
+      } finally {
+        if (!controller.signal.aborted) {
+          setComparing((prev) => ({ ...prev, [liftType]: false }));
+        }
+      }
+    },
+    [coachKey],
+  );
 
   const ask = useCallback(
     async (liftType, sig) => {
@@ -120,24 +182,27 @@ export function useLiveLiftCoach({
       });
       if (!payload) {
         setLoading((prev) => ({ ...prev, [liftType]: false }));
+        setComparing((prev) => ({ ...prev, [liftType]: false }));
         return;
       }
       abortsRef.current[liftType]?.abort();
       const controller = new AbortController();
       abortsRef.current[liftType] = controller;
       setLoading((prev) => ({ ...prev, [liftType]: true }));
+      const body = {
+        ...payload,
+        today: new Intl.DateTimeFormat("en-CA").format(new Date()),
+      };
+      askCompare(liftType, sig, body, controller);
       try {
         const response = await fetch("/api/log-coach/lift", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            ...payload,
-            today: new Intl.DateTimeFormat("en-CA").format(new Date()),
-          }),
+          body: JSON.stringify(body),
           signal: controller.signal,
         });
         if (!response.ok) return;
-        const { text, goal, nextSet } = await response.json();
+        const { text, goal, nextSet, model } = await response.json();
         if (controller.signal.aborted) return;
         const checkedNext =
           nextSet && checkNextSetRef.current
@@ -154,8 +219,10 @@ export function useLiveLiftCoach({
               sig,
               text: text ?? "",
               nextSet: checkedNext,
+              model: model ?? LOG_COACH_PRIMARY_MODEL_ID,
               goal: checked ?? prev[liftType]?.goal ?? null,
               hidden: isHidden(prev[liftType]),
+              compare: prev[liftType]?.compare ?? null,
             },
           };
           writeStore(coachKey, next);
@@ -170,7 +237,7 @@ export function useLiveLiftCoach({
         }
       }
     },
-    [coachKey],
+    [coachKey, askCompare],
   );
 
   const signatureKey = JSON.stringify(signatures ?? {});
@@ -189,6 +256,7 @@ export function useLiveLiftCoach({
       clearTimeout(timersRef.current[liftType]);
       // Pending from now: the old line fades until the new one lands.
       setLoading((prev) => ({ ...prev, [liftType]: true }));
+      setComparing((prev) => ({ ...prev, [liftType]: true }));
       timersRef.current[liftType] = setTimeout(() => {
         delete timersRef.current[liftType];
         ask(liftType, sig);
@@ -228,14 +296,39 @@ export function useLiveLiftCoach({
       // A next set only for exactly these sets; a new one on its way holds
       // the tile's place.
       const set = line && line.sig === sig ? (line.nextSet ?? null) : null;
-      if (set || isLoading) nextSets[liftType] = { set, pending: isLoading };
+      const compare = line?.compare;
+      const compareCurrent = compare && compare.sig === sig;
+      const compareSet = compareCurrent ? (compare.nextSet ?? null) : null;
+      const isComparing = Boolean(comparing[liftType]);
+      if (set || isLoading || compareSet) {
+        nextSets[liftType] = {
+          set,
+          pending: isLoading,
+          compareSet,
+          compareModel: compareSet ? (compare.model ?? null) : null,
+        };
+      }
       // An older line stays, faded, only while a new one is on its way.
       const shown = text || (isLoading ? (line?.text ?? "") : "");
-      if (shown || isLoading) {
+      const compareText = compareCurrent
+        ? compare.text
+        : isComparing
+          ? (compare?.text ?? "")
+          : "";
+      if (shown || isLoading || compareText || isComparing) {
         visible[liftType] = {
           text: shown,
           loading: isLoading,
+          model: line?.model ?? LOG_COACH_PRIMARY_MODEL_ID,
           hidden: isHidden(line),
+          compare:
+            compareText || isComparing
+              ? {
+                  text: compareText,
+                  loading: isComparing,
+                  model: compare?.model ?? LOG_COACH_COMPARE_MODEL_ID,
+                }
+              : null,
         };
       }
     }

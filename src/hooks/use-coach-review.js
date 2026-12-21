@@ -6,13 +6,17 @@
  *
  * Each ask adds a review to a list instead of replacing the last one, so
  * reviews from several models (or several tries of one) can be read side by
- * side. Each streams on its own and can be dismissed on its own.
+ * side. Each streams on its own and can be dismissed on its own. While the
+ * coach is tried, the review button asks Sonnet and the compare model
+ * together (askPair; see lib/ai/log-coach-models.js).
  *
  * @param {Object} args
  * @param {() => { liftingContext: string, request: string } | null} args.buildRequest
  * @param {string} args.resetKey The session date: a new day starts fresh.
  */
 import { useEffect, useRef, useState } from "react";
+
+import { LOG_COACH_COMPARE_MODEL_ID } from "@/lib/ai/log-coach-models";
 
 const FAILED = "The AI couldn't answer just now.";
 
@@ -120,6 +124,12 @@ export function useCoachReview({ buildRequest, resetKey }) {
     }
   };
 
+  // The review's default model and the compare model, side by side.
+  const askPair = () => {
+    ask();
+    ask(LOG_COACH_COMPARE_MODEL_ID);
+  };
+
   // One review out of the list.
   const dismiss = (id) => {
     controllersRef.current.get(id)?.abort();
@@ -137,6 +147,7 @@ export function useCoachReview({ buildRequest, resetKey }) {
     state: reviews.length ? "open" : "idle",
     reviews,
     ask,
+    askPair,
     dismiss,
     close,
   };

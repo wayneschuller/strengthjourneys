@@ -21,6 +21,7 @@ import {
   findChatModel,
   resolveChatModelId,
 } from "@/lib/ai/chat-model-catalog";
+import { LOG_COACH_COMPARE_MODEL } from "@/lib/ai/log-coach-models";
 
 // Anthropic, DeepSeek and Meta have no key of their own: they are reached
 // through the Vercel AI Gateway, which bills every provider to one credit balance.
@@ -91,6 +92,30 @@ export function getChatModel(requestedId, { isSignedIn = false } = {}) {
     model: openai(id),
     providerOptions: { openai: { reasoningEffort: "none" } },
   };
+}
+
+/**
+ * The model for one of the gated /log coach endpoints: the chat catalog
+ * model asked for, the compare model (lib/ai/log-coach-models.js), or the
+ * endpoint's default. Coach lifters are always signed in.
+ *
+ * @param {unknown} requestedId From the request body; anything unknown means the default.
+ * @param {string} defaultId The endpoint's own model.
+ */
+export function getLogCoachModel(requestedId, defaultId) {
+  if (requestedId === LOG_COACH_COMPARE_MODEL.id) {
+    if (!process.env.AI_GATEWAY_API_KEY) return null;
+    return {
+      id: LOG_COACH_COMPARE_MODEL.id,
+      model: gateway(LOG_COACH_COMPARE_MODEL.gatewayId),
+      reasoning: "none",
+    };
+  }
+  const id =
+    typeof requestedId === "string" && findChatModel(requestedId)
+      ? requestedId
+      : defaultId;
+  return getChatModel(id, { isSignedIn: true });
 }
 
 /**

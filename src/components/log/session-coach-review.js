@@ -22,11 +22,11 @@ import { LogCoachAvatar } from "@/components/log/log-coach-avatar";
 import { Loader2, NotebookPen, RotateCcw, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { CHAT_MODELS, PROVIDER_NAMES } from "@/lib/ai/chat-model-catalog";
 import {
-  CHAT_MODELS,
-  PROVIDER_NAMES,
-  findChatModel,
-} from "@/lib/ai/chat-model-catalog";
+  LOG_COACH_COMPARE_MODEL,
+  findLogCoachModel,
+} from "@/lib/ai/log-coach-models";
 
 /**
  * @param {Object} props
@@ -94,7 +94,7 @@ export function CoachReviewPanel({
           Add a review from another model
         </p>
         <div className="flex flex-wrap gap-2">
-          {CHAT_MODELS.map((entry) => (
+          {[...CHAT_MODELS, LOG_COACH_COMPARE_MODEL].map((entry) => (
             <Button
               key={entry.id}
               type="button"
@@ -131,7 +131,9 @@ function ReviewEntry({
   onDismiss,
 }) {
   const { state, text, error } = entry;
-  const model = findChatModel(entry.modelId ?? entry.requestedModelId ?? "");
+  const model = findLogCoachModel(
+    entry.modelId ?? entry.requestedModelId ?? "",
+  );
   const isSettled = state === "done" || state === "error";
 
   return (

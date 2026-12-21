@@ -99,23 +99,7 @@ export function buildCoachPlanRequest({
     );
   }
   lines.push("", "Lifts the app can start, with its rules-based suggestion:");
-  for (const lift of plan.lifts) {
-    const parts = [];
-    parts.push(
-      lift.lastDate
-        ? `last trained ${formatShortDate(lift.lastDate)} (${lift.daysSince === 1 ? "yesterday" : `${lift.daysSince} days ago`})`
-        : "never trained",
-    );
-    const last = formatSet(lift.lastTopSet, unit);
-    if (last) parts.push(`last top set ${last}`);
-    const next = formatSet(lift.nextTopSet, unit);
-    if (next && lift.daysSince !== 1) parts.push(`rules suggest ${next}`);
-    if (lift.usualWeekday) parts.push(`usually on ${lift.usualWeekday}s`);
-    if (lift.companionOf) parts.push(`usually after ${lift.companionOf}`);
-    if (lift.cadenceDays)
-      parts.push(`trained about every ${lift.cadenceDays} days`);
-    lines.push(`- ${lift.liftType}: ${parts.join(", ")}.`);
-  }
+  lines.push(...plan.lifts.map((lift) => describePlanLift(lift, unit)));
   const perSession = describeLiftsPerSession(
     parsedData,
     today,
@@ -123,6 +107,87 @@ export function buildCoachPlanRequest({
   );
   if (perSession) lines.push("", perSession);
   return lines.join("\n");
+}
+
+/**
+ * The plain facts for planning the session after today's, once the lifter
+ * has trained today: today's work and the week behind it, their usual gap
+ * between training days and the day it points to, and the lifts the app can
+ * start. Same answer shape as today's plan, plus the day.
+ *
+ * @param {Object} args
+ * @param {Object} args.plan The rules plan (pattern mode).
+ * @param {string} args.today YYYY-MM-DD, a day they trained.
+ * @param {boolean} args.isMetric
+ * @param {Array|null} args.parsedData
+ * @param {{ days: number, date: string }} args.rhythm From getSuggestedNextSession.
+ * @returns {string}
+ */
+export function buildCoachNextSessionRequest({
+  plan,
+  today,
+  isMetric,
+  parsedData,
+  rhythm,
+}) {
+  const unit = isMetric ? "kg" : "lb";
+  const weekday = WEEKDAYS[parseYmdUtc(today).getUTCDay()];
+  const nextWeekday = WEEKDAYS[parseYmdUtc(rhythm.date).getUTCDay()];
+  const lines = [
+    `The lifter has already trained today, ${weekday} ${formatShortDate(today)}. Plan their next session, on a later day.`,
+    `Weights in ${unit}.`,
+    `Their usual gap between training days over the last eight weeks: ${rhythm.days === 1 ? "1 day" : `${rhythm.days} days`}, which points to ${nextWeekday} ${formatShortDate(rhythm.date)}.`,
+  ];
+  // Tomorrow as the reference day takes today's work in as well.
+  const recent = describeRecentWork(
+    parsedData,
+    shiftYmd(today, 1),
+    plan.lifts,
+    unit,
+  );
+  if (recent.length) {
+    lines.push(
+      "",
+      "Completed in the past seven days, today included (newest first):",
+      ...recent,
+    );
+  }
+  lines.push("", "Lifts the app can start, with its rules-based suggestion:");
+  lines.push(...plan.lifts.map((lift) => describePlanLift(lift, unit)));
+  const perSession = describeLiftsPerSession(
+    parsedData,
+    today,
+    plan.lifts.map(({ liftType }) => liftType),
+  );
+  if (perSession) lines.push("", perSession);
+  return lines.join("\n");
+}
+
+// One lift the app can start, as plain facts. A rules target is left out
+// for a lift trained today or yesterday, which it would only repeat.
+function describePlanLift(lift, unit) {
+  const parts = [];
+  const ago =
+    lift.daysSince === 0
+      ? "today"
+      : lift.daysSince === 1
+        ? "yesterday"
+        : `${lift.daysSince} days ago`;
+  parts.push(
+    lift.lastDate
+      ? `last trained ${formatShortDate(lift.lastDate)} (${ago})`
+      : "never trained",
+  );
+  const last = formatSet(lift.lastTopSet, unit);
+  if (last) parts.push(`last top set ${last}`);
+  const next = formatSet(lift.nextTopSet, unit);
+  if (next && lift.daysSince !== 0 && lift.daysSince !== 1)
+    parts.push(`rules suggest ${next}`);
+  if (lift.usualWeekday) parts.push(`usually on ${lift.usualWeekday}s`);
+  if (lift.companionOf) parts.push(`usually after ${lift.companionOf}`);
+  if (lift.cadenceDays)
+    parts.push(`trained about every ${lift.cadenceDays} days`);
+  return `- ${lift.liftType}: ${parts.join(", ")}.`;
 }
 
 // One heaviest completed set per lift and date, including how many times

@@ -8,14 +8,17 @@
  * (see lib/user-entitlements.js), checked here on every request. The client
  * asks once a day and keeps the answer; the cap here only stops a loop.
  *
- * Body: { request, liftingContext, today, modelId }
+ * Body: { request, liftingContext, today, modelId, forNextSession }
  *   request         the plain facts from buildCoachPlanRequest
  *   liftingContext  the whole training summary the review reads
  *   today           the lifter's local date, YYYY-MM-DD
  *   modelId         optional chat catalog ID or the compare model
  *                   (lib/ai/log-coach-models.js); anything else gets the
  *                   plan's default
- * Answer: { plan: { note, lifts: [{ liftType, reps, weight, reason }] },
+ *   forNextSession  true once the lifter has trained today: the request is
+ *                   from buildCoachNextSessionRequest, and the answer also
+ *                   names the day for the next session
+ * Answer: { plan: { note, lifts: [{ liftType, reps, weight, reason }], day? },
  *   model } — model is the catalog ID that wrote it, which differs from
  *   modelId when it fell back
  */
@@ -68,6 +71,23 @@ const PLAN_SCHEMA = z.object({
     .describe("Today's lifts, in the order to train them."),
 });
 
+// The session after today's, for a lifter who has already trained today.
+const NEXT_SESSION_SCHEMA = PLAN_SCHEMA.extend({
+  day: z
+    .string()
+    .describe(
+      "The weekday you suggest for the next session, such as Wednesday, or Tomorrow.",
+    ),
+  note: z
+    .string()
+    .describe(
+      "One or two sentences for the days until the next session and for the session itself.",
+    ),
+  lifts: PLAN_SCHEMA.shape.lifts.describe(
+    "The next session's lifts, in the order to train them.",
+  ),
+});
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     res.setHeader("Allow", ["POST"]);
@@ -88,7 +108,8 @@ export default async function handler(req, res) {
     return res.status(403).json({ error: "Not available on this account." });
   }
 
-  const { request, liftingContext, today, modelId } = req.body ?? {};
+  const { request, liftingContext, today, modelId, forNextSession } =
+    req.body ?? {};
   if (
     typeof request !== "string" ||
     !request.trim() ||
@@ -131,7 +152,9 @@ export default async function handler(req, res) {
         model: picked.model,
         instructions,
         messages,
-        output: Output.object({ schema: PLAN_SCHEMA }),
+        output: Output.object({
+          schema: forNextSession === true ? NEXT_SESSION_SCHEMA : PLAN_SCHEMA,
+        }),
         maxOutputTokens: MAX_PLAN_TOKENS,
         providerOptions: picked.providerOptions,
         reasoning: picked.reasoning,

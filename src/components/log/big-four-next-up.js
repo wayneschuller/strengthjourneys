@@ -50,6 +50,12 @@ import {
  * (see useCoachPlan), with the rules plan until it comes and as its fallback.
  */
 export function useNextLiftPlan({ referenceDate, dashboardStage }) {
+  const rulesPlan = useRulesLiftPlan({ referenceDate, dashboardStage });
+  return useCoachPlan({ rulesPlan, referenceDate });
+}
+
+/** The rules plan alone, with no AI coach laid over it. */
+export function useRulesLiftPlan({ referenceDate, dashboardStage }) {
   const { parsedData } = useUserLiftingData();
   const { isMetric, sex, standards } = useAthleteBio();
   // The warmup calculator's bar choice, as the lift block reads it.
@@ -71,7 +77,7 @@ export function useNextLiftPlan({ referenceDate, dashboardStage }) {
       }),
     [parsedData, referenceDate, isMetric, dashboardStage, standards, barWeight],
   );
-  return useCoachPlan({ rulesPlan, referenceDate });
+  return rulesPlan;
 }
 
 export function BigFourNextUp({
@@ -288,6 +294,51 @@ function ComparePlan({ plan }) {
       </ol>
     </div>
   );
+}
+
+/**
+ * One model's plan for the session after today's (see useCoachNextSession):
+ * the day, its note for the days between, and the lifts with targets. Shown
+ * once the athlete has trained today, so it reads as a plan, not as more
+ * lifts to start now.
+ */
+export function CoachNextSessionPlan({ plan, compare = false }) {
+  if (!plan?.lifts?.length) return null;
+  return (
+    <div
+      className={`border-border/70 space-y-1.5 rounded-xl border px-4 py-3 ${
+        compare ? "bg-muted/30 border-dashed" : "bg-card"
+      }`}
+    >
+      <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
+        {!compare && <LogCoachAvatar className="h-6 w-8" />}
+        <ModelLabel model={plan.model} />
+        Next session: {capitalize(plan.day)}
+      </p>
+      {plan.note && (
+        <p className="text-muted-foreground text-sm leading-relaxed">
+          {plan.note}
+        </p>
+      )}
+      <ol className="space-y-1 text-sm">
+        {plan.lifts.map((lift) => (
+          <li key={lift.liftType}>
+            <span className="font-medium">{lift.liftType}</span>{" "}
+            <span className="tabular-nums">
+              {getTargetLine(lift, { tentative: true })}
+            </span>
+            {lift.coachReason && (
+              <span className="text-muted-foreground"> {lift.coachReason}</span>
+            )}
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+function capitalize(text) {
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
 }
 
 // The model's short name, beside its plan.

@@ -30,12 +30,16 @@ import { useCoachLiftingSummaryInputs } from "@/hooks/use-coach-lifting-summary"
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { useAthleteBio } from "@/hooks/use-athlete-biodata";
 import {
+  buildCoachNextSessionRequest,
   buildCoachPlanRequest,
   getHeaviestByLift,
   mergeCoachPlan,
 } from "@/lib/ai/coach-plan";
 import { reachedCoachGoal } from "@/lib/ai/coach-session";
-import { LOG_COACH_COMPARE_MODEL_ID } from "@/lib/ai/log-coach-models";
+import {
+  LOG_COACH_COMPARE_MODEL_ID,
+  LOG_COACH_PRIMARY_MODEL_ID,
+} from "@/lib/ai/log-coach-models";
 import { hashSeed } from "@/lib/copy-variants";
 import { formatDateToYmdLocal, shiftYmd } from "@/lib/date-utils";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
@@ -228,6 +232,142 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
     () => (plan && comparePlan ? { ...plan, comparePlan } : plan),
     [plan, comparePlan],
   );
+}
+
+/**
+ * The coach's plan for the session after today's, once the lifter has
+ * trained today: the day to lift again, a note for the days between, and
+ * the lifts with targets. Sonnet and the compare model each write one (see
+ * lib/ai/log-coach-models.js), kept for the day in localStorage and asked
+ * again only when today's lifts change. Null for anyone without the coach.
+ *
+ * @param {Object} args
+ * @param {Object|null} args.rulesPlan From getNextLiftPlan, for today.
+ * @param {string} args.referenceDate YYYY-MM-DD.
+ * @param {{ days: number, date: string, label: string }|null} args.rhythm
+ *   From getSuggestedNextSession.
+ * @returns {{ plans: Array<{ model: string, day: string, note: string|null, lifts: Object[] }>, pending: boolean }|null}
+ */
+export function useCoachNextSession({ rulesPlan, referenceDate, rhythm }) {
+  const hasLogCoach = useLogCoachAccess();
+  const { parsedData, dataSource, sheetInfo, parsedDataReadAt } =
+    useUserLiftingData();
+  const { isMetric } = useAthleteBio();
+  const today = formatDateToYmdLocal(new Date());
+  const summaryInputs = useCoachLiftingSummaryInputs({ today });
+  const ssid = sheetInfo?.ssid;
+
+  // Today's top set per lift: a lift added later today asks again.
+  const todayKey = useMemo(() => {
+    const best = {};
+    for (const entry of parsedData ?? []) {
+      if (entry?.date !== today || NOT_TRAINING.has(entry.liftType)) continue;
+      const top = best[entry.liftType];
+      if (!top || entry.weight > top[1]) {
+        best[entry.liftType] = [entry.reps, entry.weight];
+      }
+    }
+    return Object.keys(best).length
+      ? hashSeed(JSON.stringify(Object.entries(best).sort()))
+      : null;
+  }, [parsedData, today]);
+
+  const eligible =
+    hasLogCoach &&
+    ssid &&
+    dataSource === "sheet" &&
+    parsedDataReadAt != null &&
+    referenceDate === today &&
+    rulesPlan?.mode === "pattern" &&
+    Boolean(todayKey && rhythm);
+
+  const heaviestByLift = useMemo(
+    () => (eligible ? getHeaviestByLift(parsedData, isMetric) : null),
+    [eligible, parsedData, isMetric],
+  );
+
+  const fetchPlan = (storageKey, modelId) =>
+    loadPlan({
+      today,
+      ssid,
+      isMetric,
+      trainedToday: false,
+      historyKey: todayKey,
+      storageKey,
+      modelId,
+      valid: (plan) =>
+        typeof plan?.day === "string" &&
+        mergeCoachPlan(rulesPlan, plan, { heaviestByLift, isMetric }),
+      buildBody: (buildCoachLiftingSummary) => ({
+        request: buildCoachNextSessionRequest({
+          plan: rulesPlan,
+          today,
+          isMetric,
+          parsedData,
+          rhythm,
+        }),
+        liftingContext: buildCoachLiftingSummary(summaryInputs),
+        today,
+        forNextSession: true,
+      }),
+    });
+  const swrOptions = {
+    revalidateIfStale: false,
+    revalidateOnFocus: false,
+    revalidateOnReconnect: false,
+    shouldRetryOnError: false,
+  };
+  const key = eligible
+    ? ["/api/log-coach/plan#next", ssid, today, isMetric, todayKey]
+    : null;
+  const primary = useSWR(
+    key,
+    () => fetchPlan(LOCAL_STORAGE_KEYS.LOG_COACH_NEXT_PLAN, null),
+    swrOptions,
+  );
+  const compare = useSWR(
+    key ? [...key, LOG_COACH_COMPARE_MODEL_ID] : null,
+    () =>
+      fetchPlan(
+        LOCAL_STORAGE_KEYS.LOG_COACH_NEXT_PLAN_COMPARE,
+        LOG_COACH_COMPARE_MODEL_ID,
+      ),
+    swrOptions,
+  );
+
+  return useMemo(() => {
+    if (!eligible) return null;
+    const plans = [
+      [primary.data, LOG_COACH_PRIMARY_MODEL_ID],
+      [compare.data, LOG_COACH_COMPARE_MODEL_ID],
+    ]
+      .map(([plan, fallbackModel]) => {
+        const merged = plan
+          ? mergeCoachPlan(rulesPlan, plan, { heaviestByLift, isMetric })
+          : null;
+        if (!merged) return null;
+        return {
+          model: plan.model ?? fallbackModel,
+          day: plan.day.trim().slice(0, 24),
+          note: merged.coachNote,
+          lifts: merged.lifts.slice(0, merged.coachLiftCount),
+        };
+      })
+      .filter(Boolean);
+    return {
+      plans,
+      pending: primary.isValidating || compare.isValidating,
+    };
+  }, [
+    eligible,
+    primary.data,
+    primary.isValidating,
+    compare.data,
+    compare.isValidating,
+    rulesPlan,
+    heaviestByLift,
+    isMetric,
+  ]);
 }
 
 // Only keep answers that produce at least one usable target. A rejected

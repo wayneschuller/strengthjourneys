@@ -67,9 +67,13 @@ import { BIG_FOUR_LIFT_TYPES, getDisplayWeight } from "@/lib/processing-utils";
 import { getLiftArtwork, LiftArtworkImage } from "@/components/lift-artwork";
 import {
   BigFourNextUp,
+  CoachNextSessionPlan,
   CoachPlanStatus,
   useNextLiftPlan,
+  useRulesLiftPlan,
 } from "@/components/log/big-four-next-up";
+import { useCoachNextSession } from "@/hooks/use-coach-plan";
+import { getSuggestedNextSession } from "@/lib/next-session";
 import {
   formatDateToYmdLocal,
   addDaysFromStr,
@@ -600,6 +604,10 @@ export function TheWeekInIronCard({
 
   const unit = stats?.nativeUnit ?? (isMetric ? "kg" : "lb");
   const weekWon = boundaries.isCurrentWeek && stats?.sessions.current >= 3;
+  // Trained today: point at the next session instead of more lifts now.
+  const hasLiftedToday =
+    boundaries.isCurrentWeek &&
+    weeklySessionRows.some((session) => session.date === boundaries.todayStr);
 
   const viewPreviousWeek = () => {
     setWeekOffset((prev) => Math.min(maxWeekOffset, prev + 1));
@@ -806,7 +814,13 @@ export function TheWeekInIronCard({
                         unit={unit}
                       />
                     )}
-                    {weekWon ? (
+                    {hasLiftedToday ? (
+                      <NextSessionPrompt
+                        referenceDate={boundaries.todayStr}
+                        dashboardStage={dashboardStage}
+                        sessionDates={allSessionDates}
+                      />
+                    ) : weekWon ? (
                       <LogAnyLiftButton />
                     ) : (
                       <WeeklyLiftPrompt
@@ -1537,6 +1551,55 @@ function getNextStepCopy(stats, streakStats, boundaries, weeklySessionRows) {
   return stats.sessions.current >= 3
     ? "Strong week in the books."
     : "A couple of sessions logged this week.";
+}
+
+// After today's session: a word on recovery and a good day for the next
+// one, from the athlete's usual gap between sessions. With the AI coach,
+// its plans for the next session (Sonnet and the compare model) instead.
+function NextSessionPrompt({ referenceDate, dashboardStage, sessionDates }) {
+  const rulesPlan = useRulesLiftPlan({ referenceDate, dashboardStage });
+  const rhythm = useMemo(
+    () => getSuggestedNextSession(sessionDates, referenceDate),
+    [sessionDates, referenceDate],
+  );
+  const coach = useCoachNextSession({ rulesPlan, referenceDate, rhythm });
+  const plans = coach?.plans ?? [];
+  return (
+    <div className="space-y-3" data-copy-exclude>
+      {plans.length ? (
+        plans.map((plan, index) => (
+          <CoachNextSessionPlan
+            key={plan.model}
+            plan={plan}
+            compare={index > 0}
+          />
+        ))
+      ) : (
+        <p className="text-muted-foreground text-sm leading-relaxed">
+          {coach?.pending
+            ? "Planning your next session…"
+            : getRecoveryCopy(rhythm, referenceDate)}
+        </p>
+      )}
+      <LogAnyLiftButton />
+    </div>
+  );
+}
+
+// {start} opens a sentence ("Wednesday", "Tomorrow"); {on} sits inside one
+// ("on Wednesday", "tomorrow").
+const RECOVERY_LINES = [
+  "Nice work today. Keep walking, eat well and get good sleep. {start} looks like a good day for your next session.",
+  "Good session in the bag. Easy walks and solid sleep turn today's work into strength. Your next session fits well {on}.",
+  "Great training today. Recover with a walk, good food and rest, then come back {on}.",
+  "Strong work today. Let it settle in with a walk and a good night's sleep. {start} is a great day to lift again.",
+];
+
+function getRecoveryCopy(rhythm, referenceDate) {
+  const isTomorrow = rhythm.days === 1;
+  return pickVariant(RECOVERY_LINES, referenceDate)
+    .replace("{start}", isTomorrow ? "Tomorrow" : rhythm.label)
+    .replace("{on}", isTomorrow ? "tomorrow" : `on ${rhythm.label}`);
 }
 
 // Once the week is won, leave the plan in /log so the recap doesn't

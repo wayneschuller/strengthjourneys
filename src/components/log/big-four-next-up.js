@@ -214,96 +214,197 @@ export function BigFourNextUp({
             ? index < plan.coachLiftCount
             : index === 0 && lift.isDue;
           return (
-            <NextUpAction
+            <FeaturedCard
               key={lift.liftType}
               lift={lift}
+              isCoach={isCoach}
+              isSuggested={isSuggested}
               onStart={onStart}
               getHref={getHref}
               disabled={disabled}
-              aria-label={`${isSuggested ? "Suggested. " : ""}${getActionLabel(lift, isCoach)}`}
-              className={`group bg-card hover:bg-muted/40 relative flex items-center gap-4 overflow-hidden rounded-xl border py-3 pr-4 pl-5 text-left shadow-sm transition-colors hover:border-[color:color-mix(in_srgb,var(--lift-color)_55%,transparent)] disabled:pointer-events-none disabled:opacity-50 ${
-                isSuggested
-                  ? "border-[color:color-mix(in_srgb,var(--lift-color)_45%,transparent)] ring-1 ring-[color:color-mix(in_srgb,var(--lift-color)_30%,transparent)]"
-                  : ""
-              }`}
-              style={{ "--lift-color": getColor(lift.liftType) }}
-            >
-              <LiftColorEdge />
-              <LiftArtwork
-                liftType={lift.liftType}
-                size="md"
-                animate={false}
-                className="h-14 shrink-0 md:h-16"
-              />
-              <span className="min-w-0 flex-1 space-y-0.5">
-                <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                  <span className="text-base leading-tight font-semibold">
-                    {lift.liftType}
-                  </span>
-                  {isSuggested && !isCoach && (
-                    <span className="text-muted-foreground rounded-full border px-2 py-px text-[11px] leading-4 font-medium">
-                      Suggested
-                    </span>
-                  )}
-                </span>
-                <span className="block text-sm font-medium tabular-nums">
-                  {getTargetLine(lift, { tentative: isCoach })}
-                </span>
-                <span className="text-muted-foreground block text-xs leading-snug tabular-nums">
-                  {lift.coachReason ?? getContextLine(lift)}
-                </span>
-              </span>
-              <ArrowRight
-                aria-hidden="true"
-                className="text-muted-foreground group-hover:text-foreground size-4 shrink-0 transition-colors"
-              />
-            </NextUpAction>
+            />
           );
         })}
       </div>
-      <ComparePlan plan={plan?.comparePlan} />
+      <ComparePlan
+        plan={plan?.comparePlan}
+        variant="featured"
+        doneLiftTypes={logged.map(({ liftType }) => liftType)}
+        onStart={onStart}
+        getHref={getHref}
+        disabled={disabled}
+      />
     </section>
   );
 }
 
 /**
  * The compare model's plan from the same facts (see
- * lib/ai/log-coach-models.js), under Sonnet's cards while the coach is
- * tried: its note and each lift's target and reason, to read, not to start.
+ * lib/ai/log-coach-models.js), under Sonnet's while the coach is tried: its
+ * heading and note, then its lifts as the same cards Sonnet's get, so the
+ * two can be judged side by side and either started.
  */
-function ComparePlan({ plan }) {
-  if (!plan?.lifts?.length) return null;
+function ComparePlan({
+  plan,
+  variant,
+  doneLiftTypes = [],
+  onStart,
+  getHref,
+  disabled,
+}) {
+  const lifts = (plan?.lifts ?? []).filter(
+    ({ liftType }) => !doneLiftTypes.includes(liftType),
+  );
+  if (!lifts.length) return null;
   return (
-    <div className="border-border/70 bg-muted/30 space-y-1.5 rounded-xl border border-dashed px-4 py-3">
-      <p className="flex items-center gap-2 text-sm font-medium">
-        <ModelLabel model={plan.model} />
-        Its plan for today
-        <CoachVote
-          feature="plan"
-          model={plan.model}
-          text={plan.note || plan.lifts.map((lift) => lift.liftType).join()}
-          className="ml-auto"
-        />
-      </p>
-      {plan.note && (
-        <p className="text-muted-foreground text-sm leading-relaxed">
-          {plan.note}
+    <div className="border-border/70 space-y-3 border-t border-dashed pt-3">
+      <div className="space-y-1">
+        <p className="flex items-center gap-2 text-base font-semibold">
+          <ModelLabel model={plan.model} />
+          Its suggestions
+          <CoachVote
+            feature="plan"
+            model={plan.model}
+            text={plan.note || plan.lifts.map((lift) => lift.liftType).join()}
+            className="ml-auto font-normal"
+          />
         </p>
+        {plan.note && (
+          <p className="text-muted-foreground text-sm leading-relaxed">
+            {plan.note}
+          </p>
+        )}
+      </div>
+      {variant === "featured" ? (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {lifts.map((lift) => (
+            <FeaturedCard
+              key={lift.liftType}
+              lift={lift}
+              isCoach
+              isSuggested
+              onStart={onStart}
+              getHref={getHref}
+              disabled={disabled}
+            />
+          ))}
+        </div>
+      ) : (
+        <CompactCoachCards
+          lifts={lifts}
+          onStart={onStart}
+          getHref={getHref}
+          disabled={disabled}
+        />
       )}
-      <ol className="space-y-1 text-sm">
-        {plan.lifts.map((lift) => (
-          <li key={lift.liftType}>
-            <span className="font-medium">{lift.liftType}</span>{" "}
-            <span className="tabular-nums">
-              {getTargetLine(lift, { tentative: true })}
-            </span>
-            {lift.coachReason && (
-              <span className="text-muted-foreground"> {lift.coachReason}</span>
-            )}
-          </li>
-        ))}
-      </ol>
     </div>
+  );
+}
+
+// One lift card in the full plan on /log, ringed in its colour when the
+// plan suggests it.
+function FeaturedCard({
+  lift,
+  isCoach,
+  isSuggested,
+  onStart,
+  getHref,
+  disabled,
+}) {
+  const { getColor } = useLiftColors();
+  return (
+    <NextUpAction
+      lift={lift}
+      onStart={onStart}
+      getHref={getHref}
+      disabled={disabled}
+      aria-label={`${isSuggested ? "Suggested. " : ""}${getActionLabel(lift, isCoach)}`}
+      className={`group bg-card hover:bg-muted/40 relative flex items-center gap-4 overflow-hidden rounded-xl border py-3 pr-4 pl-5 text-left shadow-sm transition-colors hover:border-[color:color-mix(in_srgb,var(--lift-color)_55%,transparent)] disabled:pointer-events-none disabled:opacity-50 ${
+        isSuggested
+          ? "border-[color:color-mix(in_srgb,var(--lift-color)_45%,transparent)] ring-1 ring-[color:color-mix(in_srgb,var(--lift-color)_30%,transparent)]"
+          : ""
+      }`}
+      style={{ "--lift-color": getColor(lift.liftType) }}
+    >
+      <LiftColorEdge />
+      <LiftArtwork
+        liftType={lift.liftType}
+        size="md"
+        animate={false}
+        className="h-14 shrink-0 md:h-16"
+      />
+      <span className="min-w-0 flex-1 space-y-0.5">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span className="text-base leading-tight font-semibold">
+            {lift.liftType}
+          </span>
+          {isSuggested && !isCoach && (
+            <span className="text-muted-foreground rounded-full border px-2 py-px text-[11px] leading-4 font-medium">
+              Suggested
+            </span>
+          )}
+        </span>
+        <span className="block text-sm font-medium tabular-nums">
+          {getTargetLine(lift, { tentative: isCoach })}
+        </span>
+        <span className="text-muted-foreground block text-xs leading-snug tabular-nums">
+          {lift.coachReason ?? getContextLine(lift)}
+        </span>
+      </span>
+      <ArrowRight
+        aria-hidden="true"
+        className="text-muted-foreground group-hover:text-foreground size-4 shrink-0 transition-colors"
+      />
+    </NextUpAction>
+  );
+}
+
+// The coach's lifts as the tighter cards of the home dashboard.
+function CompactCoachCards({ lifts, onStart, getHref, disabled }) {
+  const { getColor } = useLiftColors();
+  return (
+    <ol className="space-y-2">
+      {lifts.map((lift) => (
+        <li key={lift.liftType}>
+          <NextUpAction
+            lift={lift}
+            onStart={onStart}
+            getHref={getHref}
+            disabled={disabled}
+            aria-label={getActionLabel(lift, true)}
+            className="group border-border bg-card hover:bg-muted/40 relative flex items-center gap-3 overflow-hidden rounded-xl border py-3 pr-3 pl-4 text-left transition-colors hover:border-[color:color-mix(in_srgb,var(--lift-color)_55%,transparent)] disabled:pointer-events-none disabled:opacity-50"
+            style={{ "--lift-color": getColor(lift.liftType) }}
+          >
+            <LiftColorEdge />
+            <LiftArtwork
+              liftType={lift.liftType}
+              size="sm"
+              animate={false}
+              className="shrink-0"
+            />
+            <span className="min-w-0 flex-1">
+              <span className="flex flex-wrap items-baseline gap-x-2">
+                <span className="text-sm leading-tight font-medium">
+                  {lift.liftType}
+                </span>
+                <span className="text-sm font-semibold tabular-nums">
+                  {getTargetLine(lift, { tentative: true })}
+                </span>
+              </span>
+              {lift.coachReason && (
+                <span className="text-muted-foreground mt-0.5 block text-xs leading-snug">
+                  {lift.coachReason}
+                </span>
+              )}
+            </span>
+            <ArrowRight
+              aria-hidden="true"
+              className="text-muted-foreground group-hover:text-foreground size-4 shrink-0 transition-colors"
+            />
+          </NextUpAction>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -453,7 +554,6 @@ function CoachPlanCompact({
   getHref,
   disabled,
 }) {
-  const { getColor } = useLiftColors();
   return (
     <section
       aria-labelledby="big-four-next-up-heading"
@@ -474,49 +574,20 @@ function CoachPlanCompact({
           Open today’s log <ArrowRight aria-hidden className="size-4" />
         </Link>
       )}
-      <ol className="space-y-2">
-        {lifts.map((lift) => (
-          <li key={lift.liftType}>
-            <NextUpAction
-              lift={lift}
-              onStart={onStart}
-              getHref={getHref}
-              disabled={disabled}
-              aria-label={getActionLabel(lift, true)}
-              className="group border-border bg-card hover:bg-muted/40 relative flex items-center gap-3 overflow-hidden rounded-xl border py-3 pr-3 pl-4 text-left transition-colors hover:border-[color:color-mix(in_srgb,var(--lift-color)_55%,transparent)] disabled:pointer-events-none disabled:opacity-50"
-              style={{ "--lift-color": getColor(lift.liftType) }}
-            >
-              <LiftColorEdge />
-              <LiftArtwork
-                liftType={lift.liftType}
-                size="sm"
-                animate={false}
-                className="shrink-0"
-              />
-              <span className="min-w-0 flex-1">
-                <span className="flex flex-wrap items-baseline gap-x-2">
-                  <span className="text-sm leading-tight font-medium">
-                    {lift.liftType}
-                  </span>
-                  <span className="text-sm font-semibold tabular-nums">
-                    {getTargetLine(lift, { tentative: true })}
-                  </span>
-                </span>
-                {lift.coachReason && (
-                  <span className="text-muted-foreground mt-0.5 block text-xs leading-snug">
-                    {lift.coachReason}
-                  </span>
-                )}
-              </span>
-              <ArrowRight
-                aria-hidden="true"
-                className="text-muted-foreground group-hover:text-foreground size-4 shrink-0 transition-colors"
-              />
-            </NextUpAction>
-          </li>
-        ))}
-      </ol>
-      <ComparePlan plan={comparePlan} />
+      <CompactCoachCards
+        lifts={lifts}
+        onStart={onStart}
+        getHref={getHref}
+        disabled={disabled}
+      />
+      <ComparePlan
+        plan={comparePlan}
+        variant="compact"
+        doneLiftTypes={logged.map(({ liftType }) => liftType)}
+        onStart={onStart}
+        getHref={getHref}
+        disabled={disabled}
+      />
     </section>
   );
 }

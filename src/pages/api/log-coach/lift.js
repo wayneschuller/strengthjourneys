@@ -53,8 +53,19 @@ const DAILY_LINE_CAP = 1000;
 const QUIET = /^[\s\-–—.]*$/;
 
 // Every line has the same shape, so every call shares one prompt cache: the
-// line, the next set it suggests, and a goal only when the lift has none.
+// goal (only when the lift has none), the line and the next set it suggests.
+// The goal is written first so the line and next set build toward it.
 const LINE_SCHEMA = z.object({
+  goal: z
+    .object({
+      reps: z.number().describe("Reps in the top set to work up to today."),
+      weight: z.number().describe("Its weight, in the lifter's unit."),
+      reason: z.string().describe("One short sentence: why this target."),
+    })
+    .nullable()
+    .describe(
+      "Only when asked to suggest a goal: a tentative top set to work up to today. Otherwise null.",
+    ),
   line: z
     .string()
     .describe("The line about the sets so far, or a single hyphen."),
@@ -66,16 +77,6 @@ const LINE_SCHEMA = z.object({
     .nullable()
     .describe(
       "The very next set your line suggests they log, exactly as the line says it; the first one if the line names several. Null if the line suggests no set or they are done.",
-    ),
-  goal: z
-    .object({
-      reps: z.number().describe("Reps in the top set to work up to today."),
-      weight: z.number().describe("Its weight, in the lifter's unit."),
-      reason: z.string().describe("One short sentence: why this target."),
-    })
-    .nullable()
-    .describe(
-      "Only when asked to suggest a goal: a tentative top set to work up to today. Otherwise null.",
     ),
 });
 const MAX_LINE_CHARS = 360;

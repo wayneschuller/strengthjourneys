@@ -30,9 +30,24 @@ import { CoachVote } from "@/components/log/coach-vote";
  * top set to work up to, asked as a question, and its reason. It stays all
  * session; the live line under the sets coaches toward it. A compare
  * model's goal, when one is set, sits under the coach's, each labeled.
+ *
+ * `pending` holds the row's place while a lift outside today's plan waits
+ * for its first answer, so the goal doesn't push the sets down as it lands.
  */
-export function CoachGoalLine({ goal, compareGoal, sets }) {
-  if (!goal && !compareGoal) return null;
+export function CoachGoalLine({ goal, compareGoal, sets, pending = false }) {
+  if (!goal && !compareGoal) {
+    return pending ? (
+      <p
+        role="status"
+        className="bg-muted/50 text-muted-foreground mx-3 mt-3 flex items-start gap-2 rounded-lg px-3 py-2 text-sm sm:mx-4 md:mx-5"
+      >
+        <LogCoachAvatar busy />
+        <span className="ai-thinking-text flex-1">
+          Choosing a target for today…
+        </span>
+      </p>
+    ) : null;
+  }
   return (
     <>
       <GoalRow

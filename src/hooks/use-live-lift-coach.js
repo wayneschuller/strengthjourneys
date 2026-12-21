@@ -17,6 +17,9 @@
  * the first line asks for one, and it is kept with the lift's lines. Every
  * later line gets that suggestion as context. The lifter’s notes take priority.
  *
+ * That goal comes in the same answer as the first line, so while it is on its
+ * way goalsPending lets the page hold the goal's place above the sets.
+ *
  * A line also names the next set it suggests. The page offers that as one of
  * the add-set tiles, only while the sets on screen are the ones it was made
  * for, and holds the tile's place while a new one is on its way.
@@ -40,6 +43,7 @@
  *   Turns a suggested next set into { reps, weight }, or null.
  * @returns {{ lines: Record<string, { text: string, loading: boolean, model: string|null, compare: { text: string, loading: boolean, model: string|null }|null }>,
  *   goals: Record<string, Object>,
+ *   goalsPending: Record<string, boolean>,
  *   compareGoals: Record<string, Object>,
  *   nextSets: Record<string, { set: Object|null, pending: boolean, compareSet: Object|null, compareModel: string|null }>,
  *   setHidden: (liftType: string, hidden: boolean) => void }}
@@ -312,6 +316,7 @@ export function useLiveLiftCoach({
   // all day.
   const visible = {};
   const goals = {};
+  const goalsPending = {};
   const compareGoals = {};
   const nextSets = {};
   if (coachKey && loadedKey === coachKey) {
@@ -322,6 +327,9 @@ export function useLiveLiftCoach({
     for (const [liftType, sig] of Object.entries(signatures ?? {})) {
       const line = lines[liftType];
       const isLoading = Boolean(loading[liftType]);
+      // Only the first answer holds the goal's place: a lift the coach gave no
+      // goal would otherwise flash the row on every later set.
+      if (isLoading && !line?.goal && !line?.sig) goalsPending[liftType] = true;
       const text = line && line.sig === sig ? line.text : "";
       // A next set only for exactly these sets; a new one on its way holds
       // the tile's place.
@@ -363,7 +371,14 @@ export function useLiveLiftCoach({
       }
     }
   }
-  return { lines: visible, goals, compareGoals, nextSets, setHidden };
+  return {
+    lines: visible,
+    goals,
+    goalsPending,
+    compareGoals,
+    nextSets,
+    setHidden,
+  };
 }
 
 // "dismissed" is the old word, from before a line could be opened again.

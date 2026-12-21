@@ -1319,6 +1319,10 @@ export default function LogSessionPage({
                                 coachGoal={
                                   <CoachGoalLine
                                     sets={sets}
+                                    pending={Boolean(
+                                      liveCoach.goalsPending[liftType] &&
+                                      heaviestByLift[liftType],
+                                    )}
                                     goal={
                                       coachPlanByLift.get(liftType) ??
                                       liveCoach.goals[liftType]

@@ -74,6 +74,7 @@ export function buildCoachPlanRequest({
   isMetric,
   lastSessionDate = null,
   parsedData = null,
+  dayFit = null,
 }) {
   const unit = isMetric ? "kg" : "lb";
   const weekday = WEEKDAYS[parseYmdUtc(today).getUTCDay()];
@@ -81,6 +82,15 @@ export function buildCoachPlanRequest({
     `Plan the lifter's session for today, ${weekday} ${formatShortDate(today)}.`,
     `Weights in ${unit}.`,
   ];
+  // Only on a day off their pattern: on a usual day the fact invites the
+  // coach to offer moving the session.
+  if (dayFit && !dayFit.isUsualDay) {
+    const next = WEEKDAYS[parseYmdUtc(dayFit.nextUsualDate).getUTCDay()];
+    const days = getDaysBetweenYmd(today, dayFit.nextUsualDate);
+    lines.push(
+      `Over the last eight weeks they usually trained on ${listWeekdays(dayFit.usualWeekdays)}. Today is not one of them; the next is ${next} ${formatShortDate(dayFit.nextUsualDate)}${days === 1 ? " (tomorrow)" : ""}. This plan may be for today or for that day.`,
+    );
+  }
   if (lastSessionDate) {
     const days = getDaysBetweenYmd(lastSessionDate, today);
     lines.push(

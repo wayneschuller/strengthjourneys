@@ -120,6 +120,7 @@ export function BigFourNextUp({
         comparePlan={plan.comparePlan}
         model={plan.coachModel}
         voteText={plan.coachNote}
+        dayLabel={plan.coachDayLabel}
         onStart={onStart}
         getHref={getHref}
         disabled={disabled}
@@ -190,6 +191,7 @@ export function BigFourNextUp({
           logged={logged}
           model={plan.coachModel}
           voteText={plan.coachNote}
+          dayLabel={plan.coachDayLabel}
         />
       ) : (
         <div className="space-y-0.5">
@@ -400,7 +402,7 @@ export function CoachPlanStatus({ plan }) {
  * The heading over the SJ AI Coach's plan: whose plan it is, then the
  * coach's note on the session as a whole.
  */
-function CoachPlanHeading({ note, logged, model, voteText }) {
+function CoachPlanHeading({ note, logged, model, voteText, dayLabel }) {
   return (
     <div className="space-y-1">
       <h2
@@ -408,7 +410,7 @@ function CoachPlanHeading({ note, logged, model, voteText }) {
         className="flex items-center gap-2 text-base font-semibold"
       >
         <LogCoachAvatar className="h-8 w-11" />
-        Today’s AI suggestions
+        {dayLabel ? `AI suggestions for ${dayLabel}` : "Today’s AI suggestions"}
         <ModelLabel model={model ?? LOG_COACH_PRIMARY_MODEL_ID} />
         <CoachVote
           feature="plan"
@@ -446,6 +448,7 @@ function CoachPlanCompact({
   comparePlan,
   model,
   voteText,
+  dayLabel,
   onStart,
   getHref,
   disabled,
@@ -461,6 +464,7 @@ function CoachPlanCompact({
         logged={logged}
         model={model}
         voteText={voteText}
+        dayLabel={dayLabel}
       />
       {!lifts.length && (
         <Link

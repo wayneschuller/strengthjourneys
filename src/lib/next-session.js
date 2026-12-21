@@ -123,3 +123,30 @@ export function getSuggestedNextSession(sessionDates, today) {
     usualWeekdays: usual.map((weekday) => WEEKDAYS[weekday]),
   };
 }
+
+/**
+ * How today sits in the athlete's week, for planning a day they have not
+ * trained yet: their usual training days, whether today is one, and the
+ * next one from today on. Null when they have no set days.
+ *
+ * @param {string[]} sessionDates Training days before today.
+ * @param {string} today YYYY-MM-DD.
+ * @returns {{ usualWeekdays: string[], isUsualDay: boolean, nextUsualDate: string } | null}
+ */
+export function getTrainingDayFit(sessionDates, today) {
+  const usual = getUsualTrainingWeekdays(sessionDates, today);
+  if (!usual.length) return null;
+  let nextUsualDate = today;
+  for (let ahead = 0; ahead <= 7; ahead++) {
+    const date = shiftYmd(today, ahead);
+    if (usual.includes(weekdayOf(date))) {
+      nextUsualDate = date;
+      break;
+    }
+  }
+  return {
+    usualWeekdays: usual.map((weekday) => WEEKDAYS[weekday]),
+    isUsualDay: nextUsualDate === today,
+    nextUsualDate,
+  };
+}

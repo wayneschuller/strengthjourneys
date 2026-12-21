@@ -40,8 +40,13 @@ import {
   LOG_COACH_COMPARE_MODEL_ID,
   LOG_COACH_PRIMARY_MODEL_ID,
 } from "@/lib/ai/log-coach-models";
+import { getTrainingDayFit } from "@/lib/next-session";
 import { hashSeed } from "@/lib/copy-variants";
-import { formatDateToYmdLocal, shiftYmd } from "@/lib/date-utils";
+import {
+  formatDateToYmdLocal,
+  getDaysBetweenYmd,
+  shiftYmd,
+} from "@/lib/date-utils";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import { devLog } from "@/lib/processing-utils";
 
@@ -67,10 +72,11 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
     referenceDate === today &&
     rulesPlan?.mode === "pattern";
 
-  const { trainedToday, liftsDoneToday, lastSessionDate, historyKey } =
+  const { trainedToday, liftsDoneToday, lastSessionDate, dayFit, historyKey } =
     useMemo(() => {
       const done = new Map();
       const recent = [];
+      const pastDates = [];
       const cutoff = shiftYmd(today, -7);
       let last = null;
       for (const entry of eligible ? parsedData : []) {
@@ -79,6 +85,7 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
           if (!done.has(entry.liftType)) done.set(entry.liftType, []);
           done.get(entry.liftType).push(entry);
         } else if (entry.date < today) {
+          pastDates.push(entry.date);
           if (!last || entry.date > last) last = entry.date;
           if (entry.date >= cutoff) {
             recent.push([
@@ -92,16 +99,19 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
           }
         }
       }
+      const fit = eligible ? getTrainingDayFit(pastDates, today) : null;
       return {
         trainedToday: done.size > 0,
         liftsDoneToday: done,
         lastSessionDate: last,
+        dayFit: fit,
         // A backfill or correction must invalidate both caches, but today's
         // own sets only mark targets done. Keep raw notes out of cache keys.
         historyKey: hashSeed(
           JSON.stringify([
             last,
             recent,
+            fit,
             rulesPlan?.lifts.map(({ liftType, lastDate, lastTopSet }) => [
               liftType,
               lastDate,
@@ -138,6 +148,7 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
           isMetric,
           lastSessionDate,
           parsedData,
+          dayFit,
         }),
         liftingContext: buildCoachLiftingSummary(summaryInputs),
         today,
@@ -203,6 +214,8 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
     return {
       ...merged,
       coachModel: coach?.model ?? null,
+      // "today or tomorrow" on a day off the athlete's usual pattern.
+      coachDayLabel: trainedToday ? null : getOffDayLabel(dayFit, today),
       lifts: merged.lifts.map((lift) =>
         liftsDoneToday.has(lift.liftType)
           ? {
@@ -219,6 +232,8 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
   }, [
     eligible,
     liftsDoneToday,
+    dayFit,
+    today,
     coach,
     rulesPlan,
     heaviestByLift,
@@ -370,6 +385,18 @@ export function useCoachNextSession({ rulesPlan, referenceDate, rhythm }) {
     heaviestByLift,
     isMetric,
   ]);
+}
+
+// On a day that is not one of the athlete's usual training days: "today
+// or tomorrow", or "today or Thursday". Null on a usual day.
+function getOffDayLabel(dayFit, today) {
+  if (!dayFit || dayFit.isUsualDay) return null;
+  const days = getDaysBetweenYmd(today, dayFit.nextUsualDate);
+  if (days === 1) return "today or tomorrow";
+  const weekday = new Date(
+    `${dayFit.nextUsualDate}T12:00:00Z`,
+  ).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+  return `today or ${weekday}`;
 }
 
 // Only keep answers that produce at least one usable target. A rejected

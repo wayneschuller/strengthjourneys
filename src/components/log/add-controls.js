@@ -450,7 +450,7 @@ function SmartAddButtonGrid({
                 >
                   <LogCoachAvatar busy />
                   <span className="text-muted-foreground/70 text-[10px] tracking-wider uppercase">
-                    AI suggestion
+                    AI coaching tip
                   </span>
                 </div>
               );

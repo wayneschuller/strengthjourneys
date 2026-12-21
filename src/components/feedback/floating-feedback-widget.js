@@ -300,7 +300,7 @@ export function FeedbackWidget({ labels = {} }) {
     "/warm-up-sets-calculator": "the Warm-up Calculator",
     "/plate-milestones": "the Plate Milestones tracker",
     "/strength-year-in-review": "your Year in Review",
-    "/ai-lifting-assistant": "the AI Lifting Assistant",
+    "/ai-lifting-assistant": "the AI Coach",
     "/timer": "the Gym Timer",
     "/gym-playlist-leaderboard": "the Playlist Leaderboard",
   };

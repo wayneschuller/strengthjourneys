@@ -43,9 +43,6 @@ import { MAX_CHAT_METADATA_CHARS } from "@/lib/ai/chat-metadata-limit";
 import { recordLogCoachUsage } from "@/lib/ai/log-coach-usage";
 import { ENTITLEMENTS, hasUserEntitlement } from "@/lib/user-entitlements";
 
-// Sonnet over Haiku: about a second either way for a line, and it reads a
-// lifter's pattern far better (timed Dec 9 2026).
-const LINE_MODEL_ID = "claude-sonnet-5.5";
 const MAX_CONTEXT_CHARS = 5000;
 const MAX_LINE_TOKENS = 400;
 // Generous while the coach is tried; a runaway loop still stops here.
@@ -164,7 +161,7 @@ export default async function handler(req, res) {
     cacheLiftingContext: true,
   });
 
-  const model = getLogCoachModel(modelId, LINE_MODEL_ID);
+  const model = getLogCoachModel(modelId);
   const fallback = getFallbackChatModel({ isSignedIn: true });
   for (const picked of [model, fallback]) {
     if (!picked || (picked !== model && picked.id === model?.id)) continue;

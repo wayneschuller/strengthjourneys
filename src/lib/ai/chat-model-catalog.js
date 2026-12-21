@@ -6,8 +6,8 @@
  * listed here, so a client cannot ask for an unlisted (pricier) model. It has
  * no imports on purpose, so the page never bundles provider SDKs.
  *
- * Every entry is a fast, non-reasoning model: lifters get an answer in a few
- * seconds, and price and speed decide what is offered. Benchmarks on the
+ * Prefer low latency. Models that require reasoning use a low effort
+ * setting to keep answers quick. Benchmarks on the
  * Sep 26 2026 prompt edition, median of five questions, full answer time and
  * cost per 1,000 answers: grok-4.20 4.7s $4.00, gpt-6-luna 3.6s $0.31,
  * gpt-5.6-luna 3.9s $0.81, gpt-6-sol 4.3s $6.06. grok-4.7 was left out: it
@@ -99,6 +99,18 @@ export const CHAT_MODELS = [
     openWeights: false,
     cost: "Low cost",
     access: "everyone",
+  },
+  {
+    id: "claude-sonnet-5.6",
+    label: "Claude Sonnet 5.6",
+    provider: "anthropic",
+    gatewayId: "anthropic/claude-sonnet-5.6",
+    // The lowest effort advertised by Gateway for Sonnet 5.6.
+    reasoning: "low",
+    blurb: "The model behind live coaching tips and training plans",
+    openWeights: false,
+    cost: "Highest cost",
+    access: "signed-in",
   },
   {
     id: "claude-sonnet-5.5",

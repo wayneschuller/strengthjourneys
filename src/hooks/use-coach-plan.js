@@ -111,6 +111,7 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
         // own sets only mark targets done. Keep raw notes out of cache keys.
         historyKey: hashSeed(
           JSON.stringify([
+            LOG_COACH_PRIMARY_MODEL_ID,
             summaryInputs.sharing.cacheKey,
             last,
             recent,
@@ -311,7 +312,7 @@ export function useCoachNextSession({ rulesPlan, referenceDate, rhythm }) {
     [eligible, parsedData, isMetric],
   );
   // A new lift today or a different suggested day asks again.
-  const planKey = `${summaryInputs.sharing.cacheKey}:${todayKey}:${rhythm?.date ?? ""}`;
+  const planKey = `${LOG_COACH_PRIMARY_MODEL_ID}:${summaryInputs.sharing.cacheKey}:${todayKey}:${rhythm?.date ?? ""}`;
 
   // A first visit can still be loading the summary module when consent changes.
   const stillAllowed = useEventCallback(

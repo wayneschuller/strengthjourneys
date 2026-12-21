@@ -46,13 +46,11 @@ export function PersonalizationDialog({ inputs, surface = "chat" }) {
       : dataSource !== "demo" && (sharing.any || sharing.bio);
   const label =
     surface === "onboarding"
-      ? "Choose AI sharing (optional)"
-      : surface === "coach"
-        ? enabled
-          ? "AI coach on"
-          : "Set up AI coach"
-        : enabled
-          ? "Personalization on"
+      ? "Would you like AI coaching?"
+      : enabled
+        ? "AI coaching"
+        : surface === "coach"
+          ? "Set up AI coaching"
           : "Personalize";
   return (
     <Dialog>
@@ -110,7 +108,7 @@ function SharingChoices({ inputs, dataSource, coach }) {
     <>
       <DialogHeader className="px-5 pt-6 pb-4 text-left sm:px-6">
         <DialogTitle className="pr-6 text-xl">
-          Personalize your AI coach
+          Personalize AI coaching
         </DialogTitle>
         <DialogDescription>
           {own
@@ -125,7 +123,7 @@ function SharingChoices({ inputs, dataSource, coach }) {
           <div className="bg-primary/5 border-primary/15 rounded-xl border p-4">
             <label className="flex cursor-pointer items-center gap-3 text-sm font-semibold">
               <Dumbbell className="text-primary size-5" aria-hidden />
-              Use my data for coaching
+              Use my training data
               <Switch
                 className="ml-auto"
                 checked={any || bio}

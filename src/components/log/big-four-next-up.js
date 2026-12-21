@@ -264,8 +264,8 @@ function ComparePlan({
         <p className="flex items-center gap-2 text-base font-semibold">
           <LogCoachAvatar className="h-8 w-11" />
           {dayLabel
-            ? `AI suggestions for ${dayLabel}`
-            : "Today’s AI suggestions"}
+            ? `AI training plan for ${dayLabel}`
+            : "Today’s AI training plan"}
           <ModelLabel model={plan.model} />
           <CoachVote
             feature="plan"
@@ -483,10 +483,10 @@ export function CoachPlanStatus({ plan }) {
     >
       <LogCoachAvatar busy={plan.coachPending} />
       {plan.coachPending ? (
-        "Preparing today’s AI suggestion…"
+        "Preparing today’s AI training plan…"
       ) : (
         <>
-          Today’s AI suggestion is unavailable.
+          Today’s AI training plan is unavailable.
           <Button
             type="button"
             variant="link"
@@ -516,7 +516,9 @@ function CoachPlanHeading({ note, logged, model, voteText, dayLabel }) {
         className="flex items-center gap-2 text-base font-semibold"
       >
         <LogCoachAvatar className="h-8 w-11" />
-        {dayLabel ? `AI suggestions for ${dayLabel}` : "Today’s AI suggestions"}
+        {dayLabel
+          ? `AI training plan for ${dayLabel}`
+          : "Today’s AI training plan"}
         <ModelLabel model={model ?? LOG_COACH_PRIMARY_MODEL_ID} />
         <CoachVote
           feature="plan"

@@ -14,7 +14,7 @@ const TOOLS = [
   { href: "/lift-explorer", label: "Lift Explorer" },
   { href: "/how-strong-am-i", label: "How Strong Am I?" },
   { href: "/warm-up-sets-calculator", label: "Warm Up Sets Calculator" },
-  { href: "/ai-lifting-assistant", label: "AI Lifting Assistant" },
+  { href: "/ai-lifting-assistant", label: "AI Coach" },
   { href: "/import", label: "Import / Export Data" },
 ];
 

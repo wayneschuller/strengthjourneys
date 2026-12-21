@@ -600,7 +600,7 @@ function StrengthInsightsMenu() {
       pill: { kind: "new", date: "2026-11-14" },
     },
     {
-      title: "AI Lifting Assistant",
+      title: "AI Coach",
       href: "/ai-lifting-assistant",
       icon: <Bot className="h-5 w-5" />,
       pill: { kind: "updated", date: "2026-09-26" },

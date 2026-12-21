@@ -156,8 +156,8 @@ export default function AILiftingAssistantPage({
   // OG Meta Tags
   const canonicalURL = "https://www.strengthjourneys.xyz/ai-lifting-assistant";
   const description =
-    "Free AI Lifting Assistant. Talk to your lifting Data. Receive tailored recommendations to boost your strength training.";
-  const title = "AI Lifting Assistant | Strength Journeys";
+    "Ask the AI Coach about strength training or share your lifting summary for advice based on your own sets and progress.";
+  const title = "AI Coach | Strength Journeys";
   const keywords =
     "AI lifting assistant, personalized lifting advice, strength training, lifting progress tracker, weightlifting analysis, barbell lifting, strength goals, fitness AI";
   const ogImageURL =
@@ -171,14 +171,14 @@ export default function AILiftingAssistantPage({
         canonical={canonicalURL}
         openGraph={{
           url: canonicalURL,
-          title: "AI Lifting Assistant: a coach who reads your training",
+          title: "AI Coach for strength training",
           description:
             "Ask anything about strength training, or share your lifting history for answers built on your own sets, PRs and progress. Free.",
           type: "website",
           images: [
             {
               url: ogImageURL,
-              alt: "AI Lifting Assistant with a message box and suggested questions for the athlete",
+              alt: "AI Coach with a message box and suggested questions for the athlete",
             },
           ],
           site_name: "Strength Journeys",
@@ -1332,7 +1332,7 @@ function AILiftingAssistantCard({
               hasConversation && "max-sm:sr-only",
             )}
           >
-            AI Lifting Assistant
+            AI Coach
           </h1>
           {personalizationControls}
           {hasConversation && (

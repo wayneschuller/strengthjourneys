@@ -29,7 +29,6 @@ export const logFatActionClass =
 
 export function SessionFooterActions({
   aiReviewLink,
-  isToday,
   isDeleting,
   isBlocked,
   onCancel,
@@ -45,9 +44,7 @@ export function SessionFooterActions({
   notes = null,
 }) {
   const canDelete = !previewMode;
-  const reviewLabel = isToday
-    ? "Review today with AI"
-    : "Review this session with AI";
+  const reviewLabel = "Review with AI Coach";
   const hasMainAction = Boolean(onCoachReview || aiReviewLink);
   // Phones stack everything in reading order: the review, its answer, the
   // day's note, then the way back to the dashboard. From sm up the review and
@@ -66,9 +63,7 @@ export function SessionFooterActions({
       onClick={onCoachReview}
     >
       <LogCoachAvatar />
-      <span>
-        {isToday ? "AI review of today" : "AI review of this session"}
-      </span>
+      <span>{reviewLabel}</span>
     </Button>
   ) : aiReviewLink ? (
     <Button asChild variant="outline" className={mainActionClass}>

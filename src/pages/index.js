@@ -104,9 +104,9 @@ const insightTools = [
   },
   {
     href: "/ai-lifting-assistant",
-    title: "AI Lifting Assistant",
+    title: "AI Coach",
     description:
-      "A strength expert chatbot. Talk to your lifting data. A coach who loves you.",
+      "Ask about your lifts, plan your next session or get feedback on your training.",
     IconComponent: LandingCoach,
     pill: { kind: "updated", date: "2026-09-26" },
   },

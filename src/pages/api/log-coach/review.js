@@ -43,7 +43,6 @@ const MAX_REVIEW_TOKENS = 2500;
 // Generous while the coach is tried; a runaway loop still stops here.
 const DAILY_REVIEW_CAP = 100;
 const MAX_REQUEST_CHARS = 6000;
-const REVIEW_MODEL_ID = "claude-sonnet-5.5";
 
 export default async function handler(req, res) {
   if (req.method !== "POST") {
@@ -88,7 +87,7 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "Training summary too long." });
   }
 
-  const model = getLogCoachModel(modelId, REVIEW_MODEL_ID);
+  const model = getLogCoachModel(modelId);
   if (!model) return res.status(500).json({ error: "No AI API key is set" });
 
   try {

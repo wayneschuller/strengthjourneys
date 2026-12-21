@@ -194,7 +194,7 @@ const WHATS_NEXT_FEATURES = [
   },
   {
     href: "/ai-lifting-assistant",
-    title: "AI Lifting Assistant",
+    title: "AI Coach",
     description:
       "Ask questions, get program ideas, and advice from your lifting data.",
     IconComponent: Bot,

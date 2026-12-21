@@ -294,12 +294,12 @@ const SHOWCASE_SLIDES = [
   {
     src: "/hero-ai-coach.webp",
     glow: "bg-violet-500/30",
-    alt: "AI Lifting Assistant in the Retro Arcade Dark theme, with a robot coach greeting the athlete above a message box and suggested questions",
+    alt: "AI Coach in the Retro Arcade Dark theme, with a robot coach greeting the athlete above a message box and suggested questions",
     caption: "An AI coach who reads your training",
     tabLabel: "Coach",
     themeName: "Retro Arcade Dark",
     href: "/ai-lifting-assistant",
-    linkLabel: "Talk to the AI coach",
+    linkLabel: "Talk to the AI Coach",
   },
 ];
 

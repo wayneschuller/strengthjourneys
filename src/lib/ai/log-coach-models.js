@@ -14,7 +14,7 @@
 
 import { findChatModel } from "@/lib/ai/chat-model-catalog";
 
-export const LOG_COACH_PRIMARY_MODEL_ID = "claude-sonnet-5.5";
+export const LOG_COACH_PRIMARY_MODEL_ID = "claude-sonnet-5.6";
 
 export const LOG_COACH_COMPARE_MODEL = {
   id: "deepseek-v4.1-flash-1214",
@@ -31,7 +31,7 @@ export const LOG_COACH_COMPARE_MODEL_ID = LOG_COACH_COMPARE_MODEL.id;
 
 // Short names for the labels beside each answer.
 const SHORT_LABELS = {
-  [LOG_COACH_PRIMARY_MODEL_ID]: "Sonnet",
+  [LOG_COACH_PRIMARY_MODEL_ID]: "Sonnet 5.6",
   [LOG_COACH_COMPARE_MODEL_ID]: "DeepSeek Flash",
 };
 

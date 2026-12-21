@@ -1,7 +1,7 @@
 /**
  * The SJ AI Coach's live line under a lift's sets on /log (see
  * use-live-lift-coach.js): one sentence in small muted text, faded while a
- * fresh one is on its way. It can be folded to a small "AI suggestion" row
+ * fresh one is on its way. It can be folded to a small "AI coaching tip" row
  * and opened again; new lines keep coming while it is folded. It sits above the suggestion tiles and never marks one of them.
  *
  * While the coach is tried, each line carries a small label naming its model,
@@ -65,8 +65,8 @@ function GoalRow({ goal, sets, defaultModel, compact = false }) {
         <ModelLabel model={goal.model ?? defaultModel} />
         <span className="font-medium">
           {reached
-            ? `AI target reached · ${target}`
-            : `AI suggestion: maybe work up to ${target} today?`}
+            ? `AI coaching target reached · ${target}`
+            : `Maybe work up to ${target} today?`}
         </span>
         {!reached && goal.coachReason && (
           <span className="text-muted-foreground"> {goal.coachReason}</span>
@@ -94,7 +94,7 @@ export function LiveCoachLine({ line, onToggle }) {
       >
         <LogCoachAvatar busy={line.loading} className="h-5 w-7" />
         <span className={cn(line.loading && "ai-thinking-text")}>
-          AI suggestion
+          AI coaching tip
         </span>
         <ChevronDown className="h-3.5 w-3.5" aria-hidden />
       </button>
@@ -165,7 +165,7 @@ function LiveLine({ line, onToggle }) {
     >
       <LogCoachAvatar busy={loading} />
       <p className={cn("flex-1", loading && "ai-thinking-text")}>
-        <span className="sr-only">AI suggestion: </span>
+        <span className="sr-only">AI coaching tip: </span>
         <ModelLabel model={model} />
         {text}
       </p>
@@ -181,7 +181,7 @@ function LiveLine({ line, onToggle }) {
         type="button"
         onClick={() => onToggle(true)}
         aria-expanded={true}
-        aria-label="Hide the AI suggestion"
+        aria-label="Hide the AI coaching tip"
         className="hover:text-foreground -m-1 shrink-0 rounded p-1 opacity-60 transition-opacity hover:opacity-100"
       >
         <ChevronUp className="h-3.5 w-3.5" aria-hidden />

@@ -13,6 +13,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useIsClient, useIsomorphicLayoutEffect } from "usehooks-ts";
 import dynamic from "next/dynamic";
 import { CoachSharingButton } from "@/components/ai-assistant/coach-sharing-button";
+import { LOG_COACH_PRIMARY_MODEL_ID } from "@/lib/ai/log-coach-models";
 import { useLogCoachAccessStatus } from "@/hooks/use-log-coach-access";
 import { useCoachReview } from "@/hooks/use-coach-review";
 import { useLiveLiftCoach } from "@/hooks/use-live-lift-coach";
@@ -903,6 +904,7 @@ export default function LogSessionPage({
           sessionDate,
           isMetric,
           sharing.cacheKey,
+          LOG_COACH_PRIMARY_MODEL_ID,
         ])
       : null;
   const showCoach = Boolean(coachKey && sessionReviewPrompt);
@@ -1080,7 +1082,6 @@ export default function LogSessionPage({
   const sessionFooter = (
     <SessionFooterActions
       aiReviewLink={aiSessionReviewLink}
-      isToday={isToday}
       isDeleting={isDeletingSession}
       isBlocked={isSessionDeleteBlocked}
       onCancel={() => setShowDeleteConfirm(false)}

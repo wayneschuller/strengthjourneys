@@ -43,7 +43,6 @@ import { recordLogCoachUsage } from "@/lib/ai/log-coach-usage";
 import { MAX_PLAN_LIFTS } from "@/lib/ai/coach-plan";
 import { ENTITLEMENTS, hasUserEntitlement } from "@/lib/user-entitlements";
 
-const PLAN_MODEL_ID = "claude-sonnet-5.5";
 const MAX_REQUEST_CHARS = 4000;
 const MAX_PLAN_TOKENS = 3000;
 // One plan a day is the design; this only stops a runaway client.
@@ -143,7 +142,7 @@ export default async function handler(req, res) {
     request,
   });
 
-  const model = getLogCoachModel(modelId, PLAN_MODEL_ID);
+  const model = getLogCoachModel(modelId);
   const fallback = getFallbackChatModel({ isSignedIn: true });
   for (const picked of [model, fallback]) {
     if (!picked || (picked !== model && picked.id === model?.id)) continue;

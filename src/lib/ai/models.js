@@ -21,7 +21,10 @@ import {
   findChatModel,
   resolveChatModelId,
 } from "@/lib/ai/chat-model-catalog";
-import { LOG_COACH_COMPARE_MODEL } from "@/lib/ai/log-coach-models";
+import {
+  LOG_COACH_COMPARE_MODEL,
+  LOG_COACH_PRIMARY_MODEL_ID,
+} from "@/lib/ai/log-coach-models";
 
 // Anthropic, DeepSeek and Meta have no key of their own: they are reached
 // through the Vercel AI Gateway, which bills every provider to one credit balance.
@@ -52,8 +55,8 @@ export function getAvailableChatModelIds() {
  * 400), so xAI gets no options. The OpenAI models reason by default, which
  * is slow, so they are told not to. Gateway models take the SDK's own
  * `reasoning` setting instead of provider options, and are told not to
- * reason unless their catalog entry names a level (Muse Ember cannot turn
- * it off): left alone, Claude Sonnet 5.5 took 5.2s to its first word instead
+ * reason unless their catalog entry names a supported effort level.
+ * Left alone, Claude Sonnet 5.5 took 5.2s to its first word instead
  * of 2.0s, and DeepSeek V4.1 Flash, since dropped, 4.9s instead of 1.1s
  * (Oct 2 2026).
  *
@@ -97,12 +100,11 @@ export function getChatModel(requestedId, { isSignedIn = false } = {}) {
 /**
  * The model for one of the gated /log coach endpoints: the chat catalog
  * model asked for, the compare model (lib/ai/log-coach-models.js), or the
- * endpoint's default. Coach lifters are always signed in.
+ * shared primary model. Coach lifters are always signed in.
  *
  * @param {unknown} requestedId From the request body; anything unknown means the default.
- * @param {string} defaultId The endpoint's own model.
  */
-export function getLogCoachModel(requestedId, defaultId) {
+export function getLogCoachModel(requestedId) {
   if (requestedId === LOG_COACH_COMPARE_MODEL.id) {
     if (!process.env.AI_GATEWAY_API_KEY) return null;
     return {
@@ -114,7 +116,7 @@ export function getLogCoachModel(requestedId, defaultId) {
   const id =
     typeof requestedId === "string" && findChatModel(requestedId)
       ? requestedId
-      : defaultId;
+      : LOG_COACH_PRIMARY_MODEL_ID;
   return getChatModel(id, { isSignedIn: true });
 }
 

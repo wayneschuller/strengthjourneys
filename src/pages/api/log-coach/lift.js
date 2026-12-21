@@ -7,14 +7,18 @@
  * their own generous daily cap, so they never use up the chat allowance, and
  * their tokens are counted (lib/ai/log-coach-usage.js) for pricing later.
  *
- * Body: { context, liftingContext, today, wantGoal }
+ * Body: { context, liftingContext, today, wantGoal, modelId }
  *   context         this lift's sets today, its recent sessions, records and
  *                   the app's comparisons (lib/ai/lift-coach-context.js),
  *                   plus today's goal for the lift when it has one
  *   liftingContext  the training summary before today, optional
  *   today           the lifter's local date, YYYY-MM-DD
  *   wantGoal        the lift has no goal today yet: also suggest one
- * Answer: { text, nextSet, goal } — text "" when the coach has nothing worth
+ *   modelId         optional chat catalog ID (lib/ai/chat-model-catalog.js),
+ *                   to compare models while the coach is tried; anything
+ *                   else gets the line's default
+ * Answer: { text, nextSet, goal, model } — model is the catalog ID that
+ *   wrote it, which differs from modelId when it fell back; text "" when the coach has nothing worth
  *   saying; nextSet { reps, weight } is the set the line suggests next (the
  *   page offers it as a tile), or null; goal { reps, weight, reason } or
  *   null, only when asked for.
@@ -29,6 +33,7 @@ import {
   buildLogCoachPrompt,
   readLifterToday,
 } from "@/lib/ai/chat-instructions";
+import { findChatModel } from "@/lib/ai/chat-model-catalog";
 import { getChatModel, getFallbackChatModel } from "@/lib/ai/models";
 import {
   LOG_COACH_BASELINE_PROMPTS,
@@ -117,7 +122,7 @@ export default async function handler(req, res) {
     return res.status(403).json({ error: "Not available on this account." });
   }
 
-  const { context, liftingContext, today, wantGoal } = req.body ?? {};
+  const { context, liftingContext, today, wantGoal, modelId } = req.body ?? {};
   if (
     typeof context !== "string" ||
     !context.trim() ||
@@ -160,7 +165,12 @@ export default async function handler(req, res) {
     cacheLiftingContext: true,
   });
 
-  const model = getChatModel(LINE_MODEL_ID, { isSignedIn: true });
+  const model = getChatModel(
+    typeof modelId === "string" && findChatModel(modelId)
+      ? modelId
+      : LINE_MODEL_ID,
+    { isSignedIn: true },
+  );
   const fallback = getFallbackChatModel({ isSignedIn: true });
   for (const picked of [model, fallback]) {
     if (!picked || (picked !== model && picked.id === model?.id)) continue;
@@ -187,6 +197,7 @@ export default async function handler(req, res) {
         // A set offered with no line to explain it would be a mystery tile.
         nextSet: text ? (nextSet ?? null) : null,
         goal: wantGoal ? (goal ?? null) : null,
+        model: picked.id,
       });
     } catch (error) {
       console.error(

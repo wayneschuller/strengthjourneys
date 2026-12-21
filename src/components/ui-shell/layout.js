@@ -50,7 +50,6 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { AlertTriangle, FileUp, Loader2, X } from "lucide-react";
-import { devLog } from "@/lib/processing-utils";
 import { cn } from "@/lib/utils";
 import { openSheetSetupDialog } from "@/lib/sheet/open-sheet-setup";
 import { PENDING_SHEET_ACTIONS } from "@/lib/sheet/pending-sheet-action";
@@ -122,7 +121,6 @@ export function Layout({ children }) {
 
   // Once-per-session guards
   const apiErrorShown = useRef(false);
-  const prevRawRowsRef = useRef(null);
   const parseErrorShown = useRef(false);
   const inferredHeadersShown = useRef("");
 
@@ -146,33 +144,19 @@ export function Layout({ children }) {
     toast({ variant: "destructive", title, description });
   }, [fetchFailed, authStatus, apiError, rawRows, hasCachedSheetData, toast]);
 
-  // New sheet data — fires when new rows arrive, not on every SWR revalidation.
-  // Skipped on "/" (home has its own widgets).
-  // dataSyncedAt (set in SWR onSuccess) acts as the "fetch completed" heartbeat
-  // that guarantees this effect runs on every successful revalidation.
-  // rawRows provides deduplication — toast only shows when row count changed.
+  // Only onboarding requests a one-time confirmation after linking a sheet.
+  // Routine loads and background syncs stay silent, even when rows change.
   useEffect(() => {
-    if (!dataSyncedAt || rawRows == null) return;
-    if (!parsedData || !parsedData.length) return;
-
-    const isNewData = rawRows !== prevRawRowsRef.current;
-    const shouldForceToastOnHome =
-      typeof window !== "undefined" &&
-      window.sessionStorage.getItem(FORCE_SHEET_SYNC_TOAST_KEY) === "true";
-    devLog(
-      `New sheet data check — rawRows: ${rawRows}, prev: ${prevRawRowsRef.current}, isNewData: ${isNewData}, dataSyncedAt: ${dataSyncedAt}, pathname: ${router.pathname}`,
-    );
-    prevRawRowsRef.current = rawRows;
-
-    if (!isNewData && !shouldForceToastOnHome) return;
     if (
-      (router.pathname === "/" || router.pathname === "/log") &&
-      !shouldForceToastOnHome
+      dataSource !== "sheet" ||
+      !dataSyncedAt ||
+      rawRows == null ||
+      !parsedData?.length
     )
       return;
-    if (shouldForceToastOnHome && typeof window !== "undefined") {
-      window.sessionStorage.removeItem(FORCE_SHEET_SYNC_TOAST_KEY);
-    }
+    if (window.sessionStorage.getItem(FORCE_SHEET_SYNC_TOAST_KEY) !== "true")
+      return;
+    window.sessionStorage.removeItem(FORCE_SHEET_SYNC_TOAST_KEY);
 
     // Build relative date copy from the latest entry
     const latestDate = parsedData[parsedData.length - 1].date;
@@ -214,7 +198,7 @@ export function Layout({ children }) {
         </>
       ),
     });
-  }, [dataSyncedAt, rawRows, parsedData, sheetInfo, router.pathname, toast]);
+  }, [dataSource, dataSyncedAt, rawRows, parsedData, sheetInfo, toast]);
 
   // Sheet parse error
   useEffect(() => {

@@ -40,6 +40,7 @@ import { GoogleSignInButton } from "@/components/onboarding/google-sign-in";
 import { ChooseSheetPanel } from "@/components/home-dashboard/choose-sheet-panel";
 import { AthleteBioSliderSettings } from "@/components/athlete-bio-quick-settings";
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
+import { useImportSaveStory } from "@/hooks/use-import-save-story";
 import { handleOpenFilePicker } from "@/lib/sheet/handle-open-picker";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import { useLocalStorage } from "usehooks-ts";
@@ -1607,6 +1608,9 @@ function ScopeRepairPanel({
   onDismiss,
   onBeforeReauth,
 }) {
+  // A real imported history waiting to be saved gets named; typed-in PRs
+  // and small files get the plain copy.
+  const story = useImportSaveStory();
   return (
     <Card className="bg-background/95 mb-4 border-blue-300/60 xl:mx-auto xl:w-full xl:max-w-5xl">
       <CardHeader>
@@ -1615,14 +1619,25 @@ function ScopeRepairPanel({
           Google Drive access needed
         </div>
         <CardTitle>
-          Strength Journeys needs permission to save your lifting log.
+          {story
+            ? `One Checkbox to Save Your ${story.historyTitle}`
+            : "Strength Journeys needs permission to save your lifting log."}
         </CardTitle>
         <CardDescription className="space-y-3 text-base leading-relaxed">
-          <p>
-            During sign-in, Google asks you to approve access to Drive files.
-            That checkbox needs to be checked for Strength Journeys to create
-            and manage your lifting log spreadsheet.
-          </p>
+          {story ? (
+            <p>
+              Your {story.setsLabel}
+              {story.appName ? ` from ${story.appName}` : ""} are ready to go
+              into a Google Sheet in your own Drive. Sign in again and tick the
+              Drive box on Google&rsquo;s screen to save them.
+            </p>
+          ) : (
+            <p>
+              During sign-in, Google asks you to approve access to Drive files.
+              That checkbox needs to be checked for Strength Journeys to create
+              and manage your lifting log spreadsheet.
+            </p>
+          )}
           <div className="bg-muted/60 flex items-start gap-3 rounded-lg border px-3 py-2.5">
             <img
               src="https://fonts.gstatic.com/s/i/productlogos/drive_2020q4/v8/web-16dp/logo_drive_2020q4_color_1x_web_16dp.png"

@@ -37,8 +37,18 @@ import {
 } from "@/lib/analytics/analytics";
 import { markReturningLifter } from "@/lib/sign-in-dialog-gate";
 import { notePreviewStep } from "@/lib/preview-funnel";
+import { pickVariant } from "@/lib/copy-variants";
+import { useImportSaveStory } from "@/hooks/use-import-save-story";
 
 const GOOGLE_PERMISSIONS_URL = "https://myaccount.google.com/permissions";
+
+// Opening lines when the athlete brought a real history from another app.
+// {sets} is "3,412 sets from Hevy". Facts they just handed us, nothing more.
+const PRIMER_STORY_LINES = [
+  "Your {sets} go into a Google Sheet in your own Drive.",
+  "We'll put your {sets} into a Google Sheet that's yours to keep.",
+  "Your {sets} get a home in a Google Sheet you own.",
+];
 
 const POINTS = [
   {
@@ -84,6 +94,9 @@ export function SignInEducationDialog({
   callbackUrl = "/",
 }) {
   const router = useRouter();
+  // A real imported history makes the dialog about saving it; otherwise
+  // the plain primer.
+  const story = useImportSaveStory();
   // Tracks whether the user left the dialog by clicking Continue (true) or
   // by closing it (false). Lets the single onOpenChange handler pick the
   // right dismissed/continued event without double-firing.
@@ -118,8 +131,22 @@ export function SignInEducationDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Signing in with Google</DialogTitle>
+          <DialogTitle>
+            {story
+              ? `Save Your ${story.historyTitle}`
+              : "Signing in with Google"}
+          </DialogTitle>
           <DialogDescription className="pt-1">
+            {story && (
+              <>
+                {pickVariant(PRIMER_STORY_LINES, story.setsLabel).replace(
+                  "{sets}",
+                  story.appName
+                    ? `${story.setsLabel} from ${story.appName}`
+                    : story.setsLabel,
+                )}{" "}
+              </>
+            )}
             Google will ask to &ldquo;view and manage Google Drive files&rdquo;.
             For Strength Journeys, that means:
           </DialogDescription>

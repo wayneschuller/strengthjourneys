@@ -29,6 +29,7 @@ import {
   welcomeLine,
 } from "@/components/ui-shell/sheet-setup-banner";
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
+import { useImportSaveStory } from "@/hooks/use-import-save-story";
 import { useImportMerge } from "@/hooks/use-import-merge";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -710,7 +711,12 @@ function ImportedDataBanner({ entryCount, onClear }) {
   // Signed in and nothing saved yet: greet them and name the one step left.
   const isWelcome = isAuthenticated && !hasSsid;
   const driveMissing = isWelcome && session?.hasDriveAccess === false;
-  const liftsLabel = `${entryCount.toLocaleString()} ${entryCount === 1 ? "lift" : "lifts"}`;
+  // A real imported history is named by what it is ("4 years of Hevy
+  // training"); typed-in PRs and small files keep the plain count.
+  const story = useImportSaveStory();
+  const liftsLabel =
+    story?.history ??
+    `${entryCount.toLocaleString()} ${entryCount === 1 ? "lift" : "lifts"}`;
   const mergeEntryCount = importAnalysis?.newEntriesCount ?? 0;
   const duplicateCount = importAnalysis?.duplicateCount ?? 0;
   const conflictCount = importAnalysis?.conflictCount ?? 0;

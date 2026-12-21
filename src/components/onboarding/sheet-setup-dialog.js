@@ -43,6 +43,7 @@ import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { useImportSaveStory } from "@/hooks/use-import-save-story";
 import { handleOpenFilePicker } from "@/lib/sheet/handle-open-picker";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
+import { CoachSharingButton } from "@/components/ai-assistant/coach-sharing-button";
 import { useLocalStorage } from "usehooks-ts";
 import { OPEN_SHEET_SETUP_EVENT } from "@/lib/sheet/open-sheet-setup";
 import {
@@ -1446,6 +1447,11 @@ export function SheetSetupDialog() {
                       reason={createdSheetReason}
                       wasCreated={createdSheetIsNew}
                       intent={flowIntent}
+                      offerSharing={
+                        session?.hasDriveAccess === true &&
+                        flowIntent === "bootstrap" &&
+                        sheetInfo?.ssid === createdSheetInfo?.ssid
+                      }
                       onGoToDashboard={goToDashboard}
                     />
                   )}
@@ -1686,6 +1692,7 @@ function CreatedSheetPanel({
   reason,
   wasCreated,
   intent,
+  offerSharing,
   onGoToDashboard,
 }) {
   const sheetUrl = getSheetUrl(sheetInfo?.ssid, sheetInfo?.url);
@@ -1797,7 +1804,8 @@ function CreatedSheetPanel({
           .
         </div>
       ) : null}
-      <div className="flex justify-center">
+      <div className="flex flex-wrap items-center justify-center gap-3">
+        {offerSharing && <CoachSharingButton onboarding />}
         <Button size="lg" className="gap-2 shadow-sm" onClick={onGoToDashboard}>
           Go to Home Dashboard
           <ArrowRight className="h-4 w-4" />

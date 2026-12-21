@@ -41,7 +41,8 @@ import {
   findChatModel,
   resolveChatModelId,
 } from "@/lib/ai/chat-model-catalog";
-import { buildLiftingContext } from "@/lib/ai/lifting-context";
+import { buildCoachLiftingSummary } from "@/lib/ai/coach-lifting-summary";
+import { useCoachLiftingSummaryInputs } from "@/hooks/use-coach-lifting-summary";
 import {
   getOpeningAudience,
   getOpeningSuggestions,
@@ -86,7 +87,7 @@ import {
 import { PageContainer } from "@/components/page-header";
 
 import { Button } from "@/components/ui/button";
-import { useLocalStorage, useReadLocalStorage } from "usehooks-ts";
+import { useLocalStorage } from "usehooks-ts";
 import { useUserLiftingData, isOwnData } from "@/hooks/use-userlift-data";
 import { cn } from "@/lib/utils";
 import {
@@ -101,8 +102,6 @@ import {
   PartyPopper,
   TrendingUp,
 } from "lucide-react";
-import { BioDetailsCard } from "@/components/ai-assistant/bio-details-card";
-import { LiftingDataCard } from "@/components/ai-assistant/lifting-data-card";
 import { PersonalizationDialog } from "@/components/ai-assistant/personalization-dialog";
 import {
   CoachWelcome,
@@ -115,13 +114,10 @@ import {
   findDayStandouts,
   getStandoutWeight,
 } from "@/lib/best-since";
-import { groupSessionNotesByDate } from "@/lib/session-notes";
-import { getSheetSessionNotes } from "@/lib/import/parsers/strength-journeys-parser";
 import {
   ChatQuotaLimitNotice,
   ChatQuotaMeter,
 } from "@/components/ai-assistant/chat-quota-meter";
-import { useAthleteBio } from "@/hooks/use-athlete-biodata";
 
 import { getRelatedArticles } from "@/lib/articles";
 
@@ -216,59 +212,23 @@ export default function AILiftingAssistantPage({
  * @param {Object|null} props.openingScores - [picked, shown] per audience and opening prompt.
  */
 function AILiftingAssistantMain({ relatedArticles, openingScores }) {
+  const { dataSource, importedFormatName } = useUserLiftingData();
+  const inputs = useCoachLiftingSummaryInputs({
+    today: format(new Date(), "yyyy-MM-dd"),
+  });
   const {
     age,
-    setAge,
-    isMetric,
-    sex,
-    setSex,
-    bodyWeight,
-    bodyweightSeries,
-    setBodyWeight,
-    standards,
-    toggleIsMetric,
-  } = useAthleteBio();
-
-  const [height, setHeight] = useLocalStorage(
-    LOCAL_STORAGE_KEYS.ATHLETE_HEIGHT,
-    170,
-    {
-      initializeWithValue: false,
-    },
-  ); // Default height in cm
-
-  const [userLiftingMetadata, setUserLiftingMetaData] = useLocalStorage(
-    LOCAL_STORAGE_KEYS.USER_LIFTING_METADATA,
-    {
-      all: false,
-      records: false,
-      trainingLoad: false,
-      frequency: false,
-      consistency: false,
-      sessionData: false,
-    },
-    { initializeWithValue: false },
-  );
-
-  const {
     parsedData,
-    dataSource,
-    importedFormatName,
     liftTypes,
     topLiftsByTypeAndReps,
-    topLiftsByTypeAndRepsLast12Months,
     sessionTonnageLookup,
-    meetDays,
-  } = useUserLiftingData();
-
-  const [shareBioDetails, setShareBioDetails] = useLocalStorage(
-    LOCAL_STORAGE_KEYS.SHARE_BIO_DETAILS_AI,
-    false,
-    { initializeWithValue: false },
-  );
-  const hasSharedTrainingData = hasAnySharedTrainingData(userLiftingMetadata);
-  const hasSharedFullTrainingData =
-    hasAllSharedTrainingData(userLiftingMetadata);
+    sharing,
+  } = inputs;
+  const {
+    bio: shareBioDetails,
+    any: hasSharedTrainingData,
+    full: hasSharedFullTrainingData,
+  } = sharing;
   const suggestionContext = useMemo(() => {
     const prioritizedLifts = hasSharedTrainingData
       ? getPrioritizedLiftTypes({
@@ -287,7 +247,7 @@ function AILiftingAssistantMain({ relatedArticles, openingScores }) {
         ? getMostRecentSessionDate(parsedData)
         : null,
       latestSessionPR:
-        hasSharedTrainingData && isOwnData(dataSource)
+        sharing.options.records && isOwnData(dataSource)
           ? getLatestSessionPR(parsedData)
           : null,
     };
@@ -298,57 +258,17 @@ function AILiftingAssistantMain({ relatedArticles, openingScores }) {
     liftTypes,
     parsedData,
     shareBioDetails,
+    sharing.options.records,
     topLiftsByTypeAndReps,
   ]);
 
-  const e1rmFormula =
-    useReadLocalStorage(LOCAL_STORAGE_KEYS.FORMULA, {
-      initializeWithValue: false,
-    }) ?? "Brzycki";
-
-  // Built on demand (when a message is sent, or the preview is opened), never
-  // on page load: nothing needs the text until then, and the lifter's
-  // settings keep changing while the page settles.
   const buildCoachContext = useCallback(() => {
     if (dataSource === "demo") return "";
-    return buildLiftingContext({
-      parsedData,
-      liftTypes,
-      topLiftsByTypeAndReps,
-      topLiftsByTypeAndRepsLast12Months,
-      sessionTonnageLookup,
-      meetDays,
-      options: userLiftingMetadata,
-      bio: shareBioDetails
-        ? { age, sex, bodyWeight, heightCm: height, bodyweightSeries }
-        : null,
-      isMetric,
-      standards,
-      e1rmFormula,
-      sessionNotesByDate: groupSessionNotesByDate(
-        getSheetSessionNotes(parsedData),
-      ),
+    return buildCoachLiftingSummary({
+      ...inputs,
       today: format(new Date(), "yyyy-MM-dd"),
     });
-  }, [
-    age,
-    bodyWeight,
-    bodyweightSeries,
-    e1rmFormula,
-    height,
-    dataSource,
-    isMetric,
-    liftTypes,
-    meetDays,
-    parsedData,
-    sessionTonnageLookup,
-    sex,
-    shareBioDetails,
-    standards,
-    topLiftsByTypeAndReps,
-    topLiftsByTypeAndRepsLast12Months,
-    userLiftingMetadata,
-  ]);
+  }, [inputs, dataSource]);
 
   return (
     <PageContainer>
@@ -367,36 +287,7 @@ function AILiftingAssistantMain({ relatedArticles, openingScores }) {
             ? undefined
             : sessionTonnageLookup?.allSessionDates
         }
-        personalizationControls={
-          <PersonalizationDialog
-            enabled={
-              dataSource !== "demo" &&
-              (shareBioDetails || hasSharedTrainingData)
-            }
-            buildSummary={buildCoachContext}
-          >
-            <BioDetailsCard
-              age={age}
-              setAge={setAge}
-              bodyWeight={bodyWeight}
-              setBodyWeight={setBodyWeight}
-              isMetric={isMetric}
-              toggleIsMetric={toggleIsMetric}
-              sex={sex}
-              setSex={setSex}
-              height={height}
-              setHeight={setHeight}
-              shareBioDetails={shareBioDetails}
-              setShareBioDetails={setShareBioDetails}
-              embedded
-            />
-            <LiftingDataCard
-              selectedOptions={userLiftingMetadata}
-              setSelectedOptions={setUserLiftingMetaData}
-              embedded
-            />
-          </PersonalizationDialog>
-        }
+        personalizationControls={<PersonalizationDialog inputs={inputs} />}
         suggestionContext={suggestionContext}
         buildCoachContext={buildCoachContext}
         relatedArticles={relatedArticles}
@@ -420,29 +311,6 @@ function describeLatestSession(recentSessionDate, hasPR) {
 
 function getDaysAgo(date) {
   return differenceInCalendarDays(new Date(), parseISO(date));
-}
-
-function hasAnySharedTrainingData(userLiftingMetadata) {
-  return Boolean(
-    userLiftingMetadata?.all ||
-    userLiftingMetadata?.records ||
-    userLiftingMetadata?.trainingLoad ||
-    userLiftingMetadata?.frequency ||
-    userLiftingMetadata?.consistency ||
-    userLiftingMetadata?.sessionData,
-  );
-}
-
-function hasAllSharedTrainingData(userLiftingMetadata) {
-  if (userLiftingMetadata?.all) return true;
-
-  return Boolean(
-    userLiftingMetadata?.records &&
-    userLiftingMetadata?.trainingLoad &&
-    userLiftingMetadata?.frequency &&
-    userLiftingMetadata?.consistency &&
-    userLiftingMetadata?.sessionData,
-  );
 }
 
 // One per visit, and a new one for each new chat. Suggestions render only

@@ -12,6 +12,7 @@ import { useSession } from "next-auth/react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useIsClient, useIsomorphicLayoutEffect } from "usehooks-ts";
 import dynamic from "next/dynamic";
+import { CoachSharingButton } from "@/components/ai-assistant/coach-sharing-button";
 import { useLogCoachAccessStatus } from "@/hooks/use-log-coach-access";
 import { useCoachReview } from "@/hooks/use-coach-review";
 import { useLiveLiftCoach } from "@/hooks/use-live-lift-coach";
@@ -448,8 +449,18 @@ export default function LogSessionPage({
       sessionNotes.filter((note) => !note._pending).map((note) => note.notes),
     [sessionNotes],
   );
-  const aiSessionReviewLink = useMemo(() => {
+  const logCoachAccess = useLogCoachAccessStatus();
+  const coachSummaryInputs = useCoachLiftingSummaryInputs({ today: todayIso });
+  const { sharing } = coachSummaryInputs;
+  const hasLogCoach = logCoachAccess === true && sharing.automatic;
+  const includeNotes = sharing.notes && sharing.options.sessionData;
+  const buildCoachSummary = useCallback(
+    (asOf = null) => buildCoachLiftingSummary(coachSummaryInputs, asOf),
+    [coachSummaryInputs],
+  );
+  const sessionReviewPrompt = useMemo(() => {
     const sessionSummaries = buildLogSessionPromptSummaries({
+      includeNotes,
       sessionLiftsWithPending,
       isMetric,
       highlights,
@@ -462,80 +473,51 @@ export default function LogSessionPage({
     });
     if (sessionSummaries.length === 0) return null;
 
-    return buildAiAssistantPromptLink(
-      buildLogSessionReviewPrompt({
-        sessionDate,
-        sessionSummaries,
-        tonnageSummaries:
-          buildLogSessionTonnagePromptSummaries(perLiftTonnageStats),
-        sessionNotes: savedSessionNoteTexts,
-        meetSummary,
-      }),
-      { resetChat: true },
-    );
+    return buildLogSessionReviewPrompt({
+      sessionDate,
+      sessionSummaries,
+      tonnageSummaries:
+        buildLogSessionTonnagePromptSummaries(perLiftTonnageStats),
+      sessionNotes: includeNotes ? savedSessionNoteTexts : [],
+      meetSummary,
+    });
   }, [
     isMetric,
     perLiftTonnageStats,
     sessionDate,
     sessionLiftsWithPending,
+    includeNotes,
     savedSessionNoteTexts,
     highlights,
     rankings,
     meetDays,
     bestSince,
   ]);
-  // The /log coach, for accounts that have it switched on (see
-  // src/lib/user-entitlements.js). It reads the same training summary the AI
-  // chat builds, all of it, and the bio only if the lifter shares it there.
-  const logCoachAccess = useLogCoachAccessStatus();
-  const hasLogCoach = logCoachAccess === true;
-  const coachSummaryInputs = useCoachLiftingSummaryInputs({ today: todayIso });
-  const buildCoachSummary = useCallback(
-    (asOf = null) => buildCoachLiftingSummary(coachSummaryInputs, asOf),
-    [coachSummaryInputs],
+  // Gated accounts use the shared consent decision. Don't fall back to
+  // sending the whole session as a chat message when sharing is off.
+  const aiSessionReviewLink = useMemo(
+    () =>
+      logCoachAccess === false && sessionReviewPrompt
+        ? buildAiAssistantPromptLink(sessionReviewPrompt, { resetChat: true })
+        : null,
+    [logCoachAccess, sessionReviewPrompt],
   );
-  // Past sessions open for review. Backfilling a lift is still one tap away.
   const isPastSession = sessionDate < todayIso;
   const buildCoachReviewRequest = useCallback(() => {
-    const sessionSummaries = buildLogSessionPromptSummaries({
-      sessionLiftsWithPending,
-      isMetric,
-      highlights,
-      rankings,
-    });
-    const meetSummary = buildLogSessionMeetSummary({
-      meetDays,
-      bestSince,
-      sessionDate,
-    });
-    if (sessionSummaries.length === 0) return null;
-    const request = buildLogSessionReviewPrompt({
-      sessionDate,
-      sessionSummaries,
-      tonnageSummaries:
-        buildLogSessionTonnagePromptSummaries(perLiftTonnageStats),
-      sessionNotes: savedSessionNoteTexts,
-      meetSummary,
-    });
+    if (!sessionReviewPrompt || !hasLogCoach) return null;
     // An old session is reviewed as it stood that day: no later training,
     // and the server is told it is in the past.
     return {
       liftingContext: buildCoachSummary(isPastSession ? sessionDate : null),
-      request,
+      request: sessionReviewPrompt,
       pastSessionDate: isPastSession ? sessionDate : null,
     };
   }, [
     buildCoachSummary,
-    meetDays,
-    bestSince,
-    highlights,
-    rankings,
+    hasLogCoach,
+    sessionReviewPrompt,
     isPastSession,
-    isMetric,
-    perLiftTonnageStats,
-    savedSessionNoteTexts,
     sessionDate,
-    sessionLiftsWithPending,
   ]);
   const savedNoteText = savedSessionNoteTexts
     .map((text) => String(text ?? "").trim())
@@ -916,9 +898,14 @@ export default function LogSessionPage({
   // invalidates suggested loads, which the tiles display in the active unit.
   const coachKey =
     hasLogCoach && hasLinkedSheet && sheetInfo?.ssid
-      ? JSON.stringify([sheetInfo.ssid, sessionDate, isMetric])
+      ? JSON.stringify([
+          sheetInfo.ssid,
+          sessionDate,
+          isMetric,
+          sharing.cacheKey,
+        ])
       : null;
-  const showCoach = Boolean(coachKey && aiSessionReviewLink);
+  const showCoach = Boolean(coachKey && sessionReviewPrompt);
 
   // The live line under each lift: today only, since it coaches a session in
   // progress.
@@ -927,10 +914,10 @@ export default function LogSessionPage({
       Object.fromEntries(
         Object.entries(sessionLiftsWithPending).map(([liftType, sets]) => [
           liftType,
-          getLiftSetsSignature(sets),
+          getLiftSetsSignature(sets, includeNotes),
         ]),
       ),
-    [sessionLiftsWithPending],
+    [sessionLiftsWithPending, includeNotes],
   );
   // Today's plan for each lift in it, kept on the lift once started.
   const {
@@ -969,6 +956,7 @@ export default function LogSessionPage({
         otherLiftsToday: Object.keys(sessionLiftsWithPending).filter(
           (other) => other !== liftType,
         ),
+        includeNotes,
         sessionNote: savedNoteText,
         parsedData,
         topLiftsByTypeAndReps,
@@ -1007,6 +995,7 @@ export default function LogSessionPage({
       heaviestByLift,
       isMetric,
       parsedData,
+      includeNotes,
       savedNoteText,
       sessionDate,
       sessionLiftsWithPending,
@@ -1196,6 +1185,11 @@ export default function LogSessionPage({
               >
                 {rest.seconds > 0 && restControl}
               </LogDateNav>
+              {hasLinkedSheet && logCoachAccess === true && (
+                <div className="flex justify-end">
+                  <CoachSharingButton />
+                </div>
+              )}
 
               {hasUnsupportedLayout && !showSessionBootstrap && (
                 <AppBanner tint="amber" role="status" className="mt-3">
@@ -1398,7 +1392,7 @@ export default function LogSessionPage({
                       {isPastSession ? (
                         <div
                           className={
-                            aiSessionReviewLink
+                            aiSessionReviewLink || showCoach
                               ? "grid grid-cols-1 gap-3 sm:grid-cols-3"
                               : "grid grid-cols-1 gap-3 sm:grid-cols-2"
                           }

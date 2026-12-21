@@ -1,11 +1,5 @@
+// Profile values are app settings. Only the permission to share them is drafted.
 import { UnitChooser } from "@/components/unit-type-chooser";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -15,14 +9,12 @@ import {
   SelectItem,
 } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
-import { cn } from "@/lib/utils";
 import { RecordedBodyweightButton } from "@/components/recorded-bodyweight-button";
 
 /**
  * Card that collects the user's basic biometric details (age, bodyweight, height, sex) and a toggle to share them with the AI assistant.
- * All values are controlled externally; this component only renders sliders, selects, and a share checkbox.
+ * All values are controlled externally; this component only renders sliders, selects, and a share switch.
  * @param {Object} props
  * @param {number} props.age - Current age value in years.
  * @param {Function} props.setAge - Setter for age.
@@ -36,7 +28,6 @@ import { RecordedBodyweightButton } from "@/components/recorded-bodyweight-butto
  * @param {Function} props.setHeight - Setter for height.
  * @param {boolean} props.shareBioDetails - Whether bio details are currently shared with the AI.
  * @param {Function} props.setShareBioDetails - Setter for shareBioDetails.
- * @param {boolean} props.embedded - Whether to render as a section inside the personalization dialog.
  */
 export function BioDetailsCard({
   age,
@@ -51,58 +42,31 @@ export function BioDetailsCard({
   setHeight,
   shareBioDetails,
   setShareBioDetails,
-  embedded = false,
 }) {
-  const content = (
-    <>
-      {embedded && (
-        <div className="mb-5 flex items-start justify-between gap-4">
-          <div>
-            <Label
-              htmlFor="shareBioDetails"
-              className="text-base font-semibold"
-            >
-              Use my athlete profile
-            </Label>
-            <p className="text-muted-foreground mt-1 text-sm">
-              Age, bodyweight, height and sex
-            </p>
-          </div>
-          <Switch
-            id="shareBioDetails"
-            checked={shareBioDetails}
-            onCheckedChange={setShareBioDetails}
-            aria-label="Use my athlete profile"
-          />
-        </div>
-      )}
-      {!embedded && (
-        <div className="group mb-5 flex flex-row space-x-2 align-middle">
-          <Checkbox
-            id="shareBioDetails"
-            checked={shareBioDetails}
-            onCheckedChange={setShareBioDetails}
-            className="group-hover:border-blue-500"
-          />
-          <Label
-            htmlFor="shareBioDetails"
-            className="cursor-pointer text-sm leading-none font-medium group-hover:underline peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-          >
-            Share this with the AI
+  return (
+    <section>
+      <div className="mb-5 flex items-start justify-between gap-4">
+        <div>
+          <Label htmlFor="shareBioDetails" className="text-base font-semibold">
+            Use my athlete profile
           </Label>
+          <p className="text-muted-foreground mt-1 text-sm">
+            Age, sex, height, bodyweight and weigh-ins. Profile edits update the
+            app immediately.
+          </p>
         </div>
-      )}
-
-      {(!embedded || shareBioDetails) && (
-        <div
-          className={cn(
-            "flex flex-col items-start gap-4 md:flex-col md:gap-8",
-            !shareBioDetails && "text-muted-foreground/40",
-          )}
-        >
+        <Switch
+          id="shareBioDetails"
+          checked={shareBioDetails}
+          onCheckedChange={setShareBioDetails}
+          aria-label="Use my athlete profile"
+        />
+      </div>
+      {shareBioDetails && (
+        <div className="flex flex-col items-start gap-4">
           <div className="flex w-full flex-col">
             <div className="py-2">
-              <Label id="age-label" className="text-xl">
+              <Label id="age-label" className="text-base">
                 Age: {age}
               </Label>
             </div>
@@ -118,8 +82,8 @@ export function BioDetailsCard({
           </div>
           <div className="flex min-h-16 w-full flex-col justify-between">
             <div className="flex flex-wrap items-center gap-y-2">
-              <Label className="mr-2 text-xl">Bodyweight:</Label>
-              <span className="mr-2 min-w-12 text-right text-xl">
+              <Label className="mr-2 text-base">Bodyweight:</Label>
+              <span className="mr-2 min-w-12 text-right text-base">
                 {bodyWeight}
               </span>
               <UnitChooser
@@ -146,7 +110,7 @@ export function BioDetailsCard({
             <HeightWidget height={height} setHeight={setHeight} />
           </div>
           <div className="flex min-h-16 w-full items-center gap-2">
-            <Label className="text-xl">Sex:</Label>
+            <Label className="text-base">Sex:</Label>
             <Select value={sex} onValueChange={(value) => setSex(value)}>
               <SelectTrigger
                 className="w-full max-w-52"
@@ -162,23 +126,7 @@ export function BioDetailsCard({
           </div>
         </div>
       )}
-    </>
-  );
-
-  if (embedded) {
-    return <section>{content}</section>;
-  }
-
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Tell us about yourself</CardTitle>
-        <CardDescription>
-          Enhance the AI by providing your basic details
-        </CardDescription>
-      </CardHeader>
-      <CardContent>{content}</CardContent>
-    </Card>
+    </section>
   );
 }
 
@@ -198,7 +146,7 @@ const HeightWidget = ({ height, setHeight }) => {
   return (
     <div className="flex flex-col align-middle">
       <div className="mb-2 flex flex-row gap-2 align-middle">
-        <Label htmlFor="height" className="flex flex-row gap-3 text-xl">
+        <Label htmlFor="height" className="flex flex-row gap-3 text-base">
           Height:
           <div className="">{height}cm</div>
           <div className="">{cmToFeetInches(height)}</div>

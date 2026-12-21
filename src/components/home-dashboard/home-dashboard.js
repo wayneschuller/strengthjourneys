@@ -1,6 +1,7 @@
 /** Home dashboard layout, shared from the first paint through the live sheet read. */
 import { useState, useEffect, useMemo, useRef } from "react";
 import { CalendarDays, CalendarRange, TrendingUp } from "lucide-react";
+import { CoachSharingButton } from "@/components/ai-assistant/coach-sharing-button";
 import { useSession } from "next-auth/react";
 import { useUserLiftingData, isOwnData } from "@/hooks/use-userlift-data";
 import { StoryOfTheDay } from "@/components/home-dashboard/story-of-the-day-line";
@@ -236,15 +237,18 @@ export function HomeDashboard() {
       }
       status={
         dataSource === "sheet" && hasDataLoaded ? (
-          <DataSheetStatus
-            rawRows={rawRows}
-            dataSyncedAt={dataSyncedAt}
-            isShowingSavedCopy={isShowingSavedCopy}
-            isValidating={isValidating}
-            sheetURL={sheetInfo?.url}
-            sheetFilename={sheetInfo?.filename}
-            mutate={mutate}
-          />
+          <div className="flex flex-wrap items-center gap-2 md:justify-end">
+            <CoachSharingButton />
+            <DataSheetStatus
+              rawRows={rawRows}
+              dataSyncedAt={dataSyncedAt}
+              isShowingSavedCopy={isShowingSavedCopy}
+              isValidating={isValidating}
+              sheetURL={sheetInfo?.url}
+              sheetFilename={sheetInfo?.filename}
+              mutate={mutate}
+            />
+          </div>
         ) : null
       }
     >

@@ -48,12 +48,13 @@ function clipLiveNote(text) {
     : clean;
 }
 
-function describeSets(sets, isMetric, live = false) {
+function describeSets(sets, isMetric, includeNotes, live = false) {
   return sets
     .map((set, index) => {
       // Decisions about the next set often come at the end of a long note.
-      const note =
-        live && index === sets.length - 1
+      const note = !includeNotes
+        ? ""
+        : live && index === sets.length - 1
           ? clipLiveNote(set.notes)
           : clip(set.notes);
       return `${setText(set, isMetric)}${note ? ` ("${note}")` : ""}`;
@@ -67,6 +68,7 @@ function describeSets(sets, isMetric, live = false) {
  * @param {string} args.sessionDate YYYY-MM-DD, the day being logged.
  * @param {Array} args.todaySets This lift's sets today, in order (pending included).
  * @param {string[]} args.otherLiftsToday The day's other lifts, in order.
+ * @param {boolean} [args.includeNotes] Applies to current and earlier sets.
  * @param {string} [args.sessionNote] The day's note so far.
  * @param {Array} args.parsedData The whole log.
  * @param {Object} [args.topLiftsByTypeAndReps]
@@ -80,6 +82,7 @@ export function buildLiftCoachContext({
   todaySets,
   otherLiftsToday = [],
   sessionNote = "",
+  includeNotes = false,
   parsedData,
   topLiftsByTypeAndReps,
   topLiftsByTypeAndRepsLast12Months,
@@ -90,13 +93,13 @@ export function buildLiftCoachContext({
 
   lines.push(
     today.length
-      ? `Sets so far today, in order: ${describeSets(today, isMetric, true)}`
+      ? `Sets so far today, in order: ${describeSets(today, isMetric, includeNotes, true)}`
       : "No sets yet today.",
   );
   if (otherLiftsToday.length) {
     lines.push(`Other lifts today: ${otherLiftsToday.join(", ")}`);
   }
-  const lifterNote = splitCoachReview(sessionNote).lifter;
+  const lifterNote = includeNotes && splitCoachReview(sessionNote).lifter;
   if (lifterNote)
     lines.push(`Lifter's note about today: "${clip(lifterNote, 240)}"`);
 
@@ -116,7 +119,7 @@ export function buildLiftCoachContext({
     lines.push("Recent sessions of this lift, newest first:");
     for (const date of recentDates) {
       lines.push(
-        `  ${humanDate(date)} (${ago(date, sessionDate)}): ${describeSets(byDate.get(date), isMetric)}`,
+        `  ${humanDate(date)} (${ago(date, sessionDate)}): ${describeSets(byDate.get(date), isMetric, includeNotes)}`,
       );
     }
   } else {
@@ -300,12 +303,14 @@ function describeJustLogged({
  * when it changes. Escape the delimiter so an edited note cannot look
  * like another set appended to the previous signature.
  */
-export function getLiftSetsSignature(sets) {
+export function getLiftSetsSignature(sets, includeNotes = false) {
   return (sets ?? [])
     .filter(isRealSet)
     .map(
       (set) =>
-        `${set.reps}@${set.weight}${set.unitType}:${String(set.notes ?? "")
+        `${set.reps}@${set.weight}${set.unitType}:${String(
+          includeNotes ? (set.notes ?? "") : "",
+        )
           .replaceAll("%", "%25")
           .replaceAll("|", "%7C")}`,
     )

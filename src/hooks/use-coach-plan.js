@@ -23,6 +23,7 @@
 
 import { useMemo } from "react";
 
+import { useEventCallback } from "usehooks-ts";
 import useSWR from "swr";
 
 import { useLogCoachAccess } from "@/hooks/use-log-coach-access";
@@ -64,6 +65,7 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
 
   const eligible =
     hasLogCoach &&
+    summaryInputs.sharing.automatic &&
     ssid &&
     dataSource === "sheet" &&
     // A phone can open on yesterday's saved sheet. Wait until the live
@@ -94,7 +96,7 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
               entry.reps,
               entry.weight,
               entry.unitType,
-              entry.notes,
+              summaryInputs.sharing.notes ? entry.notes : null,
             ]);
           }
         }
@@ -109,6 +111,7 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
         // own sets only mark targets done. Keep raw notes out of cache keys.
         historyKey: hashSeed(
           JSON.stringify([
+            summaryInputs.sharing.cacheKey,
             last,
             recent,
             fit,
@@ -120,7 +123,7 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
           ]),
         ),
       };
-    }, [eligible, parsedData, today, rulesPlan]);
+    }, [eligible, parsedData, today, rulesPlan, summaryInputs.sharing]);
 
   const heaviestByLift = useMemo(
     () => (eligible ? getHeaviestByLift(parsedData, isMetric) : null),
@@ -130,8 +133,14 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
   // Share pending and successful requests across the dashboard and /log.
   // A failed generation costs a model call too. Only retry on user action
   // or a new visit, never in a background loop.
+  // A first visit can still be loading the summary module when consent changes.
+  const stillAllowed = useEventCallback(
+    (id, scope) =>
+      eligible && ssid === id && scope === summaryInputs.sharing.cacheKey,
+  );
   const fetchPlan = (storageKey, modelId) =>
     loadPlan({
+      allowed: () => stillAllowed(ssid, summaryInputs.sharing.cacheKey),
       today,
       ssid,
       isMetric,
@@ -289,6 +298,7 @@ export function useCoachNextSession({ rulesPlan, referenceDate, rhythm }) {
 
   const eligible =
     hasLogCoach &&
+    summaryInputs.sharing.automatic &&
     ssid &&
     dataSource === "sheet" &&
     parsedDataReadAt != null &&
@@ -301,10 +311,16 @@ export function useCoachNextSession({ rulesPlan, referenceDate, rhythm }) {
     [eligible, parsedData, isMetric],
   );
   // A new lift today or a different suggested day asks again.
-  const planKey = `${todayKey}:${rhythm?.date ?? ""}`;
+  const planKey = `${summaryInputs.sharing.cacheKey}:${todayKey}:${rhythm?.date ?? ""}`;
 
+  // A first visit can still be loading the summary module when consent changes.
+  const stillAllowed = useEventCallback(
+    (id, scope) =>
+      eligible && ssid === id && scope === summaryInputs.sharing.cacheKey,
+  );
   const fetchPlan = (storageKey, modelId) =>
     loadPlan({
+      allowed: () => stillAllowed(ssid, summaryInputs.sharing.cacheKey),
       today,
       ssid,
       isMetric,
@@ -402,6 +418,7 @@ function getOffDayLabel(dayFit, today) {
 // Only keep answers that produce at least one usable target. A rejected
 // answer must not block another attempt for the rest of the day.
 async function loadPlan({
+  allowed,
   today,
   ssid,
   isMetric,
@@ -437,6 +454,7 @@ async function loadPlan({
   try {
     const { buildCoachLiftingSummary } =
       await import("@/lib/ai/coach-lifting-summary");
+    if (!allowed()) return null;
     const body = JSON.stringify({
       ...buildBody(buildCoachLiftingSummary),
       ...(modelId ? { modelId } : {}),

@@ -83,6 +83,7 @@ const MONTHS = [
  * @param {Object} [args.topLiftsByTypeAndRepsLast12Months] Pipeline PR table, last 12 months.
  * @param {Object} [args.sessionTonnageLookup] Pipeline per-session tonnage lookup.
  * @param {Map<string, {name: string|null, topSets: Object}>} [args.meetDays] From processMeetDays, keyed by date.
+ * @param {boolean} [args.includeNotes] Include free text only by explicit choice.
  * @param {{ records?: boolean, trainingLoad?: boolean, frequency?: boolean, consistency?: boolean, sessionData?: boolean }} args.options
  * @param {{ age: number, sex: string, bodyWeight: number, heightCm: number, bodyweightSeries?: Array } | null} args.bio Null when the profile is not shared. `bodyweightSeries` is the lifter's weigh-ins (see @/lib/bodyweight), sent only with the profile.
  * @param {boolean} args.isMetric The lifter's preferred unit; every weight is shown in it.
@@ -100,6 +101,7 @@ export function buildLiftingContext({
   sessionTonnageLookup,
   meetDays,
   options = {},
+  includeNotes = false,
   bio = null,
   isMetric,
   standards = {},
@@ -120,7 +122,9 @@ export function buildLiftingContext({
     unit,
     today,
     e1rmFormula,
-    sessionNotesByDate,
+    sessionNotesByDate: includeNotes ? sessionNotesByDate : null,
+    includeNotes,
+    includeRecords: options.records,
     toUnit: (entry) => convertWeight(entry.weight, entry.unitType, unit),
   };
 
@@ -165,7 +169,7 @@ export function buildLiftingContext({
       step("Bodyweight", () =>
         buildBodyweightSection({
           series: bio.bodyweightSeries,
-          mainLifts,
+          mainLifts: options.records ? mainLifts : [],
           lifts,
           ctx,
         }),
@@ -333,7 +337,7 @@ function buildBodyweightSection({ series, mainLifts, lifts, ctx }) {
     `Recent weigh-ins: ${recent
       .map(
         (weighIn) =>
-          `${weighIn.date} ${inUnit(weighIn.kg)}${ctx.unit}${weighIn.notes ? ` ("${String(weighIn.notes).slice(0, 80)}")` : ""}`,
+          `${weighIn.date} ${inUnit(weighIn.kg)}${ctx.unit}${ctx.includeNotes && weighIn.notes ? ` ("${String(weighIn.notes).slice(0, 80)}")` : ""}`,
       )
       .join("; ")}.`,
   );
@@ -834,10 +838,11 @@ function formatSessionBlock(date, sessionEntries, lifts, mainLifts, ctx) {
         ),
       );
       if (bestE1RM > 0) summary.push(`best e1RM ${bestE1RM}${ctx.unit}`);
-      highlights = describeHighlights(liftType, liftEntries, lifts, ctx);
+      if (ctx.includeRecords)
+        highlights = describeHighlights(liftType, liftEntries, lifts, ctx);
     }
 
-    const notes = collectLifterNotes(liftEntries);
+    const notes = ctx.includeNotes ? collectLifterNotes(liftEntries) : [];
     const notesText = notes.length
       ? ` Lifter's notes: ${notes.map((note) => `"${note}"`).join("; ")}.`
       : "";

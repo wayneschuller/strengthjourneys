@@ -1,3 +1,4 @@
+// Verify live record comparisons and sharing boundaries on synthetic sessions.
 import assert from "node:assert/strict";
 import "./source-loader.mjs";
 
@@ -36,3 +37,81 @@ assert.doesNotMatch(context([double, double]), /Log badge/);
 assert.match(context([{ ...double, weight: 185 }]), /beats the lifetime best/);
 assert.match(context([double], [year]), /beats the 12-month best/);
 console.log("Live coach record checks passed");
+
+const { coachSharing, trainingSelection } =
+  await import("../src/lib/ai/coach-sharing.js");
+const { buildLogSessionPromptSummaries } =
+  await import("../src/lib/ai/review-prompts.js");
+const { buildCoachLiftingSummary } =
+  await import("../src/lib/ai/coach-lifting-summary.js");
+const full = trainingSelection(true);
+const saved = { ...full, coachSheet: "test" };
+assert.equal(coachSharing(null, null, "test").any, false);
+assert.equal(coachSharing(full, true, "test").bio, true);
+assert.equal(coachSharing(full, true, "test").automatic, false);
+assert.equal(coachSharing(saved, false, "other").automatic, false);
+assert.equal(coachSharing(saved, false, "test").automatic, true);
+for (const key of Object.keys(full)) {
+  const partial = coachSharing(
+    { ...saved, all: true, [key]: false },
+    false,
+    "test",
+  );
+  assert.equal(partial.any, true);
+  assert.equal(partial.automatic, false);
+}
+
+const todaySets = [{ ...double, notes: "private today" }];
+const parsedData = [{ ...year, notes: "private history" }, ...todaySets];
+for (const includeNotes of [false, true]) {
+  const sharing = coachSharing(
+    { ...saved, notes: includeNotes },
+    false,
+    "test",
+  );
+  const live = buildLiftCoachContext({
+    liftType,
+    sessionDate,
+    todaySets,
+    parsedData,
+    isMetric: true,
+    sessionNote: "private session",
+    includeNotes,
+  }).context;
+  for (const note of ["private today", "private history", "private session"])
+    assert.equal(live.includes(note), includeNotes);
+  const review = buildLogSessionPromptSummaries({
+    sessionLiftsWithPending: { [liftType]: todaySets },
+    isMetric: true,
+    includeNotes,
+  });
+  assert.equal(review.join("").includes("private today"), includeNotes);
+  const summary = buildCoachLiftingSummary(
+    { sharing, parsedData, isMetric: true, today: sessionDate },
+    sessionDate,
+  );
+  assert.equal(summary.includes("private today"), includeNotes);
+  assert.equal(summary.includes("private history"), includeNotes);
+}
+console.log("Coach sharing checks passed");
+
+const profile = {
+  parsedData: [double],
+  today: sessionDate,
+  isMetric: true,
+  age: 40,
+  sex: "male",
+  bodyWeight: 83,
+  athleteHeightCm: 175,
+  bodyweightSeries: [{ date: sessionDate, kg: 83, notes: "private weigh-in" }],
+};
+for (const bio of [true, false]) {
+  for (const notes of [true, false]) {
+    const sharing = coachSharing({ bio, notes }, null, "test");
+    const summary = buildCoachLiftingSummary({ ...profile, sharing });
+    assert.equal(summary.includes("Age 40"), bio);
+    assert.equal(summary.includes("private weigh-in"), bio && notes);
+    assert.ok(!summary.includes(liftType));
+  }
+}
+console.log("Profile and weigh-in checks passed");

@@ -1,15 +1,10 @@
-/**
- * On-demand personalization controls for the AI assistant. The compact trigger
- * keeps chat primary while the dialog preserves transparent sharing choices.
- *
- * The dialog can show the exact summary text the coach receives, so nothing
- * about what is shared is left to a lifter's imagination. It is built only
- * while that preview is open, and rebuilt as the choices above change.
- */
-import { useMemo, useState } from "react";
-import { Check, ChevronDown, SlidersHorizontal } from "lucide-react";
-
+// One saved decision for the assistant, dashboard and log. Previewing a draft
+// must never start a live coach request.
+import { useState } from "react";
+import { ChevronDown, SlidersHorizontal, Dumbbell, Check } from "lucide-react";
+import { useLocalStorage } from "usehooks-ts";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
   DialogClose,
@@ -25,72 +20,251 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import { BioDetailsCard } from "@/components/ai-assistant/bio-details-card";
+import { LiftingDataCard } from "@/components/ai-assistant/lifting-data-card";
+import { useAthleteBio } from "@/hooks/use-athlete-biodata";
+import { useLogCoachAccessStatus } from "@/hooks/use-log-coach-access";
+import { useUserLiftingData, isOwnData } from "@/hooks/use-userlift-data";
+import { coachSharing, trainingSelection } from "@/lib/ai/coach-sharing";
+import { buildCoachLiftingSummary } from "@/lib/ai/coach-lifting-summary";
+import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
+import { GoogleSignInButton } from "@/components/onboarding/google-sign-in";
+import { openSheetSetupDialog } from "@/lib/sheet/open-sheet-setup";
+import {
+  getLogCoachModelShortLabel,
+  LOG_COACH_PRIMARY_MODEL_ID,
+  LOG_COACH_COMPARE_MODEL_ID,
+} from "@/lib/ai/log-coach-models";
 
-/**
- * @param {Object} props
- * @param {React.ReactNode} props.children The profile and training sections.
- * @param {boolean} props.enabled Whether anything personal is shared.
- * @param {() => string} [props.buildSummary] Builds the exact text sent with each message.
- */
-export function PersonalizationDialog({ children, enabled, buildSummary }) {
-  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
-  // buildSummary changes identity only when the lifter's choices change.
-  const summary = useMemo(
-    () => (isPreviewOpen && buildSummary ? buildSummary() : ""),
-    [isPreviewOpen, buildSummary],
-  );
-
+export function PersonalizationDialog({ inputs, surface = "chat" }) {
+  const { dataSource } = useUserLiftingData();
+  const access = useLogCoachAccessStatus();
+  const { sharing, sheetId } = inputs;
+  const enabled =
+    surface === "coach"
+      ? sharing.automatic
+      : dataSource !== "demo" && (sharing.any || sharing.bio);
+  const label =
+    surface === "onboarding"
+      ? "Choose AI sharing (optional)"
+      : surface === "coach"
+        ? enabled
+          ? "AI coach on"
+          : "Set up AI coach"
+        : enabled
+          ? "Personalization on"
+          : "Personalize";
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button className="shrink-0 gap-2" size="sm" variant="outline">
-          <SlidersHorizontal aria-hidden="true" />
-          {enabled ? "Personalization on" : "Personalize"}
-          {enabled && <Check aria-hidden="true" className="text-primary" />}
+        <Button
+          type="button"
+          variant={surface === "coach" ? "ghost" : "outline"}
+          size="sm"
+          className="shrink-0 gap-2"
+          data-copy-exclude
+        >
+          <SlidersHorizontal aria-hidden />
+          {label}
+          {enabled && <Check className="text-primary" aria-hidden />}
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl">
-        <DialogHeader>
-          <DialogTitle>Personalize your assistant</DialogTitle>
-          <DialogDescription>
-            Choose what the coach knows about you. Everything switched on here
-            is sent with each message, so answers can use your real numbers.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-6 py-2 md:grid-cols-2 md:gap-8">
-          {children}
-        </div>
-        {enabled && buildSummary && (
-          <Collapsible
-            open={isPreviewOpen}
-            onOpenChange={setIsPreviewOpen}
-            className="border-t pt-4"
-          >
-            <CollapsibleTrigger className="text-muted-foreground hover:text-foreground group flex items-center gap-2 text-sm font-medium">
-              See exactly what the coach receives
-              <ChevronDown
-                className="size-4 transition-transform group-data-[state=open]:rotate-180"
-                aria-hidden="true"
-              />
-            </CollapsibleTrigger>
-            <CollapsibleContent className="pt-3">
-              <pre className="bg-muted max-h-64 overflow-auto rounded-md p-3 text-xs [overflow-wrap:anywhere] whitespace-pre-wrap">
-                {summary}
-              </pre>
-            </CollapsibleContent>
-          </Collapsible>
-        )}
-        <div className="text-muted-foreground border-t pt-4 text-xs">
-          These summaries are worked out in your browser and sent to the AI
-          model you chose, along with your message. Your full lifting log stays
-          on your device, and chats are not stored on our servers.
-        </div>
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button type="button">Done</Button>
-          </DialogClose>
-        </DialogFooter>
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden rounded-2xl p-0">
+        <SharingChoices
+          key={sheetId ?? dataSource}
+          inputs={inputs}
+          dataSource={dataSource}
+          coach={access === true && Boolean(sheetId)}
+        />
       </DialogContent>
     </Dialog>
+  );
+}
+
+function SharingChoices({ inputs, dataSource, coach }) {
+  const { sharing, sheetId, saveSharing } = inputs;
+  const [draft, setDraft] = useState({
+    ...sharing.options,
+    bio: sharing.bio,
+    notes: sharing.notes,
+  });
+  const selection = coachSharing(draft, false, sheetId);
+  const { any, full, bio, notes, options } = selection;
+  const update = (patch) => setDraft((current) => ({ ...current, ...patch }));
+  const own = isOwnData(dataSource);
+  const save = () =>
+    saveSharing({
+      ...options,
+      all: full,
+      bio,
+      notes,
+      coachSheet: coach && full ? sheetId : null,
+    });
+  const [height, setHeight] = useLocalStorage(
+    LOCAL_STORAGE_KEYS.ATHLETE_HEIGHT,
+    170,
+    { initializeWithValue: false },
+  );
+  const athlete = useAthleteBio();
+  return (
+    <>
+      <DialogHeader className="px-5 pt-6 pb-4 text-left sm:px-6">
+        <DialogTitle className="pr-6 text-xl">
+          Personalize your AI coach
+        </DialogTitle>
+        <DialogDescription>
+          {own
+            ? "Choose once for this browser. You can always chat with sharing off."
+            : dataSource === "demo"
+              ? "You can chat without sharing a log. Sign in to use your own training."
+              : "Connect a sheet to use your lifts in chat."}
+        </DialogDescription>
+      </DialogHeader>
+      <div className="min-h-0 overflow-y-auto px-5 pb-4 sm:px-6">
+        {own ? (
+          <div className="bg-primary/5 border-primary/15 rounded-xl border p-4">
+            <label className="flex cursor-pointer items-center gap-3 text-sm font-semibold">
+              <Dumbbell className="text-primary size-5" aria-hidden />
+              Use my data for coaching
+              <Switch
+                className="ml-auto"
+                checked={any || bio}
+                onCheckedChange={(value) =>
+                  update(
+                    value
+                      ? trainingSelection(true)
+                      : {
+                          ...trainingSelection(false),
+                          notes: false,
+                          bio: false,
+                        },
+                  )
+                }
+              />
+            </label>
+            <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
+              {(any || bio) && !full
+                ? "Custom summary for chat. Choose what to include in Advanced."
+                : "Include records, meets, workload, training patterns and recent sets with each chat message."}
+            </p>
+            {coach && (
+              <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
+                {(any || bio) && !full ? (
+                  "Plans, live tips and log reviews need all five sections and will stay off."
+                ) : (
+                  <>
+                    When enabled,{" "}
+                    {getLogCoachModelShortLabel(LOG_COACH_PRIMARY_MODEL_ID)} and{" "}
+                    {getLogCoachModelShortLabel(LOG_COACH_COMPARE_MODEL_ID)}{" "}
+                    automatically use this sheet’s summary and session details
+                    for plans and live tips. You can also ask for a review.
+                  </>
+                )}
+              </p>
+            )}
+            <p className="mt-2 text-xs font-medium">
+              {bio ? "Profile included" : "Profile off"} ·{" "}
+              {notes ? "Notes included" : "Notes off"}
+            </p>
+          </div>
+        ) : dataSource === "demo" ? (
+          <GoogleSignInButton size="sm" cta="ai_assistant">
+            Sign in with Google
+          </GoogleSignInButton>
+        ) : dataSource === "none" ? (
+          <DialogClose asChild>
+            <Button onClick={() => openSheetSetupDialog("bootstrap")}>
+              Set up Google Sheet
+            </Button>
+          </DialogClose>
+        ) : (
+          <p>Loading your log…</p>
+        )}
+        {dataSource !== "demo" && (
+          <>
+            <Disclosure title="Advanced">
+              {own && <LiftingDataCard options={options} onChange={update} />}
+              <label className="flex items-center justify-between gap-3 text-sm font-medium">
+                Include notes
+                <Switch
+                  checked={notes}
+                  disabled={!options.sessionData && !bio}
+                  onCheckedChange={(notes) => update({ notes })}
+                />
+              </label>
+              <p className="text-muted-foreground -mt-2 text-xs">
+                Set and session notes, including saved reviews, with recent
+                sessions. Weigh-in notes with your profile.
+              </p>
+              <BioDetailsCard
+                {...athlete}
+                height={height}
+                setHeight={setHeight}
+                shareBioDetails={bio}
+                setShareBioDetails={(bio) => update({ bio })}
+              />
+            </Disclosure>
+            {(any || bio) && (
+              <Disclosure title="Preview the chat summary">
+                <Preview
+                  inputs={inputs}
+                  selection={selection}
+                  height={height}
+                />
+              </Disclosure>
+            )}
+          </>
+        )}
+        <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
+          Your browser builds the summary. Changes apply to future requests. The
+          AI still sees your conversation and any cards you send.
+        </p>
+      </div>
+      <DialogFooter className="flex-row items-center justify-end gap-2 border-t px-5 py-3 sm:px-6">
+        <DialogClose asChild>
+          <Button variant="ghost">
+            {dataSource === "demo" ? "Done" : "Cancel"}
+          </Button>
+        </DialogClose>
+        {(own || dataSource === "none") && (
+          <DialogClose asChild>
+            <Button onClick={save}>Save choices</Button>
+          </DialogClose>
+        )}
+      </DialogFooter>
+    </>
+  );
+}
+
+function Disclosure({ title, children }) {
+  return (
+    <Collapsible className="border-b">
+      <CollapsibleTrigger className="group flex w-full items-center justify-between py-3 text-sm font-medium">
+        {title}
+        <ChevronDown
+          className="size-4 transition-transform group-data-[state=open]:rotate-180"
+          aria-hidden
+        />
+      </CollapsibleTrigger>
+      <CollapsibleContent className="grid gap-4 pb-4">
+        {children}
+      </CollapsibleContent>
+    </Collapsible>
+  );
+}
+
+function Preview({ inputs, selection, height }) {
+  const summary = buildCoachLiftingSummary({
+    ...inputs,
+    sharing: selection,
+    athleteHeightCm: height,
+  });
+  return (
+    <pre
+      tabIndex={0}
+      className="bg-muted max-h-56 overflow-auto rounded-lg p-3 text-xs [overflow-wrap:anywhere] whitespace-pre-wrap"
+    >
+      {summary || "Your summary will appear here once you log a lift."}
+    </pre>
   );
 }

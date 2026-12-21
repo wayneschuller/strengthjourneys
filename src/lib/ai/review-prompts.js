@@ -164,6 +164,7 @@ export function buildLogSessionMeetSummary({
  * long since the set was last matched (the log’s prepared highlights).
  */
 export function buildLogSessionPromptSummaries({
+  includeNotes = false,
   sessionLiftsWithPending,
   isMetric,
   highlights,
@@ -200,7 +201,7 @@ export function buildLogSessionPromptSummaries({
         const records = recordsBySet.get(set);
         return `${formatSetText({ reps: set.reps, weight: formatPromptNumber(value), unit })}${records.length ? ` [${records.join(", ")}]` : ""}`;
       });
-      const noteLines = visibleSets
+      const noteLines = (includeNotes ? visibleSets : [])
         .map((set) => normalizePromptNote(set.notes))
         .filter(Boolean)
         .slice(0, 4);

@@ -1,5 +1,5 @@
 /**
- * The whole training summary the SJ AI Coach reads, as the AI chat builds it:
+ * Shared summary for chat, its preview and the dashboard and log coaches:
  * records, training load, frequency, consistency, session data, meets and
  * session notes, plus the bio only if the lifter shares it with the AI chat.
  *
@@ -42,7 +42,7 @@ export function buildCoachLiftingSummary(
     age,
     bodyWeight,
     standards,
-    shareBioWithAi,
+    sharing,
     athleteHeightCm,
     e1rmFormula,
     today,
@@ -75,15 +75,9 @@ export function buildCoachLiftingSummary(
     meetDays: keep
       ? new Map([...(meetDays ?? new Map())].filter(([date]) => keep(date)))
       : meetDays,
-    options: {
-      all: true,
-      records: true,
-      trainingLoad: true,
-      frequency: true,
-      consistency: true,
-      sessionData: true,
-    },
-    bio: shareBioWithAi
+    options: sharing.options,
+    includeNotes: sharing.notes,
+    bio: sharing.bio
       ? {
           age,
           sex,
@@ -97,7 +91,10 @@ export function buildCoachLiftingSummary(
     isMetric,
     standards,
     e1rmFormula,
-    sessionNotesByDate: groupSessionNotesByDate(getSheetSessionNotes(data)),
+    sessionNotesByDate:
+      sharing.notes && sharing.options.sessionData
+        ? groupSessionNotesByDate(getSheetSessionNotes(data ?? []))
+        : null,
     today: asOf ?? today,
   });
 }

@@ -120,7 +120,8 @@ export function buildCoachPlanRequest({
  * @param {string} args.today YYYY-MM-DD, a day they trained.
  * @param {boolean} args.isMetric
  * @param {Array|null} args.parsedData
- * @param {{ days: number, date: string }} args.rhythm From getSuggestedNextSession.
+ * @param {{ days: number, date: string, usualWeekdays?: string[] }} args.rhythm
+ *   From getSuggestedNextSession.
  * @returns {string}
  */
 export function buildCoachNextSessionRequest({
@@ -136,7 +137,9 @@ export function buildCoachNextSessionRequest({
   const lines = [
     `The lifter has already trained today, ${weekday} ${formatShortDate(today)}. Plan their next session, on a later day.`,
     `Weights in ${unit}.`,
-    `Their usual gap between training days over the last eight weeks: ${rhythm.days === 1 ? "1 day" : `${rhythm.days} days`}, which points to ${nextWeekday} ${formatShortDate(rhythm.date)}.`,
+    rhythm.usualWeekdays?.length
+      ? `Over the last eight weeks they usually trained on ${listWeekdays(rhythm.usualWeekdays)}, so their next usual training day is ${nextWeekday} ${formatShortDate(rhythm.date)}.`
+      : `Their usual gap between training days over the last eight weeks: ${rhythm.days === 1 ? "1 day" : `${rhythm.days} days`}, which points to ${nextWeekday} ${formatShortDate(rhythm.date)}.`,
   ];
   // Tomorrow as the reference day takes today's work in as well.
   const recent = describeRecentWork(
@@ -161,6 +164,14 @@ export function buildCoachNextSessionRequest({
   );
   if (perSession) lines.push("", perSession);
   return lines.join("\n");
+}
+
+// "Mondays, Wednesdays and Fridays".
+function listWeekdays(names) {
+  const plural = names.map((name) => `${name}s`);
+  return plural.length > 1
+    ? `${plural.slice(0, -1).join(", ")} and ${plural.at(-1)}`
+    : plural[0];
 }
 
 // One lift the app can start, as plain facts. A rules target is left out

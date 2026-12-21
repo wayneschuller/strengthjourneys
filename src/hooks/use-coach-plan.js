@@ -285,6 +285,8 @@ export function useCoachNextSession({ rulesPlan, referenceDate, rhythm }) {
     () => (eligible ? getHeaviestByLift(parsedData, isMetric) : null),
     [eligible, parsedData, isMetric],
   );
+  // A new lift today or a different suggested day asks again.
+  const planKey = `${todayKey}:${rhythm?.date ?? ""}`;
 
   const fetchPlan = (storageKey, modelId) =>
     loadPlan({
@@ -292,7 +294,7 @@ export function useCoachNextSession({ rulesPlan, referenceDate, rhythm }) {
       ssid,
       isMetric,
       trainedToday: false,
-      historyKey: todayKey,
+      historyKey: planKey,
       storageKey,
       modelId,
       valid: (plan) =>
@@ -318,7 +320,7 @@ export function useCoachNextSession({ rulesPlan, referenceDate, rhythm }) {
     shouldRetryOnError: false,
   };
   const key = eligible
-    ? ["/api/log-coach/plan#next", ssid, today, isMetric, todayKey]
+    ? ["/api/log-coach/plan#next", ssid, today, isMetric, planKey]
     : null;
   const primary = useSWR(
     key,

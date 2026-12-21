@@ -4,8 +4,8 @@
  * fresh one is on its way. It can be folded to a small "AI coaching tip" row
  * and opened again; new lines keep coming while it is folded. It sits above the suggestion tiles and never marks one of them.
  *
- * Each line carries a small label naming its model, and when a compare model
- * is set its line for the same sets sits under the coach's (see
+ * When a compare model is set, its line for the same sets sits under the
+ * coach's and each carries a small label naming its model (see
  * lib/ai/log-coach-models.js).
  *
  * The lift's goal for the day (CoachGoalLine) sits at the top of the block,
@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import {
   LOG_COACH_COMPARE_MODEL_ID,
   LOG_COACH_PRIMARY_MODEL_ID,
+  SHOW_LOG_COACH_MODEL_NAMES,
   getLogCoachModelShortLabel,
 } from "@/lib/ai/log-coach-models";
 import { formatNextUpSet } from "@/components/log/big-four-next-up-utils";
@@ -108,8 +109,9 @@ export function LiveCoachLine({ line, onToggle }) {
   );
 }
 
-// The model's short name, ahead of its line.
+// The model's short name, ahead of its line, while two models are compared.
 function ModelLabel({ model }) {
+  if (!SHOW_LOG_COACH_MODEL_NAMES) return null;
   return (
     <span className="border-border/70 text-foreground/70 mr-1.5 inline-block rounded border px-1 py-px align-[1px] text-[10px] leading-none font-medium">
       {getLogCoachModelShortLabel(model)}

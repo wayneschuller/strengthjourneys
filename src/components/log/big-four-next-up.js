@@ -35,6 +35,7 @@ import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import { useCoachPlan } from "@/hooks/use-coach-plan";
 import {
   LOG_COACH_PRIMARY_MODEL_ID,
+  SHOW_LOG_COACH_MODEL_NAMES,
   getLogCoachModelShortLabel,
 } from "@/lib/ai/log-coach-models";
 import {
@@ -464,8 +465,9 @@ function capitalize(text) {
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
 }
 
-// The model's short name, beside its plan.
+// The model's short name, beside its plan, while two models are compared.
 function ModelLabel({ model }) {
+  if (!SHOW_LOG_COACH_MODEL_NAMES) return null;
   return (
     <span className="border-border/70 text-foreground/70 rounded border px-1 py-px text-[10px] leading-none font-medium">
       {getLogCoachModelShortLabel(model)}

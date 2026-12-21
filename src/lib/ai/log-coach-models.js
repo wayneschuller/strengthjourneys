@@ -43,6 +43,12 @@ export const LOG_COACH_PRIMARY_MODEL_ID = LOG_COACH_PRIMARY_MODEL.id;
  */
 export const LOG_COACH_COMPARE_MODEL_ID = null;
 
+/**
+ * Whether answers name their model: only while a compare model runs beside
+ * the coach, when the lifter has two to tell apart.
+ */
+export const SHOW_LOG_COACH_MODEL_NAMES = Boolean(LOG_COACH_COMPARE_MODEL_ID);
+
 // Short names for the labels beside each answer.
 const SHORT_LABELS = {
   [LOG_COACH_PRIMARY_MODEL_ID]: "DeepSeek Flash",

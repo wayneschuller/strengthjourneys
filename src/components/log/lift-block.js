@@ -58,6 +58,7 @@ import { getLiftBlockCoachingState } from "@/components/log/lift-block-coaching-
 import {
   LOG_COACH_COMPARE_MODEL_ID,
   LOG_COACH_PRIMARY_MODEL_ID,
+  SHOW_LOG_COACH_MODEL_NAMES,
   getLogCoachModelShortLabel,
 } from "@/lib/ai/log-coach-models";
 import { getAutoTimestampNotes } from "@/components/log/sheet-snapshot-utils";
@@ -905,6 +906,9 @@ function withAiNextSetTile(
   let tiles = buttons.map((button) => ({ ...button }));
   const extra = [];
   const pick = (set, prefix, label) => {
+    const sublabel = SHOW_LOG_COACH_MODEL_NAMES
+      ? `AI · ${label}`
+      : "AI suggestion";
     const match = tiles.findIndex((button) => same(button, set));
     if (match !== -1) {
       const tile = tiles[match];
@@ -912,7 +916,7 @@ function withAiNextSetTile(
         ...tile,
         kind: `${prefix}-${tile.kind ?? "rule"}`,
         ai: true,
-        sublabel: `AI · ${label}`,
+        sublabel,
       };
       return;
     }
@@ -920,7 +924,7 @@ function withAiNextSetTile(
       kind: `${prefix}-next`,
       ai: true,
       label: `${set.reps}@${set.weight}${unitType}`,
-      sublabel: `AI · ${label}`,
+      sublabel,
       reps: set.reps,
       weight: set.weight,
       unitType,

@@ -44,7 +44,10 @@ import { recordLogCoachUsage } from "@/lib/ai/log-coach-usage";
 import { ENTITLEMENTS, hasUserEntitlement } from "@/lib/user-entitlements";
 
 const MAX_CONTEXT_CHARS = 5000;
-const MAX_LINE_TOKENS = 400;
+// Reasoning counts towards this, and Sonnet 5.6 always reasons a little: at
+// 400, 7 of 31 lines were cut off before the answer; at 1,600, none were
+// (Dec 22 2026). Only tokens written are billed, so the room is free.
+const MAX_LINE_TOKENS = 1600;
 // Generous while the coach is tried; a runaway loop still stops here.
 const DAILY_LINE_CAP = 1000;
 const QUIET = /^[\s\-–—.]*$/;
@@ -170,7 +173,7 @@ export default async function handler(req, res) {
         model: picked.model,
         instructions,
         messages,
-        maxOutputTokens: wantGoal ? MAX_LINE_TOKENS * 2 : MAX_LINE_TOKENS,
+        maxOutputTokens: MAX_LINE_TOKENS,
         output: Output.object({ schema: LINE_SCHEMA }),
         providerOptions: picked.providerOptions,
         reasoning: picked.reasoning,

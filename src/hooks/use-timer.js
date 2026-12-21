@@ -63,7 +63,9 @@ const TICK_INTERVAL_MS = 250;
 // One workout per tab. Save on controls, never on ticks or unload (mobile
 // browsers can discard a tab without giving it a chance to run cleanup).
 const CLOCK_KEY = "SJ_workoutClock";
-const MAX_CLOCK_AGE_MS = 12 * 60 * 60 * 1000;
+// A clock started or paused longer ago than this belongs to a finished workout,
+// so a reload begins fresh instead of restoring it.
+const MAX_CLOCK_AGE_MS = 2 * 60 * 60 * 1000;
 
 function saveClock(startedAt, bankedMs, restActive) {
   try {

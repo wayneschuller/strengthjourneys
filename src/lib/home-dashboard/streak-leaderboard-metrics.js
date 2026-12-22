@@ -169,9 +169,14 @@ export function enrichStreaks(
   // Running maxes per (liftType|reps)
   // Both hold kg, so a log that mixes kg and lb compares real load
   const bestEver = new Map(); // → max weight ever
-  const twelveMo = new Map(); // → array of {date, weightKg}, sorted asc by date
+  // → the past year's sets that could still be its heaviest: oldest first and
+  // strictly falling in weight, so the first is always the year's best and no
+  // set has to be compared with a whole year of others.
+  const twelveMo = new Map();
 
   let bucketIdx = 0;
+  let cutoffFor = null;
+  let cutoff = null;
 
   for (let i = 0; i < parsedData.length; i++) {
     const lift = parsedData[i];
@@ -190,18 +195,20 @@ export function enrichStreaks(
     if (isLifetimeAtTime) bestEver.set(key, weightKg);
 
     // 12-month-at-time (sliding window)
-    const cutoff = subtractOneYear(lift.date);
+    if (cutoffFor !== lift.date) {
+      cutoffFor = lift.date;
+      cutoff = subtractOneYear(lift.date);
+    }
     let arr = twelveMo.get(key);
     if (!arr) {
       arr = [];
       twelveMo.set(key, arr);
     }
     while (arr.length > 0 && arr[0].date < cutoff) arr.shift();
-    let best12mo = 0;
-    for (let j = 0; j < arr.length; j++) {
-      if (arr[j].weightKg > best12mo) best12mo = arr[j].weightKg;
+    const is12moAtTime = weightKg > (arr[0]?.weightKg ?? 0);
+    while (arr.length > 0 && arr[arr.length - 1].weightKg <= weightKg) {
+      arr.pop();
     }
-    const is12moAtTime = weightKg > best12mo;
     arr.push({ date: lift.date, weightKg });
 
     // Find which streak (if any) contains this date. Pointer advances monotonically.

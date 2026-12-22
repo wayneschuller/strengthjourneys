@@ -1,6 +1,7 @@
 /**
  * How long a set had stood out on the day it was lifted: when the athlete had
- * last matched or beaten it. The data provider runs this once per data load.
+ * last matched or beaten it. The data provider shares one lazy answer per data
+ * load, worked out when a meet card first asks (createLazyBestSince).
  *
  * The lifetime and 12-month tables rank sets inside windows that end today, so
  * an old session loses its 12-month badge as it ages. This answer belongs to
@@ -105,6 +106,23 @@ export function processBestSince(entries) {
 }
 
 /**
+ * processBestSince, held back until the first `get`. Only meet days ask, so
+ * the pass over the whole log is kept out of every page load.
+ *
+ * @param {Array} entries - Parsed lift entries, oldest first.
+ * @returns {{get: (entry: Object) => BestSince|undefined}}
+ */
+export function createLazyBestSince(entries) {
+  let records = null;
+  return {
+    get(entry) {
+      records ??= processBestSince(entries);
+      return records.get(entry);
+    },
+  };
+}
+
+/**
  * The same answer for one lift in a session that may still be under way, so
  * the log can badge a set the moment it is added. Looks back over the year
  * before the session, and further only while a set is still unmatched.
@@ -168,11 +186,12 @@ export function findSessionBestSince(
   let lastTrained = null;
   let yearEffort = 0;
   let yearKg = 0;
-  for (let n = (entries?.length ?? 0) - 1; n >= 0 && found.size; n--) {
-    const entry = entries[n];
+  const history = getLiftHistory(entries, liftType);
+  for (let n = history.length - 1; n >= 0 && found.size; n--) {
+    const entry = history[n];
     const inYear = entry.date >= yearStart;
     if (!inYear && [...found.values()].every((f) => f.previous)) break;
-    if (entry.liftType !== liftType || !(entry.date < date)) continue;
+    if (!(entry.date < date)) continue;
     if (!(entry.reps > 0) || !(entry.weight > 0)) continue;
     lastTrained ??= entry.date;
     const earlier = {
@@ -437,6 +456,26 @@ function getOrdinal(n) {
       ? "th"
       : ({ 1: "st", 2: "nd", 3: "rd" }[n % 10] ?? "th");
   return `${n}${suffix}`;
+}
+
+// The log page asks about every suggested set of every lift on screen, each
+// time over the whole log. One pass sorts a log's entries by lift, kept for as
+// long as that log is, so each question reads only its own lift's sets.
+const historiesByLog = new WeakMap();
+
+function getLiftHistory(entries, liftType) {
+  if (!entries) return [];
+  let histories = historiesByLog.get(entries);
+  if (!histories) {
+    histories = new Map();
+    for (const entry of entries) {
+      const history = histories.get(entry.liftType);
+      if (history) history.push(entry);
+      else histories.set(entry.liftType, [entry]);
+    }
+    historiesByLog.set(entries, histories);
+  }
+  return histories.get(liftType) ?? [];
 }
 
 function matches(earlier, set) {

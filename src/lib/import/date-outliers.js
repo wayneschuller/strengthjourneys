@@ -48,7 +48,11 @@ export function getDateOutlierWarnings(parsedData, options = {}) {
       previousDate: previous.date,
       nextDate: next.date,
       affectedSetCount: current.entries.length,
-      affectedLiftTypes: [...current.liftTypes],
+      affectedLiftTypes: [
+        ...new Set(
+          current.entries.map((entry) => entry.liftType).filter(Boolean),
+        ),
+      ],
       title: "Possible date typo",
       actionLabel: `Fix year to ${suggestion.slice(0, 4)}`,
       message: buildDateOutlierMessage({
@@ -96,32 +100,38 @@ export function applyDateOutlierPreviewFix(parsedData, warning) {
   return nextData;
 }
 
+// Entries arrive in date order, so a day's rows already sit together in sheet
+// order. Putting those few runs in sheet order, not every row, keeps this check
+// cheap enough to run on each load of a long log.
 function getContiguousDateSections(parsedData) {
-  const rowBackedEntries = parsedData
-    .filter((entry) => entry.date && Number.isFinite(entry.rowIndex))
-    .slice()
-    .sort((a, b) => a.rowIndex - b.rowIndex);
-
-  const sections = [];
-
-  for (const entry of rowBackedEntries) {
-    const current = sections[sections.length - 1];
-    if (!current || current.date !== entry.date) {
-      sections.push({
+  const runs = [];
+  for (const entry of parsedData) {
+    if (!entry.date || !Number.isFinite(entry.rowIndex)) continue;
+    const run = runs[runs.length - 1];
+    if (run?.date === entry.date && entry.rowIndex === run.endRowIndex + 1) {
+      run.entries.push(entry);
+      run.endRowIndex = entry.rowIndex;
+    } else {
+      runs.push({
         date: entry.date,
         startRowIndex: entry.rowIndex,
         endRowIndex: entry.rowIndex,
         entries: [entry],
-        liftTypes: new Set([entry.liftType].filter(Boolean)),
       });
-      continue;
     }
-
-    current.endRowIndex = Math.max(current.endRowIndex, entry.rowIndex);
-    current.entries.push(entry);
-    if (entry.liftType) current.liftTypes.add(entry.liftType);
   }
+  runs.sort((a, b) => a.startRowIndex - b.startRowIndex);
 
+  const sections = [];
+  for (const run of runs) {
+    const current = sections[sections.length - 1];
+    if (current?.date === run.date) {
+      current.endRowIndex = run.endRowIndex;
+      current.entries.push(...run.entries);
+    } else {
+      sections.push(run);
+    }
+  }
   return sections;
 }
 

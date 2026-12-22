@@ -318,6 +318,21 @@ export function processTopLiftsByTypeAndReps(
   // Calculate the maximum number of entries to keep
   const maxEntries = yearRange <= 2 ? 5 : 20;
 
+  // Each table keeps only its best few as it goes, heaviest first, rather than
+  // collecting every set and sorting them all. Ranked in kg so a log that mixes
+  // kg and lb rows still puts the heavier bar first. Entries arrive oldest
+  // first, so an equal weight goes after the ones already there: the earlier
+  // date ranks better and later warmups never get in.
+  const keepIfTop = (table, entry, kg) => {
+    let at = table.length;
+    while (at > 0 && toKg(table[at - 1].weight, table[at - 1].unitType) < kg) {
+      at--;
+    }
+    if (at >= maxEntries) return;
+    table.splice(at, 0, entry);
+    if (table.length > maxEntries) table.length = maxEntries;
+  };
+
   parsedData.forEach((entry) => {
     const { liftType, reps, date } = entry;
 
@@ -326,36 +341,18 @@ export function processTopLiftsByTypeAndReps(
       return;
     }
 
-    topLiftsByTypeAndReps[liftType][reps - 1].push(entry);
+    const kg = toKg(entry.weight, entry.unitType);
+    keepIfTop(topLiftsByTypeAndReps[liftType][reps - 1], entry, kg);
 
     // Collect best lifts of the last 12 months
     if (date >= last12MonthsStr) {
-      topLiftsByTypeAndRepsLast12Months[liftType][reps - 1].push(entry);
+      keepIfTop(
+        topLiftsByTypeAndRepsLast12Months[liftType][reps - 1],
+        entry,
+        kg,
+      );
     }
   });
-
-  // Function to sort and trim arrays
-  // Ranked in kg so a log that mixes kg and lb rows still puts the heavier
-  // bar first. When weights are equal, earlier dates rank better (later
-  // warmups get trimmed)
-  const sortAndTrimArrays = (dataStructure, maxEntries) => {
-    Object.keys(dataStructure).forEach((liftType) => {
-      dataStructure[liftType].forEach((repArray) => {
-        repArray.sort((a, b) => {
-          const aKg = toKg(a.weight, a.unitType);
-          const bKg = toKg(b.weight, b.unitType);
-          if (bKg !== aKg) return bKg - aKg;
-          return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; // earlier date wins
-        });
-        if (repArray.length > maxEntries) {
-          repArray.length = maxEntries;
-        }
-      });
-    });
-  };
-
-  sortAndTrimArrays(topLiftsByTypeAndReps, maxEntries);
-  sortAndTrimArrays(topLiftsByTypeAndRepsLast12Months, maxEntries);
 
   recordTiming("Top Lifts", performance.now() - startTime);
 

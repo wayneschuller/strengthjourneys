@@ -27,6 +27,8 @@ Core KV sources and fields:
   `activationPromptedAt`, `connectionMethod`, `provisioningMethod`,
   `lastSeenAt`, `lastSheetReadAt`, `sheetReadDays`, `sheetWriteDays`,
   `returnPromptedAt`, and `provisionedSheetId`
+- `aiSharing` holds the athlete's AI sharing switches so their other devices
+  follow. It is a preference: use it to run the feature, not to profile anyone
 
 Recommended funnel definitions:
 

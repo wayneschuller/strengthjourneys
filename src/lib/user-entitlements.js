@@ -31,6 +31,11 @@ const KNOWN = new Set(Object.values(ENTITLEMENTS));
 export async function readUserEntitlements(email) {
   if (!email) return {};
   const { record } = await readUserRecord(email);
+  return entitlementsOf(record);
+}
+
+/** The same, from a user record already in hand. */
+export function entitlementsOf(record) {
   const stored = record?.entitlements;
   if (!stored || typeof stored !== "object") return {};
   return Object.fromEntries(

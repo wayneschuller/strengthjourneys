@@ -1,3 +1,5 @@
+import { hashSeed } from "@/lib/copy-variants";
+
 // The five training sections are independent in chat. Plans, reviews and
 // live cues also send session facts spanning all five, so need explicit consent.
 export const TRAINING_SECTIONS = {
@@ -14,6 +16,14 @@ export function trainingSelection(enabled) {
   );
 }
 
+/** A short one-way stand-in for a sheet's id, safe to keep on the account. */
+export function coachSheetKey(sheetId) {
+  if (!sheetId) return null;
+  // Already a key. Choices saved before the account kept them hold the id.
+  if (/^k\d{1,10}$/.test(sheetId)) return sheetId;
+  return `k${hashSeed(sheetId)}`;
+}
+
 export function coachSharing(saved, legacyBio, sheetId) {
   const options = trainingSelection(false);
   for (const key of Object.keys(options)) options[key] = saved?.[key] === true;
@@ -24,8 +34,10 @@ export function coachSharing(saved, legacyBio, sheetId) {
   // profile they belong to unless the athlete switches them off.
   const notesWanted = saved?.notes !== false;
   const notes = notesWanted && (options.sessionData || bio);
-  const coachSheet = saved?.coachSheet ?? null;
-  const automatic = Boolean(sheetId && full && coachSheet === sheetId);
+  const coachSheet = coachSheetKey(saved?.coachSheet);
+  const automatic = Boolean(
+    sheetId && full && coachSheet === coachSheetKey(sheetId),
+  );
   return {
     options,
     any,
@@ -47,7 +59,7 @@ export function coachSharing(saved, legacyBio, sheetId) {
  */
 export function nextCoachSheet({ full, canCoach, sheetId, previous }) {
   if (!full) return null;
-  return canCoach ? sheetId : (previous ?? null);
+  return canCoach ? coachSheetKey(sheetId) : (previous ?? null);
 }
 
 /** True when moving between two cacheKeys withdraws the profile or notes. */

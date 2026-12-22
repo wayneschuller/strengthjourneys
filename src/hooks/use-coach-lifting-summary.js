@@ -1,10 +1,11 @@
 // Chat, plans and live coaching share one selection. Older chat settings
 // predate automatic requests and never authorize them on their own.
 import { useMemo } from "react";
-import { useLocalStorage, useReadLocalStorage } from "usehooks-ts";
+import { useReadLocalStorage } from "usehooks-ts";
 
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { useAthleteBio } from "@/hooks/use-athlete-biodata";
+import { useSavedCoachSharing } from "@/hooks/use-saved-coach-sharing";
 import { coachSharing } from "@/lib/ai/coach-sharing";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 
@@ -31,11 +32,7 @@ export function useCoachLiftingSummaryInputs({ today }) {
     { initializeWithValue: false },
   );
   // Save the switches together so automatic requests never see half a change.
-  const [saved, saveSharing] = useLocalStorage(
-    LOCAL_STORAGE_KEYS.USER_LIFTING_METADATA,
-    null,
-    { initializeWithValue: false },
-  );
+  const [saved, saveSharing] = useSavedCoachSharing();
   const sheetId = dataSource === "sheet" ? sheetInfo?.ssid : null;
   const sharing = useMemo(
     () => coachSharing(saved, legacyBio, sheetId),

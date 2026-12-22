@@ -8,6 +8,7 @@ import {
   Check,
   LockKeyhole,
 } from "lucide-react";
+import { useSession } from "next-auth/react";
 import { useLocalStorage } from "usehooks-ts";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -103,6 +104,7 @@ function SharingChoices({ inputs, dataSource, coach }) {
   const { any, full, bio, notes, options } = selection;
   const update = (patch) => setDraft((current) => ({ ...current, ...patch }));
   const own = isOwnData(dataSource);
+  const { status } = useSession();
   // Chat may already share everything while plans still wait for a yes.
   const turnsOnCoach = coach && full && !sharing.automatic;
   const save = () =>
@@ -132,7 +134,7 @@ function SharingChoices({ inputs, dataSource, coach }) {
         </DialogTitle>
         <DialogDescription>
           {own
-            ? "Choose once for this browser. You can always chat with sharing off."
+            ? `Choose once ${status === "authenticated" ? "for every device you sign in on" : "for this browser"}. You can always chat with sharing off.`
             : dataSource === "demo"
               ? "You can chat without sharing a log. Sign in to use your own training."
               : "Connect a sheet to use your lifts in chat."}
@@ -250,6 +252,8 @@ function SharingChoices({ inputs, dataSource, coach }) {
         <span>
           We don’t store your training data or the AI’s replies on our servers.
           Replies stream to your browser.
+          {status === "authenticated" &&
+            " Only these choices are saved to your account."}
         </span>
       </p>
       <DialogFooter className="flex-row items-center justify-end gap-2 border-t px-5 py-3 sm:px-6">

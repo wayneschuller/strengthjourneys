@@ -16,20 +16,28 @@ export function useLogCoachAccess() {
   return useLogCoachAccessStatus() === true;
 }
 
-/** True for coach accounts, false without access, null while unresolved. */
-export function useLogCoachAccessStatus() {
+/**
+ * What the account holds about AI coaching: whether the coach is switched on,
+ * and the sharing choices saved from any device. One request serves both.
+ */
+export function useLogCoachAccount() {
   const { status, data: session } = useSession();
   // Not before the session is confirmed (see resilient-session.js): asking
   // beside it would make the server renew an expired Google token twice.
   const email = session?.isProvisional ? null : session?.user?.email;
-  const { data, error } = useSWR(
-    status === "authenticated" && email
-      ? ["/api/log-coach/access", email]
-      : null,
+  const isConfirmed = status === "authenticated" && Boolean(email);
+  const { data, error, mutate } = useSWR(
+    isConfirmed ? ["/api/log-coach/access", email] : null,
     fetchAccess,
     { revalidateOnFocus: false, dedupingInterval: 10 * 60 * 1000 },
   );
+  return { status, isConfirmed, data, error, mutate };
+}
+
+/** True for coach accounts, false without access, null while unresolved. */
+export function useLogCoachAccessStatus() {
+  const { status, isConfirmed, data, error } = useLogCoachAccount();
   if (status === "unauthenticated") return false;
-  if (status !== "authenticated" || !email || error) return null;
+  if (!isConfirmed || error) return null;
   return typeof data?.logCoach === "boolean" ? data.logCoach : null;
 }

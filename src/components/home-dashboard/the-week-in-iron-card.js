@@ -3,7 +3,7 @@
  * Keep the empty-state CTA tailored to the user's setup state so the logging
  * pitch stays clear before the full logging workflow is available.
  */
-import { Children, useMemo, useRef, useState } from "react";
+import { Children, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { format } from "date-fns";
@@ -1615,12 +1615,41 @@ function WeeklyLiftPrompt({ referenceDate, dashboardStage, trainedLiftTypes }) {
   );
 }
 
+// How long the card holds the coach's place before offering the computed
+// lifts instead, e.g. when the sheet can't be reached.
+const COACH_PLAN_WAIT_MS = 15000;
+
 function StartLiftPrompt({
   showIntro = true,
   showLiftCoaching = false,
   trainedLiftTypes = [],
   nextLiftPlan = null,
 }) {
+  // Hold the place while the coach's plan is on its way, so one program
+  // doesn't appear and then turn into another.
+  const coachExpected = Boolean(
+    nextLiftPlan?.coachExpected && !showLiftCoaching,
+  );
+  const [waitedTooLong, setWaitedTooLong] = useState(false);
+  useEffect(() => {
+    if (!coachExpected) return undefined;
+    const timer = setTimeout(() => setWaitedTooLong(true), COACH_PLAN_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [coachExpected]);
+
+  if (coachExpected && !waitedTooLong) {
+    return (
+      <div className="space-y-3" data-copy-exclude>
+        <CoachPlanStatus plan={{ coachPending: true }} />
+        <div className="space-y-2" aria-hidden="true">
+          <Skeleton className="h-[4.5rem] w-full rounded-xl" />
+          <Skeleton className="h-[4.5rem] w-full rounded-xl" />
+        </div>
+        <LogAnyLiftButton />
+      </div>
+    );
+  }
+
   const hasNextUp =
     nextLiftPlan?.mode === "novice" ||
     Boolean(

@@ -26,7 +26,10 @@ import { useMemo } from "react";
 import { useEventCallback } from "usehooks-ts";
 import useSWR from "swr";
 
-import { useLogCoachAccess } from "@/hooks/use-log-coach-access";
+import {
+  useLogCoachAccess,
+  useLogCoachAccessStatus,
+} from "@/hooks/use-log-coach-access";
 import { useCoachLiftingSummaryInputs } from "@/hooks/use-coach-lifting-summary";
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { useAthleteBio } from "@/hooks/use-athlete-biodata";
@@ -56,7 +59,8 @@ import { devLog } from "@/lib/processing-utils";
 const NOT_TRAINING = new Set(["Session Note", "Bodyweight"]);
 
 export function useCoachPlan({ rulesPlan, referenceDate }) {
-  const hasLogCoach = useLogCoachAccess();
+  const access = useLogCoachAccessStatus();
+  const hasLogCoach = access === true;
   const { parsedData, dataSource, sheetInfo, parsedDataReadAt } =
     useUserLiftingData();
   const { isMetric } = useAthleteBio();
@@ -64,16 +68,21 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
   const summaryInputs = useCoachLiftingSummaryInputs({ today });
   const ssid = sheetInfo?.ssid;
 
-  const eligible =
-    hasLogCoach &&
+  // Opted in on this sheet, so a plan is likely, though the account and the
+  // live rows may still be loading.
+  const likely =
+    access !== false &&
     summaryInputs.sharing.automatic &&
     ssid &&
     dataSource === "sheet" &&
-    // A phone can open on yesterday's saved sheet. Wait until the live
-    // rows themselves have been parsed, even if the fetch already finished.
-    parsedDataReadAt != null &&
     referenceDate === today &&
     rulesPlan?.mode === "pattern";
+  const eligible =
+    likely &&
+    hasLogCoach &&
+    // A phone can open on yesterday's saved sheet. Wait until the live
+    // rows themselves have been parsed, even if the fetch already finished.
+    parsedDataReadAt != null;
 
   const { trainedToday, liftsDoneToday, lastSessionDate, dayFit, historyKey } =
     useMemo(() => {
@@ -216,15 +225,23 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
   }, [eligible, compareCoach, rulesPlan, heaviestByLift, isMetric]);
 
   const plan = useMemo(() => {
-    if (!eligible) return rulesPlan;
+    // coachExpected covers the whole wait, from page open. It can stay on if
+    // the sheet or account check never answers, so whoever hides the rules
+    // plan for it needs a time limit.
+    if (!eligible) {
+      return likely ? { ...rulesPlan, coachExpected: true } : rulesPlan;
+    }
     const merged = mergeCoachPlan(rulesPlan, coach, {
       heaviestByLift,
       isMetric,
     });
     if (!merged) {
-      if (trainedToday) return rulesPlan;
+      if (trainedToday) {
+        return isValidating ? { ...rulesPlan, coachExpected: true } : rulesPlan;
+      }
       return {
         ...rulesPlan,
+        coachExpected: isValidating,
         coachPending: isValidating,
       };
     }
@@ -247,6 +264,7 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
       ),
     };
   }, [
+    likely,
     eligible,
     liftsDoneToday,
     dayFit,

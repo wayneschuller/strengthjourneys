@@ -66,7 +66,11 @@ export function PersonalizationDialog({ inputs, surface = "chat" }) {
       <DialogTrigger asChild>
         <Button
           type="button"
-          variant={surface === "coach" ? "ghost" : "outline"}
+          // Setting up the coach is the main action until it's done, then the
+          // same button steps back to being a setting.
+          variant={
+            surface !== "coach" ? "outline" : enabled ? "ghost" : "default"
+          }
           size="sm"
           className="shrink-0 gap-2"
           data-copy-exclude

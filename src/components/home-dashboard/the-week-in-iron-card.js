@@ -73,6 +73,7 @@ import {
   useRulesLiftPlan,
 } from "@/components/log/big-four-next-up";
 import { useCoachNextSession } from "@/hooks/use-coach-plan";
+import { CoachSetupPrompt } from "@/components/ai-assistant/coach-sharing-button";
 import { getSuggestedNextSession } from "@/lib/next-session";
 import {
   formatDateToYmdLocal,
@@ -814,6 +815,7 @@ export function TheWeekInIronCard({
                         unit={unit}
                       />
                     )}
+                    <CoachSetupPrompt />
                     {hasLiftedToday ? (
                       <NextSessionPrompt
                         referenceDate={boundaries.todayStr}
@@ -1220,6 +1222,12 @@ function EarlyWeekCard({
             nextLiftPlan={dataSource === "sheet" ? nextLiftPlan : null}
           />
         </div>
+        {/* A brand-new log keeps its attention on the first lift. */}
+        {dashboardStage !== "starter_sample" && (
+          <div className="mt-4 w-full empty:hidden">
+            <CoachSetupPrompt />
+          </div>
+        )}
       </CardContent>
     </Card>
   );

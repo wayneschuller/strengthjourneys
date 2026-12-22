@@ -46,7 +46,8 @@ import {
 } from "@/lib/processing-utils";
 import { processStreakLeaderboard } from "@/lib/home-dashboard/streak-leaderboard-metrics";
 import { processMeetDays } from "@/lib/meet-detection";
-import { processBestSince } from "@/lib/best-since";
+import { createLazyBestSince } from "@/lib/best-since";
+import { getReturningSheetId } from "@/components/ui-shell/resilient-session";
 import {
   applyDateOutlierPreviewFix,
   getDateOutlierWarnings,
@@ -176,15 +177,16 @@ export function requireFullSheetRead() {
 
 const READ_TIMEOUT_MS = 15000;
 
+const getSheetReadUrl = (ssid) => `/api/sheet/read?ssid=${ssid}`;
+
 /**
- * Generic JSON fetcher for useSWR.
+ * One read of the sheet.
  * Throws on non-2xx so SWR sets `error` and the UI can surface real failures.
  */
-const fetcher = async (...args) => {
+const readSheet = async (url, init) => {
   // Stamped before the request leaves: the log's sync uses it to tell which
   // of its own writes a snapshot was read after (see parsedDataReadAt).
   const readStartedAt = performance.now();
-  const [url, init] = args;
   const owedAtStart = fullReadsOwed;
   const knownModifiedTime = getKnownModifiedTime(url);
   const mayAnswerUnchanged =
@@ -239,6 +241,44 @@ const fetcher = async (...args) => {
   return json;
 };
 
+// A returning lifter's first read leaves as soon as this module loads, beside
+// the session request instead of after it. The read route checks the session
+// cookie itself, so it never needed the browser to hear back first. SWR still
+// decides when it wants a read, once the session is confirmed, and is handed
+// this one if it is still good.
+const EARLY_READ_MAX_AGE_MS = 15000;
+let earlyRead = null;
+
+function startEarlyRead() {
+  const ssid = getReturningSheetId();
+  if (!ssid) return;
+  const url = getSheetReadUrl(ssid);
+  earlyRead = {
+    url,
+    startedAt: performance.now(),
+    readsOwed: fullReadsOwed,
+    // A failure here is never shown. The read SWR then makes for itself
+    // meets the same trouble, if it lasts, with the usual retries.
+    promise: readSheet(url).catch(() => null),
+  };
+}
+
+// Good for one use, for the same sheet, and only while nothing has asked for
+// a newer read since it left.
+function takeEarlyRead(url) {
+  const early = earlyRead;
+  earlyRead = null;
+  const isGood =
+    early?.url === url &&
+    early.readsOwed === fullReadsOwed &&
+    performance.now() - early.startedAt < EARLY_READ_MAX_AGE_MS;
+  return isGood ? early.promise : null;
+}
+
+const fetcher = async (url) => (await takeEarlyRead(url)) ?? readSheet(url);
+
+if (typeof window !== "undefined") startEarlyRead();
+
 // When the newest read that SWR accepted began. The provider keeps the same
 // value in state for rendering; this copy is for the log sync's background
 // queue, which has to judge a read it asked for after the log page has gone.
@@ -280,13 +320,14 @@ export const useUserLiftingData = () => useContext(UserLiftingDataContext);
  * @context topTonnageByTypeLast12Months {Object|null} - Same, last 12 months only.
  * @context sessionTonnageLookup {Object|null} - date → per-lift and total tonnage; powers tonnage chart.
  * @context meetDays {Map|null} - date → { name, topSets } for every powerlifting meet in the log; see lib/meet-detection.js.
- * @context bestSince {Map|null} - parsed entry → when it had last been matched or beaten on the day it was lifted; see lib/best-since.js.
+ * @context bestSince {{get}|null} - parsed entry → when it had last been matched or beaten on the day it was lifted. Worked out on the first get; see lib/best-since.js.
  * @context sheetInfo {Object|null} - { ssid, url, filename, modifiedTime, modifiedByMeTime } from localStorage.
  * @context selectSheet {(ssid: string) => void} - Link a Google Sheet by spreadsheet ID.
  * @context clearSheet {() => void} - Unlink the current sheet.
  * @context mutate {function} - SWR mutate — force a re-fetch.
  * @context isLoading {boolean} - True while SWR is fetching for the first time.
- * @context isValidating {boolean} - True during any background revalidation.
+ * @context isValidating {boolean} - True during any background revalidation, and while a
+ *   returning lifter's saved copy is on screen ahead of the session that will let it be checked.
  * @context isError {boolean} - True if the last fetch attempt threw.
  * @context fetchFailed {boolean} - True after retries are exhausted (used by Layout for error toast).
  * @context apiError {{status, statusText, message}|null} - Structured error from the last failed fetch.
@@ -336,6 +377,9 @@ export const UserLiftingDataProvider = ({ children, demoAnchorDate }) => {
   const lastParseRef = useRef({ source: null, ok: false });
 
   const { data: session, status: authStatus } = useSession();
+  // The saved lifter standing in until the session answers: show their log,
+  // but call no API yet. See resilient-session.js.
+  const isProvisionalSession = !!session?.isProvisional;
 
   // -- Imported file data (view-only, persisted in sessionStorage) ------------
   // Initialize as null (matches server) and hydrate after mount via layout effect
@@ -535,7 +579,7 @@ export const UserLiftingDataProvider = ({ children, demoAnchorDate }) => {
   );
 
   useEffect(() => {
-    if (authStatus !== "authenticated") return;
+    if (authStatus !== "authenticated" || isProvisionalSession) return;
 
     let cancelled = false;
     fetch("/api/import/profile")
@@ -567,7 +611,7 @@ export const UserLiftingDataProvider = ({ children, demoAnchorDate }) => {
         handleProfileUpdate,
       );
     };
-  }, [authStatus, setImportProfile]);
+  }, [authStatus, isProvisionalSession, setImportProfile]);
 
   // Single consolidated sheet state
   const [storedSheetInfo, setSheetInfo] = useLocalStorage(
@@ -709,12 +753,16 @@ export const UserLiftingDataProvider = ({ children, demoAnchorDate }) => {
     data,
     error,
     isLoading,
-    isValidating,
+    isValidating: isReading,
     mutate: swrMutate,
   } = useSWR(
-    shouldFetch ? `/api/sheet/read?ssid=${storedSheetInfo.ssid}` : null,
+    shouldFetch ? getSheetReadUrl(storedSheetInfo.ssid) : null,
     fetcher,
     {
+      // SWR's own compare turns both copies of the sheet into strings, about
+      // 80ms for a 12-year log on a fast desktop and far longer on a phone,
+      // on every tab return and after every logged set.
+      compare: isSameSheetRead,
       // Be explicit about mobile resume behavior. Chrome on Android may keep
       // the page alive, then trigger focus/reconnect revalidation on return.
       revalidateOnFocus: true,
@@ -760,6 +808,12 @@ export const UserLiftingDataProvider = ({ children, demoAnchorDate }) => {
       },
     },
   );
+
+  // On the provisional session no read is under way as far as SWR knows, but
+  // one is coming. Say so, or whatever waits for the live rows (the log's
+  // startLift links) would act on the saved copy instead.
+  const isValidating =
+    isReading || (isProvisionalSession && !!storedSheetInfo?.ssid);
 
   // Whoever calls mutate has a reason to think the sheet changed, or wants to
   // be sure, so the read it starts fetches the rows whatever Drive says.
@@ -1128,7 +1182,7 @@ export const UserLiftingDataProvider = ({ children, demoAnchorDate }) => {
 
   // When each set had last been matched or beaten, as of the day it was lifted.
   const bestSince = useMemo(
-    () => (activeParsedData ? processBestSince(activeParsedData) : null),
+    () => (activeParsedData ? createLazyBestSince(activeParsedData) : null),
     [activeParsedData],
   );
 
@@ -1207,8 +1261,23 @@ export const UserLiftingDataProvider = ({ children, demoAnchorDate }) => {
   );
 };
 
+/** SWR's compare for sheet reads: the same file details and the same cells. */
+function isSameSheetRead(a, b) {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return (
+    a.modifiedTime === b.modifiedTime &&
+    a.modifiedByMeTime === b.modifiedByMeTime &&
+    a.name === b.name &&
+    a.webViewLink === b.webViewLink &&
+    haveSameCells(a.values, b.values)
+  );
+}
+
 /** True when two sheet reads hold the same cells, row by row. */
 function haveSameCells(a, b) {
+  // An empty sheet comes back with no values at all.
+  if (a === b) return true;
   if (!Array.isArray(a) || !Array.isArray(b)) return false;
   if (a.length !== b.length) {
     devLog("Reparsing sheet because the row count changed");

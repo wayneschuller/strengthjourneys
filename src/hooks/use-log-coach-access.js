@@ -19,7 +19,9 @@ export function useLogCoachAccess() {
 /** True for coach accounts, false without access, null while unresolved. */
 export function useLogCoachAccessStatus() {
   const { status, data: session } = useSession();
-  const email = session?.user?.email;
+  // Not before the session is confirmed (see resilient-session.js): asking
+  // beside it would make the server renew an expired Google token twice.
+  const email = session?.isProvisional ? null : session?.user?.email;
   const { data, error } = useSWR(
     status === "authenticated" && email
       ? ["/api/log-coach/access", email]

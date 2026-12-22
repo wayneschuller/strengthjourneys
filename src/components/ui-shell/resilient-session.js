@@ -24,12 +24,20 @@
  * hangs. Anything that needs Google waits for the real session, since only
  * that carries an access token.
  *
+ * The same copy opens every page a returning lifter loads. Their log is
+ * already on this device, so the first session request (a quarter of a second
+ * at best, over one on a cold start) confirms them while they read it instead
+ * of holding it back. Until it answers, the session data carries
+ * `isProvisional: true`: enough to show their own saved log, not a reason to
+ * call an API or to treat the saved rows as the sheet's latest.
+ *
  * A signed-in browser with a working connection makes no extra requests: the
  * check only runs once next-auth has already reported a sign-out.
  */
 
 import { useContext, useEffect, useMemo, useState } from "react";
 import { SessionContext } from "next-auth/react";
+import { useReadLocalStorage } from "usehooks-ts";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 
 const CHECK_TIMEOUT_MS = 10000;
@@ -57,6 +65,22 @@ function readSavedSession() {
     if (!saved?.user || !saved.expires) return null;
     // Past its expiry the server would not honour it either.
     return Date.parse(saved.expires) > Date.now() ? saved : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The linked sheet of the lifter this browser expects to be signed in, or
+ * null, for starting the first sheet read before React has even mounted.
+ */
+export function getReturningSheetId() {
+  if (!readSavedSession()) return null;
+  try {
+    const sheet = JSON.parse(
+      localStorage.getItem(LOCAL_STORAGE_KEYS.SHEET_INFO),
+    );
+    return sheet?.ssid ?? null;
   } catch {
     return null;
   }
@@ -96,6 +120,11 @@ export function ResilientSession({ children }) {
   // "idle" until our own check has confirmed a sign-out.
   const [check, setCheck] = useState("idle");
   const [isSlow, setIsSlow] = useState(false);
+  // Null until hydrated, then read in the same pass as every useLocalStorage
+  // below, so nothing sees this lifter as signed in without their sheet.
+  const linkedSheet = useReadLocalStorage(LOCAL_STORAGE_KEYS.SHEET_INFO, {
+    initializeWithValue: false,
+  });
 
   // Adjusted during render, not in an effect, so no render ever passes a
   // false sign-out down and lets the demo load for even one frame.
@@ -108,6 +137,16 @@ export function ResilientSession({ children }) {
   const isDoubting =
     raw?.status === "unauthenticated" && expected && check !== "signedOut";
   const isStalled = raw?.status === "loading" && isSlow && saved !== null;
+  // Only with a sheet linked: without one there is nothing to open early, and
+  // onboarding needs a real answer. And only the first request of the page:
+  // once a session has been held, a later "loading" is the Drive picker asking
+  // for a fresh token.
+  const isProvisional =
+    raw?.status === "loading" &&
+    !isSlow &&
+    !!linkedSheet?.ssid &&
+    saved !== null &&
+    held === null;
 
   useEffect(() => {
     if (raw?.status !== "authenticated") return;
@@ -174,12 +213,19 @@ export function ResilientSession({ children }) {
 
   const value = useMemo(() => {
     if (isStalled) return { ...raw, data: saved, status: "authenticated" };
+    if (isProvisional) {
+      return {
+        ...raw,
+        data: { ...saved, isProvisional: true },
+        status: "authenticated",
+      };
+    }
     if (!isDoubting) return raw;
     const session = held ?? saved;
     return session
       ? { ...raw, data: session, status: "authenticated" }
       : { ...raw, data: null, status: "loading" };
-  }, [isStalled, isDoubting, raw, held, saved]);
+  }, [isStalled, isProvisional, isDoubting, raw, held, saved]);
 
   return (
     <SessionContext.Provider value={value}>{children}</SessionContext.Provider>

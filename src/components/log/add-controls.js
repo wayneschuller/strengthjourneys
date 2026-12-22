@@ -3,7 +3,6 @@
  * in-session coaching, smart set suggestions, and custom lift entry.
  */
 
-import { LogCoachAvatar } from "@/components/log/log-coach-avatar";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -26,7 +25,6 @@ import {
   Plus,
   Repeat,
   Shuffle,
-  Sparkles,
 } from "lucide-react";
 import {
   Command,
@@ -437,22 +435,17 @@ function SmartAddButtonGrid({
         </p>
         <div className={`grid grid-cols-2 gap-2 ${desktopGridClass}`}>
           {visibleButtons.map((s, i) => {
-            // The AI's next set on its way: its place is held so no tile
+            // The coach's next set on its way: its place is held so no tile
             // moves when it lands.
             if (s.pending) {
               return (
                 <div
                   key={i}
                   aria-hidden="true"
-                  className={`${tileClass} border-border/60 min-h-[7.5rem] flex-col items-center justify-center gap-1.5 border-dashed px-2 py-3 text-center ${
+                  className={`${tileClass} border-border/60 bg-muted/40 min-h-[7.5rem] border-dashed motion-safe:animate-pulse ${
                     leadSpansRow && i === 0 ? "col-span-2 sm:col-span-1" : ""
                   }`}
-                >
-                  <LogCoachAvatar busy />
-                  <span className="text-muted-foreground/70 text-[10px] tracking-wider uppercase">
-                    AI coaching tip
-                  </span>
-                </div>
+                />
               );
             }
             const repeat =
@@ -460,9 +453,10 @@ function SmartAddButtonGrid({
               s.weight === lastRealSet.weight &&
               s.reps === lastRealSet.reps &&
               s.unitType === lastRealSet.unitType;
-            const { Icon, className: iconClassName } = s.ai
-              ? { Icon: Sparkles, className: "text-primary" }
-              : getSuggestionIcon(s, lastRealSet);
+            const { Icon, className: iconClassName } = getSuggestionIcon(
+              s,
+              lastRealSet,
+            );
 
             return (
               <button
@@ -515,7 +509,7 @@ function SmartAddButtonGrid({
                 {/* The arrow says how this set compares with the last one,
                     so it sits beside the words that say the same thing. */}
                 <span className="text-muted-foreground/80 flex items-center gap-1 text-[10px] font-normal tracking-wider uppercase">
-                  {(!repeat || s.ai) && (
+                  {!repeat && (
                     <Icon
                       aria-hidden="true"
                       className={`size-3 shrink-0 ${iconClassName}`}

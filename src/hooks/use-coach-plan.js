@@ -183,11 +183,7 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
         summaryInputs.sharing.cacheKey,
       ]
     : null;
-  const {
-    data: coach,
-    isValidating,
-    mutate,
-  } = useSWR(
+  const { data: coach, isValidating } = useSWR(
     planKey,
     () => fetchPlan(LOCAL_STORAGE_KEYS.LOG_COACH_PLAN, null),
     swrOptions,
@@ -230,7 +226,6 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
       return {
         ...rulesPlan,
         coachPending: isValidating,
-        retryCoach: isValidating ? null : () => mutate(),
       };
     }
     return {
@@ -262,7 +257,6 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
     isMetric,
     trainedToday,
     isValidating,
-    mutate,
   ]);
 
   return useMemo(

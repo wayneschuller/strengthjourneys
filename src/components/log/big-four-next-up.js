@@ -19,7 +19,6 @@
  * place, or `getHref` to link to it from elsewhere.
  */
 
-import { LogCoachAvatar } from "@/components/log/log-coach-avatar";
 import { CoachVote } from "@/components/log/coach-vote";
 import { useMemo } from "react";
 import Link from "next/link";
@@ -263,10 +262,7 @@ function ComparePlan({
     <div className="border-border/70 space-y-3 border-t border-dashed pt-3">
       <div className="space-y-1">
         <p className="flex items-center gap-2 text-base font-semibold">
-          <LogCoachAvatar className="h-8 w-11" />
-          {dayLabel
-            ? `AI training plan for ${dayLabel}`
-            : "Today’s AI training plan"}
+          {dayLabel ? `Training plan for ${dayLabel}` : "Today’s training plan"}
           <ModelLabel model={plan.model} />
           <CoachVote
             feature="plan"
@@ -429,7 +425,6 @@ export function CoachNextSessionPlan({ plan, compare = false }) {
       }`}
     >
       <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
-        {!compare && <LogCoachAvatar className="h-6 w-8" />}
         <ModelLabel model={plan.model} />
         Next session: {capitalize(plan.day)}
         <CoachVote
@@ -475,32 +470,16 @@ function ModelLabel({ model }) {
   );
 }
 
-/** Keep the lift shortcuts usable while the coach works or is offline. */
+/**
+ * A quiet line while the coach's plan is on its way. The lift shortcuts stay
+ * usable meanwhile, and if no plan comes the rules plan simply stands.
+ */
 export function CoachPlanStatus({ plan }) {
-  if (!plan?.coachPending && !plan?.retryCoach) return null;
+  if (!plan?.coachPending) return null;
   return (
-    <div
-      role="status"
-      className="text-muted-foreground flex flex-wrap items-center gap-x-2 text-sm"
-    >
-      <LogCoachAvatar busy={plan.coachPending} />
-      {plan.coachPending ? (
-        "Preparing today’s AI training plan…"
-      ) : (
-        <>
-          Today’s AI training plan is unavailable.
-          <Button
-            type="button"
-            variant="link"
-            size="sm"
-            className="px-0"
-            onClick={plan.retryCoach}
-          >
-            Try again
-          </Button>
-        </>
-      )}
-    </div>
+    <p role="status" className="text-muted-foreground text-sm">
+      <span className="ai-thinking-text">Preparing today’s training plan…</span>
+    </p>
   );
 }
 
@@ -517,10 +496,7 @@ function CoachPlanHeading({ note, logged, model, voteText, dayLabel }) {
         id="big-four-next-up-heading"
         className="flex items-center gap-2 text-base font-semibold"
       >
-        <LogCoachAvatar className="h-8 w-11" />
-        {dayLabel
-          ? `AI training plan for ${dayLabel}`
-          : "Today’s AI training plan"}
+        {dayLabel ? `Training plan for ${dayLabel}` : "Today’s training plan"}
         <ModelLabel model={model ?? LOG_COACH_PRIMARY_MODEL_ID} />
         <CoachVote
           feature="plan"

@@ -3,8 +3,8 @@
  * head back to the dashboard, share the session, or delete the day.
  *
  * An account with the SJ AI Coach (see src/lib/user-entitlements.js) gets the
- * coach's button in place of the link to the chat, so there is one AI action,
- * and its review opens straight under this row (coachPanel).
+ * coach's button in place of the link to the chat, so there is one review
+ * action, and its review opens straight under this row (coachPanel).
  *
  * Share and delete sit on their own line underneath, share at the start
  * and delete at the far end so the two never crowd each other. Delete turns red
@@ -13,9 +13,15 @@
  * question never sits a thumb-width from the AI button.
  */
 
-import { LogCoachAvatar } from "@/components/log/log-coach-avatar";
 import Link from "next/link";
-import { Bot, LayoutDashboard, Loader2, Trash2, X } from "lucide-react";
+import {
+  Bot,
+  ClipboardCheck,
+  LayoutDashboard,
+  Loader2,
+  Trash2,
+  X,
+} from "lucide-react";
 
 import { getLongReadableDateString } from "@/lib/date-utils";
 import { stashAiAssistantPrompt } from "@/lib/ai/review-prompts";
@@ -44,7 +50,6 @@ export function SessionFooterActions({
   notes = null,
 }) {
   const canDelete = !previewMode;
-  const reviewLabel = "Review with AI Coach";
   const hasMainAction = Boolean(onCoachReview || aiReviewLink);
   // Phones stack everything in reading order: the review, its answer, the
   // day's note, then the way back to the dashboard. From sm up the review and
@@ -62,8 +67,8 @@ export function SessionFooterActions({
       className={mainActionClass}
       onClick={onCoachReview}
     >
-      <LogCoachAvatar />
-      <span>{reviewLabel}</span>
+      <ClipboardCheck />
+      <span>Review this session</span>
     </Button>
   ) : aiReviewLink ? (
     <Button asChild variant="outline" className={mainActionClass}>
@@ -72,7 +77,7 @@ export function SessionFooterActions({
         onClick={() => stashAiAssistantPrompt(aiReviewLink)}
       >
         <Bot />
-        <span>{reviewLabel}</span>
+        <span>Review with AI Coach</span>
       </Link>
     </Button>
   ) : null;

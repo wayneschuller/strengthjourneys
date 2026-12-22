@@ -21,7 +21,6 @@
  * "Ask a follow-up" takes that review and its session into the AI Coach chat
  * (see lib/ai/chat-session.js). The saved note offers the same.
  */
-import { LogCoachAvatar } from "@/components/log/log-coach-avatar";
 import {
   Loader2,
   MessageCircle,
@@ -64,14 +63,15 @@ export function CoachReviewPanel({
 
   return (
     <section
-      aria-label="AI review"
+      aria-label="Session review"
       aria-busy={anyLoading}
       className="border-border/60 bg-card rounded-xl border px-4 py-3.5 shadow-sm sm:px-5"
     >
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-primary flex items-center gap-2 text-sm font-medium">
-          <LogCoachAvatar busy={anyLoading} />
-          {reviews.length > 1 ? `AI reviews (${reviews.length})` : "AI review"}
+        <h2 className="text-primary text-sm font-medium">
+          {reviews.length > 1
+            ? `Session reviews (${reviews.length})`
+            : "Session review"}
         </h2>
         <Button
           type="button"
@@ -209,6 +209,10 @@ function ReviewEntry({
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
           Reading your session and recent training...
         </p>
+      )}
+
+      {state === "done" && (
+        <p className="text-muted-foreground mt-3 text-xs">Written by AI</p>
       )}
 
       {isSettled && (

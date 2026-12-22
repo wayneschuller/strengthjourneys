@@ -859,10 +859,10 @@ export function LiftBlock({
 
 /**
  * The add-set tiles with the live AI line's next set among them. A rules
- * tile for the same set is marked as the AI's; otherwise the AI's set takes
+ * tile for the same set keeps its own words; otherwise the AI's set takes
  * the last of the four places. While a new line is on its way the last place
  * is held by a quiet placeholder, so no tile moves under a thumb. Every tile
- * keeps equal weight: the AI's is marked, never ranked.
+ * looks the same: `ai` and `kind` are for placing and telemetry, not display.
  *
  * When one is set, the compare model's next set (see
  * lib/ai/log-coach-models.js) is offered the same way, in the place before
@@ -906,9 +906,7 @@ function withAiNextSetTile(
   let tiles = buttons.map((button) => ({ ...button }));
   const extra = [];
   const pick = (set, prefix, label) => {
-    const sublabel = SHOW_LOG_COACH_MODEL_NAMES
-      ? `AI · ${label}`
-      : "AI suggestion";
+    const modelLabel = SHOW_LOG_COACH_MODEL_NAMES ? `AI · ${label}` : null;
     const match = tiles.findIndex((button) => same(button, set));
     if (match !== -1) {
       const tile = tiles[match];
@@ -916,7 +914,7 @@ function withAiNextSetTile(
         ...tile,
         kind: `${prefix}-${tile.kind ?? "rule"}`,
         ai: true,
-        sublabel,
+        sublabel: modelLabel ?? tile.sublabel,
       };
       return;
     }
@@ -924,7 +922,7 @@ function withAiNextSetTile(
       kind: `${prefix}-next`,
       ai: true,
       label: `${set.reps}@${set.weight}${unitType}`,
-      sublabel,
+      sublabel: modelLabel ?? "try this",
       reps: set.reps,
       weight: set.weight,
       unitType,

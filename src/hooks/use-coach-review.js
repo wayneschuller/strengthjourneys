@@ -18,7 +18,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { LOG_COACH_COMPARE_MODEL_ID } from "@/lib/ai/log-coach-models";
 
-const FAILED = "The AI couldn't answer just now.";
+const FAILED = "The review couldn't be written just now.";
 
 /**
  * @typedef {Object} CoachReviewEntry

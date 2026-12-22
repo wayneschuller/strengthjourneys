@@ -1,17 +1,19 @@
 /**
  * The SJ AI Coach's live line under a lift's sets on /log (see
  * use-live-lift-coach.js): one sentence in small muted text, faded while a
- * fresh one is on its way. It can be folded to a small "AI coaching tip" row
+ * fresh one is on its way. It can be folded to a small "Coaching tip" row
  * and opened again; new lines keep coming while it is folded. It sits above the suggestion tiles and never marks one of them.
  *
  * When a compare model is set, its line for the same sets sits under the
  * coach's and each carries a small label naming its model (see
  * lib/ai/log-coach-models.js).
  *
+ * Nothing here is labelled as AI, on purpose: it reads as part of the app.
+ * The opt-in dialog and the chat say it plainly.
+ *
  * The lift's goal for the day (CoachGoalLine) sits at the top of the block,
  * apart from this line, which is told the goal and coaches toward it.
  */
-import { LogCoachAvatar } from "@/components/log/log-coach-avatar";
 import { ChevronDown, ChevronUp } from "lucide-react";
 
 import { reachedCoachGoal } from "@/lib/ai/coach-session";
@@ -26,7 +28,7 @@ import { formatNextUpSet } from "@/components/log/big-four-next-up-utils";
 import { CoachVote } from "@/components/log/coach-vote";
 
 /**
- * Today's AI goal for a lift, at the top of its block under the header: the
+ * Today's goal for a lift, at the top of its block under the header: the
  * top set to work up to, asked as a question, and its reason. It stays all
  * session; the live line under the sets coaches toward it. A compare
  * model's goal, when one is set, sits under the coach's, each labeled.
@@ -46,7 +48,6 @@ export function CoachGoalLine({
   if (!goal && !compareGoal && firstTime) {
     return (
       <p className="bg-muted/50 mx-3 mt-3 flex items-start gap-2 rounded-lg px-3 py-2 text-sm sm:mx-4 md:mx-5">
-        <LogCoachAvatar />
         <span className="flex-1">
           <span className="font-medium">First time logging this lift.</span>
           <span className="text-muted-foreground">
@@ -63,7 +64,6 @@ export function CoachGoalLine({
         role="status"
         className="bg-muted/50 text-muted-foreground mx-3 mt-3 flex items-start gap-2 rounded-lg px-3 py-2 text-sm sm:mx-4 md:mx-5"
       >
-        <LogCoachAvatar busy />
         <span className="ai-thinking-text flex-1">
           Choosing a target for today…
         </span>
@@ -98,12 +98,11 @@ function GoalRow({ goal, sets, defaultModel, compact = false }) {
         compact ? "mt-1.5" : "mt-3",
       )}
     >
-      <LogCoachAvatar celebrate={reached} />
       <span className="flex-1">
         <ModelLabel model={goal.model ?? defaultModel} />
         <span className="font-medium">
           {reached
-            ? `AI coaching target reached · ${target}`
+            ? `Target reached · ${target}`
             : `Maybe work up to ${target} today?`}
         </span>
         {!reached && goal.coachReason && (
@@ -130,9 +129,8 @@ export function LiveCoachLine({ line, onToggle }) {
         aria-expanded={false}
         className="text-muted-foreground hover:text-foreground mx-3 mt-3 flex items-center gap-1.5 rounded text-xs transition-colors sm:mx-4 md:mx-5"
       >
-        <LogCoachAvatar busy={line.loading} className="h-5 w-7" />
         <span className={cn(line.loading && "ai-thinking-text")}>
-          AI coaching tip
+          Coaching tip
         </span>
         <ChevronDown className="h-3.5 w-3.5" aria-hidden />
       </button>
@@ -160,7 +158,7 @@ function CompareLine({ line }) {
   const { text, loading, model } = line;
   return (
     <div
-      className="text-muted-foreground mx-3 mt-1.5 flex items-start gap-2 pl-9 text-sm sm:mx-4 md:mx-5"
+      className="text-muted-foreground mx-3 mt-1.5 flex items-start gap-2 text-sm sm:mx-4 md:mx-5"
       aria-live="polite"
     >
       <p className={cn("flex-1", (loading || !text) && "ai-thinking-text")}>
@@ -189,7 +187,6 @@ function LiveLine({ line, onToggle }) {
         className="text-muted-foreground mx-3 mt-3 flex items-center gap-2 text-sm sm:mx-4 md:mx-5"
         aria-live="polite"
       >
-        <LogCoachAvatar busy />
         <span className="ai-thinking-text">
           <ModelLabel model={model} />
           Thinking about your next set…
@@ -202,9 +199,8 @@ function LiveLine({ line, onToggle }) {
       className="text-muted-foreground mx-3 mt-3 flex items-start gap-2 text-sm sm:mx-4 md:mx-5"
       aria-live="polite"
     >
-      <LogCoachAvatar busy={loading} />
       <p className={cn("flex-1", loading && "ai-thinking-text")}>
-        <span className="sr-only">AI coaching tip: </span>
+        <span className="sr-only">Coaching tip: </span>
         <ModelLabel model={model} />
         {text}
       </p>
@@ -220,7 +216,7 @@ function LiveLine({ line, onToggle }) {
         type="button"
         onClick={() => onToggle(true)}
         aria-expanded={true}
-        aria-label="Hide the AI coaching tip"
+        aria-label="Hide the coaching tip"
         className="hover:text-foreground -m-1 shrink-0 rounded p-1 opacity-60 transition-opacity hover:opacity-100"
       >
         <ChevronUp className="h-3.5 w-3.5" aria-hidden />

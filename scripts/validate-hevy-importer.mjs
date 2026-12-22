@@ -17,8 +17,12 @@ const {
   describeNearbyDuplicates,
   describeOverlappingSets,
 } = await import("../src/lib/import/dedupe.js");
-const { buildNextImportProfile, isRepeatImportDue } =
-  await import("../src/lib/import/import-profile.js");
+const {
+  forgetImportSheetId,
+  isImportProfileForSheet,
+  buildNextImportProfile,
+  isRepeatImportDue,
+} = await import("../src/lib/import/import-profile.js");
 
 // Synthetic rows in the publicly described Hevy export shape, not real
 // exports. The kg sample covers metric load, repeated identical sets,
@@ -170,6 +174,23 @@ assert.equal(
   "2025-01-10",
 );
 assert.deepEqual(Object.keys(switchedSheetImport.profile.sources), ["wodify"]);
+
+// Disconnecting drops the sheet id, yet the history still belongs to it.
+const forgotten = forgetImportSheetId(currentCheck.profile);
+assert.ok(!JSON.stringify(forgotten).includes("sheet-a"));
+assert.ok(isImportProfileForSheet(forgotten, "sheet-a"));
+assert.ok(!isImportProfileForSheet(forgotten, "sheet-b"));
+const importAfterDisconnect = (sheetId) =>
+  buildNextImportProfile(forgotten, {
+    formatId: "hevy",
+    formatName: "Hevy",
+    sheetId,
+    checkedAt: "2026-08-15T12:00:00.000Z",
+    latestWorkoutDate: "2026-08-14",
+    insertedRows: 12,
+  }).relationship;
+assert.equal(importAfterDisconnect("sheet-a"), "repeat_same_source");
+assert.equal(importAfterDisconnect("sheet-b"), "first_import");
 
 // The home banner invites a newer file only from a lifter whose sheet is fed
 // by imports, and only once the last import is a few days old.

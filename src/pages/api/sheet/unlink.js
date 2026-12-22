@@ -11,6 +11,7 @@
 // Fields cleared from KV:
 //   provisionedSheetId, provisionedAt, provisionVersion,
 //   provisioningMethod, connectionMethod
+// The import history's copy of the sheet id becomes a one-way key.
 //
 // If the KV record becomes empty after clearing, it is deleted entirely.
 //
@@ -18,6 +19,7 @@
 //
 // Returns: { ok: true, message: string }
 
+import { forgetImportSheetId } from "@/lib/import/import-profile";
 import { kv } from "@/lib/kv";
 import { devLog } from "@/lib/processing-utils";
 import { requireSheetFlowContext } from "@/lib/sheet/sheet-flow";
@@ -41,6 +43,9 @@ export default async function handler(req, res) {
     delete nextRecord.provisionVersion;
     delete nextRecord.provisioningMethod;
     delete nextRecord.connectionMethod;
+    if (nextRecord.importProfile) {
+      nextRecord.importProfile = forgetImportSheetId(nextRecord.importProfile);
+    }
 
     if (Object.keys(nextRecord).length === 0) {
       await kv.del(base.kvKey);

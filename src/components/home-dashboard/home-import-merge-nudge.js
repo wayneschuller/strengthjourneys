@@ -27,7 +27,10 @@ import {
   getRepeatImportAppName,
   getRepeatImportHref,
 } from "@/lib/import/import-sources";
-import { isRepeatImportDue } from "@/lib/import/import-profile";
+import {
+  isImportProfileForSheet,
+  isRepeatImportDue,
+} from "@/lib/import/import-profile";
 import {
   getSheetScopedStorageKey,
   LOCAL_STORAGE_KEYS,
@@ -74,8 +77,7 @@ export function HomeImportMergeNudge() {
   const hasImportedHere =
     dataSource === "sheet" &&
     Boolean(importProfile?.lastSourceId) &&
-    (!importProfile?.lastSheetId ||
-      importProfile.lastSheetId === sheetInfo?.ssid);
+    isImportProfileForSheet(importProfile, sheetInfo?.ssid);
   const importMarker = importProfile?.lastImportCheckedAt || "unknown";
   const shouldShowFreshness =
     hasImportedHere &&

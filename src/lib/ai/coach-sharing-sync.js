@@ -7,7 +7,7 @@
  *
  * Only the switches are stored: never the summary, the profile values or
  * anything read from the sheet. The sheet the coach was approved for is kept
- * as a one-way short key (see coachSheetKey), not its Google id.
+ * as a one-way short key (see sheet-key.js), not its Google id.
  */
 import { hashSeed } from "@/lib/copy-variants";
 import { TRAINING_SECTIONS } from "@/lib/ai/coach-sharing";

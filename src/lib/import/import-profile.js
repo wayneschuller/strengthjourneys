@@ -3,6 +3,7 @@
  * The profile intentionally stores ritual metadata only, never workout contents.
  */
 
+import { sheetKey } from "@/lib/sheet/sheet-key";
 import { getImportSource } from "@/lib/import/import-sources";
 import { ordinal } from "@/lib/format-utils";
 
@@ -55,7 +56,7 @@ export function buildNextImportProfile(
   const current =
     existingProfile.lastSheetId &&
     normalizedSheetId &&
-    existingProfile.lastSheetId !== normalizedSheetId
+    sheetKey(existingProfile.lastSheetId) !== sheetKey(normalizedSheetId)
       ? {}
       : existingProfile;
   const source = getImportSource({ formatId, formatName });
@@ -133,6 +134,21 @@ export function buildNextImportProfile(
   };
 }
 
+// Whether the profile describes this sheet. One saved without a sheet could be
+// for any, and counts.
+export function isImportProfileForSheet(profile, sheetId) {
+  return (
+    !profile?.lastSheetId || sheetKey(profile.lastSheetId) === sheetKey(sheetId)
+  );
+}
+
+// Disconnecting a sheet drops its id. The key left in its place still tells a
+// different sheet apart, so this history never passes to the next one.
+export function forgetImportSheetId(profile) {
+  if (!profile?.lastSheetId) return profile;
+  return { ...profile, lastSheetId: sheetKey(profile.lastSheetId) };
+}
+
 // How long the home banner stays quiet after an import. A weekly importer
 // sees it a day or two before their next file is due.
 export const REPEAT_IMPORT_QUIET_DAYS = 5;
@@ -148,7 +164,7 @@ export function isRepeatImportDue(
   if (!profile?.lastSourceId) return false;
   if (profile.lastSourceId === "strength-journeys") return false;
   if (getImportSource({ formatId: profile.lastSourceId }).typedIn) return false;
-  if (profile.lastSheetId && profile.lastSheetId !== sheetId) return false;
+  if (!isImportProfileForSheet(profile, sheetId)) return false;
   if (
     latestSheetDate &&
     profile.latestImportedWorkoutDate &&

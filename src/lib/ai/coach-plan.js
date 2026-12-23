@@ -15,6 +15,7 @@
 
 import { convertWeight } from "@/lib/weight-units";
 import { getDaysBetweenYmd, parseYmdUtc, shiftYmd } from "@/lib/date-utils";
+import { RHYTHM_WEEKS } from "@/lib/next-session";
 
 const WEEKDAYS = [
   "Sunday",
@@ -54,6 +55,11 @@ function formatShortDate(ymd) {
   return `${MONTHS[date.getUTCMonth()]} ${date.getUTCDate()}`;
 }
 
+// "Friday Dec 25".
+function formatWeekday(ymd) {
+  return `${WEEKDAYS[parseYmdUtc(ymd).getUTCDay()]} ${formatShortDate(ymd)}`;
+}
+
 function formatSet(set, unit) {
   return set ? `${set.reps}@${set.weight}${unit}` : null;
 }
@@ -84,13 +90,13 @@ export function buildCoachPlanRequest({
     `Plan the lifter's session for today, ${weekday} ${formatShortDate(today)}.`,
     `Weights in ${unit}.`,
   ];
-  // Only on a day off their pattern: on a usual day the fact invites the
-  // coach to offer moving the session.
-  if (dayFit && !dayFit.isUsualDay) {
-    const next = WEEKDAYS[parseYmdUtc(dayFit.nextUsualDate).getUTCDay()];
-    const days = getDaysBetweenYmd(today, dayFit.nextUsualDate);
+  // Only when the session could be on either day. Any mention of other days,
+  // even that Wednesday's session is being done today, invites the coach to
+  // offer moving it.
+  if (dayFit?.otherDate) {
+    const days = getDaysBetweenYmd(today, dayFit.otherDate);
     lines.push(
-      `Over the last eight weeks they usually trained on ${listWeekdays(dayFit.usualWeekdays)}. Today is not one of them; the next is ${next} ${formatShortDate(dayFit.nextUsualDate)}${days === 1 ? " (tomorrow)" : ""}. This plan may be for today or for that day.`,
+      `Over the last ${RHYTHM_WEEKS} weeks they usually trained on ${listWeekdays(dayFit.usualWeekdays)}. This plan may be for today or for ${formatWeekday(dayFit.otherDate)}${days === 1 ? " (tomorrow)" : ""}.`,
     );
   }
   if (lastSessionDate) {
@@ -150,8 +156,8 @@ export function buildCoachNextSessionRequest({
     `The lifter has already trained today, ${weekday} ${formatShortDate(today)}. Plan their next session, on a later day.`,
     `Weights in ${unit}.`,
     rhythm.usualWeekdays?.length
-      ? `Over the last eight weeks they usually trained on ${listWeekdays(rhythm.usualWeekdays)}, so their next usual training day is ${nextWeekday} ${formatShortDate(rhythm.date)}.`
-      : `Their usual gap between training days over the last eight weeks: ${rhythm.days === 1 ? "1 day" : `${rhythm.days} days`}, which points to ${nextWeekday} ${formatShortDate(rhythm.date)}.`,
+      ? `Over the last ${RHYTHM_WEEKS} weeks they usually trained on ${listWeekdays(rhythm.usualWeekdays)}, so their next usual training day is ${nextWeekday} ${formatShortDate(rhythm.date)}.`
+      : `Their usual gap between training days over the last ${RHYTHM_WEEKS} weeks: ${rhythm.days === 1 ? "1 day" : `${rhythm.days} days`}, which points to ${nextWeekday} ${formatShortDate(rhythm.date)}.`,
   ];
   // Tomorrow as the reference day takes today's work in as well.
   const recent = describeRecentWork(

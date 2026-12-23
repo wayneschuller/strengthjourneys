@@ -248,8 +248,8 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
     return {
       ...merged,
       coachModel: coach?.model ?? null,
-      // "today or tomorrow" on a day off the athlete's usual pattern.
-      coachDayLabel: trainedToday ? null : getOffDayLabel(dayFit, today),
+      // "today or tomorrow" when the session could be on either day.
+      coachDayLabel: trainedToday ? null : getOtherDayLabel(dayFit, today),
       lifts: merged.lifts.map((lift) =>
         liftsDoneToday.has(lift.liftType)
           ? {
@@ -430,15 +430,17 @@ export function useCoachNextSession({ rulesPlan, referenceDate, rhythm }) {
   ]);
 }
 
-// On a day that is not one of the athlete's usual training days: "today
-// or tomorrow", or "today or Thursday". Null on a usual day.
-function getOffDayLabel(dayFit, today) {
-  if (!dayFit || dayFit.isUsualDay) return null;
-  const days = getDaysBetweenYmd(today, dayFit.nextUsualDate);
+// "today or tomorrow", or "today or Monday", when the session could as well
+// be on another day. Null when it is simply today's, which includes a usual
+// day's session that slipped to today.
+function getOtherDayLabel(dayFit, today) {
+  if (!dayFit?.otherDate) return null;
+  const days = getDaysBetweenYmd(today, dayFit.otherDate);
   if (days === 1) return "today or tomorrow";
-  const weekday = new Date(
-    `${dayFit.nextUsualDate}T12:00:00Z`,
-  ).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+  const weekday = new Date(`${dayFit.otherDate}T12:00:00Z`).toLocaleDateString(
+    "en-US",
+    { weekday: "long", timeZone: "UTC" },
+  );
   return `today or ${weekday}`;
 }
 

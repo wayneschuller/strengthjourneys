@@ -726,8 +726,10 @@ function buildMiniChartSummary({
   );
   const firstValue = valueFor(first);
   const latestValue = valueFor(latest);
+  // Singles carry decimals, and subtracting those can leave 1.2000000000000028.
+  const difference = Math.round((latestValue - firstValue) * 100) / 100;
   const change = firstValue
-    ? `${latestValue - firstValue >= 0 ? "+" : ""}${latestValue - firstValue}${first.displayUnit || ""} (${(((latestValue - firstValue) / firstValue) * 100).toFixed(1)}%)`
+    ? `${difference >= 0 ? "+" : ""}${difference}${first.displayUnit || ""} (${(((latestValue - firstValue) / firstValue) * 100).toFixed(1)}%)`
     : "n/a";
   const pointText = (point) => {
     const value = valueFor(point);

@@ -84,6 +84,9 @@ export function estimateLiftE1RM({
     bodyWeightUnitType,
     liftUnitType,
   });
+  // As on a barbell, a single is what they lifted and needs no estimate. The
+  // rounding only clears what subtracting a converted bodyweight leaves.
+  if (reps === 1) return Math.round(addedWeight * 100) / 100;
   return Math.round(
     estimateE1RM(reps, addedWeight + bodyWeightForLift, equation) -
       bodyWeightForLift,

@@ -46,17 +46,17 @@ export function processVisualizerData(
       lift,
       isMetric,
     );
-    const oneRepMax = Math.round(
-      estimateLiftE1RM({
-        reps,
-        weight: displayWeight,
-        equation: e1rmFormula,
-        liftType,
-        bodyWeight: bodyWeightIsDefault ? null : bodyWeight,
-        bodyWeightUnitType: isMetric ? "kg" : "lb",
-        liftUnitType: displayUnit,
-      }),
-    );
+    // Not rounded again here: a single comes back as the weight they lifted,
+    // half kilos included, and every estimate as a whole number.
+    const oneRepMax = estimateLiftE1RM({
+      reps,
+      weight: displayWeight,
+      equation: e1rmFormula,
+      liftType,
+      bodyWeight: bodyWeightIsDefault ? null : bodyWeight,
+      bodyWeightUnitType: isMetric ? "kg" : "lb",
+      liftUnitType: displayUnit,
+    });
 
     if (!dataMap.has(date)) {
       dataMap.set(date, {});

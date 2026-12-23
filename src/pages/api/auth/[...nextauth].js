@@ -295,11 +295,17 @@ export default async function auth(req, res) {
           req?.cookies?.[SIGN_IN_ATTRIBUTION_COOKIE],
         );
         const grantedScopeMeta = getGrantedScopeSupportMeta(account);
-        await persistSignInSupportMeta(
-          user?.email,
-          grantedScopeMeta,
-          signInSource,
-        );
+        // Support metadata only. NextAuth turns anything thrown here into a
+        // failed sign-in, so a KV outage would lock every lifter out.
+        try {
+          await persistSignInSupportMeta(
+            user?.email,
+            grantedScopeMeta,
+            signInSource,
+          );
+        } catch (error) {
+          console.error("[personal-support] sign-in metadata failed:", error);
+        }
         await incrementSignInAttributionMetric(signInSource);
         const signInMeta = await getSignInSupportMeta(user?.email);
         await promptDeveloper("sign-in", user, {

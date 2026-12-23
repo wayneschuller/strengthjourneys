@@ -63,6 +63,8 @@ import {
   ChartGlowFilter,
   StaggeredTopPointMarkers,
   e1rmMarkerLines,
+  e1rmSessionDot,
+  isE1rmSingle,
   formatWeightTick,
   getDateTickProps,
   interpolateDatedAreaPoints,
@@ -401,7 +403,12 @@ export const VisualizerShadcn = memo(function VisualizerShadcn({
                   fill={`url(#fill-${liftSlug})`}
                   fillOpacity={1}
                   filter={`url(#glow-${liftSlug})`} // soft halo around the line
-                  dot={["3M", "6M"].includes(timeRange)} // Show point dots in short time ranges
+                  // Dots only on short ranges: solid for a single, hollow for an estimate
+                  dot={
+                    ["3M", "6M"].includes(timeRange)
+                      ? e1rmSessionDot(liftType, liftColors[liftType])
+                      : false
+                  }
                   activeDot={false} // SnappedHoverMarks draws the hover dots
                   animationDuration={900}
                   animationEasing="ease-out"
@@ -430,6 +437,7 @@ export const VisualizerShadcn = memo(function VisualizerShadcn({
                   topPoints: topPointsByLift[liftType] || [],
                   color: liftColors[liftType],
                   getLines: e1rmMarkerLines(liftType),
+                  isSolid: isE1rmSingle(liftType),
                   // With several lifts on screen, foreground/muted text can't
                   // tell one label from another — tint each with its own lift
                   // colour so a label reads back to its line the same way the

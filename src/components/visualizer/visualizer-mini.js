@@ -34,6 +34,8 @@ import {
   chartActiveDotProps,
   chartCursorProps,
   e1rmMarkerLines,
+  e1rmSessionDot,
+  isE1rmSingle,
   formatWeightTick,
   getDateTickProps,
   getResponsiveLabelCount,
@@ -535,7 +537,7 @@ export function VisualizerMini({ liftType, syncId, dismissed }) {
                   // not. Longer ones would turn the line into a string of beads.
                   dot={
                     ["3M", "6M"].includes(timeRange)
-                      ? { r: 3, fill: "var(--background)", strokeWidth: 2 }
+                      ? e1rmSessionDot(liftType, liftColor)
                       : false
                   }
                   activeDot={dismissed ? false : chartActiveDotProps(liftColor)}
@@ -548,6 +550,7 @@ export function VisualizerMini({ liftType, syncId, dismissed }) {
                   rows={plotData}
                   dataKey={liftType}
                   color={liftColor}
+                  isSolid={isE1rmSingle(liftType)}
                 />
                 {/* Faint year boundary dividers with the year beneath them */}
                 {renderYearDividers(yearLabels, !dateTickProps.axisShowsYears)}
@@ -563,6 +566,7 @@ export function VisualizerMini({ liftType, syncId, dismissed }) {
                 <TopPointMarkers
                   topPoints={topPoints}
                   color={liftColor}
+                  isSolid={isE1rmSingle(liftType)}
                   getLines={e1rmMarkerLines(liftType)}
                   // The standards own the left edge. A session label that would
                   // sit on one is dropped; its marker stays.
@@ -640,6 +644,7 @@ export function VisualizerMini({ liftType, syncId, dismissed }) {
                     point={latestPoint}
                     value={latestPoint[liftType]}
                     color={liftColor}
+                    solid={isE1rmSingle(liftType)(latestPoint)}
                     getLines={e1rmMarkerLines(liftType)}
                     isTopPoint={topPoints.some(
                       ({ point }) => point.date === latestPoint.date,

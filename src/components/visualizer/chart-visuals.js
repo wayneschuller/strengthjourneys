@@ -529,6 +529,9 @@ export function getResponsiveLabelCount(
  *   strength standards), placed with EDGE_LABEL_INSET and EDGE_LABEL_LIFT. A
  *   session label that would land on one is left out; its marker still draws
  *   and the tooltip still has the numbers.
+ * @param {function} [props.isSolid] - (point) => boolean, to fill or hollow
+ *   each marker by what it is rather than by rank (see isE1rmSingle). The
+ *   winner keeps its halo and foreground ring either way.
  */
 export function TopPointMarkers({
   topPoints,
@@ -537,6 +540,7 @@ export function TopPointMarkers({
   labelOffsets,
   labelColor,
   edgeLabels,
+  isSolid,
 }) {
   const xScale = useXAxisScale();
   const plotArea = usePlotArea();
@@ -620,7 +624,11 @@ export function TopPointMarkers({
             // The winner is filled and ringed in the foreground so it reads as a
             // pin in every theme; the runners-up are open circles, present but
             // clearly secondary.
-            fill={isWinner ? color : "var(--background)"}
+            fill={
+              (isSolid ? isSolid(point) : isWinner)
+                ? color
+                : "var(--background)"
+            }
             stroke={isWinner ? "var(--foreground)" : color}
             strokeWidth={isWinner ? 1.5 : 2}
             label={{
@@ -743,6 +751,7 @@ function formatLatestSessionDate(rechartsDate) {
  * @param {boolean} [props.isTopPoint] - The point already has a top-point marker.
  * @param {number[]} [props.rightEdgeLineValues] - Values of horizontal lines
  *   with a label at the plot's right edge.
+ * @param {boolean} [props.solid] - False draws an open ring, for an estimate.
  */
 export function LatestSessionMarker({
   point,
@@ -751,6 +760,7 @@ export function LatestSessionMarker({
   getLines,
   isTopPoint = false,
   rightEdgeLineValues = [],
+  solid = true,
 }) {
   const plotArea = usePlotArea();
   const yScale = useYAxisScale();
@@ -763,11 +773,11 @@ export function LatestSessionMarker({
     <ReferenceDot
       x={point.rechartsDate}
       y={value}
-      // Filled, where the runners-up are open rings, and without the winner's
-      // foreground outline. A top point keeps the marker it already has.
+      // Larger than the runners-up, and without the winner's foreground
+      // outline. A top point keeps the marker it already has.
       r={isTopPoint ? 0 : 5}
-      fill={color}
-      stroke="var(--background)"
+      fill={solid ? color : "var(--background)"}
+      stroke={solid ? "var(--background)" : color}
       strokeWidth={2}
       label={{
         content: ({ viewBox }) => {
@@ -898,6 +908,52 @@ export function e1rmMarkerLines(liftType) {
     return reps > 1 && weight != null
       ? [`${reps}@${weight}${unit}`, `${value}${unit}`]
       : [`${value}${unit}`];
+  };
+}
+
+/**
+ * Whether a session's plotted value was a single: weight actually lifted, where
+ * every other point is a formula's estimate. The E1RM charts draw singles solid
+ * and estimates hollow. Pass it as `isSolid`.
+ *
+ * @param {string} liftType
+ * @returns {function} (point) => boolean
+ */
+export function isE1rmSingle(liftType) {
+  return (point) => point?.[`${liftType}_reps`] === 1;
+}
+
+/**
+ * An Area's `dot` renderer for the E1RM charts' short ranges, where every
+ * session gets a dot: solid for a single, hollow for an estimate.
+ *
+ * @param {string} liftType
+ * @param {string} color - The lift's colour.
+ * @returns {function} Recharts dot renderer.
+ */
+export function e1rmSessionDot(liftType, color) {
+  const isSingle = isE1rmSingle(liftType);
+  return function E1rmSessionDot({ key, cx, cy, payload }) {
+    // Days without this lift, and training breaks, have nothing to mark.
+    if (
+      payload?.[liftType] == null ||
+      !Number.isFinite(cx) ||
+      !Number.isFinite(cy)
+    )
+      return <g key={key} />;
+    const solid = isSingle(payload);
+    return (
+      <circle
+        key={key}
+        cx={cx}
+        cy={cy}
+        // A touch larger, or a solid dot sinks into a line of its own colour.
+        r={solid ? 3.5 : 3}
+        fill={solid ? color : "var(--background)"}
+        stroke={color}
+        strokeWidth={2}
+      />
+    );
   };
 }
 
@@ -1127,7 +1183,8 @@ function MeetBadge({ x, y, compact }) {
 
 // A session between two breaks has no line segment. Keep it visible even
 // on long ranges where rendering a dot for every session is too expensive.
-export function IsolatedSessions({ rows, dataKey, color }) {
+// isSolid works as on TopPointMarkers.
+export function IsolatedSessions({ rows, dataKey, color, isSolid }) {
   return rows
     .filter(
       (row, i) =>
@@ -1141,8 +1198,8 @@ export function IsolatedSessions({ rows, dataKey, color }) {
         x={row.rechartsDate}
         y={row[dataKey]}
         r={3}
-        fill={color}
-        stroke="var(--background)"
+        fill={!isSolid || isSolid(row) ? color : "var(--background)"}
+        stroke={!isSolid || isSolid(row) ? "var(--background)" : color}
       />
     ));
 }

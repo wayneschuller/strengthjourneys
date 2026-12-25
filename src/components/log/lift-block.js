@@ -23,7 +23,7 @@ import {
 } from "@/lib/celebration";
 import { buzzForCelebration } from "@/lib/haptics";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
-import { estimateE1RM } from "@/lib/estimate-e1rm";
+import { estimateE1RM, estimateEntryE1RM } from "@/lib/estimate-e1rm";
 import { convertWeight } from "@/lib/weight-units";
 import { getDisplayWeight } from "@/lib/processing-utils";
 import {
@@ -378,6 +378,26 @@ export function LiftBlock({
     });
     return { bestE1rmIndex: bestIdx, bestE1rmValue: bestVal };
   }, [sets, canShowStrength, e1rmFormula, isMetric]);
+
+  // The best this lift has ever been, for the mark on the strength bar.
+  const bestEverSet = useMemo(() => {
+    const unitType = isMetric ? "kg" : "lb";
+    let best = null;
+    for (const lane of topLiftsByTypeAndReps?.[liftType] ?? []) {
+      const top = lane?.[0];
+      if (!top) continue;
+      const e1rm = estimateEntryE1RM(top, e1rmFormula, unitType);
+      if (e1rm > (best?.e1rm ?? 0)) {
+        best = {
+          e1rm,
+          reps: top.reps,
+          weight: getDisplayWeight(top, isMetric).value,
+          date: top.date,
+        };
+      }
+    }
+    return best;
+  }, [topLiftsByTypeAndReps, liftType, e1rmFormula, isMetric]);
 
   const prMeta = useMemo(() => {
     return sets.map((s, index) => {
@@ -814,6 +834,9 @@ export function LiftBlock({
             bodyWeight={bodyWeight}
             sex={sex}
             isMetric={isMetric}
+            reps={sets[bestE1rmIndex]?.reps}
+            e1rmFormula={e1rmFormula}
+            bestSet={bestEverSet}
           />
         </div>
       )}

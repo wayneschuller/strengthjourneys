@@ -64,6 +64,8 @@ import {
 import { getAutoTimestampNotes } from "@/components/log/sheet-snapshot-utils";
 import { getLiftArtwork, LiftArtworkImage } from "@/components/lift-artwork";
 
+const YEARS_LOGGED_FOR_YEAR_BEST = 5;
+
 export function LiftBlock({
   liftType,
   sets,
@@ -379,25 +381,33 @@ export function LiftBlock({
     return { bestE1rmIndex: bestIdx, bestE1rmValue: bestVal };
   }, [sets, canShowStrength, e1rmFormula, isMetric]);
 
-  // The best this lift has ever been, for the mark on the strength bar.
-  const bestEverSet = useMemo(() => {
-    const unitType = isMetric ? "kg" : "lb";
-    let best = null;
-    for (const lane of topLiftsByTypeAndReps?.[liftType] ?? []) {
-      const top = lane?.[0];
-      if (!top) continue;
-      const e1rm = estimateEntryE1RM(top, e1rmFormula, unitType);
-      if (e1rm > (best?.e1rm ?? 0)) {
-        best = {
-          e1rm,
-          reps: top.reps,
-          weight: getDisplayWeight(top, isMetric).value,
-          date: top.date,
-        };
-      }
-    }
-    return best;
-  }, [topLiftsByTypeAndReps, liftType, e1rmFormula, isMetric]);
+  // The lift's best ever, for the mark on the strength bar. After years of
+  // training that can be a long way off, so those lifters also get the best
+  // of the last 12 months to chase.
+  const { bestEverSet, yearBestSet } = useMemo(() => {
+    const loggedYears = getTrainingAgeYears(
+      parsedData,
+      parsedData?.at(-1)?.date,
+    );
+    const options = { e1rmFormula, isMetric };
+    return {
+      bestEverSet: getBestE1rmSet(topLiftsByTypeAndReps?.[liftType], options),
+      yearBestSet:
+        loggedYears > YEARS_LOGGED_FOR_YEAR_BEST
+          ? getBestE1rmSet(
+              topLiftsByTypeAndRepsLast12Months?.[liftType],
+              options,
+            )
+          : null,
+    };
+  }, [
+    parsedData,
+    topLiftsByTypeAndReps,
+    topLiftsByTypeAndRepsLast12Months,
+    liftType,
+    e1rmFormula,
+    isMetric,
+  ]);
 
   const prMeta = useMemo(() => {
     return sets.map((s, index) => {
@@ -837,6 +847,7 @@ export function LiftBlock({
             reps={sets[bestE1rmIndex]?.reps}
             e1rmFormula={e1rmFormula}
             bestSet={bestEverSet}
+            yearBestSet={yearBestSet}
           />
         </div>
       )}
@@ -1018,4 +1029,23 @@ function getLogRankingBadges({ lifetime, standout, trainingAgeYears }) {
   if (lifetime?.rank === 0) return [lifetime];
   if (trainingAgeYears > 2) return [lifetime, standout].filter(Boolean);
   return [standout ?? lifetime].filter(Boolean);
+}
+
+// The set with the highest e1RM in one lift's PR table, in the display unit.
+function getBestE1rmSet(lanes, { e1rmFormula, isMetric }) {
+  let best = null;
+  for (const lane of lanes ?? []) {
+    const top = lane?.[0];
+    if (!top) continue;
+    const e1rm = estimateEntryE1RM(top, e1rmFormula, isMetric ? "kg" : "lb");
+    if (e1rm > (best?.e1rm ?? 0)) {
+      best = {
+        e1rm,
+        reps: top.reps,
+        weight: getDisplayWeight(top, isMetric).value,
+        date: top.date,
+      };
+    }
+  }
+  return best;
 }

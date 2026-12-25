@@ -168,8 +168,9 @@ const BAR_GRADIENT = "linear-gradient(to right, #EAB308, #86EFAC, #166534)";
  * this session, the set that would get there and who it beats.
  *
  * `reps` is the rep count of the session's best set, so the set it suggests
- * is one the lifter is already doing. `bestSet` is the lift's best ever, as
- * `{ e1rm, reps, weight, date }` in the display unit.
+ * is one the lifter is already doing. `bestSet` is the lift's best ever and
+ * `yearBestSet` its best of the last 12 months, each as
+ * `{ e1rm, reps, weight, date }` in the display unit, or null for no mark.
  */
 export function StrengthBar({
   liftType,
@@ -183,6 +184,7 @@ export function StrengthBar({
   reps = null,
   e1rmFormula = "Brzycki",
   bestSet = null,
+  yearBestSet = null,
 }) {
   const { bodyweightSeries } = useAthleteBio();
   const trackRef = useRef(null);
@@ -217,10 +219,11 @@ export function StrengthBar({
   if (!rating) return null;
 
   const unit = unitTypeFor(isMetric);
-  const best = bestSet?.e1rm > e1rmValue ? bestSet : null;
+  const marks = getBestMarks({ e1rmValue, bestSet, yearBestSet });
+  const markValues = marks.map((mark) => mark.e1rm);
   const { min, max, segments } = getBarScale(standard, [
     e1rmValue,
-    ...(best ? [best.e1rm] : []),
+    ...markValues,
   ]);
   const toPct = (value) => ((value - min) / (max - min)) * 100;
   const pct = toPct(e1rmValue);
@@ -233,7 +236,7 @@ export function StrengthBar({
   // Points worth landing on exactly; the pointer is drawn to them.
   const landmarks = [
     e1rmValue,
-    ...(best ? [best.e1rm] : []),
+    ...markValues,
     ...segments.slice(1).map((segment) => segment.from),
   ];
   const step = isMetric ? 1 : 2;
@@ -369,12 +372,16 @@ export function StrengthBar({
               style={{ left: `${toPct(segment.from)}%` }}
             />
           ))}
-          {best && (
+          {marks.map((mark) => (
             <div
-              className="border-foreground bg-card absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rotate-45 rounded-[2px] border-2"
-              style={{ left: `${toPct(best.e1rm)}%` }}
+              key={mark.label}
+              className={cn(
+                "border-foreground bg-card absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 border-2",
+                mark.shapeClass,
+              )}
+              style={{ left: `${toPct(mark.e1rm)}%` }}
             />
-          )}
+          ))}
           <div
             className="bg-foreground ring-card absolute top-1/2 h-5 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full shadow-md ring-2 transition-[left] duration-500"
             style={{ left: `${pct}%` }}
@@ -398,7 +405,7 @@ export function StrengthBar({
             <StrengthReadout
               value={explored}
               e1rmValue={e1rmValue}
-              best={best}
+              mark={marks.find((mark) => mark.e1rm === explored)}
               standard={standard}
               liftType={liftType}
               age={age}
@@ -441,7 +448,7 @@ export function StrengthBar({
 function StrengthReadout({
   value,
   e1rmValue,
-  best,
+  mark,
   standard,
   liftType,
   age,
@@ -454,10 +461,9 @@ function StrengthReadout({
   const unit = unitTypeFor(isMetric);
   const rating = getStrengthRatingForE1RM(value, standard);
   const isSession = value === e1rmValue;
-  const isBest = best != null && value === best.e1rm;
   const diff = Math.round(value) - Math.round(e1rmValue);
   const setToReach =
-    value > e1rmValue && !isBest && reps >= 1 && reps <= 10
+    value > e1rmValue && !mark && reps >= 1 && reps <= 10
       ? getWeightToReach(value, reps, e1rmFormula, isMetric)
       : null;
 
@@ -495,8 +501,8 @@ function StrengthReadout({
       <p className="text-muted-foreground">
         {isSession
           ? "This session's best E1RM"
-          : isBest
-            ? `Your best ever: ${best.reps}@${best.weight}${unit}, ${getReadableDateString(best.date)}`
+          : mark
+            ? `${mark.label}: ${mark.reps}@${mark.weight}${unit}, ${getReadableDateString(mark.date)}`
             : diff === 0
               ? "Level with this session"
               : `${Math.abs(diff)}${unit} ${diff > 0 ? "above" : "below"} this session`}
@@ -515,6 +521,32 @@ function StrengthReadout({
       )}
     </div>
   );
+}
+
+// The lifter's own bests to mark on the bar. A best this session already
+// reached sits under its thumb and needs no mark. The 12-month best can also
+// fall below the session, when the log is open on an old, stronger day.
+function getBestMarks({ e1rmValue, bestSet, yearBestSet }) {
+  const marks = [];
+  if (
+    yearBestSet &&
+    yearBestSet.e1rm !== e1rmValue &&
+    yearBestSet.e1rm !== bestSet?.e1rm
+  ) {
+    marks.push({
+      ...yearBestSet,
+      label: "12-month best",
+      shapeClass: "rounded-full",
+    });
+  }
+  if (bestSet?.e1rm > e1rmValue) {
+    marks.push({
+      ...bestSet,
+      label: "Your best ever",
+      shapeClass: "rotate-45 rounded-[2px]",
+    });
+  }
+  return marks;
 }
 
 // The levels as stretches of the bar. It runs past Elite so that level has

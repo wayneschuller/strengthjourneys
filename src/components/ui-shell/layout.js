@@ -281,7 +281,10 @@ export function Layout({ children }) {
         ) : (
           <DataAccessBanner
             pathname={router.pathname}
-            currentPath={router.asPath}
+            // Path only: this banner is in the prerendered HTML, which never
+            // sees the browser's query or hash, so a link built from the full
+            // asPath would fail hydration.
+            currentPath={router.asPath.split(/[?#]/)[0]}
           />
         )}
         <DataQualityBanner

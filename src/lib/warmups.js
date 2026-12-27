@@ -10,14 +10,11 @@ const JUMP_TAPER = 0.65;
 const SEARCH_WINDOW = 0.14;
 // How quickly drifting from the ideal weight outweighs an easier plate change.
 const DRIFT_TOLERANCE = 24;
-// Lifters reach for 45s, 25s and 10s. The yellow 15kg and 35lb are the plates a
-// rack has fewest of, so a ramp uses them only when they clearly help.
-const UNCOMMON_PLATE_COST = 1.5;
 // Two 10s where a 20 would do reads as clutter on the sleeve.
 const REPEATED_SMALL_PLATE_COST = 1.5;
 // A bar carrying only big plates is the one everybody recognises: one plate,
 // two plates, three plates.
-const BIG_PLATES_ONLY_BONUS = 1.5;
+const BIG_PLATES_ONLY_BONUS = 2.5;
 
 /**
  * How many warm-ups, empty bar included, a top set deserves. It follows how
@@ -153,11 +150,11 @@ export function generateSessionSets(
  * Where the loaded warm-ups would sit if plates came in any size.
  */
 function getIdealWarmupWeights(topWeight, topReps, barWeight, loadedCount) {
-  // The last warm-up sits close to a heavy single and further from a set of
-  // ten, where practice at near top weight only costs reps.
-  const lastShare = 0.925 - 0.0125 * (Math.min(topReps, 12) - 1);
+  // The last warm-up sits close to the top set, so there is no shock left in
+  // it. Only long sets ease off, where practice near the top costs more.
+  const lastShare = 0.94 - 0.005 * (Math.min(topReps, 12) - 1);
   // With only one or two stops on the way, spread them out instead.
-  const spread = { 1: 0.76, 2: 0.95 }[loadedCount] ?? 1;
+  const spread = { 1: 0.7, 2: 0.95 }[loadedCount] ?? 1;
   const lastWeight = barWeight + (topWeight * lastShare - barWeight) * spread;
 
   let jump = 1;
@@ -172,12 +169,12 @@ function getIdealWarmupWeights(topWeight, topReps, barWeight, loadedCount) {
   );
 }
 
-/** Fives while it is light, then fewer, so the work is saved for the top set. */
+/** Fives while it is light, triples once it has weight, then one or two. */
 function getWarmupReps(share, topReps) {
-  if (share <= 0.62) return 5;
-  if (share <= 0.77) return 3;
-  if (share < 0.89 && topReps > 1) return 2;
-  return 1;
+  if (share <= 0.66) return 5;
+  if (share < 0.87 && topReps > 2) return 3;
+  if (share < 0.9 && topReps > 1) return 2;
+  return share < 0.8 ? 3 : 1;
 }
 
 /**
@@ -287,7 +284,7 @@ function handlingCost(fromLoading, toLoading) {
   for (let i = kept; i < fromLoading.length; i += 1) cost += 1.5;
   for (let i = kept; i < toLoading.length; i += 1) {
     cost += plateCost(toLoading[i]);
-    if (toLoading[i].isUncommon) cost += UNCOMMON_PLATE_COST;
+    cost += toLoading[i].reluctance ?? 0;
     if (
       !toLoading[i].isBig &&
       toLoading[i].weight === toLoading[i - 1]?.weight
@@ -402,7 +399,8 @@ export function getDefaultPlatePreference(isMetric) {
  * @property {number} diameter - Plate diameter in millimetres.
  * @property {number} thickness - Plate thickness in millimetres.
  * @property {boolean} [isBig] - One of the plates a loaded bar is counted in.
- * @property {boolean} [isUncommon] - A plate most racks are short of.
+ * @property {number} [reluctance] - Extra cost of using it in a ramp. Pound
+ *   lifters reach for 45s, 25s and 10s well before a 35.
  */
 const ROGUE = {
   red: "#C8102E",
@@ -436,7 +434,7 @@ export const PLATE_SETS = {
       color: ROGUE.yellow,
       diameter: 450,
       thickness: 56,
-      isUncommon: true,
+      reluctance: 1.5,
       name: "15kg",
     },
     {
@@ -490,7 +488,7 @@ export const PLATE_SETS = {
       color: ROGUE.yellow,
       diameter: 450,
       thickness: 56,
-      isUncommon: true,
+      reluctance: 4,
       name: "35lb",
     },
     {

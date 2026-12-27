@@ -3,14 +3,56 @@
  * and plate breakdown calculations for barbell loading
  */
 
+// Each jump up the ramp is this fraction of the one before, so the big jumps
+// come while the bar is light.
+const JUMP_TAPER = 0.65;
+// How far a warm-up may sit from its ideal weight, as a share of the top set.
+const SEARCH_WINDOW = 0.14;
+// How quickly drifting from the ideal weight outweighs an easier plate change.
+const DRIFT_TOLERANCE = 24;
+// Lifters reach for 45s, 25s and 10s. The yellow 15kg and 35lb are the plates a
+// rack has fewest of, so a ramp uses them only when they clearly help.
+const UNCOMMON_PLATE_COST = 1.5;
+// Two 10s where a 20 would do reads as clutter on the sleeve.
+const REPEATED_SMALL_PLATE_COST = 1.5;
+// A bar carrying only big plates is the one everybody recognises: one plate,
+// two plates, three plates.
+const BIG_PLATES_ONLY_BONUS = 1.5;
+
 /**
- * Generate all sets (warmups + top set) based on progressive warmup methodology
+ * How many warm-ups, empty bar included, a top set deserves. It follows how
+ * many times heavier than the bar the top set is.
+ *
+ * @param {number} topWeight
+ * @param {number} barWeight
+ * @returns {number}
+ */
+export function getRecommendedWarmupCount(topWeight, barWeight) {
+  const ratio = topWeight / barWeight;
+  if (ratio <= 2.2) return 2;
+  if (ratio <= 5.2) return 3;
+  if (ratio <= 8.5) return 4;
+  if (ratio <= 12.5) return 5;
+  return 6;
+}
+
+/**
+ * Generate all sets (warmups + top set) the way a powerlifter ramps: big jumps
+ * that shrink towards the top, reps that fall as the bar gets heavier, and one
+ * light set of heavy practice before the set that counts.
+ *
+ * The whole ramp is chosen at once. Every warm-up has an ideal weight, and the
+ * search trades small drifts from it against how many plates have to go on and
+ * come off between sets, all the way through to the top set's own loading.
+ * That is what lands a ramp on 60, 100, 140 or 135, 225, 315 without a list of
+ * landmark weights.
+ *
  * @param {number} topWeight - Target weight for the top set
  * @param {number} topReps - Number of reps for the top set
  * @param {number} barWeight - Weight of the barbell
  * @param {boolean} isMetric - Whether using kg (true) or lb (false)
- * @param {string} platePreference - "red" or "blue" plate preference
- * @param {number} targetWarmupCount - Desired number of warmup sets before top (including bar)
+ * @param {string|null} platePreference - "red" or "blue" plate preference; null picks the usual one for the unit
+ * @param {number|null} targetWarmupCount - Warmups before the top set, including the bar; null picks a sensible number. Fewer come back when that many would crowd a light top set
  * @returns {Array<{weight: number, reps: number, percentage: number, plateBreakdown: {platesPerSide: Array, remainder: number, closestWeight: number}, isBarOnly?: boolean, isTopSet?: boolean}>} Array of all sets (warmups + top set) with plate breakdowns
  */
 export function generateSessionSets(
@@ -18,182 +60,26 @@ export function generateSessionSets(
   topReps,
   barWeight,
   isMetric,
-  platePreference = "red",
-  targetWarmupCount = 4,
+  platePreference = null,
+  targetWarmupCount = null,
 ) {
-  if (!topWeight || topWeight <= 0 || topReps <= 0) {
-    const topSetBreakdown = calculatePlateBreakdown(
-      topWeight,
-      barWeight,
-      isMetric,
-      platePreference,
-    );
-    return [
-      {
-        weight: topWeight,
-        reps: topReps,
-        percentage: 100,
-        plateBreakdown: topSetBreakdown,
-        isTopSet: true,
-      },
-    ];
-  }
-
-  const roundToIncrement = (value, increment) =>
-    Math.round(value / increment) * increment;
-
-  const warmupSets = [];
-  const minIncrement = isMetric ? 2.5 : 5; // Minimum plate increment
-
-  // Clamp target warmup count to a reasonable range
-  const clampedTargetCount = Math.min(
-    Math.max(Math.round(targetWarmupCount), 2),
-    6,
+  const cleanTop = calculatePlateBreakdown(
+    topWeight,
+    barWeight,
+    isMetric,
+    platePreference,
   );
-
-  // Determine base jump size based on the top set weight
-  // Heavier weights need larger jumps between warmup sets
-  let baseJump;
-  if (isMetric) {
-    if (topWeight < 60) {
-      baseJump = 2.5;
-    } else if (topWeight <= 140) {
-      baseJump = 5;
-    } else {
-      baseJump = 10;
-    }
-  } else {
-    if (topWeight < 135) {
-      baseJump = 5;
-    } else if (topWeight <= 310) {
-      baseJump = 10;
-    } else {
-      baseJump = 20;
-    }
-  }
-
-  // Calculate effective minimum jump, accounting for target warmup count
-  // More warmup sets = smaller average jumps, fewer sets = larger jumps
-  const volumeJumpMultiplier =
-    clampedTargetCount <= 3 ? 1.4 : clampedTargetCount >= 5 ? 0.8 : 1.0;
-  const totalRange = Math.max(topWeight - barWeight, minIncrement);
-  const desiredAvgJump = totalRange / clampedTargetCount;
-  const effectiveMinJump = Math.min(
-    baseJump * volumeJumpMultiplier,
-    desiredAvgJump,
-  );
-
-  // Helper to build a map of plate counts for "only add plates" checks
-  const buildPlateCountMap = (platesPerSide) => {
-    const map = new Map();
-    platesPerSide.forEach((p) => {
-      map.set(p.weight, (map.get(p.weight) || 0) + p.count);
-    });
-    return map;
+  const topSet = {
+    weight: topWeight,
+    reps: topReps,
+    percentage: 100,
+    plateBreakdown: cleanTop,
+    isTopSet: true,
   };
+  // Nothing to build up to when the top set is the bar itself, or lighter.
+  if (!(topWeight > barWeight) || !(topReps > 0)) return [topSet];
 
-  /**
-   * Find the next practical loading landmark after an anchor set. A landmark
-   * adds one pair of the next smaller standard plate, so a 60kg bar with blue
-   * 20s naturally moves to 90kg by adding yellow 15s. This reflects how lifters
-   * actually load a bar: preserve the plates already on it and change plate
-   * family only when that creates a useful, achievable jump.
-   */
-  const getNextPlateLandmarkTarget = () => {
-    if (previousPlateMap.size === 0) {
-      return null;
-    }
-
-    const allPlates = isMetric ? PLATE_SETS.kg : PLATE_SETS.lb;
-    const allowedPlates = getAllowedPlates(
-      allPlates,
-      isMetric,
-      platePreference,
-    );
-    const largestLoadedPlate = Math.max(...previousPlateMap.keys());
-    const nextSmallerPlate = allowedPlates.find(
-      (plate) => plate.weight < largestLoadedPlate,
-    );
-
-    if (!nextSmallerPlate) {
-      return null;
-    }
-
-    const loadedWeightPerSide = Array.from(previousPlateMap.entries()).reduce(
-      (sum, [weight, count]) => sum + weight * count,
-      0,
-    );
-    return barWeight + (loadedWeightPerSide + nextSmallerPlate.weight) * 2;
-  };
-
-  /**
-   * Choose between practical plate landmarks with a one-step look-ahead. The
-   * smoothest immediate jump is not always the best choice: 60 -> 90 leaves a
-   * large 90 -> 117.5kg jump, while 60 -> 100 leaves a much smaller final gap.
-   * Squared gaps penalize awkward jumps, and the final gap is weighted twice so
-   * the progression naturally favours major-plate landmarks as the top set
-   * approaches without requiring a growing list of hard-coded thresholds.
-   */
-  const chooseMiddleTargetWeight = ({
-    anchorTargetWeight,
-    landmarkTargetWeight,
-    finalWarmupWeight,
-  }) => {
-    const candidates = [landmarkTargetWeight, anchorTargetWeight].filter(
-      (target, index, all) => target != null && all.indexOf(target) === index,
-    );
-    let bestCandidate = null;
-
-    candidates.forEach((targetWeight) => {
-      if (
-        targetWeight >= finalWarmupWeight - effectiveMinJump ||
-        targetWeight <= previousWeight + effectiveMinJump
-      ) {
-        return;
-      }
-
-      const currentPlatesPerSide = Array.from(previousPlateMap.entries())
-        .map(([weight, count]) => {
-          const plateInfo = (isMetric ? PLATE_SETS.kg : PLATE_SETS.lb).find(
-            (p) => p.weight === weight,
-          );
-          return plateInfo ? { ...plateInfo, count } : null;
-        })
-        .filter(Boolean);
-      const breakdown = calculatePlateBreakdownWithExisting(
-        targetWeight,
-        barWeight,
-        currentPlatesPerSide,
-        isMetric,
-        platePreference,
-      );
-      const actualWeight = breakdown.closestWeight;
-
-      if (
-        actualWeight <= previousWeight + effectiveMinJump ||
-        actualWeight >= finalWarmupWeight - effectiveMinJump
-      ) {
-        return;
-      }
-
-      const immediateJump = actualWeight - previousWeight;
-      const finalGap = finalWarmupWeight - actualWeight;
-      const score = immediateJump ** 2 + 2 * finalGap ** 2;
-      if (!bestCandidate || score < bestCandidate.score) {
-        bestCandidate = { score, weight: targetWeight };
-      }
-    });
-
-    return bestCandidate?.weight || anchorTargetWeight;
-  };
-
-  // ============================================
-  // OPENING SETS: Empty bar and anchor plate set
-  // ============================================
-
-  // Always start with empty bar for 10 reps
-  // This allows the lifter to warm up movement pattern without load
-  warmupSets.push({
+  const barSet = {
     weight: barWeight,
     reps: 10,
     percentage: 0,
@@ -203,562 +89,301 @@ export function generateSessionSets(
       remainder: 0,
       closestWeight: barWeight,
     },
-  });
-
-  // For very light weights, we might only need the bar
-  if (topWeight <= barWeight + minIncrement) {
-    const topSetBreakdown = calculatePlateBreakdown(
-      topWeight,
-      barWeight,
-      isMetric,
-      platePreference,
-    );
-    warmupSets.push({
-      weight: topWeight,
-      reps: topReps,
-      percentage: 100,
-      plateBreakdown: topSetBreakdown,
-      isTopSet: true,
-    });
-    return warmupSets;
-  }
-
-  let previousWeight = barWeight;
-  let previousPlateMap = buildPlateCountMap([]);
-
-  // Choose anchor plate weight based on top weight and plate preference
-  // Anchor plate is the largest plate used in the first loaded warmup set
-  // For heavy lifts, prefer red (25kg/55lb) if available; otherwise use blue (20kg/45lb)
-  let anchorTarget;
-  const heavyThreshold = isMetric ? 150 : 330;
-  const range = topWeight - barWeight;
-  const avgJumpNeeded = range / clampedTargetCount;
-
-  if (isMetric) {
-    // If many warmups requested and range is small, use smaller anchor
-    if (clampedTargetCount >= 5 && avgJumpNeeded < 15) {
-      anchorTarget = 50; // Smaller: bar + 2×15kg
-    } else if (topWeight >= heavyThreshold && platePreference !== "blue") {
-      anchorTarget = 70; // Red 25s
-    } else {
-      anchorTarget = 60; // Blue 20s
-    }
-  } else {
-    if (clampedTargetCount >= 5 && avgJumpNeeded < 35) {
-      anchorTarget = 115; // Smaller: bar + 2×35lb
-    } else if (topWeight >= heavyThreshold && platePreference !== "blue") {
-      anchorTarget = 155; // Red 55s
-    } else {
-      anchorTarget = 135; // Blue 45s
-    }
-  }
-
-  // Add anchor set: first loaded warmup with anchor plates for 5 reps
-  // This establishes the base plate loading that subsequent sets build upon
-  if (
-    anchorTarget > barWeight + effectiveMinJump &&
-    anchorTarget < topWeight - effectiveMinJump
-  ) {
-    const anchorBreakdown = calculatePlateBreakdown(
-      anchorTarget,
-      barWeight,
-      isMetric,
-      platePreference,
-    );
-    const anchorWeight = anchorBreakdown.closestWeight;
-
-    if (
-      anchorWeight > barWeight + effectiveMinJump &&
-      anchorWeight < topWeight - effectiveMinJump
-    ) {
-      warmupSets.push({
-        weight: anchorWeight,
-        reps: 5,
-        percentage: Math.round((anchorWeight / topWeight) * 100),
-        plateBreakdown: anchorBreakdown,
-      });
-      previousWeight = anchorWeight;
-      previousPlateMap = buildPlateCountMap(anchorBreakdown.platesPerSide);
-
-      // For heavy lifts, add a second anchor set by adding another pair of anchor plates
-      // This creates a smoother progression for very heavy weights
-      if (
-        topWeight > (isMetric ? 140 : 310) &&
-        warmupSets.length < clampedTargetCount - 2
-      ) {
-        const secondAnchorWeight = isMetric
-          ? anchorWeight + 40 // Add another pair of 20s
-          : anchorWeight + 90; // Add another pair of 45s
-        if (secondAnchorWeight < topWeight - effectiveMinJump) {
-          const secondAnchorBreakdown = calculatePlateBreakdownWithExisting(
-            secondAnchorWeight,
-            barWeight,
-            anchorBreakdown.platesPerSide,
-            isMetric,
-            platePreference,
-          );
-          const secondAnchorActual = secondAnchorBreakdown.closestWeight;
-          if (
-            secondAnchorActual > anchorWeight + effectiveMinJump &&
-            secondAnchorActual < topWeight - effectiveMinJump
-          ) {
-            warmupSets.push({
-              weight: secondAnchorActual,
-              reps: 5,
-              percentage: Math.round((secondAnchorActual / topWeight) * 100),
-              plateBreakdown: secondAnchorBreakdown,
-            });
-            previousWeight = secondAnchorActual;
-            previousPlateMap = buildPlateCountMap(
-              secondAnchorBreakdown.platesPerSide,
-            );
-          }
-        }
-      }
-    }
-  }
-
-  // ============================================
-  // MIDDLE SETS: Progressive 5-rep sets
-  // ============================================
-
-  // Calculate how many sets we still need for middle + final sections
-  const setsRemaining = clampedTargetCount - warmupSets.length;
-
-  // Determine how many final warmup sets we need based on top set reps
-  // More final sets needed for 3-4 rep top sets to prime CNS properly
-  let finalWarmupCount = 0;
-  if (topReps <= 2) {
-    // PR attempt: 1 rep at base jump below goal
-    finalWarmupCount = 1;
-  } else if (topReps >= 5) {
-    // 5+ reps: one final warmup at 3 reps, baseJump below top
-    finalWarmupCount = 1;
-  } else {
-    // 3-4 reps: 3 reps, then 2 reps
-    finalWarmupCount = 2;
-  }
-
-  // Middle section gets the remaining slots, all performed for 5 reps
-  // This maintains consistent volume while building load progressively
-  const middleSetCount = Math.max(0, setsRemaining - finalWarmupCount);
-
-  // Identify anchor plate weight from the anchor set
-  let anchorPlateWeight = null;
-  if (warmupSets.length > 1 && previousPlateMap.size > 0) {
-    // Find the largest plate in the anchor set (this is our anchor plate)
-    previousPlateMap.forEach((count, weight) => {
-      if (!anchorPlateWeight || weight > anchorPlateWeight) {
-        anchorPlateWeight = weight;
-      }
-    });
-  }
-
-  // Generate middle sets by progressively adding pairs of anchor plates
-  if (middleSetCount > 0 && anchorPlateWeight) {
-    // Calculate target weights by adding pairs of anchor plates
-    // e.g., if anchor is 60kg (bar + 2×20kg), next would be 100kg (bar + 4×20kg), then 140kg (bar + 6×20kg)
-    const anchorPairsPerSide = previousPlateMap.get(anchorPlateWeight) || 0;
-
-    // Calculate where final warmups start
-    let finalWarmupWeight;
-    if (topReps <= 2) {
-      finalWarmupWeight = topWeight - baseJump;
-    } else if (topReps >= 5) {
-      const finalJump =
-        topWeight > (isMetric ? 100 : 220) ? (isMetric ? 10 : 25) : baseJump;
-      finalWarmupWeight = topWeight - finalJump;
-    } else {
-      // 3-4 reps: final warmups start earlier
-      const finalJump =
-        topWeight > (isMetric ? 100 : 220) ? (isMetric ? 10 : 25) : baseJump;
-      finalWarmupWeight = topWeight - finalJump;
-    }
-
-    // Calculate how many more pairs we can add before hitting final warmup
-    const maxPairsNeeded = Math.floor(
-      (finalWarmupWeight - previousWeight) / (anchorPlateWeight * 2),
-    );
-    const pairsToAdd = Math.min(middleSetCount, maxPairsNeeded);
-
-    for (let i = 0; i < pairsToAdd; i++) {
-      const newPairsPerSide = anchorPairsPerSide + i + 1;
-      const anchorTargetWeight =
-        barWeight + newPairsPerSide * anchorPlateWeight * 2;
-      // Prefer a plate-family transition such as blue 20s to yellow 15s when
-      // it keeps the whole remaining progression smooth. The look-ahead may
-      // instead choose another pair of blue 20s for a heavier goal, avoiding a
-      // large jump into the final primer without a numeric load threshold.
-      const targetWeight = chooseMiddleTargetWeight({
-        anchorTargetWeight,
-        landmarkTargetWeight: getNextPlateLandmarkTarget(),
-        finalWarmupWeight,
-      });
-
-      if (targetWeight >= finalWarmupWeight) {
-        break; // Don't go past final warmup
-      }
-
-      // Use existing plates to build on
-      const currentPlatesPerSide = Array.from(previousPlateMap.entries())
-        .map(([weight, count]) => {
-          const plateInfo = (isMetric ? PLATE_SETS.kg : PLATE_SETS.lb).find(
-            (p) => p.weight === weight,
-          );
-          return plateInfo ? { ...plateInfo, count } : null;
-        })
-        .filter(Boolean);
-
-      const breakdown = calculatePlateBreakdownWithExisting(
-        targetWeight,
-        barWeight,
-        currentPlatesPerSide,
-        isMetric,
-        platePreference,
-      );
-      const actualWeight = breakdown.closestWeight;
-
-      // Only add if it's meaningfully different and below final warmup
-      if (
-        actualWeight > previousWeight + effectiveMinJump &&
-        actualWeight < finalWarmupWeight - effectiveMinJump
-      ) {
-        const newPlateMap = buildPlateCountMap(breakdown.platesPerSide);
-
-        // A warm-up may now change plates, not only add them: the breakdown swaps
-        // only when the resulting bar is clearly simpler to load. What still has to
-        // hold is that the bar goes up, and the weight checks above already do that.
-        warmupSets.push({
-          weight: actualWeight,
-          reps: 5, // All middle sets are 5 reps
-          percentage: Math.round((actualWeight / topWeight) * 100),
-          plateBreakdown: breakdown,
-        });
-        previousWeight = actualWeight;
-        previousPlateMap = newPlateMap;
-      }
-    }
-
-    // If we still need more middle sets and can't add more anchor pairs,
-    // fill gaps with percentage-based sets that respect only-add-plates
-    const openingSetsCount = warmupSets.length > 1 ? 2 : 1; // Bar + anchor (if added)
-    const middleSetsAdded = warmupSets.length - openingSetsCount;
-    let stillNeeded = middleSetCount - middleSetsAdded;
-    if (stillNeeded > 0) {
-      const lastWeight = previousWeight;
-      // Use same finalWarmupWeight calculation as above
-      let finalWarmupWeight;
-      if (topReps <= 2) {
-        finalWarmupWeight = topWeight - baseJump;
-      } else if (topReps >= 5) {
-        const finalJump =
-          topWeight > (isMetric ? 100 : 220) ? (isMetric ? 10 : 25) : baseJump;
-        finalWarmupWeight = topWeight - finalJump;
-      } else {
-        const finalJump =
-          topWeight > (isMetric ? 100 : 220) ? (isMetric ? 10 : 25) : baseJump;
-        finalWarmupWeight = topWeight - finalJump;
-      }
-      const gap = finalWarmupWeight - lastWeight;
-
-      // Be more aggressive: try multiple positions and relax constraints if needed
-      let attempts = 0;
-      const maxAttempts = stillNeeded * 15; // Try multiple times per needed set
-
-      while (
-        stillNeeded > 0 &&
-        warmupSets.length < clampedTargetCount - finalWarmupCount &&
-        attempts < maxAttempts
-      ) {
-        attempts++;
-        const setsAdded =
-          warmupSets.length - openingSetsCount - (middleSetCount - stillNeeded);
-        const targetWeight =
-          lastWeight + (gap * (setsAdded + 1)) / (middleSetCount + 1);
-        const roundedWeight = roundToIncrement(targetWeight, minIncrement);
-
-        // Progressively relax jump requirement
-        const relaxedJump = Math.max(
-          effectiveMinJump * 0.4, // Very relaxed
-          (gap / (stillNeeded + 1)) * 0.3, // Or based on remaining sets
-        );
-
-        if (
-          roundedWeight > previousWeight + relaxedJump &&
-          roundedWeight < finalWarmupWeight - relaxedJump
-        ) {
-          // Use existing plates to build on
-          const currentPlatesPerSide = Array.from(previousPlateMap.entries())
-            .map(([weight, count]) => {
-              const plateInfo = (isMetric ? PLATE_SETS.kg : PLATE_SETS.lb).find(
-                (p) => p.weight === weight,
-              );
-              return plateInfo ? { ...plateInfo, count } : null;
-            })
-            .filter(Boolean);
-
-          const breakdown = calculatePlateBreakdownWithExisting(
-            roundedWeight,
-            barWeight,
-            currentPlatesPerSide,
-            isMetric,
-            platePreference,
-          );
-          const actualWeight = breakdown.closestWeight;
-
-          if (
-            actualWeight > previousWeight + relaxedJump &&
-            actualWeight < finalWarmupWeight - relaxedJump
-          ) {
-            const newPlateMap = buildPlateCountMap(breakdown.platesPerSide);
-
-            // A warm-up may now change plates, not only add them: the breakdown swaps
-            // only when the resulting bar is clearly simpler to load. What still has to
-            // hold is that the bar goes up, and the weight checks above already do that.
-            warmupSets.push({
-              weight: actualWeight,
-              reps: 5,
-              percentage: Math.round((actualWeight / topWeight) * 100),
-              plateBreakdown: breakdown,
-            });
-            previousWeight = actualWeight;
-            previousPlateMap = newPlateMap;
-            stillNeeded--;
-            continue; // Successfully added, try again
-          }
-        }
-
-        // If we couldn't add at that position, try adjusting incrementally
-        if (attempts % 3 === 0) {
-          // Every 3 attempts, try a slightly different position
-          const adjustedTarget = previousWeight + minIncrement * 2;
-          if (adjustedTarget >= finalWarmupWeight - relaxedJump) {
-            break; // Can't fit more
-          }
-        }
-      }
-    }
-  }
-
-  // Fill remaining slots before adding the reduced-rep final warmups. Keeping
-  // this pass here preserves the intended taper instead of appending a 5-rep
-  // set after the final primer.
-  let attempts = 0;
-  const maxAttempts = 50;
-  const finalJumpForSpacing =
-    topReps <= 2
-      ? baseJump
-      : topWeight > (isMetric ? 100 : 220)
-        ? isMetric
-          ? 10
-          : 25
-        : baseJump;
-  const finalWarmupTarget = topWeight - finalJumpForSpacing;
-
-  while (
-    warmupSets.length < clampedTargetCount - finalWarmupCount &&
-    warmupSets.length > 0 &&
-    attempts < maxAttempts
-  ) {
-    attempts++;
-    const lastSet = warmupSets[warmupSets.length - 1];
-    const gap = finalWarmupTarget - lastSet.weight;
-    const setsStillNeeded =
-      clampedTargetCount - finalWarmupCount - warmupSets.length;
-    const minGapPerSet = gap / (setsStillNeeded + 1);
-
-    if (gap < minIncrement * 2) {
-      break;
-    }
-
-    const relaxedJump = Math.max(effectiveMinJump * 0.5, minGapPerSet * 0.8);
-    const roundedWeight = roundToIncrement(
-      lastSet.weight + minGapPerSet,
-      minIncrement,
-    );
-
-    if (
-      roundedWeight > lastSet.weight + relaxedJump &&
-      roundedWeight < finalWarmupTarget - relaxedJump
-    ) {
-      const currentPlatesPerSide = Array.from(previousPlateMap.entries())
-        .map(([weight, count]) => {
-          const plateInfo = (isMetric ? PLATE_SETS.kg : PLATE_SETS.lb).find(
-            (p) => p.weight === weight,
-          );
-          return plateInfo ? { ...plateInfo, count } : null;
-        })
-        .filter(Boolean);
-      const breakdown = calculatePlateBreakdownWithExisting(
-        roundedWeight,
-        barWeight,
-        currentPlatesPerSide,
-        isMetric,
-        platePreference,
-      );
-      const actualWeight = breakdown.closestWeight;
-
-      if (
-        actualWeight > lastSet.weight + relaxedJump &&
-        actualWeight < finalWarmupTarget - relaxedJump
-      ) {
-        const newPlateMap = buildPlateCountMap(breakdown.platesPerSide);
-        // A warm-up may now change plates, not only add them: the breakdown swaps
-        // only when the resulting bar is clearly simpler to load. What still has to
-        // hold is that the bar goes up, and the weight checks above already do that.
-        warmupSets.push({
-          weight: actualWeight,
-          reps: 5,
-          percentage: Math.round((actualWeight / topWeight) * 100),
-          plateBreakdown: breakdown,
-        });
-        previousWeight = actualWeight;
-        previousPlateMap = newPlateMap;
-        continue;
-      }
-    }
-
-    const nextAttemptWeight = lastSet.weight + minGapPerSet + minIncrement;
-    if (nextAttemptWeight >= finalWarmupTarget - relaxedJump) {
-      break;
-    }
-  }
-
-  // ============================================
-  // FINAL WARMUPS: Reduce reps to prime CNS for top set
-  // ============================================
-
-  // Helper to add a final warmup set with only-add-plates check
-  const addFinalWarmupSet = (targetWeight, reps) => {
-    if (warmupSets.length >= clampedTargetCount) {
-      return false;
-    }
-
-    const roundedWeight = roundToIncrement(targetWeight, minIncrement);
-    // Final primers may use the smallest available plate jump. Requiring the
-    // normal average jump here can suppress the primer after a finely spaced
-    // fill set, especially at lighter loads.
-    const finalMinJump = Math.min(effectiveMinJump, minIncrement);
-
-    if (
-      roundedWeight < previousWeight + finalMinJump ||
-      roundedWeight > topWeight - finalMinJump
-    ) {
-      return false;
-    }
-
-    // Use existing plates to build on
-    const currentPlatesPerSide = Array.from(previousPlateMap.entries())
-      .map(([weight, count]) => {
-        const plateInfo = (isMetric ? PLATE_SETS.kg : PLATE_SETS.lb).find(
-          (p) => p.weight === weight,
-        );
-        return plateInfo ? { ...plateInfo, count } : null;
-      })
-      .filter(Boolean);
-
-    const breakdown = calculatePlateBreakdownWithExisting(
-      roundedWeight,
-      barWeight,
-      currentPlatesPerSide,
-      isMetric,
-      platePreference,
-    );
-    const actualWeight = breakdown.closestWeight;
-
-    if (
-      actualWeight < previousWeight + finalMinJump ||
-      actualWeight > topWeight - finalMinJump
-    ) {
-      return false;
-    }
-
-    const newPlateMap = buildPlateCountMap(breakdown.platesPerSide);
-
-    warmupSets.push({
-      weight: actualWeight,
-      reps,
-      percentage: Math.round((actualWeight / topWeight) * 100),
-      plateBreakdown: breakdown,
-    });
-    previousWeight = actualWeight;
-    previousPlateMap = newPlateMap;
-    return true;
   };
 
-  // Generate final warmup sets based on top set rep count
-  // These sets use reduced reps (1-3) to prime the central nervous system
-  if (topReps <= 2) {
-    // PR attempt: 1 rep at base jump below goal
-    const finalWarmupWeight = topWeight - baseJump;
-    addFinalWarmupSet(finalWarmupWeight, 1);
-  } else if (topReps >= 5) {
-    // 5+ reps: one final warmup at 3 reps, baseJump below top (e.g., 130kg for 140kg top)
-    // The 3-rep set primes the CNS without causing excessive fatigue
-    const finalJump =
-      topWeight > (isMetric ? 100 : 220)
-        ? isMetric
-          ? 10
-          : 25 // ~10kg/25lb for heavier lifts
-        : baseJump;
+  const requestedCount =
+    targetWarmupCount ?? getRecommendedWarmupCount(topWeight, barWeight);
+  const warmupCount = Math.min(Math.max(Math.round(requestedCount), 2), 6);
 
-    const finalWarmupWeight = topWeight - finalJump;
-    addFinalWarmupSet(finalWarmupWeight, 3);
-  } else {
-    // 3-4 reps: 3 reps, then 2 reps (with smaller jumps ~10kg/20-25lb when top > 100kg/220lb)
-    const finalJump =
-      topWeight > (isMetric ? 100 : 220) ? (isMetric ? 10 : 25) : baseJump;
+  const allowedPlates = getAllowedPlates(
+    isMetric ? PLATE_SETS.kg : PLATE_SETS.lb,
+    isMetric,
+    platePreference,
+  );
+  const topLoadings = getEasyLoadings(
+    (cleanTop.closestWeight - barWeight) / 2,
+    allowedPlates,
+  );
 
-    // First final warmup: 3 reps
-    const firstFinalWeight = topWeight - finalJump;
-    if (addFinalWarmupSet(firstFinalWeight, 3)) {
-      // Second final warmup: 2 reps at half the jump
-      const secondFinalWeight = topWeight - finalJump / 2;
-      addFinalWarmupSet(secondFinalWeight, 2);
-    }
+  // Ask for as many as wanted, then settle for fewer when they would sit on
+  // top of one another.
+  for (let loadedCount = warmupCount - 1; loadedCount > 0; loadedCount -= 1) {
+    const ramp = findBestRamp({
+      idealWeights: getIdealWarmupWeights(
+        topWeight,
+        topReps,
+        barWeight,
+        loadedCount,
+      ),
+      topWeight,
+      topLoadings,
+      barWeight,
+      allowedPlates,
+      isMetric,
+    });
+    if (!ramp) continue;
+
+    const toBreakdown = (loading, weight) => ({
+      platesPerSide: groupPlates(loading),
+      remainder: 0,
+      closestWeight: weight,
+    });
+    return [
+      barSet,
+      ...ramp.warmups.map(({ weight, loading }) => ({
+        weight,
+        reps: getWarmupReps(weight / topWeight, topReps),
+        percentage: Math.round((weight / topWeight) * 100),
+        plateBreakdown: toBreakdown(loading, weight),
+      })),
+      {
+        ...topSet,
+        plateBreakdown: {
+          ...cleanTop,
+          platesPerSide: groupPlates(ramp.topLoading),
+        },
+      },
+    ];
   }
 
-  // Remove duplicates (can happen with very light weights)
-  const uniqueSets = [];
-  const seenWeights = new Set();
-  warmupSets.forEach((set) => {
-    if (!seenWeights.has(set.weight)) {
-      seenWeights.add(set.weight);
-      uniqueSets.push(set);
-    }
-  });
+  return [barSet, topSet];
+}
 
-  // Calculate top set plate breakdown based on the last warmup set's plates
-  let topSetBreakdown;
-  if (uniqueSets.length > 0) {
-    const lastWarmupSet = uniqueSets[uniqueSets.length - 1];
-    topSetBreakdown = calculateTopSetBreakdown(
-      topWeight,
-      barWeight,
-      lastWarmupSet.plateBreakdown.platesPerSide,
-      isMetric,
-      platePreference,
+/**
+ * Where the loaded warm-ups would sit if plates came in any size.
+ */
+function getIdealWarmupWeights(topWeight, topReps, barWeight, loadedCount) {
+  // The last warm-up sits close to a heavy single and further from a set of
+  // ten, where practice at near top weight only costs reps.
+  const lastShare = 0.925 - 0.0125 * (Math.min(topReps, 12) - 1);
+  // With only one or two stops on the way, spread them out instead.
+  const spread = { 1: 0.76, 2: 0.95 }[loadedCount] ?? 1;
+  const lastWeight = barWeight + (topWeight * lastShare - barWeight) * spread;
+
+  let jump = 1;
+  let climbed = 0;
+  const climbs = Array.from({ length: loadedCount }, () => {
+    climbed += jump;
+    jump *= JUMP_TAPER;
+    return climbed;
+  });
+  return climbs.map(
+    (climb) => barWeight + ((lastWeight - barWeight) * climb) / climbed,
+  );
+}
+
+/** Fives while it is light, then fewer, so the work is saved for the top set. */
+function getWarmupReps(share, topReps) {
+  if (share <= 0.62) return 5;
+  if (share <= 0.77) return 3;
+  if (share < 0.89 && topReps > 1) return 2;
+  return 1;
+}
+
+/**
+ * Find the cheapest path from the empty bar to the top set, one weight and
+ * plate loading per warm-up.
+ *
+ * @returns {{warmups: Array<{weight: number, loading: Array}>, topLoading: Array}|null} Null when that many warm-ups do not fit
+ */
+function findBestRamp({
+  idealWeights,
+  topWeight,
+  topLoadings,
+  barWeight,
+  allowedPlates,
+  isMetric,
+}) {
+  const isLight = topWeight < (isMetric ? 60 : 135);
+  const step = (isMetric ? 5 : 10) / (isLight ? 2 : 1);
+  const smallestJump = isMetric ? 5 : 10;
+  const minJump = Math.max(smallestJump, topWeight * 0.07);
+  const minFinalJump = Math.max(smallestJump, topWeight * 0.05);
+
+  let paths = [{ weight: barWeight, loading: [], cost: 0, previous: null }];
+  for (const [index, ideal] of idealWeights.entries()) {
+    // The last warm-up matters most: too light and the top set is a shock.
+    const isLast = index === idealWeights.length - 1;
+    const next = [];
+    const window = Math.max(topWeight * SEARCH_WINDOW, step);
+    const from = Math.max(1, Math.ceil((ideal - window - barWeight) / step));
+    const to = Math.floor(
+      (Math.min(ideal + window, topWeight - minFinalJump) - barWeight) / step,
     );
-  } else {
-    // Fallback to standard calculation if no warmup sets
-    topSetBreakdown = calculatePlateBreakdown(
-      topWeight,
-      barWeight,
-      isMetric,
-      platePreference,
-    );
+    for (let steps = from; steps <= to; steps += 1) {
+      const weight = barWeight + steps * step;
+      const drift = ((weight - ideal) / topWeight) * 100;
+      // Nor should the first plates be a big leap from the empty bar.
+      const strictness = isLast || (index === 0 && drift > 0) ? 2 : 1;
+      for (const loading of getEasyLoadings(
+        (weight - barWeight) / 2,
+        allowedPlates,
+      )) {
+        const arrival = cheapestArrival(
+          paths,
+          weight,
+          loading,
+          minJump,
+          topWeight,
+        );
+        if (!arrival) continue;
+        next.push({
+          ...arrival,
+          cost: arrival.cost + (drift * drift * strictness) / DRIFT_TOLERANCE,
+        });
+      }
+    }
+    if (next.length === 0) return null;
+    paths = next;
   }
 
-  // Add top set to the array
-  uniqueSets.push({
-    weight: topWeight,
-    reps: topReps,
-    percentage: 100,
-    plateBreakdown: topSetBreakdown,
-    isTopSet: true,
-  });
+  let best = null;
+  for (const loading of topLoadings) {
+    const arrival = cheapestArrival(
+      paths,
+      topWeight,
+      loading,
+      minFinalJump,
+      topWeight,
+    );
+    if (arrival && (!best || arrival.cost < best.cost)) best = arrival;
+  }
+  if (!best) return null;
 
-  return uniqueSets;
+  const warmups = [];
+  for (let node = best.previous; node?.previous; node = node.previous) {
+    warmups.unshift({ weight: node.weight, loading: node.loading });
+  }
+  return { warmups, topLoading: best.loading };
+}
+
+function cheapestArrival(paths, weight, loading, minJump, topWeight) {
+  let best = null;
+  for (const path of paths) {
+    if (weight - path.weight < minJump) continue;
+    // A jump bigger than the one before it is a surprise near the top.
+    const surprise = path.previous
+      ? Math.max(0, weight - path.weight - (path.weight - path.previous.weight))
+      : 0;
+    const cost =
+      path.cost +
+      handlingCost(path.loading, loading) +
+      ((surprise / topWeight) * 100) ** 2 / (2 * DRIFT_TOLERANCE);
+    if (!best || cost < best.cost) {
+      best = { weight, loading, cost, previous: path };
+    }
+  }
+  return best;
+}
+
+/**
+ * Work to turn one loaded sleeve into another. Plates come off from the
+ * outside in, so everything outboard of the first difference has to move.
+ * Taking a plate off costs more than sliding one on.
+ */
+function handlingCost(fromLoading, toLoading) {
+  const kept = countKeptPlates(fromLoading, toLoading);
+  let cost = 0;
+  for (let i = kept; i < fromLoading.length; i += 1) cost += 1.5;
+  for (let i = kept; i < toLoading.length; i += 1) {
+    cost += plateCost(toLoading[i]);
+    if (toLoading[i].isUncommon) cost += UNCOMMON_PLATE_COST;
+    if (
+      !toLoading[i].isBig &&
+      toLoading[i].weight === toLoading[i - 1]?.weight
+    ) {
+      cost += REPEATED_SMALL_PLATE_COST;
+    }
+  }
+  if (toLoading.every((plate) => plate.isBig)) cost -= BIG_PLATES_ONLY_BONUS;
+  return cost;
+}
+
+function countKeptPlates(fromLoading, toLoading) {
+  let kept = 0;
+  while (
+    kept < fromLoading.length &&
+    fromLoading[kept].weight === toLoading[kept]?.weight
+  ) {
+    kept += 1;
+  }
+  return kept;
+}
+
+/** One entry per disc, inside to outside, from {weight, count} groups. */
+function listPlates(platesPerSide = []) {
+  return [...platesPerSide]
+    .sort((a, b) => b.weight - a.weight)
+    .flatMap(({ count, ...plate }) =>
+      Array.from({ length: count }, () => plate),
+    );
+}
+
+function groupPlates(loading) {
+  const groups = [];
+  for (const plate of loading) {
+    const last = groups.at(-1);
+    if (last?.weight === plate.weight) last.count += 1;
+    else groups.push({ ...plate, count: 1 });
+  }
+  return groups;
+}
+
+/**
+ * What to do to one side of the bar between two sets, in the order plates
+ * really come off and go on.
+ *
+ * @param {Array} previousPlatesPerSide - {weight, count} groups on the bar now
+ * @param {Array} platesPerSide - {weight, count} groups wanted
+ * @returns {{remove: Array, add: Array}} {weight, color, count} groups for one side
+ */
+export function getPlateChange(previousPlatesPerSide, platesPerSide) {
+  const from = listPlates(previousPlatesPerSide);
+  const to = listPlates(platesPerSide);
+  const kept = countKeptPlates(from, to);
+  return {
+    remove: groupPlates(from.slice(kept)),
+    add: groupPlates(to.slice(kept)),
+  };
+}
+
+/**
+ * The simplest ways to load a sleeve to exactly this weight, heaviest plate
+ * inside: the cheapest one and any only slightly fiddlier, since a runner-up
+ * is often the one that keeps the last set's plates on.
+ *
+ * @returns {Array<Array>} Loadings, each a list of plates inside to outside
+ */
+function getEasyLoadings(weightPerSide, allowedPlates) {
+  const cheapest = cheapestLoading(weightPerSide, allowedPlates);
+  if (!cheapest) return [];
+  const budget =
+    1 +
+    cheapest.reduce((cost, plate) => cost + plate.count * plateCost(plate), 0);
+  const loadings = [];
+  const place = (index, remaining, cost, loading) => {
+    if (remaining < 0.01) {
+      loadings.push(loading);
+      return;
+    }
+    for (let i = index; i < allowedPlates.length; i += 1) {
+      const plate = allowedPlates[i];
+      if (cost + Math.ceil(remaining / plate.weight - 0.001) > budget) return;
+      const nextCost = cost + plateCost(plate);
+      if (plate.weight > remaining + 0.01 || nextCost > budget) continue;
+      place(i, remaining - plate.weight, nextCost, [...loading, plate]);
+    }
+  };
+  place(0, weightPerSide, 0, []);
+  return loadings;
+}
+
+/**
+ * The plates a gym most likely has: 25kg reds are common on metric bars, while
+ * 55lb reds are rare and lb lifters think in 45s.
+ */
+export function getDefaultPlatePreference(isMetric) {
+  return isMetric ? "red" : "blue";
 }
 
 /**
@@ -776,6 +401,8 @@ export function generateSessionSets(
  *
  * @property {number} diameter - Plate diameter in millimetres.
  * @property {number} thickness - Plate thickness in millimetres.
+ * @property {boolean} [isBig] - One of the plates a loaded bar is counted in.
+ * @property {boolean} [isUncommon] - A plate most racks are short of.
  */
 const ROGUE = {
   red: "#C8102E",
@@ -793,6 +420,7 @@ export const PLATE_SETS = {
       color: ROGUE.red,
       diameter: 450,
       thickness: 87,
+      isBig: true,
       name: "25kg",
     },
     {
@@ -800,6 +428,7 @@ export const PLATE_SETS = {
       color: ROGUE.blue,
       diameter: 450,
       thickness: 72,
+      isBig: true,
       name: "20kg",
     },
     {
@@ -807,6 +436,7 @@ export const PLATE_SETS = {
       color: ROGUE.yellow,
       diameter: 450,
       thickness: 56,
+      isUncommon: true,
       name: "15kg",
     },
     {
@@ -844,6 +474,7 @@ export const PLATE_SETS = {
       color: ROGUE.red,
       diameter: 450,
       thickness: 87,
+      isBig: true,
       name: "55lb",
     },
     {
@@ -851,6 +482,7 @@ export const PLATE_SETS = {
       color: ROGUE.blue,
       diameter: 450,
       thickness: 72,
+      isBig: true,
       name: "45lb",
     },
     {
@@ -858,6 +490,7 @@ export const PLATE_SETS = {
       color: ROGUE.yellow,
       diameter: 450,
       thickness: 56,
+      isUncommon: true,
       name: "35lb",
     },
     {
@@ -917,11 +550,12 @@ export function getPlateDimensions(weight, isMetric) {
  * Red preferred: allow all plates - blue can be used when it helps minimize plate count.
  * @param {Array} allPlates - Full plate set (kg or lb)
  * @param {boolean} isMetric - Whether using kg (true) or lb (false)
- * @param {string} platePreference - "red" or "blue"
+ * @param {string|null} platePreference - "red" or "blue"; null picks the usual one for the unit
  * @returns {Array} Filtered plate set
  */
 function getAllowedPlates(allPlates, isMetric, platePreference) {
-  if (platePreference === "blue") {
+  const preference = platePreference ?? getDefaultPlatePreference(isMetric);
+  if (preference === "blue") {
     const redWeight = isMetric ? 25 : 55;
     return allPlates.filter((p) => p.weight !== redWeight);
   }
@@ -929,44 +563,18 @@ function getAllowedPlates(allPlates, isMetric, platePreference) {
 }
 
 /**
- * Calculate plate breakdown by adding to existing plates.
- * Minimizes plate count. Blue preferred: never add red. Red preferred: allow blue when it helps.
- * @param {number} targetWeight - Target weight
- * @param {number} barWeight - Weight of the barbell
- * @param {Array} existingPlatesPerSide - Plates already on the bar
- * @param {boolean} isMetric - Whether using kg (true) or lb (false)
- * @param {string} platePreference - "red" or "blue" to prefer red or blue plates
- * @returns {Object} { platesPerSide, remainder, closestWeight }
- */
-/**
- * Keeping the plates already on the bar is worth something, but not everything.
- * A loading has to be clearly simpler than the incremental one before it earns
- * a plate change - below this margin, continuity wins.
- */
-const LOADING_SWAP_MARGIN = 2;
-
-/**
  * How awkward a loading is to actually put on a bar. Every disc costs one, and
  * a change plate costs an extra one on top: a sleeve carrying three pairs of
  * fractionals is far fiddlier than the disc count alone suggests, and it buries
  * the big coded plates that tell a lifter at a glance what is on the bar.
  *
- * @param {Array} platesPerSide - {weight, count} objects for one side
- * @param {boolean} isMetric - Whether weights are kg
+ * @param {Object} plate - One of PLATE_SETS
  * @returns {number} Cost, where lower is a nicer bar to load
  */
 function plateCost(plate) {
   const isChangePlate =
     (plate?.diameter ?? FULL_PLATE_DIAMETER) < FULL_PLATE_DIAMETER;
   return isChangePlate ? 2 : 1;
-}
-
-function loadingCost(platesPerSide, isMetric) {
-  const plateSet = isMetric ? PLATE_SETS.kg : PLATE_SETS.lb;
-  return platesPerSide.reduce((cost, plate) => {
-    const info = plateSet.find((p) => p.weight === plate.weight);
-    return cost + plate.count * plateCost(info);
-  }, 0);
 }
 
 /**
@@ -1020,111 +628,6 @@ function cheapestLoading(weightPerSide, allowedPlates) {
     .map((plate) => ({ ...plate, count: counts.get(plate.weight) }));
 }
 
-export function calculatePlateBreakdownWithExisting(
-  targetWeight,
-  barWeight,
-  existingPlatesPerSide,
-  isMetric,
-  platePreference = "red",
-) {
-  if (targetWeight < barWeight) {
-    return {
-      platesPerSide: existingPlatesPerSide || [],
-      remainder: targetWeight - barWeight,
-      closestWeight: barWeight,
-    };
-  }
-
-  const allPlates = isMetric ? PLATE_SETS.kg : PLATE_SETS.lb;
-  const allowedPlates = getAllowedPlates(allPlates, isMetric, platePreference);
-
-  const existingWeightPerSide = (existingPlatesPerSide || []).reduce(
-    (sum, plate) => sum + plate.weight * plate.count,
-    0,
-  );
-  const currentTotalWeight = barWeight + existingWeightPerSide * 2;
-  const additionalWeightPerSide = (targetWeight - currentTotalWeight) / 2;
-
-  if (additionalWeightPerSide <= 0) {
-    const actualWeight = barWeight + existingWeightPerSide * 2;
-    return {
-      platesPerSide: (existingPlatesPerSide || []).map((p) => ({ ...p })),
-      remainder: targetWeight - actualWeight,
-      closestWeight: actualWeight,
-    };
-  }
-
-  const result = (existingPlatesPerSide || []).map((p) => ({ ...p }));
-  let remaining = additionalWeightPerSide;
-
-  // Greedy: add largest allowed plates first to minimize plate count
-  for (const plate of allowedPlates) {
-    if (remaining <= 0) break;
-    const count = Math.floor(remaining / plate.weight);
-    if (count > 0) {
-      const existingPlate = result.find((p) => p.weight === plate.weight);
-      if (existingPlate) {
-        existingPlate.count += count;
-      } else {
-        result.push({ ...plate, count });
-      }
-      remaining -= count * plate.weight;
-    }
-  }
-
-  result.sort((a, b) => b.weight - a.weight);
-  const totalPlatesWeight = result.reduce(
-    (sum, p) => sum + p.weight * p.count,
-    0,
-  );
-  const actualWeight = barWeight + totalPlatesWeight * 2;
-  const remainder = targetWeight - actualWeight;
-  const incremental = {
-    platesPerSide: result,
-    remainder: Math.abs(remainder) < 0.01 ? 0 : remainder,
-    closestWeight: actualWeight,
-  };
-
-  // Only ever adding to the bar is what turns a 105kg top set into eight discs
-  // a side when three would do: each warm-up inherits the last one's change
-  // plates and piles more on top. So compare against stripping the bar and
-  // loading it clean, and take that when it is clearly the better bar - which
-  // is also the one that puts the big coded plates back on show.
-  const clean = calculatePlateBreakdown(
-    targetWeight,
-    barWeight,
-    isMetric,
-    platePreference,
-  );
-  const reachesTarget =
-    Math.abs(clean.remainder) <= Math.abs(incremental.remainder) + 0.01;
-  const worthTheChange =
-    loadingCost(clean.platesPerSide, isMetric) <=
-    loadingCost(incremental.platesPerSide, isMetric) - LOADING_SWAP_MARGIN;
-
-  return reachesTarget && worthTheChange ? clean : incremental;
-}
-
-/**
- * Calculate plate breakdown for top set by adding to existing plates from last warmup.
- * Uses same logic as calculatePlateBreakdownWithExisting: minimize plates, honor preference.
- */
-export function calculateTopSetBreakdown(
-  targetWeight,
-  barWeight,
-  existingPlatesPerSide,
-  isMetric,
-  platePreference = "red",
-) {
-  return calculatePlateBreakdownWithExisting(
-    targetWeight,
-    barWeight,
-    existingPlatesPerSide,
-    isMetric,
-    platePreference,
-  );
-}
-
 /**
  * Calculate plate breakdown for a given total weight.
  * Minimizes plate count. Blue preferred: never show red. Red preferred: allow blue when it helps.
@@ -1138,7 +641,7 @@ export function calculatePlateBreakdown(
   totalWeight,
   barWeight,
   isMetric,
-  platePreference = "red",
+  platePreference = null,
 ) {
   if (totalWeight < barWeight) {
     return {
@@ -1188,25 +691,4 @@ export function calculatePlateBreakdown(
     remainder: Math.abs(remainder) < 0.01 ? 0 : remainder,
     closestWeight: actualWeight,
   };
-}
-
-/**
- * Format plate breakdown as text
- * @param {Object} breakdown - Result from calculatePlateBreakdown
- * @param {number} barWeight - Weight of the barbell
- * @param {boolean} isMetric - Whether using kg (true) or lb (false)
- * @returns {string} Human-readable plate description
- */
-export function formatPlateBreakdown(breakdown, barWeight, isMetric) {
-  const { platesPerSide } = breakdown;
-  const unit = isMetric ? "kg" : "lb";
-
-  if (platesPerSide.length === 0) {
-    return `Bar only (${barWeight}${unit})`;
-  }
-
-  const plateDescriptions = platesPerSide.map(
-    (p) => `${p.count * 2} x ${p.weight}${unit}`,
-  );
-  return `Bar + ${plateDescriptions.join(" + ")}`;
 }

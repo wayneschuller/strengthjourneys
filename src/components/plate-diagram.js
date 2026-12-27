@@ -53,7 +53,7 @@ const TIGHT_PLATE_GAP = 2; // crowded bars close the collars up
 const CROWDED_PLATE_COUNT = 5;
 
 /** A pure white plate disappears against a light card, so nudge it to silver. */
-function displayColor(color) {
+export function displayColor(color) {
   return color === "#FFFFFF" ? "#E5E7EB" : color;
 }
 

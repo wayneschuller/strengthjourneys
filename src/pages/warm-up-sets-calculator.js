@@ -6,7 +6,7 @@
 import { useMemo } from "react";
 import { useRouter } from "next/router";
 import { NextSeo } from "next-seo";
-import { Flame } from "lucide-react";
+import { Flame, Minus, Plus } from "lucide-react";
 
 import { RelatedArticles } from "@/components/articles/article-cards";
 import { UnitChooser } from "@/components/unit-type-chooser";
@@ -41,11 +41,22 @@ import {
   getDefaultBarbellWeight,
   getDefaultBarType,
 } from "@/lib/barbell-defaults";
-import { generateSessionSets, formatPlateBreakdown } from "@/lib/warmups";
-import { PlateDiagram } from "@/components/plate-diagram";
+import {
+  generateSessionSets,
+  getDefaultPlatePreference,
+  getPlateChange,
+  getPlateDimensions,
+  FULL_PLATE_DIAMETER,
+  PLATE_SETS,
+} from "@/lib/warmups";
+import { displayColor, PlateDiagram } from "@/components/plate-diagram";
+import { cn } from "@/lib/utils";
 import { buildShareUrl } from "@/lib/share-url";
 
 import { getRelatedArticles } from "@/lib/articles";
+
+// The set count that leaves the choice to the calculator.
+const AUTO_SET_COUNT = 0;
 
 export async function getStaticProps() {
   const RELATED_ARTICLES_CATEGORY = "Warm Ups";
@@ -142,25 +153,29 @@ function WarmUpSetsCalculatorMain({ relatedArticles }) {
     storedBarType: explicitBarType,
   });
   const [
-    platePreference,
+    storedPlatePreference,
     setPlatePreference,
     ,
     ,
     platePreferenceIsInitialized,
   ] = useStateFromQueryOrLocalStorage(
     LOCAL_STORAGE_KEYS.WARMUPS_PLATE_PREFERENCE,
-    "red",
+    "",
     false,
     null,
     (value) => value === "red" || value === "blue",
   );
+  const platePreference =
+    storedPlatePreference || getDefaultPlatePreference(isMetric);
   const [warmupSetCount, setWarmupSetCount, , , warmupSetCountIsInitialized] =
     useStateFromQueryOrLocalStorage(
       LOCAL_STORAGE_KEYS.WARMUPS_SET_COUNT,
-      4,
+      AUTO_SET_COUNT,
       false,
       null,
-      (value) => Number.isInteger(value) && value >= 2 && value <= 6,
+      (value) =>
+        value === AUTO_SET_COUNT ||
+        (Number.isInteger(value) && value >= 2 && value <= 6),
     );
   const [reps, setReps, , , repsIsInitialized] =
     useStateFromQueryOrLocalStorage(
@@ -170,7 +185,7 @@ function WarmUpSetsCalculatorMain({ relatedArticles }) {
       null,
       (value) => Number.isInteger(value) && value >= 1 && value <= 12,
     );
-  const [weight, setWeight, , , weightIsInitialized] =
+  const [storedWeight, setWeight, weightIsDefault, , weightIsInitialized] =
     useStateFromQueryOrLocalStorage(
       LOCAL_STORAGE_KEYS.WARMUP_WEIGHT,
       100,
@@ -178,16 +193,28 @@ function WarmUpSetsCalculatorMain({ relatedArticles }) {
       null,
       (value) => Number.isFinite(value) && value > 0,
     );
+  // Open on a bar most lifters know: two plates, or a round hundred.
+  const weight = weightIsDefault ? (isMetric ? 100 : 225) : storedWeight;
   const warmupQuery = useMemo(
     () => ({
       [LOCAL_STORAGE_KEYS.CALC_IS_METRIC]: String(isMetric),
       [LOCAL_STORAGE_KEYS.WARMUPS_BAR_TYPE]: effectiveBarType,
-      [LOCAL_STORAGE_KEYS.WARMUPS_PLATE_PREFERENCE]: platePreference,
+      // Left out until chosen, so the default can still follow the unit.
+      ...(storedPlatePreference && {
+        [LOCAL_STORAGE_KEYS.WARMUPS_PLATE_PREFERENCE]: storedPlatePreference,
+      }),
       [LOCAL_STORAGE_KEYS.WARMUPS_SET_COUNT]: String(warmupSetCount),
       [LOCAL_STORAGE_KEYS.WARMUP_REPS]: String(reps),
       [LOCAL_STORAGE_KEYS.WARMUP_WEIGHT]: String(weight),
     }),
-    [effectiveBarType, isMetric, platePreference, reps, warmupSetCount, weight],
+    [
+      effectiveBarType,
+      isMetric,
+      storedPlatePreference,
+      reps,
+      warmupSetCount,
+      weight,
+    ],
   );
   useCalculatorQuerySync({
     router,
@@ -219,14 +246,22 @@ function WarmUpSetsCalculatorMain({ relatedArticles }) {
    *   - isBarOnly: Optional flag indicating this is just the empty bar (boolean)
    *   - isTopSet: Optional flag indicating this is the top set (boolean, true for last set)
    */
-  const sessionSets = generateSessionSets(
-    Number(weight),
-    Number(reps),
-    barWeight,
-    isMetric,
-    platePreference,
-    Number(warmupSetCount),
+  const sessionSets = useMemo(
+    () =>
+      generateSessionSets(
+        // Half-typed weights fall back to the bar rather than emptying the page.
+        Math.max(barWeight, Number(weight) || 0),
+        Number(reps),
+        barWeight,
+        isMetric,
+        platePreference,
+        warmupSetCount || null,
+      ),
+    [barWeight, isMetric, platePreference, reps, warmupSetCount, weight],
   );
+  const shownSetCount = sessionSets.length - 1;
+  // A light top set has no room for more, however many were asked for.
+  const isFull = shownSetCount >= 6 || warmupSetCount > shownSetCount;
 
   const handleWeightSliderChange = (value) => {
     let newWeight = value[0];
@@ -271,6 +306,10 @@ function WarmUpSetsCalculatorMain({ relatedArticles }) {
 
   const toggleIsMetric = (newIsMetric) => {
     localStorage.setItem(LOCAL_STORAGE_KEYS.UNIT_PREFERENCE_SET, "1");
+    if (weightIsDefault) {
+      setIsMetric(newIsMetric);
+      return;
+    }
     let newWeight;
     if (!newIsMetric) {
       // Going from kg to lb
@@ -310,7 +349,10 @@ function WarmUpSetsCalculatorMain({ relatedArticles }) {
   const handleCopyResult = async () => {
     try {
       await navigator.clipboard.writeText(
-        `Warm-up sets for ${weight}${unit} × ${reps}: ${buildShareUrl(
+        `Warm-up for ${reps}@${weight}${unit}: ${sessionSets
+          .slice(0, -1)
+          .map((set) => `${set.reps}@${set.weight}`)
+          .join(", ")}\n${buildShareUrl(
           "/warm-up-sets-calculator",
           warmupQuery,
         )}`,
@@ -328,9 +370,9 @@ function WarmUpSetsCalculatorMain({ relatedArticles }) {
           Barbell Warm Ups Calculator
         </PageHeaderHeading>
         <PageHeaderDescription>
-          Generate warmup sets for your barbell workouts using progressive
-          warmup methodology. Enter your target top set weight and reps, and
-          we&apos;ll calculate the warmup progression with plate breakdowns.
+          Enter your top set and get the warm up sets to reach it, with the
+          plates to load for each one. Big jumps while the bar is light, fewer
+          reps as it gets heavy, so you arrive fresh.
         </PageHeaderDescription>
       </PageHeader>
 
@@ -350,156 +392,135 @@ function WarmUpSetsCalculatorMain({ relatedArticles }) {
           />
         </CardHeader>
         <CardContent>
-          {/* Reps and Weight Inputs */}
-          <div className="mt-4 grid grid-cols-1 items-center gap-6 md:grid-cols-6 md:gap-4">
-            <div className="ml-2 justify-self-center text-2xl md:hidden">
-              {reps} reps
-            </div>
-            <Slider
-              className="md:col-span-5"
-              value={[Number(reps)]}
-              min={1}
-              max={12}
-              step={1}
-              onValueChange={(values) => setReps(values[0])}
-              aria-label="Reps"
-            />
-            <div className="ml-2 hidden justify-self-center text-lg md:block md:w-[7rem] md:justify-self-start">
-              {reps} reps
-            </div>
-
-            <div className="mt-6 ml-2 w-[9rem] justify-self-center md:hidden">
-              <div className="flex items-center gap-1 text-2xl">
-                <Input
-                  className="text-2xl"
-                  type="number"
-                  min="1"
-                  step={isMetric ? "2.5" : "5"}
-                  id="weightInput"
-                  value={weight}
-                  onChange={(event) => setWeight(event.target.value)}
-                  onBlur={handleWeightBlur}
-                  onKeyPress={handleKeyPress}
-                  onKeyDown={handleKeyDown}
-                  aria-label="Weight"
-                />
-                <UnitChooser
-                  isMetric={isMetric}
-                  onSwitchChange={toggleIsMetric}
-                />
+          <div className="grid grid-cols-1 gap-8 md:grid-cols-2 md:gap-12">
+            <div className="space-y-4">
+              <div className="flex h-12 items-center justify-between gap-4">
+                <Label htmlFor="weightInput" className="text-base">
+                  Weight
+                </Label>
+                <div className="flex items-center gap-1">
+                  <Input
+                    className="h-12 w-28 text-right text-2xl font-semibold tabular-nums md:text-2xl"
+                    type="number"
+                    min={barWeight}
+                    step={isMetric ? "2.5" : "5"}
+                    id="weightInput"
+                    value={weight}
+                    onChange={(event) => setWeight(event.target.value)}
+                    onBlur={handleWeightBlur}
+                    onKeyPress={handleKeyPress}
+                    onKeyDown={handleKeyDown}
+                  />
+                  <UnitChooser
+                    isMetric={isMetric}
+                    onSwitchChange={toggleIsMetric}
+                  />
+                </div>
               </div>
+              <Slider
+                value={[Number(weight)]}
+                min={barWeight}
+                max={maxWeight}
+                step={isMetric ? 2.5 : 5}
+                onValueChange={handleWeightSliderChange}
+                aria-label="Weight"
+              />
             </div>
-            <Slider
-              className="md:col-span-5"
-              value={[Number(weight)]}
-              min={barWeight}
-              max={maxWeight}
-              step={isMetric ? 2.5 : 5}
-              onValueChange={handleWeightSliderChange}
-            />
-            <div className="ml-1 hidden w-[8rem] justify-self-center md:block md:justify-self-start">
-              <div className="flex items-center gap-1">
-                <Input
-                  className="text-lg"
-                  type="number"
-                  min={barWeight}
-                  step={isMetric ? "2.5" : "5"}
-                  id="weightInput"
-                  value={weight}
-                  onChange={(event) => setWeight(event.target.value)}
-                  onBlur={handleWeightBlur}
-                  onKeyPress={handleKeyPress}
-                  onKeyDown={handleKeyDown}
-                  aria-label="Weight"
-                />
-                <UnitChooser
-                  isMetric={isMetric}
-                  onSwitchChange={toggleIsMetric}
-                />
+            <div className="space-y-4">
+              <div className="flex h-12 items-center justify-between gap-4">
+                <span className="text-base font-medium">Reps</span>
+                <span className="text-2xl font-semibold tabular-nums">
+                  {reps}
+                </span>
               </div>
+              <Slider
+                value={[Number(reps)]}
+                min={1}
+                max={12}
+                step={1}
+                onValueChange={(values) => setReps(values[0])}
+                aria-label="Reps"
+              />
             </div>
           </div>
 
-          {/* Options: horizontal on desktop, vertical on mobile */}
-          <div className="mt-6 grid grid-cols-1 gap-6 md:grid-cols-3">
-            {/* Bar Type Selection */}
+          <div className="mt-8 grid grid-cols-1 gap-6 border-t pt-6 md:grid-cols-3">
+            <OptionGroup
+              label="Barbell"
+              value={effectiveBarType}
+              onValueChange={setBarType}
+              options={[
+                {
+                  value: "standard",
+                  name: "Standard",
+                  detail: isMetric ? "20kg" : "45lb",
+                },
+                {
+                  value: "womens",
+                  name: "Women\u2019s",
+                  detail: isMetric ? "15kg" : "35lb",
+                },
+              ]}
+            />
+            <OptionGroup
+              label="Heaviest Plate"
+              value={platePreference}
+              onValueChange={setPlatePreference}
+              options={["blue", "red"].map((value) => {
+                const plate = (isMetric ? PLATE_SETS.kg : PLATE_SETS.lb)[
+                  value === "red" ? 0 : 1
+                ];
+                return {
+                  value,
+                  name: value === "red" ? "Red" : "Blue",
+                  detail: plate.name,
+                  color: plate.color,
+                };
+              })}
+            />
             <div>
-              <Label className="mb-2 block">Barbell Type</Label>
-              <RadioGroup value={effectiveBarType} onValueChange={setBarType}>
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="standard" id="standard" />
-                  <Label htmlFor="standard">
-                    Standard bar ({isMetric ? "20kg" : "45lb"})
-                  </Label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="womens" id="womens" />
-                  <Label htmlFor="womens">
-                    Women&apos;s bar ({isMetric ? "15kg" : "35lb"})
-                  </Label>
-                </div>
-              </RadioGroup>
-            </div>
-
-            {/* Plate Preference Selection */}
-            <div>
-              <Label className="mb-2 block">Plate Preference</Label>
-              <RadioGroup
-                value={platePreference}
-                onValueChange={setPlatePreference}
-              >
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="red" id="prefer-red" />
-                  <Label htmlFor="prefer-red">
-                    Prefer {isMetric ? "red (25kg)" : "red (55lb)"} plates
-                  </Label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <RadioGroupItem value="blue" id="prefer-blue" />
-                  <Label htmlFor="prefer-blue">
-                    Prefer {isMetric ? "blue (20kg)" : "blue (45lb)"} plates
-                  </Label>
-                </div>
-              </RadioGroup>
-            </div>
-
-            {/* Warmup Set Count Selection */}
-            <div>
-              <Label className="mb-2 block">Warmup sets (before top set)</Label>
-              <div className="flex items-center space-x-3">
+              <div className="mb-2 flex h-5 items-center justify-between">
+                <span className="text-sm font-medium">Warm-Up Sets</span>
+                {warmupSetCount === AUTO_SET_COUNT ? (
+                  <span className="text-muted-foreground text-xs">
+                    Picked for this weight
+                  </span>
+                ) : (
+                  <Button
+                    variant="link"
+                    size="sm"
+                    className="h-5 p-0 text-xs"
+                    onClick={() => setWarmupSetCount(AUTO_SET_COUNT)}
+                  >
+                    Pick for me
+                  </Button>
+                )}
+              </div>
+              <div className="flex h-11 items-center justify-between rounded-md border px-1">
                 <Button
-                  variant="outline"
+                  variant="ghost"
                   size="icon"
-                  onClick={() =>
-                    setWarmupSetCount((prev) => {
-                      const current = Number(prev ?? 0) || 0;
-                      return Math.max(2, current - 1);
-                    })
-                  }
-                  aria-label="Fewer warmup sets"
+                  disabled={shownSetCount <= 2}
+                  onClick={() => setWarmupSetCount(shownSetCount - 1)}
+                  aria-label="Fewer warm-up sets"
                 >
-                  -
+                  <Minus />
                 </Button>
-                <div className="w-10 text-center text-lg font-medium">
-                  {Number(warmupSetCount)}
-                </div>
+                <span className="text-lg font-semibold tabular-nums">
+                  {shownSetCount}
+                </span>
                 <Button
-                  variant="outline"
+                  variant="ghost"
                   size="icon"
+                  disabled={isFull}
                   onClick={() =>
-                    setWarmupSetCount((prev) => {
-                      const current = Number(prev ?? 0) || 0;
-                      return Math.min(6, current + 1);
-                    })
+                    setWarmupSetCount(Math.max(2, shownSetCount + 1))
                   }
-                  aria-label="More warmup sets"
+                  aria-label="More warm-up sets"
                 >
-                  +
+                  <Plus />
                 </Button>
               </div>
-              <p className="text-muted-foreground mt-1 text-xs">
-                Fewer sets = bigger jumps, more sets = smaller jumps.
-              </p>
             </div>
           </div>
         </CardContent>
@@ -522,12 +543,56 @@ function WarmUpSetsCalculatorMain({ relatedArticles }) {
 }
 
 /**
- * Display component for all session sets (warmups + top set) with plate breakdowns
+ * A labelled pair of choices shown side by side.
+ */
+function OptionGroup({ label, value, onValueChange, options }) {
+  return (
+    <div>
+      <div className="mb-2 h-5 text-sm font-medium">{label}</div>
+      <RadioGroup
+        value={value}
+        onValueChange={onValueChange}
+        aria-label={label}
+        className="grid grid-cols-2 gap-2"
+      >
+        {options.map((option) => (
+          <Label
+            key={option.value}
+            className={cn(
+              "flex h-11 cursor-pointer items-center gap-2 rounded-md border px-3 transition-colors",
+              option.value === value
+                ? "border-primary bg-primary/5"
+                : "hover:bg-muted/50",
+            )}
+          >
+            <RadioGroupItem value={option.value} className="sr-only" />
+            {option.color && (
+              <span
+                aria-hidden="true"
+                className="size-3.5 shrink-0 rounded-full"
+                style={{ backgroundColor: option.color }}
+              />
+            )}
+            {option.name}
+            <span className="text-muted-foreground ml-auto text-xs font-normal">
+              {option.detail}
+            </span>
+          </Label>
+        ))}
+      </RadioGroup>
+    </div>
+  );
+}
+
+/**
+ * The whole session as a ladder: one row per set, each filled to its share of
+ * the top set, so the climb reads at a glance.
  * @param {Object} props
- * @param {Array<{weight: number, reps: number, percentage: number, plateBreakdown: {platesPerSide: Array, remainder: number, closestWeight: number}, isBarOnly?: boolean, isTopSet?: boolean}>} props.sessionSets - Array of all set objects (warmups and top set)
+ * @param {Array} props.sessionSets - Sets from generateSessionSets, top set last
  * @param {string} props.unit - Unit string ("kg" or "lb")
  * @param {number} props.barWeight - Weight of the barbell
  * @param {boolean} props.isMetric - Whether using metric (kg) or imperial (lb)
+ * @param {string} props.animationKey - Changes when the loading changes
  */
 function WarmupSetsDisplayCard({
   sessionSets,
@@ -536,78 +601,37 @@ function WarmupSetsDisplayCard({
   isMetric,
   animationKey,
 }) {
-  if (sessionSets.length === 0) {
-    return null;
-  }
+  const topSet = sessionSets.at(-1);
 
   return (
     <Card className="mt-6">
       <CardHeader>
-        <CardTitle>Warmup Sets</CardTitle>
+        <CardTitle>
+          Your Warm-Up to {topSet.reps}@{topSet.weight}
+          {unit}
+        </CardTitle>
         <CardDescription>
-          Progressive warmup sets leading to your top set
+          Plates are listed for one side of the bar, biggest first.
         </CardDescription>
       </CardHeader>
-      <CardContent>
-        {/* All sets: responsive grid (1 col mobile, 2–3 cols desktop) */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {sessionSets.map((set, idx) => {
-            // Use the plate breakdown calculated during generation
-            const breakdown = set.plateBreakdown;
-            const isTopSet = set.isTopSet || idx === sessionSets.length - 1;
-
-            return (
-              <div
-                key={idx}
-                className={`flex min-h-64 flex-col justify-between gap-3 rounded-lg p-4 ${
-                  isTopSet ? "border-primary border-4" : "border"
-                }`}
-              >
-                <div>
-                  <div
-                    className={
-                      isTopSet ? "text-xl font-bold" : "text-lg font-semibold"
-                    }
-                  >
-                    {isTopSet
-                      ? `Top Set: ${set.reps}@${set.weight}${unit}`
-                      : `Set ${idx + 1}: ${set.reps}@${set.weight}${unit}`}
-                  </div>
-                  {!isTopSet && set.percentage > 0 && (
-                    <div className="text-muted-foreground text-sm">
-                      ~{set.percentage}% of top set
-                    </div>
-                  )}
-                  <div className="text-muted-foreground mt-1 h-10 text-sm">
-                    {formatPlateBreakdown(breakdown, barWeight, isMetric)}
-                  </div>
-                  {isTopSet && breakdown.remainder !== 0 && (
-                    <div className="text-muted-foreground mt-1 text-xs">
-                      Closest load: {breakdown.closestWeight}
-                      {unit}
-                      {breakdown.remainder > 0
-                        ? ` (+${breakdown.remainder.toFixed(2)}${unit})`
-                        : ` (${breakdown.remainder.toFixed(2)}${unit})`}
-                    </div>
-                  )}
-                </div>
-                <div className="mt-2 self-end">
-                  <PlateDiagram
-                    platesPerSide={breakdown.platesPerSide}
-                    previousPlatesPerSide={
-                      sessionSets[idx - 1]?.plateBreakdown?.platesPerSide
-                    }
-                    barWeight={barWeight}
-                    isMetric={isMetric}
-                    animationDelay={idx * 0.12}
-                    animationKey={animationKey}
-                    useScrollTrigger
-                  />
-                </div>
-              </div>
-            );
-          })}
-        </div>
+      <CardContent className="px-3 sm:px-6">
+        <ol className="space-y-2">
+          {sessionSets.map((set, idx) => (
+            <WarmupSetRow
+              key={idx}
+              set={set}
+              previousPlates={
+                sessionSets[idx - 1]?.plateBreakdown.platesPerSide
+              }
+              topWeight={topSet.weight}
+              unit={unit}
+              barWeight={barWeight}
+              isMetric={isMetric}
+              animationDelay={idx * 0.12}
+              animationKey={animationKey}
+            />
+          ))}
+        </ol>
       </CardContent>
       <CardFooter className="pt-0">
         <MiniFeedbackWidget
@@ -619,4 +643,143 @@ function WarmupSetsDisplayCard({
       </CardFooter>
     </Card>
   );
+}
+
+function WarmupSetRow({
+  set,
+  previousPlates,
+  topWeight,
+  unit,
+  barWeight,
+  isMetric,
+  animationDelay,
+  animationKey,
+}) {
+  const { platesPerSide, remainder, closestWeight } = set.plateBreakdown;
+  const { isTopSet } = set;
+
+  return (
+    <li
+      className={cn(
+        "relative overflow-hidden rounded-lg border",
+        isTopSet && "border-primary border-2",
+      )}
+    >
+      <div
+        aria-hidden="true"
+        className={cn(
+          "absolute inset-y-0 left-0 bg-linear-to-r transition-[width] duration-500 ease-out motion-reduce:transition-none",
+          isTopSet
+            ? "from-primary/5 to-primary/20"
+            : "border-primary/25 from-primary/0 to-primary/10 border-r",
+        )}
+        style={{ width: `${Math.min(100, (set.weight / topWeight) * 100)}%` }}
+      />
+      <div className="relative grid grid-cols-[minmax(0,1fr)_8.5rem] items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:grid-cols-[13rem_minmax(0,1fr)_14rem] sm:px-5">
+        <div>
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            <span
+              className={cn(
+                "font-semibold tracking-tight tabular-nums",
+                isTopSet ? "text-3xl" : "text-2xl",
+              )}
+            >
+              {set.reps}@{set.weight}
+              <span className="text-muted-foreground text-base font-normal">
+                {unit}
+              </span>
+            </span>
+            <span className="text-muted-foreground text-sm whitespace-nowrap tabular-nums">
+              {isTopSet
+                ? "Top set"
+                : `${Math.round((set.weight / topWeight) * 100)}%`}
+            </span>
+          </div>
+          <div className="text-muted-foreground text-sm">
+            {describePlateChange(previousPlates, platesPerSide)}
+          </div>
+          {remainder !== 0 && (
+            <div className="text-muted-foreground text-xs">
+              Closest load: {closestWeight}
+              {unit}
+            </div>
+          )}
+        </div>
+        <PlateDiscs
+          platesPerSide={platesPerSide}
+          isMetric={isMetric}
+          unit={unit}
+        />
+        {/* On a phone the unloaded end of the bar is cropped, never the plates. */}
+        <div className="col-start-2 row-span-2 row-start-1 flex justify-end overflow-hidden py-1 sm:col-start-3 sm:row-span-1">
+          <div className="shrink-0">
+            <PlateDiagram
+              platesPerSide={platesPerSide}
+              previousPlatesPerSide={previousPlates}
+              barWeight={barWeight}
+              isMetric={isMetric}
+              className="mt-0"
+              hideLabels
+              animationDelay={animationDelay}
+              animationKey={animationKey}
+            />
+          </div>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/** The plates on one side, face on, with their weights on them. */
+function PlateDiscs({ platesPerSide, isMetric, unit }) {
+  if (platesPerSide.length === 0) return <div className="hidden sm:block" />;
+
+  return (
+    <ul
+      className="flex flex-wrap items-center gap-1"
+      aria-label="Plates per side"
+    >
+      {platesPerSide.flatMap((plate) =>
+        Array.from({ length: plate.count }, (_, idx) => {
+          const { diameter } = getPlateDimensions(plate.weight, isMetric);
+          const size = Math.round(16 + 20 * (diameter / FULL_PLATE_DIAMETER));
+          const color = displayColor(plate.color);
+          const isPale = ["#FFFFFF", "#FFD100", "#B6B8BA"].includes(
+            plate.color,
+          );
+          return (
+            <li
+              key={`${plate.weight}-${idx}`}
+              className={cn(
+                "flex shrink-0 items-center justify-center rounded-full border border-black/20 font-bold tabular-nums shadow-sm dark:border-white/25",
+                isPale ? "text-slate-900" : "text-white",
+                size > 30 ? "text-xs" : "text-[9px]",
+              )}
+              style={{
+                width: size,
+                height: size,
+                // A raised rim around a flat face, like the real thing.
+                background: `radial-gradient(circle, ${color} 0 56%, rgb(0 0 0 / 0.18) 57% 61%, transparent 62%), ${color}`,
+              }}
+            >
+              {plate.weight}
+              <span className="sr-only">{unit}</span>
+            </li>
+          );
+        }),
+      )}
+    </ul>
+  );
+}
+
+function describePlateChange(previousPlates, platesPerSide) {
+  if (platesPerSide.length === 0) return "Empty bar";
+  const { remove, add } = getPlateChange(previousPlates, platesPerSide);
+  const list = (plates) =>
+    plates
+      .map(({ weight, count }) => (count > 1 ? `${count}×${weight}` : weight))
+      .join(" + ");
+  if (remove.length === 0) return `Add ${list(add)} a side`;
+  if (add.length === 0) return `Take off ${list(remove)} a side`;
+  return `Swap ${list(remove)} for ${list(add)} a side`;
 }

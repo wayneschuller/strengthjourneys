@@ -42,7 +42,10 @@ import { getLiftArtwork, LiftArtworkImage } from "@/components/lift-artwork";
 import { cn } from "@/lib/utils";
 
 import { useReadLocalStorage } from "usehooks-ts";
-import { calculatePlateBreakdown } from "@/lib/warmups";
+import {
+  calculatePlateBreakdown,
+  getDefaultPlatePreference,
+} from "@/lib/warmups";
 import { PlateDiagram } from "@/components/plate-diagram";
 
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
@@ -556,7 +559,7 @@ export function E1RMCalculatorMain({
   const storedPlatePreference =
     useReadLocalStorage(LOCAL_STORAGE_KEYS.WARMUPS_PLATE_PREFERENCE, {
       initializeWithValue: false,
-    }) ?? "red";
+    }) ?? getDefaultPlatePreference(isMetric);
   const plateBarWeight = isMetric
     ? storedBarType === "womens"
       ? 15

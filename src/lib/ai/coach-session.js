@@ -35,6 +35,22 @@ export function goalFact(goal, sets) {
   return `Earlier AI target: ${reps}@${weight}${goal.unit}${progress}.${goal.coachReason ? " " + goal.coachReason : ""}`;
 }
 
+// A target of this many reps or fewer is one heavy top set, not a weight to
+// repeat for sets across.
+const TOP_SET_MAX_REPS = 3;
+
+/**
+ * Says when a heavy top set target has been reached. The mark on the target
+ * itself gets lost among the comparisons with last session, which can show
+ * fewer sets today and read as work still owed.
+ */
+export function topSetDoneFact(goal, sets) {
+  const target = goal?.nextTopSet;
+  if (!target || target.reps > TOP_SET_MAX_REPS) return "";
+  if (!reachedCoachGoal(goal, sets)) return "";
+  return `Today's heavy top set is done: the target of ${target.reps}@${target.weight}${goal.unit} was reached, so no more sets of this lift are owed today, however many there were last session.`;
+}
+
 /**
  * Says when the lifter is still building up to the target: the last set is
  * the heaviest today and lighter than the target. Without it the model reads

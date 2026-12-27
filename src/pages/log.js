@@ -76,6 +76,7 @@ import {
   goalFact,
   previousAdvice,
   reviewWithCoachContext,
+  topSetDoneFact,
   withCoachContext,
 } from "@/lib/ai/coach-session";
 import {
@@ -1003,6 +1004,7 @@ export default function LogSessionPage({
         [
           goalFact(goal, sets),
           buildUpFact(goal, sets),
+          topSetDoneFact(goal, sets),
           coachPlanNote && `Earlier AI session plan: ${coachPlanNote}`,
           previousAdvice(previous, isMetric, sets),
         ],

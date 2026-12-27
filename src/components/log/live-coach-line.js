@@ -39,6 +39,7 @@ import { CoachVote } from "@/components/log/coach-vote";
  * to base a target on, so a fixed line stands in its place.
  */
 export function CoachGoalLine({
+  liftType,
   goal,
   compareGoal,
   sets,
@@ -73,11 +74,13 @@ export function CoachGoalLine({
   return (
     <>
       <GoalRow
+        liftType={liftType}
         goal={goal}
         sets={sets}
         defaultModel={LOG_COACH_PRIMARY_MODEL_ID}
       />
       <GoalRow
+        liftType={liftType}
         goal={compareGoal}
         sets={sets}
         defaultModel={LOG_COACH_COMPARE_MODEL_ID}
@@ -87,7 +90,7 @@ export function CoachGoalLine({
   );
 }
 
-function GoalRow({ goal, sets, defaultModel, compact = false }) {
+function GoalRow({ liftType, goal, sets, defaultModel, compact = false }) {
   const target = goal ? formatNextUpSet(goal.nextTopSet, goal.unit) : null;
   if (!target) return null;
   const reached = reachedCoachGoal(goal, sets);
@@ -113,13 +116,18 @@ function GoalRow({ goal, sets, defaultModel, compact = false }) {
         feature="goal"
         model={goal.model ?? defaultModel}
         text={`${target} ${goal.coachReason ?? ""}`}
+        transcript={{
+          lift: liftType,
+          asked: goal.asked,
+          answer: `Target ${target}. ${goal.coachReason ?? ""}`,
+        }}
         className="-my-0.5 shrink-0"
       />
     </p>
   );
 }
 
-export function LiveCoachLine({ line, onToggle }) {
+export function LiveCoachLine({ liftType, line, onToggle }) {
   if (!line) return null;
   if (line.hidden) {
     return (
@@ -138,7 +146,7 @@ export function LiveCoachLine({ line, onToggle }) {
   }
   return (
     <>
-      <LiveLine line={line} onToggle={onToggle} />
+      <LiveLine liftType={liftType} line={line} onToggle={onToggle} />
       {line.compare && <CompareLine line={line.compare} />}
     </>
   );
@@ -177,8 +185,8 @@ function CompareLine({ line }) {
   );
 }
 
-function LiveLine({ line, onToggle }) {
-  const { text, loading, model } = line;
+function LiveLine({ liftType, line, onToggle }) {
+  const { text, loading, model, asked, nextSet } = line;
   // The coach had nothing to say while the compare model did.
   if (!text && !loading) return null;
   if (!text) {
@@ -209,6 +217,11 @@ function LiveLine({ line, onToggle }) {
           feature="line"
           model={model}
           text={text}
+          transcript={{
+            lift: liftType,
+            asked,
+            answer: `${text}\nNext set: ${nextSet ? `${nextSet.reps}@${nextSet.weight}` : "none"}`,
+          }}
           className="-my-0.5 shrink-0"
         />
       )}

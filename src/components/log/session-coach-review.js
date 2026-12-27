@@ -252,6 +252,7 @@ function ReviewEntry({
               feature="review"
               model={model.id}
               text={text}
+              transcript={{ asked: entry.asked, answer: text }}
               className="ml-auto"
             />
           )}

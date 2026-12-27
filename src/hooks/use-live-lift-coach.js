@@ -248,8 +248,12 @@ export function useLiveLiftCoach({
               sig,
               text: text ?? "",
               nextSet: checkedNext,
+              // What it was sent, so a vote can say what it was judging.
+              asked: payload.context,
               model: model ?? LOG_COACH_PRIMARY_MODEL_ID,
-              goal: checked ?? prev[liftType]?.goal ?? null,
+              goal: checked
+                ? { ...checked, asked: payload.context }
+                : (prev[liftType]?.goal ?? null),
               hidden: isHidden(prev[liftType]),
               compare: prev[liftType]?.compare ?? null,
               compareGoal: prev[liftType]?.compareGoal ?? null,
@@ -358,6 +362,8 @@ export function useLiveLiftCoach({
           text: shown,
           loading: isLoading,
           model: line?.model ?? LOG_COACH_PRIMARY_MODEL_ID,
+          asked: line?.asked ?? "",
+          nextSet: set,
           hidden: isHidden(line),
           compare:
             compareText || isComparing

@@ -26,6 +26,7 @@ const FAILED = "The review couldn't be written just now.";
  * @property {"loading"|"done"|"error"} state
  * @property {string} text
  * @property {string} error
+ * @property {string} asked The session it was sent.
  * @property {string|null} requestedModelId The model asked for, if any.
  * @property {string|null} modelId The chat catalog model that wrote it, from the server.
  */
@@ -83,6 +84,7 @@ export function useCoachReview({ buildRequest, resetKey }) {
         state: "loading",
         text: "",
         error: "",
+        asked: payload.request,
         requestedModelId: modelChoice,
         modelId: null,
       },

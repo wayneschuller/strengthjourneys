@@ -26,9 +26,18 @@ const THANKS_MS = 1600;
  * @param {"line"|"goal"|"plan"|"next"|"review"} props.feature
  * @param {string} props.model Catalog ID of the model that answered.
  * @param {string} props.text The answer, so a new one gets a fresh vote.
+ * @param {{ lift?: string, asked?: string, answer?: string }} [props.transcript]
+ *   What the coach was sent and what it said, passed along with the vote. The
+ *   server keeps it only for a thumbs down on an account set up for that.
  * @param {string} [props.className]
  */
-export function CoachVote({ feature, model, text, className = "" }) {
+export function CoachVote({
+  feature,
+  model,
+  text,
+  transcript,
+  className = "",
+}) {
   const storageKey = `sj_log_coach_vote_${feature}_${model}_${hashSeed(String(text ?? ""))}`;
   const [vote, setVote] = useState(() => readVote(storageKey));
   // The thumb just pressed, while its thank-you shows.
@@ -51,7 +60,13 @@ export function CoachVote({ feature, model, text, className = "" }) {
     fetch("/api/log-coach/vote", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ feature, model, sentiment, previous }),
+      body: JSON.stringify({
+        feature,
+        model,
+        sentiment,
+        previous,
+        transcript,
+      }),
     }).catch(() => {});
   }
 

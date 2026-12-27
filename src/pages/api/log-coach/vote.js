@@ -1,8 +1,12 @@
 /**
- * POST { feature, model, sentiment, previous? }: a thumbs up or down on one
- * of the /log coach's answers, counted per feature and model (see
- * lib/ai/log-coach-votes.js). Only for accounts with the coach; stores no
- * identity and no content.
+ * POST { feature, model, sentiment, previous?, transcript? }: a thumbs up or
+ * down on one of the /log coach's answers, counted per feature and model (see
+ * lib/ai/log-coach-votes.js). Only for accounts with the coach. The count
+ * holds no identity and no content.
+ *
+ * transcript { lift, asked, answer } is dropped unless the account also has
+ * the coachTranscripts entitlement; then a thumbs down keeps it for 90 days
+ * (see lib/ai/log-coach-transcripts.js).
  */
 
 import { getServerSession } from "next-auth/next";
@@ -13,6 +17,7 @@ import {
   recordLogCoachVote,
 } from "@/lib/ai/log-coach-votes";
 import { isLogCoachModelId } from "@/lib/ai/log-coach-models";
+import { recordLogCoachTranscript } from "@/lib/ai/log-coach-transcripts";
 import { ENTITLEMENTS, hasUserEntitlement } from "@/lib/user-entitlements";
 
 const SENTIMENTS = new Set(["up", "down"]);
@@ -29,7 +34,7 @@ export default async function handler(req, res) {
     return res.status(403).json({ error: "Forbidden" });
   }
 
-  const { feature, model, sentiment, previous } = req.body ?? {};
+  const { feature, model, sentiment, previous, transcript } = req.body ?? {};
   if (
     !LOG_COACH_VOTE_FEATURES.includes(feature) ||
     !SENTIMENTS.has(sentiment) ||
@@ -51,5 +56,19 @@ export default async function handler(req, res) {
     sentiment,
     previous: SENTIMENTS.has(previous) ? previous : null,
   });
+  if (
+    transcript &&
+    typeof transcript === "object" &&
+    (sentiment === "down" || previous === "down") &&
+    (await hasUserEntitlement(email, ENTITLEMENTS.COACH_TRANSCRIPTS))
+  ) {
+    await recordLogCoachTranscript({
+      email,
+      feature,
+      model,
+      sentiment,
+      transcript,
+    });
+  }
   return res.status(204).end();
 }

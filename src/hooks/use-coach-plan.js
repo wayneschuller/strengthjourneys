@@ -248,6 +248,7 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
     return {
       ...merged,
       coachModel: coach?.model ?? null,
+      coachAsked: coach?.asked ?? null,
       // "today or tomorrow" when the session could be on either day.
       coachDayLabel: trainedToday ? null : getOtherDayLabel(dayFit, today),
       lifts: merged.lifts.map((lift) =>
@@ -408,6 +409,7 @@ export function useCoachNextSession({ rulesPlan, referenceDate, rhythm }) {
         if (!merged) return null;
         return {
           model: plan.model ?? fallbackModel,
+          asked: plan.asked ?? null,
           day: plan.day.trim().slice(0, 24),
           note: merged.coachNote,
           lifts: merged.lifts.slice(0, merged.coachLiftCount),
@@ -490,8 +492,9 @@ async function loadPlan({
     const { buildCoachLiftingSummary } =
       await import("@/lib/ai/coach-lifting-summary");
     if (!allowed()) return null;
+    const facts = buildBody(buildCoachLiftingSummary);
     const body = JSON.stringify({
-      ...buildBody(buildCoachLiftingSummary),
+      ...facts,
       ...(modelId ? { modelId } : {}),
     });
     stage = "requesting suggestion";
@@ -507,7 +510,10 @@ async function loadPlan({
     }
     stage = "reading suggestion";
     const { plan: answer, model } = await response.json();
-    const plan = answer ? { ...answer, model: model ?? modelId } : answer;
+    // What it was sent stays with it, so a vote can say what it was judging.
+    const plan = answer
+      ? { ...answer, model: model ?? modelId, asked: facts.request }
+      : answer;
     stage = "validating targets";
     if (!valid(plan)) throw new Error("No usable targets");
     try {
@@ -550,7 +556,11 @@ export function useTodaysCoachPlanByLift({ rulesPlan, enabled }) {
     if (rulesPlan?.source !== "coach")
       return { byLift, compareByLift, note: null };
     for (const lift of rulesPlan.lifts.slice(0, rulesPlan.coachLiftCount)) {
-      byLift.set(lift.liftType, { ...lift, model: rulesPlan.coachModel });
+      byLift.set(lift.liftType, {
+        ...lift,
+        model: rulesPlan.coachModel,
+        asked: rulesPlan.coachAsked,
+      });
     }
     return { byLift, compareByLift, note: rulesPlan.coachNote };
   }, [enabled, rulesPlan]);

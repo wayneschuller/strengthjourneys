@@ -120,6 +120,13 @@ export function BigFourNextUp({
         comparePlan={plan.comparePlan}
         model={plan.coachModel}
         voteText={plan.coachNote}
+        transcript={{
+          asked: plan.coachAsked,
+          answer: describePlan(
+            plan.coachNote,
+            plan.lifts.slice(0, plan.coachLiftCount),
+          ),
+        }}
         dayLabel={plan.coachDayLabel}
         onStart={onStart}
         getHref={getHref}
@@ -191,6 +198,13 @@ export function BigFourNextUp({
           logged={logged}
           model={plan.coachModel}
           voteText={plan.coachNote}
+          transcript={{
+            asked: plan.coachAsked,
+            answer: describePlan(
+              plan.coachNote,
+              plan.lifts.slice(0, plan.coachLiftCount),
+            ),
+          }}
           dayLabel={plan.coachDayLabel}
         />
       ) : (
@@ -431,6 +445,10 @@ export function CoachNextSessionPlan({ plan, compare = false }) {
           feature="next"
           model={plan.model}
           text={`${plan.day} ${plan.note ?? ""}`}
+          transcript={{
+            asked: plan.asked,
+            answer: describePlan(`${plan.day}. ${plan.note ?? ""}`, plan.lifts),
+          }}
           className="ml-auto"
         />
       </p>
@@ -454,6 +472,19 @@ export function CoachNextSessionPlan({ plan, compare = false }) {
       </ol>
     </div>
   );
+}
+
+// A plan in plain words, for the vote's transcript.
+function describePlan(note, lifts) {
+  return [
+    note,
+    ...lifts.map(
+      (lift) =>
+        `${lift.liftType}: ${getTargetLine(lift, { tentative: true })} ${lift.coachReason ?? ""}`,
+    ),
+  ]
+    .filter(Boolean)
+    .join("\n");
 }
 
 function capitalize(text) {
@@ -489,7 +520,14 @@ export function CoachPlanStatus({ plan }) {
  * The heading over the SJ AI Coach's plan: whose plan it is, then the
  * coach's note on the session as a whole.
  */
-function CoachPlanHeading({ note, logged, model, voteText, dayLabel }) {
+function CoachPlanHeading({
+  note,
+  logged,
+  model,
+  voteText,
+  transcript,
+  dayLabel,
+}) {
   return (
     <div className="space-y-1">
       <h2
@@ -502,6 +540,7 @@ function CoachPlanHeading({ note, logged, model, voteText, dayLabel }) {
           feature="plan"
           model={model ?? LOG_COACH_PRIMARY_MODEL_ID}
           text={voteText || "today"}
+          transcript={transcript}
           className="ml-auto font-normal"
         />
       </h2>
@@ -534,6 +573,7 @@ function CoachPlanCompact({
   comparePlan,
   model,
   voteText,
+  transcript,
   dayLabel,
   onStart,
   getHref,
@@ -549,6 +589,7 @@ function CoachPlanCompact({
         logged={logged}
         model={model}
         voteText={voteText}
+        transcript={transcript}
         dayLabel={dayLabel}
       />
       {!lifts.length && (

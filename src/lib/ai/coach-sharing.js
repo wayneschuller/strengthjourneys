@@ -68,6 +68,8 @@ export function sharesLess(fromKey, toKey) {
 export function planTargetsOnly(plan) {
   return {
     ...plan,
+    // What the coach was sent can quote the notes too.
+    asked: null,
     note: null,
     lifts: plan?.lifts?.map((lift) => ({ ...lift, reason: null })),
   };
@@ -75,7 +77,8 @@ export function planTargetsOnly(plan) {
 
 /** The day's live lines cut down to goals, without any coach wording. */
 export function liveGoalsOnly(lines) {
-  const bare = (goal) => (goal ? { ...goal, coachReason: null } : null);
+  const bare = (goal) =>
+    goal ? { ...goal, coachReason: null, asked: null } : null;
   return Object.fromEntries(
     Object.entries(lines).map(([liftType, line]) => [
       liftType,

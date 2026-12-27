@@ -17,6 +17,10 @@ import { readUserRecord } from "@/lib/user-kv-keys";
 export const ENTITLEMENTS = {
   // The AI coach on /log: a review of the day's session, saved to its note.
   LOG_COACH: "logCoach",
+  // Keeps the sets, notes and answer behind a thumbs down on that coach (see
+  // lib/ai/log-coach-transcripts.js). Apart from the coach on purpose, so
+  // opening the coach to more lifters never starts storing their training.
+  COACH_TRANSCRIPTS: "coachTranscripts",
 };
 
 const KNOWN = new Set(Object.values(ENTITLEMENTS));

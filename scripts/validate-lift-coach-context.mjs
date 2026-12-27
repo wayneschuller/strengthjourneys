@@ -46,6 +46,7 @@ const {
   sharesLess,
   trainingSelection,
 } = await import("../src/lib/ai/coach-sharing.js");
+const { sheetKey } = await import("../src/lib/sheet/sheet-key.js");
 const { buildLogSessionPromptSummaries } =
   await import("../src/lib/ai/review-prompts.js");
 const { buildCoachLiftingSummary } =
@@ -69,7 +70,7 @@ assert.equal(nextCoachSheet({ ...save, previous: null }), null);
 assert.equal(nextCoachSheet({ ...save, full: false }), null);
 assert.equal(
   nextCoachSheet({ ...save, canCoach: true, sheetId: "new" }),
-  "new",
+  sheetKey("new"),
 );
 // Sharing less keeps the numbers and drops the wording.
 assert.equal(sharesLess("[true,true]", "[true,false]"), true);
@@ -157,3 +158,25 @@ for (const bio of [true, false]) {
   }
 }
 console.log("Profile and weigh-in checks passed");
+
+// Building up to a target, and when an earlier suggestion is spent.
+const { buildUpFact, previousAdvice } =
+  await import("../src/lib/ai/coach-session.js");
+const goal = { nextTopSet: { reps: 2, weight: 165 }, unit: "kg" };
+const at = (reps, weight) => ({ ...double, reps, weight });
+const ramp = [at(4, 110), at(1, 140)];
+assert.match(buildUpFact(goal, ramp), /heavier than 140kg/);
+assert.equal(buildUpFact(null, ramp), "");
+for (const next of [at(2, 165), at(1, 165), at(3, 130), at(1, 140), at(0, 150)])
+  assert.equal(buildUpFact(goal, [...ramp, next]), "");
+const advice = { text: "Take 3@130kg", nextSet: { reps: 3, weight: 130 } };
+assert.equal(previousAdvice(advice, true, ramp), "");
+assert.match(previousAdvice(advice, true, [at(3, 130)]), /3@130kg/);
+assert.match(previousAdvice(advice, true, [at(0, 140)]), /3@130kg/);
+assert.ok(
+  !JSON.stringify([
+    planTargetsOnly({ asked: secret, lifts: [] }),
+    liveGoalsOnly({ [liftType]: { asked: secret, goal: { asked: secret } } }),
+  ]).includes(secret),
+);
+console.log("Build-up and earlier advice checks passed");

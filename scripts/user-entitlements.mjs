@@ -8,7 +8,7 @@
  *   node scripts/user-entitlements.mjs grant <email> <entitlement>
  *   node scripts/user-entitlements.mjs revoke <email> <entitlement>
  *
- * Entitlements: logCoach
+ * Entitlements: logCoach, coachTranscripts
  */
 
 import path from "node:path";

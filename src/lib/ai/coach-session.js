@@ -35,9 +35,40 @@ export function goalFact(goal, sets) {
   return `Earlier AI target: ${reps}@${weight}${goal.unit}${progress}.${goal.coachReason ? " " + goal.coachReason : ""}`;
 }
 
-export function previousAdvice(previous, isMetric) {
+/**
+ * Says when the lifter is still building up to the target: the last set is
+ * the heaviest today and lighter than the target. Without it the model reads
+ * a warm-up below last session's top set as a cue to go lighter. Silent after
+ * a miss, a repeat or a back-off, where lighter can be the right call.
+ */
+export function buildUpFact(goal, sets) {
+  const target = goal?.nextTopSet;
+  const last = sets?.at(-1);
+  if (!target || !last || isMissedSet(last) || reachedCoachGoal(goal, sets))
+    return "";
+  const load = (set) => getDisplayWeight(set, goal.unit === "kg").value;
+  const lastLoad = load(last);
+  if (!(lastLoad > 0) || lastLoad >= target.weight) return "";
+  if (sets.slice(0, -1).some((set) => load(set) >= lastLoad)) return "";
+  return `Still building up to the target: ${last.reps}@${lastLoad}${goal.unit} is the heaviest set so far today and lighter than ${target.reps}@${target.weight}${goal.unit}. The next step up is heavier than ${lastLoad}${goal.unit}.`;
+}
+
+/**
+ * The last comment, so the next one doesn't repeat it. Dropped once the
+ * lifter has gone heavier than the set it suggested: left in, the model
+ * tends to offer the same lighter set again.
+ */
+export function previousAdvice(previous, isMetric, sets = []) {
   const { text, nextSet } = previous;
   if (!text && !nextSet) return "";
+  const last = sets.at(-1);
+  if (
+    nextSet &&
+    last &&
+    !isMissedSet(last) &&
+    getDisplayWeight(last, isMetric).value > nextSet.weight
+  )
+    return "";
   const tile = nextSet
     ? ` Suggested next set: ${nextSet.reps}@${nextSet.weight}${isMetric ? "kg" : "lb"}.`
     : "";

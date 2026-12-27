@@ -72,6 +72,7 @@ import { buildSessionCopyText } from "@/components/log/session-copy-text";
 import { EmptySessionState } from "@/components/log/empty-session-state";
 import { useNextLiftPlan } from "@/components/log/big-four-next-up";
 import {
+  buildUpFact,
   goalFact,
   previousAdvice,
   reviewWithCoachContext,
@@ -1001,8 +1002,9 @@ export default function LogSessionPage({
         liftContext,
         [
           goalFact(goal, sets),
+          buildUpFact(goal, sets),
           coachPlanNote && `Earlier AI session plan: ${coachPlanNote}`,
-          previousAdvice(previous, isMetric),
+          previousAdvice(previous, isMetric, sets),
         ],
         5000,
       );
@@ -1352,6 +1354,7 @@ export default function LogSessionPage({
                                 aiNextSet={liveCoach.nextSets[liftType] ?? null}
                                 coachGoal={
                                   <CoachGoalLine
+                                    liftType={liftType}
                                     sets={sets}
                                     pending={Boolean(
                                       liveCoach.goalsPending[liftType] &&
@@ -1375,6 +1378,7 @@ export default function LogSessionPage({
                                 }
                                 coachLine={
                                   <LiveCoachLine
+                                    liftType={liftType}
                                     line={liveCoach.lines[liftType]}
                                     onToggle={(hidden) =>
                                       liveCoach.setHidden(liftType, hidden)

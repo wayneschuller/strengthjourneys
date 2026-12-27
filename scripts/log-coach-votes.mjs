@@ -4,6 +4,10 @@
  * (dev server, previews and git-main).
  *
  * Usage: node scripts/log-coach-votes.mjs [YYYY-MM ...]
+ *        node scripts/log-coach-votes.mjs --transcripts <email>
+ *
+ * --transcripts prints what the coach was sent and said behind each thumbs
+ * down, for an account that keeps them (src/lib/ai/log-coach-transcripts.js).
  */
 
 import path from "node:path";
@@ -15,6 +19,26 @@ const { kv } = await import("../src/lib/kv.js");
 const { logCoachVotesKey } = await import("../src/lib/ai/log-coach-votes.js");
 
 const requested = process.argv.slice(2);
+if (requested[0] === "--transcripts") {
+  if (!requested[1]) {
+    console.error("Usage: log-coach-votes.mjs --transcripts <email>");
+    process.exit(1);
+  }
+  const { readLogCoachTranscripts } =
+    await import("../src/lib/ai/log-coach-transcripts.js");
+  for (const env of ["production", "development"]) {
+    const records = await readLogCoachTranscripts(requested[1], env);
+    console.log(
+      `\n${env === "production" ? "production" : "dev"}: ${records.length} kept`,
+    );
+    for (const { at, feature, model, lift, asked, answer } of records) {
+      console.log(
+        `\n=== ${at} ${feature} ${lift ?? ""} (${model})\n--- said\n${answer}\n--- was sent\n${asked}`,
+      );
+    }
+  }
+  process.exit(0);
+}
 const months = requested.length
   ? requested
   : [0, 1].map((back) => {

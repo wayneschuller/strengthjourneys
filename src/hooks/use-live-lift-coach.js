@@ -4,10 +4,9 @@
  * of that lift (they often fix the reps straight after adding one). A newer
  * change cancels a line still on its way. Only the lift that changed asks.
  *
- * Opening the log asks nothing for a lift the coach already spoke about
- * today: it shows the line it had for exactly these sets, kept in
- * localStorage for the day, or none until its next set. A lift the coach has
- * not seen today (just started, often from the dashboard) is asked about
+ * Opening the log asks nothing when the day's line, kept in localStorage, is
+ * for exactly the sets on screen. If they have changed since (a set deleted
+ * just before a reload), it asks again. A lift the coach has not seen today (just started, often from the dashboard) is asked about
  * straight away. A lift's line can be hidden: it folds to a small row the
  * lifter can open again, and new lines keep coming behind it.
  * Offline or failing, a line just doesn't come; the next set tries again.
@@ -274,19 +273,43 @@ export function useLiveLiftCoach({
     [coachKey, scope, askCompare],
   );
 
+  // Stop a line that is waiting or on its way: its sets are gone.
+  const cancel = useCallback((liftType) => {
+    clearTimeout(timersRef.current[liftType]);
+    delete timersRef.current[liftType];
+    abortsRef.current[liftType]?.abort();
+    delete abortsRef.current[liftType];
+    const settle = (prev) =>
+      prev[liftType] ? { ...prev, [liftType]: false } : prev;
+    setLoading(settle);
+    setComparing(settle);
+  }, []);
+
   const signatureKey = JSON.stringify(signatures ?? {});
   useEffect(() => {
     if (!coachKey) return;
     const current = JSON.parse(signatureKey);
     // Read the day's store directly: state may not hold it yet this render.
     const stored = readStore(coachKey, scope);
+    // A lift whose sets were all deleted: forget them, or logging the same
+    // set again would look like no change and get no line.
+    for (const liftType of Object.keys(seenRef.current)) {
+      if (current[liftType] || !seenRef.current[liftType]) continue;
+      seenRef.current[liftType] = "";
+      cancel(liftType);
+    }
     for (const [liftType, sig] of Object.entries(current)) {
       const seen = seenRef.current[liftType];
       seenRef.current[liftType] = sig;
       if (!sig || seen === sig) continue;
-      // First sight this visit of a lift the coach already spoke about
-      // today (a reload): no call. One it hasn't seen today is asked about.
-      if (seen === undefined && stored[liftType]) continue;
+      const line = stored[liftType];
+      // No call when the day's line is already for exactly these sets (a
+      // reload, or a set added and deleted again), nor on first sight of a
+      // line whose wording was withdrawn (see liveGoalsOnly).
+      if (line && (line.sig === sig || (seen === undefined && !line.sig))) {
+        cancel(liftType);
+        continue;
+      }
       clearTimeout(timersRef.current[liftType]);
       // Pending from now: the old line fades until the new one lands.
       setLoading((prev) => ({ ...prev, [liftType]: true }));
@@ -298,7 +321,7 @@ export function useLiveLiftCoach({
         ask(liftType, sig);
       }, SETTLE_MS);
     }
-  }, [signatureKey, ask, coachKey, scope]);
+  }, [signatureKey, ask, cancel, coachKey, scope]);
 
   // Fold or unfold a lift's line. Lines keep coming either way.
   const setHidden = useCallback(

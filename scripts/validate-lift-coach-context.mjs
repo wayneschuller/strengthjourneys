@@ -166,6 +166,7 @@ const goal = { nextTopSet: { reps: 2, weight: 165 }, unit: "kg" };
 const at = (reps, weight) => ({ ...double, reps, weight });
 const ramp = [at(4, 110), at(1, 140)];
 assert.match(buildUpFact(goal, ramp), /heavier than 140kg/);
+assert.match(buildUpFact(goal, ramp), /85% of the target.*92% is 152.5kg/);
 assert.equal(buildUpFact(null, ramp), "");
 for (const next of [at(2, 165), at(1, 165), at(3, 130), at(1, 140), at(0, 150)])
   assert.equal(buildUpFact(goal, [...ramp, next]), "");

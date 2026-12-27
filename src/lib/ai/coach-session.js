@@ -125,7 +125,11 @@ export function buildUpFact(goal, sets) {
   const lastLoad = load(last);
   if (!(lastLoad > 0) || lastLoad >= target.weight) return "";
   if (sets.slice(0, -1).some((set) => load(set) >= lastLoad)) return "";
-  return `Still building up to the target: ${last.reps}@${lastLoad}${goal.unit} is the heaviest set so far today and lighter than ${target.reps}@${target.weight}${goal.unit}. The next step up is heavier than ${lastLoad}${goal.unit}.`;
+  // Worked out here: the model is unreliable at percentages. To the nearest
+  // pair of the smallest common plates.
+  const step = goal.unit === "kg" ? 2.5 : 5;
+  const plates = (share) => Math.round((target.weight * share) / step) * step;
+  return `Still building up to the target: ${last.reps}@${lastLoad}${goal.unit} is the heaviest set so far today and lighter than ${target.reps}@${target.weight}${goal.unit}. The next step up is heavier than ${lastLoad}${goal.unit}. The last set was ${Math.round((lastLoad / target.weight) * 100)}% of the target weight; 80% of it is ${plates(0.8)}${goal.unit} and 92% is ${plates(0.92)}${goal.unit}.`;
 }
 
 /**

@@ -3,6 +3,12 @@
  * can establish that a target was reached. Advice never counts as a set.
  */
 import { getDisplayWeight } from "@/lib/processing-utils";
+import { estimateEntryE1RM } from "@/lib/estimate-e1rm";
+import {
+  LiftingStandardsKG,
+  getStrengthRatingForE1RM,
+  interpolateStandardKG,
+} from "@/lib/lifting-standards-kg";
 import { isMissedSet } from "@/lib/missed-sets";
 
 export function reachedCoachGoal(goal, sets) {
@@ -49,6 +55,59 @@ export function topSetDoneFact(goal, sets) {
   if (!target || target.reps > TOP_SET_MAX_REPS) return "";
   if (!reachedCoachGoal(goal, sets)) return "";
   return `Today's heavy top set is done: the target of ${target.reps}@${target.weight}${goal.unit} was reached, so no more sets of this lift are owed today, however many there were last session.`;
+}
+
+const RATINGS = ["Intermediate", "Advanced", "Elite"];
+const YOUNG_AGE = 25;
+// From here the standards ease enough for the younger number to mean something.
+const COMPARE_FROM_AGE = 40;
+const LB_PER_KG = 2.2046;
+
+/**
+ * How the set that reached today's target rates for the lifter's age, sex and
+ * bodyweight, from the app's own standards, so praise rests on a real number.
+ * Given on that one set only, which keeps it occasional, and only good news:
+ * silent below Intermediate. From 40 it adds how the set would rate for a
+ * 25-year-old, when that is still Intermediate or better.
+ *
+ * Pass the profile only when the lifter shares it with the coach.
+ *
+ * @param {Object|null} goal
+ * @param {Object[]} sets This lift's sets today, in order.
+ * @param {string} liftType
+ * @param {{ age: number, sex: string, bodyWeight: number, standards: Object,
+ *   e1rmFormula: string, isMetric: boolean }|null} profile
+ */
+export function standingFact(goal, sets, liftType, profile) {
+  const last = sets?.at(-1);
+  const levels = profile?.standards?.[liftType];
+  const { age, sex, bodyWeight, isMetric } = profile ?? {};
+  if (!levels || !last || !(age >= 18) || !(bodyWeight > 0)) return "";
+  // Only the set that got there, and few enough reps to estimate from.
+  if (last.reps > 10 || !reachedCoachGoal(goal, [last])) return "";
+  if (reachedCoachGoal(goal, sets.slice(0, -1))) return "";
+  const unit = isMetric ? "kg" : "lb";
+  const e1rm = Math.round(estimateEntryE1RM(last, profile.e1rmFormula, unit));
+  const rating = getStrengthRatingForE1RM(e1rm, levels);
+  if (!RATINGS.includes(rating)) return "";
+  const person = sex === "female" ? "woman" : "man";
+  let fact = `Strength standards: an estimated max of ${e1rm}${unit} from this set rates ${rating} for a ${age}-year-old ${person} of this lifter's size.`;
+  if (age >= COMPARE_FROM_AGE) {
+    const young = interpolateStandardKG(
+      YOUNG_AGE,
+      isMetric ? bodyWeight : bodyWeight / LB_PER_KG,
+      sex,
+      liftType,
+      LiftingStandardsKG,
+    );
+    const youngRating =
+      young &&
+      getStrengthRatingForE1RM(isMetric ? e1rm : e1rm / LB_PER_KG, young);
+    if (RATINGS.includes(youngRating)) {
+      fact += ` It would rate ${youngRating} for a ${YOUNG_AGE}-year-old ${person} of the same size too.`;
+    }
+  }
+  return fact;
 }
 
 /**

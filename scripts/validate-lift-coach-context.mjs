@@ -160,7 +160,7 @@ for (const bio of [true, false]) {
 console.log("Profile and weigh-in checks passed");
 
 // Building up to a target, and when an earlier suggestion is spent.
-const { buildUpFact, previousAdvice, topSetDoneFact } =
+const { buildUpFact, previousAdvice, standingFact, topSetDoneFact } =
   await import("../src/lib/ai/coach-session.js");
 const goal = { nextTopSet: { reps: 2, weight: 165 }, unit: "kg" };
 const at = (reps, weight) => ({ ...double, reps, weight });
@@ -173,6 +173,29 @@ assert.equal(topSetDoneFact(goal, ramp), "");
 assert.match(topSetDoneFact(goal, [...ramp, at(2, 165)]), /top set is done/);
 const fives = { nextTopSet: { reps: 5, weight: 100 }, unit: "kg" };
 assert.equal(topSetDoneFact(fives, [at(5, 100)]), "");
+const lifter = {
+  age: 52,
+  sex: "male",
+  bodyWeight: 104,
+  isMetric: true,
+  e1rmFormula: "Brzycki",
+  standards: {
+    [liftType]: { beginner: 115, intermediate: 143, advanced: 191, elite: 224 },
+  },
+};
+const topped = [...ramp, at(2, 165)];
+const standing = standingFact(goal, topped, liftType, lifter);
+assert.match(standing, /170kg .* rates Intermediate for a 52-year-old man/);
+assert.doesNotMatch(standing, /25-year-old/);
+const big = { nextTopSet: { reps: 1, weight: 190 }, unit: "kg" };
+assert.match(
+  standingFact(big, [at(1, 190)], liftType, lifter),
+  /Intermediate for a 25-year-old man/,
+);
+// Not shared, not there yet, or already said on an earlier set.
+assert.equal(standingFact(goal, topped, liftType, null), "");
+assert.equal(standingFact(goal, ramp, liftType, lifter), "");
+assert.equal(standingFact(goal, [...topped, at(2, 170)], liftType, lifter), "");
 const advice = { text: "Take 3@130kg", nextSet: { reps: 3, weight: 130 } };
 assert.equal(previousAdvice(advice, true, ramp), "");
 assert.match(previousAdvice(advice, true, [at(3, 130)]), /3@130kg/);

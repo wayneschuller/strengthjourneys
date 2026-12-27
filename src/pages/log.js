@@ -12,7 +12,6 @@ import { useSession } from "next-auth/react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useIsClient, useIsomorphicLayoutEffect } from "usehooks-ts";
 import dynamic from "next/dynamic";
-import { CoachSharingButton } from "@/components/ai-assistant/coach-sharing-button";
 import { LOG_COACH_PRIMARY_MODEL_ID } from "@/lib/ai/log-coach-models";
 import { useLogCoachAccessStatus } from "@/hooks/use-log-coach-access";
 import { useCoachReview } from "@/hooks/use-coach-review";
@@ -1231,11 +1230,6 @@ export default function LogSessionPage({
               >
                 {rest.seconds > 0 && restControl}
               </LogDateNav>
-              {hasLinkedSheet && logCoachAccess === true && (
-                <div className="flex justify-end">
-                  <CoachSharingButton />
-                </div>
-              )}
 
               {hasUnsupportedLayout && !showSessionBootstrap && (
                 <AppBanner tint="amber" role="status" className="mt-3">

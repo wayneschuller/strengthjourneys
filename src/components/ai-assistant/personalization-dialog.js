@@ -46,7 +46,16 @@ import {
   LOG_COACH_PRIMARY_MODEL_ID,
 } from "@/lib/ai/log-coach-models";
 
-export function PersonalizationDialog({ inputs, surface = "chat" }) {
+/**
+ * Brings its own button, unless `onOpenChange` is given: then the caller opens
+ * it with `open`.
+ */
+export function PersonalizationDialog({
+  inputs,
+  surface = "chat",
+  open,
+  onOpenChange,
+}) {
   const { dataSource } = useUserLiftingData();
   const access = useLogCoachAccessStatus();
   const { sharing, sheetId } = inputs;
@@ -63,24 +72,26 @@ export function PersonalizationDialog({ inputs, surface = "chat" }) {
           ? "Set up AI coaching"
           : "Personalize";
   return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button
-          type="button"
-          // Setting up the coach is the main action until it's done, then the
-          // same button steps back to being a setting.
-          variant={
-            surface !== "coach" ? "outline" : enabled ? "ghost" : "default"
-          }
-          size="sm"
-          className="shrink-0 gap-2"
-          data-copy-exclude
-        >
-          <SlidersHorizontal aria-hidden />
-          {label}
-          {enabled && <Check className="text-primary" aria-hidden />}
-        </Button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {!onOpenChange && (
+        <DialogTrigger asChild>
+          <Button
+            type="button"
+            // Setting up the coach is the main action until it's done, then the
+            // same button steps back to being a setting.
+            variant={
+              surface !== "coach" ? "outline" : enabled ? "ghost" : "default"
+            }
+            size="sm"
+            className="shrink-0 gap-2"
+            data-copy-exclude
+          >
+            <SlidersHorizontal aria-hidden />
+            {label}
+            {enabled && <Check className="text-primary" aria-hidden />}
+          </Button>
+        </DialogTrigger>
+      )}
       <DialogContent className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden rounded-2xl p-0">
         <SharingChoices
           key={sheetId ?? dataSource}

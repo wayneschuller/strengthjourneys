@@ -40,6 +40,7 @@ console.log("Live coach record checks passed");
 
 const {
   coachSharing,
+  defaultCoachChoices,
   liveGoalsOnly,
   nextCoachSheet,
   planTargetsOnly,
@@ -54,6 +55,12 @@ const { buildCoachLiftingSummary } =
 const full = trainingSelection(true);
 const saved = { ...full, coachSheet: "test" };
 assert.equal(coachSharing(null, null, "test").any, false);
+// A coach account that never chose starts on, for the sheet it has open only.
+const starting = defaultCoachChoices("test", null);
+assert.equal(coachSharing(starting, null, "test").automatic, true);
+assert.equal(coachSharing(starting, null, "test").bio, true);
+assert.equal(coachSharing(starting, null, "other").automatic, false);
+assert.equal(defaultCoachChoices("test", false).bio, false);
 assert.equal(coachSharing(full, true, "test").bio, true);
 assert.equal(coachSharing(full, true, "test").automatic, false);
 // Notes go along unless switched off, but never on their own.

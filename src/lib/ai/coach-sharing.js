@@ -45,6 +45,21 @@ export function coachSharing(saved, legacyBio, sheetId) {
 }
 
 /**
+ * What a coach account that has never chosen starts with: everything on, for
+ * the sheet it has open. Only for accounts with the coach. Everyone else's chat
+ * shares nothing until they say so, and any saved choice, "off" included,
+ * always wins over this. An old "keep my profile out" is still respected.
+ */
+export function defaultCoachChoices(sheetId, legacyBio) {
+  return {
+    ...trainingSelection(true),
+    bio: legacyBio !== false,
+    notes: true,
+    coachSheet: sheetKey(sheetId),
+  };
+}
+
+/**
  * The sheet allowed to make automatic coach requests after a save. Saving
  * where that can't be offered (an import preview, or access still unknown)
  * keeps the earlier answer. Sharing less than everything withdraws it.

@@ -75,5 +75,10 @@ export function useSavedCoachSharing() {
       }),
     });
 
-  return [saved, save];
+  // Only a finished read of both copies can say "never chosen": before that,
+  // null may just mean the answer hasn't arrived.
+  const hasNeverChosen =
+    isClient && isConfirmed && data != null && saved == null && remote == null;
+
+  return [saved, save, hasNeverChosen];
 }

@@ -160,7 +160,7 @@ for (const bio of [true, false]) {
 console.log("Profile and weigh-in checks passed");
 
 // Building up to a target, and when an earlier suggestion is spent.
-const { buildUpFact, previousAdvice, standingFact, topSetDoneFact } =
+const { buildUpFact, previousAdvice, standingFact, targetReachedFact } =
   await import("../src/lib/ai/coach-session.js");
 const goal = { nextTopSet: { reps: 2, weight: 165 }, unit: "kg" };
 const at = (reps, weight) => ({ ...double, reps, weight });
@@ -170,10 +170,17 @@ assert.match(buildUpFact(goal, ramp), /85% of the target.*92% is 152.5kg/);
 assert.equal(buildUpFact(null, ramp), "");
 for (const next of [at(2, 165), at(1, 165), at(3, 130), at(1, 140), at(0, 150)])
   assert.equal(buildUpFact(goal, [...ramp, next]), "");
-assert.equal(topSetDoneFact(goal, ramp), "");
-assert.match(topSetDoneFact(goal, [...ramp, at(2, 165)]), /top set is done/);
-const fives = { nextTopSet: { reps: 5, weight: 100 }, unit: "kg" };
-assert.equal(topSetDoneFact(fives, [at(5, 100)]), "");
+assert.equal(targetReachedFact(goal, ramp), "");
+const reached = [...ramp, at(2, 165)];
+assert.match(
+  targetReachedFact(goal, reached),
+  /1 set at it so far and 0 lighter/,
+);
+assert.match(targetReachedFact(goal, reached), /132.5 to 147.5kg/);
+assert.match(
+  targetReachedFact(goal, [...reached, at(2, 165), at(5, 140)]),
+  /2 sets at it so far and 1 lighter set since/,
+);
 const lifter = {
   age: 52,
   sex: "male",

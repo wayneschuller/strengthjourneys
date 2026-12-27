@@ -54,7 +54,9 @@ const QUIET = /^[\s\-–—.]*$/;
 
 // Every line has the same shape, so every call shares one prompt cache: the
 // goal (only when the lift has none), the line and the next set it suggests.
-// The goal is written first so the line and next set build toward it.
+// The goal is written first so the line and next set build toward it, and the
+// lifter's own intention next, which is otherwise forgotten when the note
+// saying it sits on the first set of the day. It is not sent to the page.
 const LINE_SCHEMA = z.object({
   goal: z
     .object({
@@ -65,6 +67,12 @@ const LINE_SCHEMA = z.object({
     .nullable()
     .describe(
       "Only when asked to suggest a goal: a tentative top set to work up to today. Otherwise null.",
+    ),
+  intention: z
+    .string()
+    .nullable()
+    .describe(
+      "What the lifter's notes from today, on any set, say they mean to do with this lift, in a few of their words. Null when no note from today says. Never from another day, a target or earlier advice.",
     ),
   line: z
     .string()

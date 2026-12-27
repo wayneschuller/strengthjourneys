@@ -41,20 +41,36 @@ export function goalFact(goal, sets) {
   return `Earlier AI target: ${reps}@${weight}${goal.unit}${progress}.${goal.coachReason ? " " + goal.coachReason : ""}`;
 }
 
-// A target of this many reps or fewer is one heavy top set, not a weight to
-// repeat for sets across.
-const TOP_SET_MAX_REPS = 3;
-
 /**
- * Says when a heavy top set target has been reached. The mark on the target
- * itself gets lost among the comparisons with last session, which can show
- * fewer sets today and read as work still owed.
+ * What has happened since today's target was reached: how many sets at it and
+ * how many lighter ones after. What comes next is the lifter's call, from
+ * their notes or from what they do, so this only counts. The lighter weights
+ * are worked out here because the model is unreliable at percentages.
  */
-export function topSetDoneFact(goal, sets) {
+export function targetReachedFact(goal, sets) {
   const target = goal?.nextTopSet;
-  if (!target || target.reps > TOP_SET_MAX_REPS) return "";
-  if (!reachedCoachGoal(goal, sets)) return "";
-  return `Today's heavy top set is done: the target of ${target.reps}@${target.weight}${goal.unit} was reached, so no more sets of this lift are owed today, however many there were last session.`;
+  if (!target || !reachedCoachGoal(goal, sets)) return "";
+  const first = sets.findIndex((set) => reachedCoachGoal(goal, [set]));
+  const after = sets.slice(first);
+  const atTarget = after.filter((set) => reachedCoachGoal(goal, [set])).length;
+  const load = (set) => getDisplayWeight(set, goal.unit === "kg").value;
+  const lighter = after.filter(
+    (set) => !isMissedSet(set) && load(set) < target.weight,
+  ).length;
+  const chose = !lighter
+    ? "another set at the same weight"
+    : load(sets.at(-1)) < target.weight
+      ? "a lighter set"
+      : "a set back at the target weight";
+  const since = after.length > 1 ? ` Their latest choice since: ${chose}.` : "";
+  const share = (part) => nearestPlates(target.weight * part, goal.unit);
+  return `Today's target of ${target.reps}@${target.weight}${goal.unit} is reached: ${atTarget} ${atTarget === 1 ? "set" : "sets"} at it so far and ${lighter} lighter ${lighter === 1 ? "set" : "sets"} since. Nothing more is owed today.${since} A drop set at 80 to 90% of it would be ${share(0.8)} to ${share(0.9)}${goal.unit}.`;
+}
+
+// To the nearest pair of the smallest common plates.
+function nearestPlates(weight, unit) {
+  const step = unit === "kg" ? 2.5 : 5;
+  return Math.round(weight / step) * step;
 }
 
 const RATINGS = ["Intermediate", "Advanced", "Elite"];
@@ -125,10 +141,8 @@ export function buildUpFact(goal, sets) {
   const lastLoad = load(last);
   if (!(lastLoad > 0) || lastLoad >= target.weight) return "";
   if (sets.slice(0, -1).some((set) => load(set) >= lastLoad)) return "";
-  // Worked out here: the model is unreliable at percentages. To the nearest
-  // pair of the smallest common plates.
-  const step = goal.unit === "kg" ? 2.5 : 5;
-  const plates = (share) => Math.round((target.weight * share) / step) * step;
+  // Worked out here: the model is unreliable at percentages.
+  const plates = (share) => nearestPlates(target.weight * share, goal.unit);
   return `Still building up to the target: ${last.reps}@${lastLoad}${goal.unit} is the heaviest set so far today and lighter than ${target.reps}@${target.weight}${goal.unit}. The next step up is heavier than ${lastLoad}${goal.unit}. The last set was ${Math.round((lastLoad / target.weight) * 100)}% of the target weight; 80% of it is ${plates(0.8)}${goal.unit} and 92% is ${plates(0.92)}${goal.unit}.`;
 }
 

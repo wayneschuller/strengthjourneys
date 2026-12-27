@@ -77,7 +77,7 @@ import {
   previousAdvice,
   reviewWithCoachContext,
   standingFact,
-  topSetDoneFact,
+  targetReachedFact,
   withCoachContext,
 } from "@/lib/ai/coach-session";
 import {
@@ -1005,7 +1005,7 @@ export default function LogSessionPage({
         [
           goalFact(goal, sets),
           buildUpFact(goal, sets),
-          topSetDoneFact(goal, sets),
+          targetReachedFact(goal, sets),
           standingFact(
             goal,
             sets,

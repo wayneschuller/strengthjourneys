@@ -100,7 +100,7 @@ export default function WarmUpSetsCalculator({ relatedArticles }) {
           images: [
             {
               url: ogImageURL,
-              alt: "Warm up sets calculator listing four warm up sets with the plates for each",
+              alt: "Warm up sets climbing from the empty bar to a top set of 5@225lb, with the plates to load for each",
             },
           ],
           site_name: "Strength Journeys",

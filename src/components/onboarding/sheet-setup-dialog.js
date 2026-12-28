@@ -7,7 +7,8 @@
  * What starts a flow (each is one effect near the bottom of SheetSetupDialog):
  *   auto      signed in, no sheet, setup not dismissed    -> resolve bootstrap
  *   ask       openSheetSetupDialog() from anywhere        -> resolve bootstrap
- *             or switch_sheet, or save an import preview into a new sheet
+ *             or switch_sheet. With an import preview open and no sheet, any
+ *             ask saves the preview.
  *   recover   Google says the linked sheet is gone        -> resolve recovery
  *   resume    back from re-consenting to Drive access     -> the saved action
  *
@@ -27,6 +28,9 @@
  *   or a new device                   the last one linked) -> confirmation
  *   several logs and no last link     choose_sheet -> picker
  *   a returning lifter, none found    recover_returning_user -> fallback_error
+ *   saving a preview, no log yet      no_sheet -> a new sheet holding it
+ *   saving a preview, log found       link_existing -> confirmation, which
+ *                                     offers to merge the preview into it
  *
  * Two things outlive the dialog, both in localStorage: SHEET_SETUP_DISMISSED
  * (closing setup without a sheet stops it opening itself) and the pending
@@ -210,6 +214,17 @@ function toSheetInfo(payload) {
   };
 }
 
+async function sheetHasRows(ssid) {
+  const response = await fetch(
+    `/api/sheet/read?ssid=${encodeURIComponent(ssid)}`,
+  );
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw buildClientFlowError(payload?.error || "Could not check your sheet");
+  }
+  return (payload?.values?.length || 0) > 1;
+}
+
 function buildClientFlowError(message, errorCode = null) {
   const error = new Error(message || "Automatic setup failed");
   error.errorCode = errorCode;
@@ -319,7 +334,11 @@ export function SheetSetupDialog() {
     mutate,
   } = useUserLiftingData();
   const { toast } = useToast();
-  const { merge: mergeImportedPreview } = useImportMerge({
+  const {
+    merge: mergeImportedPreview,
+    isComparisonPending,
+    comparison: importComparison,
+  } = useImportMerge({
     source: "sheet_setup_write",
   });
 
@@ -367,6 +386,8 @@ export function SheetSetupDialog() {
   const flowStartedAtRef = useRef(null);
   const outcomeReportedRef = useRef(false);
   const onboardingFlowTokenRef = useRef(null);
+  // A sheet made for a preview whose sets have not reached it yet.
+  const unfilledSheetRef = useRef(null);
   // What the last resolve was asked, so Retry asks the same thing again.
   const lastResolveRequestRef = useRef(null);
   const dialogCopy = getSheetDialogCopy({
@@ -670,6 +691,112 @@ export function SheetSetupDialog() {
     [enrichCandidateSheets],
   );
 
+  // Puts the preview into a sheet of its own. Only for a lifter with no log to
+  // merge into: savePreview below looks for one first.
+  const createSheetFromPreview = useCallback(async () => {
+    if (!parsedData || parsedData.length === 0) return;
+
+    setDialogAction(PENDING_SHEET_ACTIONS.CREATE_SHEET_FROM_IMPORT);
+    setProvisionError(null);
+    setIsProvisionActionLoading(true);
+    setOpen(true);
+    setFlowIntent("bootstrap");
+    setOnboardingState("linking_or_creating");
+    setSheetDiscoveryStatusMessage(
+      "Saving your preview into a new lifting log.",
+    );
+
+    try {
+      // A retry fills the sheet the failed try made, so trying again never
+      // leaves a trail of empty sheets in the lifter's Drive.
+      const unfilled = unfilledSheetRef.current;
+      const isRetry = unfilled?.entries === parsedData;
+      let linkPayload = isRetry ? unfilled.linkPayload : null;
+      if (!linkPayload) {
+        const linkRes = await fetch("/api/sheet/link", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            intent: "bootstrap",
+            mode: "create_blank",
+            importedFileName,
+          }),
+        });
+        linkPayload = await linkRes.json().catch(() => ({}));
+        if (!linkRes.ok || !linkPayload?.ssid) {
+          throw buildClientFlowError(
+            linkPayload?.error || "Failed to create Google Sheet",
+            linkPayload?.errorCode || null,
+          );
+        }
+        unfilledSheetRef.current = { entries: parsedData, linkPayload };
+      }
+
+      // The first try may have been saved with only its answer lost, and a
+      // second write would double every set.
+      const isAlreadySaved = isRetry && (await sheetHasRows(linkPayload.ssid));
+      if (!isAlreadySaved) {
+        await importWriter.writeWholeImport({
+          ssid: linkPayload.ssid,
+          entries: parsedData,
+          bodyweights: importedBodyweightEntries ?? [],
+          formatId: importedFormatId,
+          formatName: importedFormatName,
+          source: "sheet_setup_write",
+        });
+      }
+      unfilledSheetRef.current = null;
+      selectSheet(linkPayload.ssid, toSheetInfo(linkPayload));
+      clearImportedData();
+      mutate();
+      clearPendingSheetAction();
+
+      toast({
+        title: "Google Sheet created!",
+        description: `Your ${parsedData.length.toLocaleString()} ${parsedData.length === 1 ? "set is" : "sets are"} saved in your new Strength Journeys sheet.`,
+      });
+
+      // Before the reset, which forgets the flow token this needs.
+      reportOutcome("onboarding-success", {
+        intent: "bootstrap",
+        resultAction: "create_from_import",
+        reason: "preview_save",
+        ssid: linkPayload.ssid,
+        sheetName: linkPayload.name || null,
+        hadLocalSheetBefore,
+      });
+      setOpen(false);
+      resetUiState();
+      if (router.pathname !== "/") {
+        void router.replace("/");
+      }
+    } catch (error) {
+      handleActionFailure({
+        error,
+        fallbackMessage: "Failed to create Google Sheet",
+        actionType: PENDING_SHEET_ACTIONS.CREATE_SHEET_FROM_IMPORT,
+        intent: "bootstrap",
+      });
+    } finally {
+      setIsProvisionActionLoading(false);
+    }
+  }, [
+    clearImportedData,
+    handleActionFailure,
+    hadLocalSheetBefore,
+    importedBodyweightEntries,
+    importedFileName,
+    importedFormatId,
+    importedFormatName,
+    mutate,
+    parsedData,
+    reportOutcome,
+    resetUiState,
+    router,
+    selectSheet,
+    toast,
+  ]);
+
   const handleResolvedAction = useCallback(
     (payload, intent) => {
       if (payload?.action === "choose_sheet") {
@@ -684,6 +811,11 @@ export function SheetSetupDialog() {
             : null,
         });
         return;
+      }
+
+      if (payload?.action === "no_sheet") {
+        clearPendingSheetAction();
+        return createSheetFromPreview();
       }
 
       if (payload?.action === "recover_returning_user") {
@@ -706,7 +838,9 @@ export function SheetSetupDialog() {
         clearPendingSheetAction();
         const nextSheetInfo = toSheetInfo(payload);
 
-        if (dataSource === "import") {
+        // Only the chooser for switching warns that a preview is forgotten.
+        // Everywhere else it stays, ready to merge into the linked sheet.
+        if (dataSource === "import" && intent === "switch_sheet") {
           clearImportedData();
         }
         if (
@@ -727,7 +861,6 @@ export function SheetSetupDialog() {
           // The auto-close effect won't fire when the ssid hasn't changed
           // (e.g. user re-picked the same sheet).
           setOpen(false);
-          resetUiState();
         }
         if (
           payload?.action === "create_new_user_sheet" &&
@@ -743,9 +876,12 @@ export function SheetSetupDialog() {
           sheetName: payload?.name || null,
           hadLocalSheetBefore,
         });
+        // Last, because it forgets the flow token the report needs.
+        if (!shouldShowConfirmation(payload)) resetUiState();
       }
     },
     [
+      createSheetFromPreview,
       hadLocalSheetBefore,
       reportOutcome,
       resetUiState,
@@ -762,7 +898,12 @@ export function SheetSetupDialog() {
       intent,
       hadLocalBefore = false,
       skipAutoLinkSsid = null,
+      isSavingPreview = false,
     } = {}) => {
+      const actionType = isSavingPreview
+        ? PENDING_SHEET_ACTIONS.CREATE_SHEET_FROM_IMPORT
+        : PENDING_SHEET_ACTIONS.BOOTSTRAP_PROVISION;
+      setDialogAction(actionType);
       dialogInitialSsidRef.current = sheetInfo?.ssid || null;
       flowStartedAtRef.current = Date.now();
       outcomeReportedRef.current = false;
@@ -792,6 +933,7 @@ export function SheetSetupDialog() {
             intent: intent || "bootstrap",
             hadLocalSheetBefore: Boolean(hadLocalBefore),
             ...(skipAutoLinkSsid ? { skipAutoLinkSsid } : {}),
+            ...(isSavingPreview ? { createIfNone: false } : {}),
           }),
         });
         const payload = await response.json().catch(() => ({}));
@@ -804,16 +946,16 @@ export function SheetSetupDialog() {
             payload?.errorCode || null,
           );
         }
-        handleResolvedAction(payload, intent || "bootstrap");
+        // Awaited because saving a preview carries on into making its sheet.
+        await handleResolvedAction(payload, intent || "bootstrap");
       } catch (error) {
         handleActionFailure({
           error,
           fallbackMessage: "Automatic setup failed",
-          actionType: PENDING_SHEET_ACTIONS.BOOTSTRAP_PROVISION,
+          actionType,
           intent: intent || "bootstrap",
         });
         setIsCandidateEnrichmentLoading(false);
-        provisioningStartedRef.current = false;
         reportOutcome("onboarding-failed", {
           intent: intent || "bootstrap",
           state: "resolve_failed",
@@ -827,6 +969,21 @@ export function SheetSetupDialog() {
     },
     [handleActionFailure, handleResolvedAction, reportOutcome, sheetInfo?.ssid],
   );
+
+  // Save an import preview. Ask first whether this lifter already has a log:
+  // one on a new phone should add to it, not start a second beside it.
+  const savePreview = useCallback(() => {
+    if (!parsedData || parsedData.length === 0) return;
+    if (unfilledSheetRef.current?.entries === parsedData) {
+      void createSheetFromPreview();
+      return;
+    }
+    void resolveSheetFlow({
+      intent: "bootstrap",
+      hadLocalBefore: Boolean(sheetInfo?.ssid),
+      isSavingPreview: true,
+    });
+  }, [createSheetFromPreview, parsedData, resolveSheetFlow, sheetInfo?.ssid]);
 
   const runLinkAction = useCallback(
     async ({ mode, selectedSsid = null, intent = flowIntent } = {}) => {
@@ -910,108 +1067,6 @@ export function SheetSetupDialog() {
       setIsProvisionActionLoading(false);
     }
   }, [mergeImportedPreview, resetUiState]);
-
-  const handleCreateSheetFromImportedPreview = useCallback(
-    async ({ resumeAfterReauth = false } = {}) => {
-      if (!parsedData || parsedData.length === 0) return;
-
-      // Rare recovery rail: imported preview normally saves in one step. We
-      // only persist a resumable action if Google tells us the session is
-      // missing Drive scope and the user needs to re-consent.
-      clearPendingSheetAction();
-      setDialogAction(PENDING_SHEET_ACTIONS.CREATE_SHEET_FROM_IMPORT);
-      setProvisionError(null);
-      setIsProvisionActionLoading(true);
-      setOpen(true);
-      setFlowIntent("bootstrap");
-      setOnboardingState("linking_or_creating");
-      setSheetDiscoveryStatusMessage(
-        "Saving your preview into a new lifting log.",
-      );
-      setLoadingQuip(pickRandomSheetSetupQuip());
-
-      try {
-        const linkRes = await fetch("/api/sheet/link", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            intent: "bootstrap",
-            mode: "create_blank",
-            importedFileName,
-          }),
-        });
-        const linkPayload = await linkRes.json().catch(() => ({}));
-        if (linkPayload?.onboardingFlowToken) {
-          onboardingFlowTokenRef.current = linkPayload.onboardingFlowToken;
-        }
-        if (!linkRes.ok || !linkPayload?.ssid) {
-          throw buildClientFlowError(
-            linkPayload?.error || "Failed to create Google Sheet",
-            linkPayload?.errorCode || null,
-          );
-        }
-
-        const importedEntries = parsedData;
-        const payload = await importWriter.writeWholeImport({
-          ssid: linkPayload.ssid,
-          entries: importedEntries,
-          bodyweights: importedBodyweightEntries ?? [],
-          formatId: importedFormatId,
-          formatName: importedFormatName,
-          source: "sheet_setup_write",
-        });
-        selectSheet(linkPayload.ssid, toSheetInfo(linkPayload));
-        clearImportedData();
-        mutate();
-        clearPendingSheetAction();
-
-        toast({
-          title: "Google Sheet created!",
-          description: `Imported ${payload.insertedRows} entries into your new Strength Journeys sheet.`,
-        });
-
-        setOpen(false);
-        resetUiState();
-        if (router.pathname !== "/") {
-          void router.replace("/");
-        }
-
-        reportOutcome("onboarding-success", {
-          intent: "bootstrap",
-          resultAction: "create_from_import",
-          reason: resumeAfterReauth ? "scope_reauth_resume" : "preview_save",
-          ssid: linkPayload.ssid,
-          sheetName: linkPayload.name || null,
-          hadLocalSheetBefore,
-        });
-      } catch (error) {
-        handleActionFailure({
-          error,
-          fallbackMessage: "Failed to create Google Sheet",
-          actionType: PENDING_SHEET_ACTIONS.CREATE_SHEET_FROM_IMPORT,
-          intent: "bootstrap",
-        });
-      } finally {
-        setIsProvisionActionLoading(false);
-      }
-    },
-    [
-      clearImportedData,
-      handleActionFailure,
-      hadLocalSheetBefore,
-      importedBodyweightEntries,
-      importedFileName,
-      importedFormatId,
-      importedFormatName,
-      mutate,
-      parsedData,
-      reportOutcome,
-      resetUiState,
-      router,
-      selectSheet,
-      toast,
-    ],
-  );
 
   const disconnectCurrentSheet = useCallback(async () => {
     setProvisionError(null);
@@ -1157,16 +1212,19 @@ export function SheetSetupDialog() {
     if (!pendingAction?.type) return;
     if (open) return;
     if (isProvisionActionLoading) return;
+    // One turn only. Left in place it would start setup again whenever the
+    // dialog steps aside, such as for the Drive picker.
+    clearPendingSheetAction();
 
     provisioningStartedRef.current = true;
     flowStartedAtRef.current = Date.now();
     outcomeReportedRef.current = false;
 
     if (
-      pendingAction.type === PENDING_SHEET_ACTIONS.CREATE_SHEET_FROM_IMPORT &&
-      dataSource === "import"
+      dataSource === "import" &&
+      (pendingAction.intent || "bootstrap") === "bootstrap"
     ) {
-      void handleCreateSheetFromImportedPreview({ resumeAfterReauth: true });
+      savePreview();
       return;
     }
 
@@ -1178,7 +1236,7 @@ export function SheetSetupDialog() {
     });
   }, [
     authStatus,
-    handleCreateSheetFromImportedPreview,
+    savePreview,
     dataSource,
     isProvisionActionLoading,
     open,
@@ -1197,11 +1255,14 @@ export function SheetSetupDialog() {
       flowStartedAtRef.current = Date.now();
       outcomeReportedRef.current = false;
 
+      // Without a sheet, setting one up during a preview means saving it,
+      // whichever button asked.
       if (
-        requestedAction === PENDING_SHEET_ACTIONS.CREATE_SHEET_FROM_IMPORT &&
-        dataSource === "import"
+        dataSource === "import" &&
+        (requestedAction === PENDING_SHEET_ACTIONS.CREATE_SHEET_FROM_IMPORT ||
+          (requestedIntent !== "switch_sheet" && !sheetInfo?.ssid))
       ) {
-        void handleCreateSheetFromImportedPreview();
+        savePreview();
         return;
       }
 
@@ -1215,13 +1276,7 @@ export function SheetSetupDialog() {
     return () => {
       window.removeEventListener(OPEN_SHEET_SETUP_EVENT, handleOpenSheetSetup);
     };
-  }, [
-    authStatus,
-    handleCreateSheetFromImportedPreview,
-    dataSource,
-    resolveSheetFlow,
-    sheetInfo?.ssid,
-  ]);
+  }, [authStatus, savePreview, dataSource, resolveSheetFlow, sheetInfo?.ssid]);
 
   // Trigger "recover": Google says the linked sheet is gone.
   useEffect(() => {
@@ -1354,7 +1409,11 @@ export function SheetSetupDialog() {
                       currentSsid={sheetInfo?.ssid || null}
                       currentSheetInfo={sheetInfo}
                       recommendedId={recommendedCandidateId}
-                      showImportedPreviewWarning={dataSource === "import"}
+                      errorMessage={provisionError}
+                      isImportPreview={dataSource === "import"}
+                      showImportedPreviewWarning={
+                        dataSource === "import" && flowIntent === "switch_sheet"
+                      }
                       importedPreviewEntryCount={parsedData?.length || 0}
                       importedPreviewFileName={importedFileName || ""}
                       openPicker={openPicker}
@@ -1373,9 +1432,16 @@ export function SheetSetupDialog() {
                           selectedSsid: ssid,
                         })
                       }
-                      onCreateBlank={() =>
-                        runLinkAction({ mode: "create_blank" })
-                      }
+                      onCreateBlank={() => {
+                        if (
+                          dataSource === "import" &&
+                          flowIntent !== "switch_sheet"
+                        ) {
+                          void createSheetFromPreview();
+                          return;
+                        }
+                        void runLinkAction({ mode: "create_blank" });
+                      }}
                       onImportFromApp={() => {
                         // The import page previews the file first, then
                         // merges it into the linked sheet or saves a new one.
@@ -1403,7 +1469,7 @@ export function SheetSetupDialog() {
                             PENDING_SHEET_ACTIONS.CREATE_SHEET_FROM_IMPORT &&
                           dataSource === "import"
                         ) {
-                          void handleCreateSheetFromImportedPreview();
+                          savePreview();
                           return;
                         }
                         void resolveSheetFlow(
@@ -1413,6 +1479,13 @@ export function SheetSetupDialog() {
                           },
                         );
                       }}
+                      // A lifter whose old log cannot be found still gets
+                      // to keep what they brought.
+                      onSaveToNewSheet={
+                        dataSource === "import" && flowIntent !== "switch_sheet"
+                          ? () => void createSheetFromPreview()
+                          : null
+                      }
                       isWorking={isProvisionActionLoading}
                       errorMessage={provisionError}
                     />
@@ -1421,12 +1494,7 @@ export function SheetSetupDialog() {
                     <ScopeRepairPanel
                       errorMessage={provisionError}
                       callbackUrl={router.asPath}
-                      onDismiss={() => {
-                        clearPendingSheetAction();
-                        setOpen(false);
-                        resetUiState();
-                        provisioningStartedRef.current = false;
-                      }}
+                      onDismiss={closeDialog}
                       onBeforeReauth={() => {
                         // Rare recovery rail only: remember the interrupted save so
                         // the dialog can resume it after Google re-consent returns.
@@ -1451,6 +1519,17 @@ export function SheetSetupDialog() {
                         session?.hasDriveAccess === true &&
                         flowIntent === "bootstrap" &&
                         sheetInfo?.ssid === createdSheetInfo?.ssid
+                      }
+                      previewMerge={
+                        dataSource === "import" && flowIntent !== "switch_sheet"
+                          ? {
+                              count: parsedData?.length || 0,
+                              newCount: importComparison?.newEntriesCount ?? 0,
+                              isChecking: isComparisonPending,
+                              isWorking: isProvisionActionLoading,
+                              onMerge: handleMergeImportedIntoCurrentSheet,
+                            }
+                          : null
                       }
                       onGoToDashboard={goToDashboard}
                     />
@@ -1561,6 +1640,7 @@ function FallbackConnectPanel({
   intent,
   openPicker,
   onRetry,
+  onSaveToNewSheet,
   isWorking,
   errorMessage,
 }) {
@@ -1603,6 +1683,15 @@ function FallbackConnectPanel({
           <FolderOpen className="h-4 w-4" />
           Set up from Google Drive
         </Button>
+        {onSaveToNewSheet && (
+          <Button
+            variant="outline"
+            onClick={onSaveToNewSheet}
+            disabled={isWorking}
+          >
+            Save to a new sheet
+          </Button>
+        )}
       </CardContent>
     </Card>
   );
@@ -1687,12 +1776,42 @@ function ScopeRepairPanel({
   );
 }
 
+// The lifter came to save a preview and already had a log. Merging is one press
+// but never automatic: it writes into years of their own training.
+function PreviewMergeCard({ count, newCount, isChecking, isWorking, onMerge }) {
+  const hasNew = isChecking || newCount > 0;
+  const sets = (n) => `${n.toLocaleString()} ${n === 1 ? "set" : "sets"}`;
+  return (
+    <div className="border-primary/30 bg-primary/5 mx-auto flex w-full max-w-2xl flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between">
+      <p className="text-sm leading-relaxed" aria-live="polite">
+        <span className="font-semibold">We found your lifting log.</span>{" "}
+        {hasNew
+          ? `Add the ${sets(isChecking ? count : newCount)} from your preview to it?`
+          : `Everything in your preview is already in it.`}
+      </p>
+      {hasNew && (
+        <Button
+          className="shrink-0 gap-2"
+          disabled={isChecking || isWorking}
+          onClick={onMerge}
+        >
+          {(isChecking || isWorking) && (
+            <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden />
+          )}
+          {isChecking ? "Checking your log" : "Add to My Log"}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 function CreatedSheetPanel({
   sheetInfo,
   reason,
   wasCreated,
   intent,
   offerSharing,
+  previewMerge,
   onGoToDashboard,
 }) {
   const sheetUrl = getSheetUrl(sheetInfo?.ssid, sheetInfo?.url);
@@ -1765,6 +1884,7 @@ function CreatedSheetPanel({
           {sheetCard}
         </div>
       </motion.div>
+      {previewMerge ? <PreviewMergeCard {...previewMerge} /> : null}
       <p className="text-foreground/80 text-center text-sm font-medium italic">
         {subtitleText}
       </p>
@@ -1806,7 +1926,12 @@ function CreatedSheetPanel({
       ) : null}
       <div className="flex flex-wrap items-center justify-center gap-3">
         {offerSharing && <CoachSharingButton onboarding />}
-        <Button size="lg" className="gap-2 shadow-sm" onClick={onGoToDashboard}>
+        <Button
+          size="lg"
+          variant={previewMerge ? "outline" : "default"}
+          className="gap-2 shadow-sm"
+          onClick={onGoToDashboard}
+        >
           Go to Home Dashboard
           <ArrowRight className="h-4 w-4" />
         </Button>

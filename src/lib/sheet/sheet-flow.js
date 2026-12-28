@@ -38,6 +38,11 @@ const VALID_LINK_MODES = new Set(["select_existing", "create_blank"]);
 const isDevEnv =
   process.env.NEXT_PUBLIC_STRENGTH_JOURNEYS_ENV === "development";
 
+const GOOGLE_SIGN_IN_EXPIRED =
+  "Your Google sign-in has expired. Sign out, then sign in again to continue.";
+const GOOGLE_NOT_ANSWERING =
+  "Google Drive didn't answer just now. Try again in a moment.";
+
 export function normalizeIntent(value) {
   return VALID_INTENTS.has(value) ? value : "bootstrap";
 }
@@ -327,7 +332,11 @@ export async function listRecentSpreadsheetCandidates(headers) {
       const message = body?.error?.message || "Drive access denied";
       throw new Error(message);
     }
-    return [];
+    // Never answer "no sheets" for a Drive that did not answer: the caller
+    // would take a lifter with years of training for a new one.
+    throw new Error(
+      response.status === 401 ? GOOGLE_SIGN_IN_EXPIRED : GOOGLE_NOT_ANSWERING,
+    );
   }
 
   const json = await response.json().catch(() => ({}));
@@ -705,6 +714,7 @@ export async function discoverValidCandidates(headers, debug) {
   );
 
   const validCandidates = [];
+  let hasUncheckedSheet = false;
   settled.forEach((result, index) => {
     const candidate = checkable[index];
     if (result.status === "rejected") {
@@ -728,6 +738,13 @@ export async function discoverValidCandidates(headers, debug) {
       headerCount: headerInfo.headerCount,
       sampleHeaders: headerInfo.sampleHeaders,
     });
+    if (
+      result.status === "rejected" ||
+      headerInfo.status === 429 ||
+      headerInfo.status >= 500
+    ) {
+      hasUncheckedSheet = true;
+    }
     if (headerInfo.valid) {
       validCandidates.push({
         ...candidate,
@@ -740,6 +757,10 @@ export async function discoverValidCandidates(headers, debug) {
       });
     }
   });
+  // "None found" is only true if every sheet was really looked at.
+  if (validCandidates.length === 0 && hasUncheckedSheet) {
+    throw new Error(GOOGLE_NOT_ANSWERING);
+  }
   return validCandidates;
 }
 

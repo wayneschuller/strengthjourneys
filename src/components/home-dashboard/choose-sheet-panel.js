@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { LiftArtwork } from "@/components/lift-artwork";
 import {
+  AlertTriangle,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -231,6 +232,8 @@ export function ChooseSheetPanel({
   currentSsid = null,
   currentSheetInfo = null,
   recommendedId = null,
+  errorMessage = null,
+  isImportPreview = false,
   showImportedPreviewWarning = false,
   importedPreviewEntryCount = 0,
   importedPreviewFileName = "",
@@ -297,6 +300,19 @@ export function ChooseSheetPanel({
         <div className="text-muted-foreground flex items-center gap-2 text-sm">
           <LoaderCircle className="h-4 w-4 animate-spin" />
           <span>{statusMessage}</span>
+        </div>
+      )}
+
+      {errorMessage && (
+        <div
+          role="alert"
+          className="border-destructive/40 bg-destructive/5 flex items-start gap-2 rounded-lg border px-4 py-3 text-sm"
+        >
+          <AlertTriangle
+            className="text-destructive mt-0.5 h-4 w-4 shrink-0"
+            aria-hidden
+          />
+          <p>{errorMessage}</p>
         </div>
       )}
 
@@ -420,7 +436,7 @@ export function ChooseSheetPanel({
         isWorking={isWorking}
         onCreateBlank={onCreateBlank}
         // A preview is already open: its banner is where that import goes.
-        onImportFromApp={showImportedPreviewWarning ? null : onImportFromApp}
+        onImportFromApp={isImportPreview ? null : onImportFromApp}
       />
 
       {otherCandidates.length > 0 && (

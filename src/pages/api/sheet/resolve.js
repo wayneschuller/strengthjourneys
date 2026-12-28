@@ -20,6 +20,7 @@ import {
   respondLinkExisting,
   respondRecoverReturningUser,
   scoreAndSortCandidates,
+  withDebug,
 } from "@/lib/sheet/sheet-flow";
 import { promptDeveloper } from "@/pages/api/auth/[...nextauth]";
 
@@ -47,6 +48,9 @@ import { promptDeveloper } from "@/pages/api/auth/[...nextauth]";
 //   intent: "bootstrap" | "recovery" | "switch_sheet",
 //   hadLocalSheetBefore?: boolean, // this browser held a linked sheet
 //   skipAutoLinkSsid?: string,     // a sheet that must not be linked unasked
+//   createIfNone?: boolean,        // false: say no_sheet where a new sheet
+//                                  // would be made, for a client about to make
+//                                  // one that holds an import
 // }
 //
 // Returns one of (the sheet's fields sit beside `action`, see sheet-flow.js):
@@ -58,6 +62,8 @@ import { promptDeveloper } from "@/pages/api/auth/[...nextauth]";
 //       reprovision_after_missing_sheet
 //   { action: "choose_sheet", intent, candidates, recommendedId }
 //       show the picker
+//   { action: "no_sheet" }
+//       nothing to link, and the client asked to make the new sheet itself
 //   { action: "recover_returning_user", reason: "no_match" }
 //       a returning lifter and nothing to link; the client offers a retry and
 //       the Drive picker
@@ -122,6 +128,7 @@ export default async function handler(req, res) {
     typeof req.body?.skipAutoLinkSsid === "string"
       ? req.body.skipAutoLinkSsid
       : null;
+  const createIfNone = req.body?.createIfNone !== false;
   const debug = createDebug(intent, "discover");
   const sheetName = buildSheetName(base.session.user.name);
   let onboardingFlowToken = null;
@@ -260,7 +267,21 @@ export default async function handler(req, res) {
       });
     }
 
+    const respondNoSheet = () => {
+      debug.path.push("resolve:no_sheet");
+      return res.status(200).json(
+        withDebug(
+          {
+            action: "no_sheet",
+            ...(onboardingFlowToken ? { onboardingFlowToken } : {}),
+          },
+          debug,
+        ),
+      );
+    };
+
     if (intent === "bootstrap" && lifecycle.isTrueNewUser) {
+      if (!createIfNone) return respondNoSheet();
       debug.path.push("resolve:true_new_user:create_bootstrap");
       devLog("[sheet/resolve] resolve:action create_new_user_sheet", {
         sheetName,
@@ -325,6 +346,7 @@ export default async function handler(req, res) {
         ["missing", "trashed"].includes(priorSheetCheck.state) ||
         (priorSheetCheck.state === "unknown" && !previousProvisionedSheetId)
       ) {
+        if (!createIfNone) return respondNoSheet();
         debug.path.push("resolve:returning_missing_sheet:reprovision");
         devLog("[sheet/resolve] resolve:action reprovision_missing_sheet", {
           previousProvisionedSheetId,

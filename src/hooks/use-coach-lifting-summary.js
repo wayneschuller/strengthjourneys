@@ -1,6 +1,7 @@
 // Chat, plans and live coaching share one selection. Older chat settings
 // predate automatic requests and never authorize them on their own.
-// A coach account that has never chosen starts with coaching on.
+// A coach account that has never chosen starts with coaching on, except on a
+// sheet it has just set up: there onboarding asks, and it stays off until a yes.
 import { useMemo } from "react";
 import { useReadLocalStorage } from "usehooks-ts";
 
@@ -25,7 +26,13 @@ export function useCoachSharing() {
   // Save the switches together so automatic requests never see half a change.
   const [saved, saveSharing, hasNeverChosen] = useSavedCoachSharing();
   const sheetId = dataSource === "sheet" ? sheetInfo?.ssid : null;
-  const isDefaultOn = Boolean(hasCoach && hasNeverChosen && sheetId);
+  const questionSheet = useReadLocalStorage(
+    LOCAL_STORAGE_KEYS.COACH_QUESTION_SHEET,
+    { initializeWithValue: false },
+  );
+  const isUndecided = Boolean(hasCoach && hasNeverChosen && sheetId);
+  const isCoachQuestionOpen = isUndecided && questionSheet === sheetId;
+  const isDefaultOn = isUndecided && !isCoachQuestionOpen;
   const sharing = useMemo(
     () =>
       coachSharing(
@@ -40,7 +47,7 @@ export function useCoachSharing() {
     saveSharing,
     sheetId,
     hasCoach,
-    hasSavedSharing: isDefaultOn || saved != null || legacyBio != null,
+    isCoachQuestionOpen,
   };
 }
 
@@ -60,7 +67,7 @@ export function useCoachLiftingSummaryInputs({ today }) {
   } = useUserLiftingData();
   const { isMetric, sex, bodyweightSeries, age, bodyWeight, standards } =
     useAthleteBio();
-  const { sharing, saveSharing, sheetId, hasSavedSharing } = useCoachSharing();
+  const { sharing, saveSharing, sheetId } = useCoachSharing();
   const athleteHeightCm = useReadLocalStorage(
     LOCAL_STORAGE_KEYS.ATHLETE_HEIGHT,
     { initializeWithValue: false },
@@ -87,7 +94,6 @@ export function useCoachLiftingSummaryInputs({ today }) {
       sharing,
       saveSharing,
       sheetId,
-      hasSavedSharing,
       athleteHeightCm,
       e1rmFormula,
       today,
@@ -108,7 +114,6 @@ export function useCoachLiftingSummaryInputs({ today }) {
       sharing,
       saveSharing,
       sheetId,
-      hasSavedSharing,
       athleteHeightCm,
       e1rmFormula,
       today,

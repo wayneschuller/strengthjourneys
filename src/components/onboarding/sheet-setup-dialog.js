@@ -49,7 +49,7 @@ import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { useImportSaveStory } from "@/hooks/use-import-save-story";
 import { handleOpenFilePicker } from "@/lib/sheet/handle-open-picker";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
-import { CoachSharingButton } from "@/components/ai-assistant/coach-sharing-button";
+import { CoachSetupPrompt } from "@/components/ai-assistant/coach-sharing-button";
 import { useLocalStorage } from "usehooks-ts";
 import { OPEN_SHEET_SETUP_EVENT } from "@/lib/sheet/open-sheet-setup";
 import {
@@ -355,6 +355,11 @@ export function SheetSetupDialog() {
     LOCAL_STORAGE_KEYS.SHEET_SETUP_DISMISSED,
     false,
     { initializeWithValue: true },
+  );
+  const [, setCoachQuestionSheet] = useLocalStorage(
+    LOCAL_STORAGE_KEYS.COACH_QUESTION_SHEET,
+    null,
+    { initializeWithValue: false },
   );
   const [onboardingState, setOnboardingState] = useState("idle");
   const [provisionError, setProvisionError] = useState(null);
@@ -748,6 +753,7 @@ export function SheetSetupDialog() {
         });
       }
       unfilledSheetRef.current = null;
+      setCoachQuestionSheet(linkPayload.ssid);
       selectSheet(linkPayload.ssid, toSheetInfo(linkPayload));
       clearImportedData();
       mutate();
@@ -796,6 +802,7 @@ export function SheetSetupDialog() {
     resetUiState,
     router,
     selectSheet,
+    setCoachQuestionSheet,
     toast,
   ]);
 
@@ -851,6 +858,8 @@ export function SheetSetupDialog() {
         ) {
           window.sessionStorage.setItem(FORCE_SHEET_SYNC_TOAST_KEY, "true");
         }
+        // Before the sheet opens, so nothing reaches the coach unasked.
+        if (intent === "bootstrap") setCoachQuestionSheet(payload.ssid);
         selectSheet(payload.ssid, nextSheetInfo);
         if (shouldShowConfirmation(payload)) {
           setCreatedSheetInfo(nextSheetInfo);
@@ -884,6 +893,7 @@ export function SheetSetupDialog() {
     },
     [
       createSheetFromPreview,
+      setCoachQuestionSheet,
       hadLocalSheetBefore,
       reportOutcome,
       resetUiState,
@@ -1517,7 +1527,7 @@ export function SheetSetupDialog() {
                       reason={createdSheetReason}
                       wasCreated={createdSheetIsNew}
                       intent={flowIntent}
-                      offerSharing={
+                      offerCoaching={
                         session?.hasDriveAccess === true &&
                         flowIntent === "bootstrap" &&
                         sheetInfo?.ssid === createdSheetInfo?.ssid
@@ -1796,7 +1806,7 @@ function CreatedSheetPanel({
   reason,
   wasCreated,
   intent,
-  offerSharing,
+  offerCoaching,
   previewMerge,
   onGoToDashboard,
 }) {
@@ -1871,6 +1881,11 @@ function CreatedSheetPanel({
         </div>
       </motion.div>
       {previewMerge ? <PreviewMergeCard {...previewMerge} /> : null}
+      {offerCoaching ? (
+        <div className="mx-auto w-full max-w-2xl empty:hidden">
+          <CoachSetupPrompt />
+        </div>
+      ) : null}
       <p className="text-foreground/80 text-center text-sm font-medium italic">
         {subtitleText}
       </p>
@@ -1911,7 +1926,6 @@ function CreatedSheetPanel({
         </div>
       ) : null}
       <div className="flex flex-wrap items-center justify-center gap-3">
-        {offerSharing && <CoachSharingButton onboarding />}
         <Button
           size="lg"
           variant={previewMerge ? "outline" : "default"}

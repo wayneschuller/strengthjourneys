@@ -1222,7 +1222,8 @@ function EarlyWeekCard({
             nextLiftPlan={dataSource === "sheet" ? nextLiftPlan : null}
           />
         </div>
-        {/* A brand-new log keeps its attention on the first lift. */}
+        {/* A brand-new log keeps its attention on the first lift; setup has
+            already asked about coaching. */}
         {dashboardStage !== "starter_sample" && (
           <div className="mt-4 w-full empty:hidden">
             <CoachSetupPrompt />

@@ -63,14 +63,11 @@ export function PersonalizationDialog({
     surface === "coach"
       ? sharing.automatic
       : dataSource !== "demo" && (sharing.any || sharing.bio);
-  const label =
-    surface === "onboarding"
-      ? "Would you like AI coaching?"
-      : enabled
-        ? "AI coaching"
-        : surface === "coach"
-          ? "Set up AI coaching"
-          : "Personalize";
+  const label = enabled
+    ? "AI coaching"
+    : surface === "coach"
+      ? "Set up AI coaching"
+      : "Personalize";
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {!onOpenChange && (

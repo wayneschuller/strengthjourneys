@@ -1,4 +1,5 @@
 // Keep the summary preview and profile editor out of the regular dashboard bundle.
+import { useState } from "react";
 import dynamic from "next/dynamic";
 import { useIsClient } from "usehooks-ts";
 import { useLogCoachAccess } from "@/hooks/use-log-coach-access";
@@ -15,6 +16,19 @@ const SharingDialog = dynamic(() =>
     (m) => m.PersonalizationDialog,
   ),
 );
+
+const LazyCoachDataDialog = dynamic(() =>
+  import("@/components/ai-assistant/personalization-dialog").then(
+    (m) => m.CoachDataDialog,
+  ),
+);
+
+function CoachDataDialog(props) {
+  const inputs = useCoachLiftingSummaryInputs({
+    today: formatDateToYmdLocal(new Date()),
+  });
+  return <LazyCoachDataDialog inputs={inputs} {...props} />;
+}
 
 function CoachSharingButton() {
   const inputs = useCoachLiftingSummaryInputs({
@@ -44,6 +58,7 @@ export function CoachSharingDialog({ open, onOpenChange }) {
  * who turned coaching off is left alone; the profile menu turns it back on.
  */
 export function CoachSetupPrompt() {
+  const [isDataOpen, setIsDataOpen] = useState(false);
   const access = useLogCoachAccess();
   // The saved choice is read after mount. Wait for it, so an athlete who is
   // already set up never sees the question flash past.
@@ -85,9 +100,16 @@ export function CoachSetupPrompt() {
         </p>
         {isCoachQuestionOpen && (
           <p className="text-muted-foreground text-sm leading-relaxed">
-            If you say yes, your lifts, notes and profile (age, sex, height and
-            bodyweight) go to an AI model to write it. Change your mind anytime
-            under AI Coaching in your profile menu.
+            This sends your training data (lifts, notes and profile) to our
+            server, which passes it to an AI model.{" "}
+            <button
+              type="button"
+              className="text-foreground hover:text-primary font-medium underline underline-offset-4"
+              onClick={() => setIsDataOpen(true)}
+            >
+              See exactly what is sent
+            </button>
+            . Change your mind anytime under AI Coaching in your profile menu.
           </p>
         )}
       </div>
@@ -103,6 +125,7 @@ export function CoachSetupPrompt() {
       ) : (
         <CoachSharingButton />
       )}
+      {isDataOpen && <CoachDataDialog open onOpenChange={setIsDataOpen} />}
     </div>
   );
 }

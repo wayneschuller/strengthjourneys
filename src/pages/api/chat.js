@@ -157,11 +157,10 @@ export default async function handler(req, res) {
           : undefined,
     });
 
-  // A picked model that fails before writing anything (its provider is down,
-  // or the AI Gateway is out of credit) hands the question to the fallback
-  // model, which skips the gateway, so the lifter still gets an answer. The opening chunks are held
-  // back until then, because they name the model and must name the one that
-  // actually answers.
+  // A picked model that fails before writing anything (its provider is down)
+  // hands the question to the fallback model, so the lifter still gets an
+  // answer. The opening chunks are held back until then, because they name the
+  // model and must name the one that actually answers.
   const fallbackModel = getFallbackChatModel({
     isSignedIn: Boolean(session?.user),
   });

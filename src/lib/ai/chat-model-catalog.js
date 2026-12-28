@@ -22,8 +22,7 @@
  * the same and laid out the plan's shape. Anthropic prompt caching was left
  * off: its cache lasts 5 minutes, and at our traffic most requests would pay
  * the cache-write premium for nothing. GPT-6 Luna was the default before,
- * and is now the fallback (FALLBACK_CHAT_MODEL_ID) because it does not need
- * the gateway. The switcher marks the default as "Recommended", so changing
+ * and is now the fallback (FALLBACK_CHAT_MODEL_ID). The switcher marks the default as "Recommended", so changing
  * it here moves the badge. The menu lists providers in catalog order, so
  * Anthropic comes first.
  *
@@ -36,8 +35,9 @@
  * costs the site to produce, in broad bands from the benchmarks above: under
  * $1 per 1,000 answers is low, $1 to $10 is mid, above that is the highest.
  *
- * An entry with a `gatewayId` is served through the Vercel AI Gateway on one
- * shared key, so its provider needs no key or billing account of its own.
+ * Every entry is served through the Vercel AI Gateway (`gatewayId`) on one
+ * shared key, so no provider needs a key or billing account of its own. The
+ * OpenAI and xAI models moved there on Dec 29 2026, for zero data retention.
  * Claude Sonnet 5.5 and DeepSeek V4 Flash arrived this way on Oct 2 2026.
  * Benchmarked that day on five general questions with no lifting data,
  * median first word, full answer and cost per 1,000 answers: gpt-6-luna
@@ -81,13 +81,13 @@
 
 export const DEFAULT_CHAT_MODEL_ID = "claude-haiku-5.5";
 
-// Answers when the picked model fails before writing anything. On its own
-// OpenAI key, not the gateway, so an empty gateway balance or a gateway
-// outage still leaves every lifter an answer.
+// Answers when the picked model fails before writing anything. From another
+// provider than the default, so one provider's outage doesn't stop both. A
+// gateway outage or an empty gateway balance stops every model.
 export const FALLBACK_CHAT_MODEL_ID = "gpt-6-luna";
 
 /**
- * @type {{ id: string, label: string, provider: "xai"|"openai"|"anthropic"|"deepseek"|"meta", blurb: string, openWeights: boolean, cost: string, access: "everyone"|"signed-in", gatewayId?: string, reasoning?: string }[]}
+ * @type {{ id: string, label: string, provider: "xai"|"openai"|"anthropic"|"deepseek"|"meta", blurb: string, openWeights: boolean, cost: string, access: "everyone"|"signed-in", gatewayId: string, reasoning?: string }[]}
  */
 export const CHAT_MODELS = [
   {
@@ -126,6 +126,7 @@ export const CHAT_MODELS = [
     id: "gpt-6-luna",
     label: "GPT-6 Luna",
     provider: "openai",
+    gatewayId: "openai/gpt-6-luna",
     blurb: "The quickest full answers, short and precise",
     openWeights: false,
     cost: "Low cost",
@@ -135,6 +136,7 @@ export const CHAT_MODELS = [
     id: "gpt-5.6-luna",
     label: "GPT-5.6 Luna",
     provider: "openai",
+    gatewayId: "openai/gpt-5.6-luna",
     blurb: "A balance of detail and length",
     openWeights: false,
     cost: "Low cost",
@@ -144,6 +146,7 @@ export const CHAT_MODELS = [
     id: "gpt-6-sol",
     label: "GPT-6 Sol",
     provider: "openai",
+    gatewayId: "openai/gpt-6-sol",
     blurb: "OpenAI's larger model, concise and careful",
     openWeights: false,
     cost: "Mid cost",
@@ -153,6 +156,9 @@ export const CHAT_MODELS = [
     id: "grok-4.20-non-reasoning",
     label: "Grok 4.20",
     provider: "xai",
+    gatewayId: "xai/grok-4.20-non-reasoning",
+    // Never reasons, and warns if told not to.
+    reasoning: "provider-default",
     blurb: "Quickest to start, with detailed answers",
     openWeights: false,
     cost: "Mid cost",

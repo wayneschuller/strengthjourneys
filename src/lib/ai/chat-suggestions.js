@@ -45,6 +45,7 @@ export async function generateSuggestedQuestions({
     const result = await generateText({
       model: suggestionModel.model,
       providerOptions: suggestionModel.providerOptions,
+      reasoning: suggestionModel.reasoning,
       instructions: SUGGESTION_INSTRUCTIONS,
       prompt: buildSuggestionPrompt({ latestUserMessage, assistantText }),
       maxOutputTokens: SUGGESTION_MAX_OUTPUT_TOKENS,

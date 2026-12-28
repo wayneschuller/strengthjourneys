@@ -50,8 +50,8 @@ async function getCoachDetails() {
     edition: edition?.id ?? null,
     // What a lifter gets when their pick is unavailable or they have none.
     defaultModel: getChatModel()?.id ?? null,
-    // The switcher only offers models whose provider key is configured.
+    // The switcher only offers models that can answer here.
     availableModels: getAvailableChatModelIds(),
-    suggestionModel: getSuggestionModel()?.model.modelId ?? null,
+    suggestionModel: getSuggestionModel()?.id ?? null,
   };
 }

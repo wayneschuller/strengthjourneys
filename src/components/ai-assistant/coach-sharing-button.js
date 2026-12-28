@@ -109,7 +109,8 @@ export function CoachSetupPrompt() {
             >
               See exactly what is sent
             </button>
-            . Change your mind anytime under AI Coaching in your profile menu.
+            . Change your mind anytime under AI Preferences in your profile
+            menu.
           </p>
         )}
       </div>

@@ -65,7 +65,7 @@ export function PersonalizationDialog({
       ? sharing.automatic
       : dataSource !== "demo" && (sharing.any || sharing.bio);
   const label = enabled
-    ? "AI coaching"
+    ? "AI Preferences"
     : surface === "coach"
       ? "Set up AI coaching"
       : "Personalize";
@@ -180,9 +180,7 @@ function SharingChoices({ inputs, dataSource, coach }) {
   return (
     <>
       <DialogHeader className="px-5 pt-6 pb-4 text-left sm:px-6">
-        <DialogTitle className="pr-6 text-xl">
-          Personalize AI coaching
-        </DialogTitle>
+        <DialogTitle className="pr-6 text-xl">AI Preferences</DialogTitle>
         <DialogDescription>
           {own
             ? `Choose once ${status === "authenticated" ? "for every device you sign in on" : "for this browser"}. You can always chat with sharing off.`

@@ -77,7 +77,7 @@ The server does keep a small operational record per account (sign-in timestamps,
 - [Vercel KV](https://vercel.com/storage/kv) for server-side storage (playlists, leaderboard, and lightweight per-account onboarding/support metadata — never lifting data)
 
 **AI features:**
-- [Vercel AI SDK](https://sdk.vercel.ai/) with [xAI](https://x.ai/) (Grok) as the primary provider and OpenAI as fallback
+- [Vercel AI SDK](https://sdk.vercel.ai/) through [Vercel AI Gateway](https://vercel.com/ai-gateway), limited to providers with zero data retention
 - [Streamdown](https://github.com/nicolo-ribaudo/streamdown) for streaming markdown rendering
 - [Shiki](https://shiki.style/) for code syntax highlighting in AI responses
 

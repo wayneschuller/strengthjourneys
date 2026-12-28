@@ -220,7 +220,7 @@ function CoachMenuItem({ onSelect }) {
   return (
     <DropdownMenuItem className={ITEM_CLASS} onSelect={onSelect}>
       <Sparkles className="mr-2 h-4 w-4" />
-      AI Coaching
+      AI Preferences
       <span className="text-muted-foreground ml-auto text-xs">
         {sharing.automatic ? "On" : "Off"}
       </span>

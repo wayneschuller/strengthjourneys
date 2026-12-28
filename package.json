@@ -19,9 +19,7 @@
     "postbuild": "NODE_OPTIONS=\"$NODE_OPTIONS --disable-warning=MODULE_TYPELESS_PACKAGE_JSON\" next-sitemap"
   },
   "dependencies": {
-    "@ai-sdk/openai": "^4.0.83",
     "@ai-sdk/react": "^4.0.127",
-    "@ai-sdk/xai": "^5.0.14",
     "@braintree/sanitize-url": "^7.1.1",
     "@fontsource-variable/dm-sans": "^5.3.0",
     "@fontsource-variable/fraunces": "^5.3.0",

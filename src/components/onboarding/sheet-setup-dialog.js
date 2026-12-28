@@ -240,6 +240,7 @@ function getSheetDialogCopy({
   statusMessage,
   loadingQuip,
   wasCreated,
+  importStory,
 }) {
   if (state === "created_confirmation") {
     return {
@@ -296,10 +297,12 @@ function getSheetDialogCopy({
 
   if (state === "scope_reauth_required") {
     return {
-      eyebrow: "Repair Google access",
-      title: "Google Drive access is needed to save.",
+      eyebrow: "You're signed in",
+      title: importStory
+        ? `One Tick to Save Your ${importStory.historyTitle}`
+        : "One Box Left to Tick",
       description: null,
-      tone: "warning",
+      tone: "ready",
     };
   }
 
@@ -397,6 +400,9 @@ export function SheetSetupDialog() {
   const unfilledSheetRef = useRef(null);
   // What the last resolve was asked, so Retry asks the same thing again.
   const lastResolveRequestRef = useRef(null);
+  // A real imported history waiting to be saved gets named; typed-in PRs and
+  // small files get the plain copy.
+  const importStory = useImportSaveStory();
   const dialogCopy = getSheetDialogCopy({
     intent: flowIntent,
     state: onboardingState,
@@ -404,6 +410,7 @@ export function SheetSetupDialog() {
     statusMessage: sheetDiscoveryStatusMessage,
     loadingQuip,
     wasCreated: createdSheetIsNew,
+    importStory,
   });
   // Discovering and linking are one visual beat: sharing a phase key keeps the
   // barbell loading up instead of resetting when the flow moves between them.
@@ -420,7 +427,7 @@ export function SheetSetupDialog() {
       choose_sheet: "w-[min(96vw,820px)]",
       created_confirmation: "w-[min(96vw,1100px)]",
       fallback_error: "w-[min(96vw,720px)]",
-      scope_reauth_required: "w-[min(96vw,720px)]",
+      scope_reauth_required: "w-[min(96vw,560px)]",
     }[dialogPhase] || "w-[min(96vw,560px)]";
 
   const resetUiState = useCallback(() => {
@@ -1371,11 +1378,7 @@ export function SheetSetupDialog() {
                 <CardHeader className="shrink-0 space-y-3 sm:px-8">
                   {dialogCopy.tone === "working" ? null : (
                     <div className="text-primary inline-flex items-center gap-2 text-sm font-medium">
-                      {dialogCopy.tone === "warning" ? (
-                        <AlertTriangle className="h-4 w-4" />
-                      ) : (
-                        <CheckCircle2 className="h-4 w-4" />
-                      )}
+                      <CheckCircle2 className="h-4 w-4" />
                       {dialogCopy.eyebrow}
                     </div>
                   )}
@@ -1504,7 +1507,9 @@ export function SheetSetupDialog() {
                   )}
                   {onboardingState === "scope_reauth_required" && (
                     <ScopeRepairPanel
-                      errorMessage={provisionError}
+                      importedSetCount={
+                        dataSource === "import" ? (parsedData?.length ?? 0) : 0
+                      }
                       callbackUrl={router.asPath}
                       onDismiss={closeDialog}
                       onBeforeReauth={() => {
@@ -1709,66 +1714,46 @@ function FallbackConnectPanel({
   );
 }
 
+// Back from Google with the Drive box unticked, as most first sign-ins are. It
+// has one job, so the button sits straight under the box it is about.
 function ScopeRepairPanel({
-  errorMessage,
+  importedSetCount,
   callbackUrl,
   onDismiss,
   onBeforeReauth,
 }) {
-  // A real imported history waiting to be saved gets named; typed-in PRs
-  // and small files get the plain copy.
-  const story = useImportSaveStory();
+  const sets = `${importedSetCount.toLocaleString()} ${importedSetCount === 1 ? "set is" : "sets are"}`;
   return (
-    <Card className="bg-background/95 mb-4 border-blue-300/60 xl:mx-auto xl:w-full xl:max-w-5xl">
-      <CardHeader>
-        <div className="inline-flex items-center gap-2 text-sm font-medium text-blue-700">
-          <FolderOpen className="h-4 w-4" />
-          Google Drive access needed
-        </div>
-        <CardTitle>
-          {story
-            ? `One Checkbox to Save Your ${story.historyTitle}`
-            : "Strength Journeys needs permission to save your lifting log."}
-        </CardTitle>
-        <CardDescription className="space-y-3 text-base leading-relaxed">
-          {story ? (
-            <p>
-              Your {story.setsLabel}
-              {story.appName ? ` from ${story.appName}` : ""} are ready to go
-              into a Google Sheet in your own Drive. The Drive box was left
-              unticked, so sign in once more to save them.
-            </p>
-          ) : (
-            <p>
-              The Drive box was left unticked, so we can&rsquo;t create your
-              lifting log yet. Sign in once more and you&rsquo;re set.
-            </p>
-          )}
-          <DriveCheckboxGuide />
-          <p className="text-muted-foreground text-sm">
-            This does not give Strength Journeys access to your other Google
-            Drive files. We can only see spreadsheets you choose to use with
-            this app.
-          </p>
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3 sm:flex-row">
+    <div className="space-y-4 pb-2">
+      <p className="text-muted-foreground text-base leading-relaxed">
+        The Google Drive box was left unticked, which is easy to miss.{" "}
+        {importedSetCount > 0
+          ? `Your ${sets} still here. Tick it and we'll save them to a Google Sheet in your own Drive.`
+          : "Tick it and we'll set up your training log, a Google Sheet in your own Drive."}
+      </p>
+      <DriveCheckboxGuide />
+      <div className="flex flex-col gap-2 sm:flex-row">
         <GoogleSignInButton
           cta="sheet_scope_repair"
           callbackUrl={callbackUrl || "/"}
-          className="gap-2"
+          size="lg"
+          className="justify-center sm:flex-1"
           skipEducation
           onClick={() => {
             onBeforeReauth?.();
           }}
         >
-          Sign in again with Drive access
+          Go Back and Tick the Box
         </GoogleSignInButton>
-        <Button variant="outline" onClick={onDismiss}>
-          Not now
+        <Button size="lg" variant="ghost" onClick={onDismiss}>
+          Not Now
         </Button>
-      </CardContent>
-    </Card>
+      </div>
+      <p className="text-muted-foreground text-sm leading-snug">
+        We only see the spreadsheets you create or choose for Strength Journeys.
+        The rest of your Drive stays private.
+      </p>
+    </div>
   );
 }
 

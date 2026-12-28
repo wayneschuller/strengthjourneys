@@ -1,20 +1,19 @@
 /**
  * First-time Drive-permission primer.
  *
- * Shown once per browser before Google's OAuth consent screen. Its one job is
- * to reassure the user that the Drive permission Google is about to ask for
- * is narrow — we only touch the sheet we create. Keep the copy short and on
- * that single topic; broader app pitching belongs on the landing page.
+ * Shown before Google's OAuth consent screen until this browser has linked a
+ * sheet. Its one job is to get the Drive box ticked: what to do first, then why
+ * it is safe. Keep the copy short and on that single topic; broader app
+ * pitching belongs on the landing page.
  *
- * The gate (`isReturningLifter()` + `markReturningLifter()`) lives in
- * `lib/sign-in-dialog-gate.js`; this component just renders the UI.
+ * The gate (`isReturningLifter()`) lives in `lib/sign-in-dialog-gate.js`; this
+ * component just renders the UI.
  */
 
 import { useEffect, useRef } from "react";
 import { journey } from "@/lib/analytics/journey";
-import { signIn } from "next-auth/react";
 import { useRouter } from "next/router";
-import { ShieldCheck, FileText, EyeOff, Sparkles } from "lucide-react";
+import { ShieldCheck, FileText, EyeOff } from "lucide-react";
 
 import {
   Dialog,
@@ -25,18 +24,16 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { DriveCheckboxGuide } from "@/components/onboarding/drive-checkbox-guide";
 import {
   GoogleLogo,
-  tagSignInSource,
+  startGoogleSignIn,
 } from "@/components/onboarding/google-sign-in";
 import {
-  gaTrackSignInClick,
   gaTrackSignInPrimerShown,
   gaTrackSignInPrimerDismissed,
   gaTrackSignInPrimerContinued,
 } from "@/lib/analytics/analytics";
-import { markReturningLifter } from "@/lib/sign-in-dialog-gate";
-import { notePreviewStep } from "@/lib/preview-funnel";
 import { pickVariant } from "@/lib/copy-variants";
 import { useImportSaveStory } from "@/hooks/use-import-save-story";
 
@@ -76,15 +73,6 @@ const POINTS = [
       </>
     ),
   },
-  {
-    Icon: Sparkles,
-    text: (
-      <strong className="text-foreground font-semibold">
-        Merge your lifting exports from multiple fitness apps into one Google
-        Sheet you own.
-      </strong>
-    ),
-  },
 ];
 
 export function SignInEducationDialog({
@@ -92,6 +80,7 @@ export function SignInEducationDialog({
   onOpenChange,
   cta,
   callbackUrl = "/",
+  savesPreview = false,
 }) {
   const router = useRouter();
   // A real imported history makes the dialog about saving it; otherwise
@@ -111,12 +100,15 @@ export function SignInEducationDialog({
 
   const handleContinue = () => {
     didContinueRef.current = true;
-    markReturningLifter();
     gaTrackSignInPrimerContinued(router.pathname, cta);
-    gaTrackSignInClick(router.pathname, cta);
-    notePreviewStep({ step: "google", cta });
-    tagSignInSource(cta, callbackUrl);
-    signIn("google", { callbackUrl });
+    startGoogleSignIn({
+      pathname: router.pathname,
+      cta,
+      callbackUrl,
+      // The story title says "Save Your ...", so Continue has to mean it,
+      // whichever button opened this.
+      savesPreview: savesPreview || Boolean(story),
+    });
   };
 
   const handleOpenChange = (nextOpen) => {
@@ -134,10 +126,10 @@ export function SignInEducationDialog({
           <DialogTitle>
             {story
               ? `Save Your ${story.historyTitle}`
-              : "Signing in with Google"}
+              : "One Box to Tick at Google"}
           </DialogTitle>
           <DialogDescription className="pt-1">
-            {story && (
+            {story ? (
               <>
                 {pickVariant(PRIMER_STORY_LINES, story.setsLabel).replace(
                   "{sets}",
@@ -145,14 +137,17 @@ export function SignInEducationDialog({
                     ? `${story.setsLabel} from ${story.appName}`
                     : story.setsLabel,
                 )}{" "}
+                Google asks your permission first.
               </>
+            ) : (
+              "Your training log is a Google Sheet in your own Drive, so Google asks your permission first."
             )}
-            Google will ask to &ldquo;view and manage Google Drive files&rdquo;.
-            For Strength Journeys, that means:
           </DialogDescription>
         </DialogHeader>
 
-        <ul className="space-y-3 py-2">
+        <DriveCheckboxGuide />
+
+        <ul className="space-y-3 py-1">
           {POINTS.map(({ Icon, text }, idx) => (
             <li key={idx} className="flex items-start gap-3">
               <Icon

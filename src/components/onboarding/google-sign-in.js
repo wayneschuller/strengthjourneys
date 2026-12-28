@@ -12,6 +12,10 @@ import {
 } from "@/lib/analytics/analytics";
 import { cn } from "@/lib/utils";
 import { notePreviewStep, readPreviewVisitorId } from "@/lib/preview-funnel";
+import {
+  PENDING_SHEET_ACTIONS,
+  persistPendingSheetAction,
+} from "@/lib/sheet/pending-sheet-action";
 import { isReturningLifter } from "@/lib/sign-in-dialog-gate";
 
 // Lazy-load the education dialog. First-time lifters are the only ones who
@@ -28,9 +32,8 @@ const SignInEducationDialog = dynamic(
  * Shared Google sign-in primitives for Strength Journeys.
  *
  * All sign-in CTAs funnel through here so analytics tagging, callback URL,
- * and the first-time Drive-permission primer dialog stay consistent. The
- * dialog is shown once per browser on the first sign-in attempt, then never
- * again. Callers can opt out with `skipEducation` — reserved for recovery
+ * and the Drive-permission primer dialog stay consistent. The dialog is
+ * shown until this browser has linked a sheet. Callers can opt out with `skipEducation` — reserved for recovery
  * rails like `ScopeRepairPanel` where the user has already been through OAuth
  * once and is re-consenting after a scope denial.
  */
@@ -104,15 +107,41 @@ export function tagSignInSource(cta, callbackUrl = "/") {
   )}; path=/; max-age=120; samesite=lax`;
 }
 
-function useDirectSignIn({ cta, callbackUrl = "/" }) {
+/**
+ * Leaves for Google. `savesPreview` is for buttons that promise to save the
+ * athlete's preview: it leaves a note so sheet setup carries on with the save
+ * when they return, with no second press.
+ */
+export function startGoogleSignIn({
+  pathname,
+  cta,
+  callbackUrl = "/",
+  savesPreview = false,
+}) {
+  gaTrackSignInClick(pathname, cta);
+  notePreviewStep({ step: "google", cta });
+  tagSignInSource(cta, callbackUrl);
+  if (savesPreview) {
+    persistPendingSheetAction({
+      type: PENDING_SHEET_ACTIONS.CREATE_SHEET_FROM_IMPORT,
+      hadLocalBefore: false,
+      intent: "bootstrap",
+      returnPath: callbackUrl,
+    });
+  }
+  signIn("google", { callbackUrl });
+}
+
+function useDirectSignIn({ cta, callbackUrl = "/", savesPreview = false }) {
   const router = useRouter();
 
-  return () => {
-    gaTrackSignInClick(router.pathname, cta);
-    notePreviewStep({ step: "google", cta });
-    tagSignInSource(cta, callbackUrl);
-    signIn("google", { callbackUrl });
-  };
+  return () =>
+    startGoogleSignIn({
+      pathname: router.pathname,
+      cta,
+      callbackUrl,
+      savesPreview,
+    });
 }
 
 /**
@@ -120,8 +149,13 @@ function useDirectSignIn({ cta, callbackUrl = "/" }) {
  * Drive-permission primer before Google's consent screen. Returning browsers
  * and `skipEducation` callers (recovery rails) always go straight to Google.
  */
-function useMaybeEducateSignIn({ cta, callbackUrl, skipEducation }) {
-  const directSignIn = useDirectSignIn({ cta, callbackUrl });
+function useMaybeEducateSignIn({
+  cta,
+  callbackUrl,
+  skipEducation,
+  savesPreview,
+}) {
+  const directSignIn = useDirectSignIn({ cta, callbackUrl, savesPreview });
   const [dialogOpen, setDialogOpen] = useState(false);
 
   const shouldEducate =
@@ -145,6 +179,7 @@ function EducationDialogMount({
   setDialogOpen,
   cta,
   callbackUrl,
+  savesPreview,
 }) {
   if (!shouldEducate) return null;
   return (
@@ -153,6 +188,7 @@ function EducationDialogMount({
       onOpenChange={setDialogOpen}
       cta={cta}
       callbackUrl={callbackUrl}
+      savesPreview={savesPreview}
     />
   );
 }
@@ -168,10 +204,11 @@ export function GoogleSignInButton({
   className,
   onClick,
   skipEducation = false,
+  savesPreview = false,
   ...props
 }) {
   const { trigger, dialogOpen, setDialogOpen, shouldEducate } =
-    useMaybeEducateSignIn({ cta, callbackUrl, skipEducation });
+    useMaybeEducateSignIn({ cta, callbackUrl, skipEducation, savesPreview });
 
   return (
     <>
@@ -195,6 +232,7 @@ export function GoogleSignInButton({
         setDialogOpen={setDialogOpen}
         cta={cta}
         callbackUrl={callbackUrl}
+        savesPreview={savesPreview}
       />
     </>
   );
@@ -247,10 +285,11 @@ export function GoogleSignInToastAction({
   className,
   onClick,
   skipEducation = false,
+  savesPreview = false,
   ...props
 }) {
   const { trigger, dialogOpen, setDialogOpen, shouldEducate } =
-    useMaybeEducateSignIn({ cta, callbackUrl, skipEducation });
+    useMaybeEducateSignIn({ cta, callbackUrl, skipEducation, savesPreview });
 
   return (
     <>
@@ -275,6 +314,7 @@ export function GoogleSignInToastAction({
         setDialogOpen={setDialogOpen}
         cta={cta}
         callbackUrl={callbackUrl}
+        savesPreview={savesPreview}
       />
     </>
   );

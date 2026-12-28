@@ -7,7 +7,9 @@
  * React hydrates.
  *
  * "Returning" here means any of:
- *   - We previously marked this browser after a sign-in attempt
+ *   - This browser was marked after a sign-in attempt (until Dec 2026). No
+ *     longer written: an athlete who left Google without ticking the Drive
+ *     box needs the primer again, not less.
  *   - A linked sheet still exists in SHEET_INFO (legacy returners)
  *   - A deprecated ssid key is still present (very old returners)
  */
@@ -37,16 +39,6 @@ function readSignedInBefore() {
 const _snapshotAtLoad = readSignedInBefore();
 
 export function isReturningLifter() {
-  // Prefer the live read so that marking the flag within the same session
-  // (e.g. user clicks "Continue with Google" in the dialog once) also works.
+  // The live read catches a sheet linked since the page loaded.
   return _snapshotAtLoad || readSignedInBefore();
-}
-
-export function markReturningLifter() {
-  if (typeof window === "undefined") return;
-  try {
-    localStorage.setItem(LOCAL_STORAGE_KEYS.SIGNED_IN_BEFORE, "1");
-  } catch {
-    // Ignore — if storage is blocked, we just show the dialog again next time.
-  }
 }

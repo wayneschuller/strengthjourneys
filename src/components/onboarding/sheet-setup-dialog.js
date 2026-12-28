@@ -10,7 +10,8 @@
  *             or switch_sheet. With an import preview open and no sheet, any
  *             ask saves the preview.
  *   recover   Google says the linked sheet is gone        -> resolve recovery
- *   resume    back from re-consenting to Drive access     -> the saved action
+ *   resume    back from Google, having gone there to save -> the saved action
+ *             a preview or to allow Drive access
  *
  * States (onboardingState) and where each goes next:
  *   idle                   closed
@@ -39,6 +40,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/router";
+import { DriveCheckboxGuide } from "@/components/onboarding/drive-checkbox-guide";
 import { DrivePickerContainer } from "@/components/onboarding/drive-picker-container";
 import { GoogleSignInButton } from "@/components/onboarding/google-sign-in";
 import { ChooseSheetPanel } from "@/components/home-dashboard/choose-sheet-panel";
@@ -1723,32 +1725,16 @@ function ScopeRepairPanel({
             <p>
               Your {story.setsLabel}
               {story.appName ? ` from ${story.appName}` : ""} are ready to go
-              into a Google Sheet in your own Drive. Sign in again and tick the
-              Drive box on Google&rsquo;s screen to save them.
+              into a Google Sheet in your own Drive. The Drive box was left
+              unticked, so sign in once more to save them.
             </p>
           ) : (
             <p>
-              During sign-in, Google asks you to approve access to Drive files.
-              That checkbox needs to be checked for Strength Journeys to create
-              and manage your lifting log spreadsheet.
+              The Drive box was left unticked, so we can&rsquo;t create your
+              lifting log yet. Sign in once more and you&rsquo;re set.
             </p>
           )}
-          <div className="bg-muted/60 flex items-start gap-3 rounded-lg border px-3 py-2.5">
-            <img
-              src="https://fonts.gstatic.com/s/i/productlogos/drive_2020q4/v8/web-16dp/logo_drive_2020q4_color_1x_web_16dp.png"
-              alt=""
-              width={16}
-              height={16}
-              className="mt-0.5 shrink-0"
-            />
-            <p className="text-muted-foreground text-sm">
-              <span className="text-foreground font-medium">
-                &ldquo;See, edit, create and delete only the specific Google
-                Drive files that you use with this app&rdquo;
-              </span>{" "}
-              must be checked.
-            </p>
-          </div>
+          <DriveCheckboxGuide />
           <p className="text-muted-foreground text-sm">
             This does not give Strength Journeys access to your other Google
             Drive files. We can only see spreadsheets you choose to use with

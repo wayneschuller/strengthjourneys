@@ -324,14 +324,15 @@ export function QuickLiftsSavePrompt({
         )}
         {authStatus === "unauthenticated" && (
           <p className="text-muted-foreground text-sm">
-            When Google asks, allow Strength Journeys to create your
-            spreadsheet.
+            On Google&rsquo;s screen, tick the Google Drive box so we can create
+            your spreadsheet.
           </p>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-3">
         {authStatus === "unauthenticated" && (
           <GoogleSignInButton
+            savesPreview
             cta={cta}
             callbackUrl={router.asPath}
             className="min-h-11 w-full sm:w-auto"
@@ -436,6 +437,7 @@ export function QuickLiftsSaveStrip({
       </p>
       {signedOut ? (
         <GoogleSignInButton
+          savesPreview
           cta={cta}
           callbackUrl={router.asPath}
           size="sm"

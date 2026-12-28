@@ -802,14 +802,15 @@ function ImportedDataBanner({ entryCount, onClear }) {
                   <GoogleSignInButton
                     size="sm"
                     cta="preview_banner"
+                    savesPreview
                     className="h-7 text-xs"
                   >
                     Save my data
                   </GoogleSignInButton>
                 </TooltipTrigger>
                 <TooltipContent>
-                  Google will ask for Drive access. Approve it to save your
-                  sheet.
+                  On Google&rsquo;s screen, tick the Google Drive box to save
+                  your sheet.
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>

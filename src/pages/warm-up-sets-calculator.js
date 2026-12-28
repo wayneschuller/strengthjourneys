@@ -365,7 +365,7 @@ function WarmUpSetsCalculatorMain({ relatedArticles }) {
 
   return (
     <PageContainer>
-      <PageHeader>
+      <PageHeader className="xl:pb-6">
         <PageHeaderHeading icon={Flame}>
           Barbell Warm Ups Calculator
         </PageHeaderHeading>
@@ -376,164 +376,168 @@ function WarmUpSetsCalculatorMain({ relatedArticles }) {
         </PageHeaderDescription>
       </PageHeader>
 
-      <Card>
-        <CardHeader className="flex flex-row items-start justify-between gap-4">
-          <div>
-            <CardTitle>Target Top Set</CardTitle>
-            <CardDescription>
-              Enter the weight and reps for your working set/s
-            </CardDescription>
-          </div>
-          <ShareCopyButton
-            label="Share"
-            successLabel="Copied"
-            isSuccess={isCopied}
-            onClick={handleCopyResult}
-          />
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 gap-8 md:grid-cols-2 md:gap-12">
-            <div className="space-y-4">
-              <div className="flex h-12 items-center justify-between gap-4">
-                <Label htmlFor="weightInput" className="text-base">
-                  Weight
-                </Label>
-                <div className="flex items-center gap-1">
-                  <Input
-                    className="h-12 w-28 text-right text-2xl font-semibold tabular-nums md:text-2xl"
-                    type="number"
-                    min={barWeight}
-                    step={isMetric ? "2.5" : "5"}
-                    id="weightInput"
-                    value={weight}
-                    onChange={(event) => setWeight(event.target.value)}
-                    onBlur={handleWeightBlur}
-                    onKeyPress={handleKeyPress}
-                    onKeyDown={handleKeyDown}
-                  />
-                  <UnitChooser
-                    isMetric={isMetric}
-                    onSwitchChange={toggleIsMetric}
-                  />
+      {/* On desktop the controls sit beside the ladder, so the sets stay in view
+          while they are being changed. */}
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[22rem_minmax(0,1fr)]">
+        <Card className="xl:sticky xl:top-4">
+          <CardHeader className="flex flex-row items-start justify-between gap-4">
+            <div>
+              <CardTitle>Target Top Set</CardTitle>
+              <CardDescription>
+                Enter the weight and reps for your working set/s
+              </CardDescription>
+            </div>
+            <ShareCopyButton
+              label="Share"
+              successLabel="Copied"
+              isSuccess={isCopied}
+              onClick={handleCopyResult}
+            />
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 gap-8 md:grid-cols-2 md:gap-12 xl:grid-cols-1 xl:gap-6">
+              <div className="space-y-4">
+                <div className="flex h-12 items-center justify-between gap-4">
+                  <Label htmlFor="weightInput" className="text-base">
+                    Weight
+                  </Label>
+                  <div className="flex items-center gap-1">
+                    <Input
+                      className="h-12 w-28 text-right text-2xl font-semibold tabular-nums md:text-2xl"
+                      type="number"
+                      min={barWeight}
+                      step={isMetric ? "2.5" : "5"}
+                      id="weightInput"
+                      value={weight}
+                      onChange={(event) => setWeight(event.target.value)}
+                      onBlur={handleWeightBlur}
+                      onKeyPress={handleKeyPress}
+                      onKeyDown={handleKeyDown}
+                    />
+                    <UnitChooser
+                      isMetric={isMetric}
+                      onSwitchChange={toggleIsMetric}
+                    />
+                  </div>
+                </div>
+                <Slider
+                  value={[Number(weight)]}
+                  min={barWeight}
+                  max={maxWeight}
+                  step={isMetric ? 2.5 : 5}
+                  onValueChange={handleWeightSliderChange}
+                  aria-label="Weight"
+                />
+              </div>
+              <div className="space-y-4">
+                <div className="flex h-12 items-center justify-between gap-4">
+                  <span className="text-base font-medium">Reps</span>
+                  <span className="text-2xl font-semibold tabular-nums">
+                    {reps}
+                  </span>
+                </div>
+                <Slider
+                  value={[Number(reps)]}
+                  min={1}
+                  max={12}
+                  step={1}
+                  onValueChange={(values) => setReps(values[0])}
+                  aria-label="Reps"
+                />
+              </div>
+            </div>
+
+            <div className="mt-8 grid grid-cols-1 gap-6 border-t pt-6 md:grid-cols-2 lg:grid-cols-3 xl:mt-6 xl:grid-cols-1 xl:gap-5">
+              <OptionGroup
+                label="Barbell"
+                value={effectiveBarType}
+                onValueChange={setBarType}
+                options={[
+                  {
+                    value: "standard",
+                    name: "Standard",
+                    detail: isMetric ? "20kg" : "45lb",
+                  },
+                  {
+                    value: "womens",
+                    name: "Women\u2019s",
+                    detail: isMetric ? "15kg" : "35lb",
+                  },
+                ]}
+              />
+              <OptionGroup
+                label="Heaviest Plate"
+                value={platePreference}
+                onValueChange={setPlatePreference}
+                options={["blue", "red"].map((value) => {
+                  const plate = (isMetric ? PLATE_SETS.kg : PLATE_SETS.lb)[
+                    value === "red" ? 0 : 1
+                  ];
+                  return {
+                    value,
+                    name: value === "red" ? "Red" : "Blue",
+                    detail: plate.name,
+                    color: plate.color,
+                  };
+                })}
+              />
+              <div className="flex items-end justify-between gap-4 xl:items-center">
+                <div className="flex h-11 flex-col items-start justify-center gap-0.5">
+                  <span className="text-sm font-medium">Warm-Up Sets</span>
+                  {warmupSetCount === AUTO_SET_COUNT ? (
+                    <span className="text-muted-foreground text-xs">
+                      Picked for you
+                    </span>
+                  ) : (
+                    <Button
+                      variant="link"
+                      size="sm"
+                      className="h-5 p-0 text-xs"
+                      onClick={() => setWarmupSetCount(AUTO_SET_COUNT)}
+                    >
+                      Pick for me
+                    </Button>
+                  )}
+                </div>
+                <div className="flex h-11 w-32 shrink-0 items-center justify-between rounded-md border px-1">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    disabled={shownSetCount <= 2}
+                    onClick={() => setWarmupSetCount(shownSetCount - 1)}
+                    aria-label="Fewer warm-up sets"
+                  >
+                    <Minus />
+                  </Button>
+                  <span className="text-lg font-semibold tabular-nums">
+                    {shownSetCount}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    disabled={isFull}
+                    onClick={() =>
+                      setWarmupSetCount(Math.max(2, shownSetCount + 1))
+                    }
+                    aria-label="More warm-up sets"
+                  >
+                    <Plus />
+                  </Button>
                 </div>
               </div>
-              <Slider
-                value={[Number(weight)]}
-                min={barWeight}
-                max={maxWeight}
-                step={isMetric ? 2.5 : 5}
-                onValueChange={handleWeightSliderChange}
-                aria-label="Weight"
-              />
             </div>
-            <div className="space-y-4">
-              <div className="flex h-12 items-center justify-between gap-4">
-                <span className="text-base font-medium">Reps</span>
-                <span className="text-2xl font-semibold tabular-nums">
-                  {reps}
-                </span>
-              </div>
-              <Slider
-                value={[Number(reps)]}
-                min={1}
-                max={12}
-                step={1}
-                onValueChange={(values) => setReps(values[0])}
-                aria-label="Reps"
-              />
-            </div>
-          </div>
+          </CardContent>
+        </Card>
 
-          <div className="mt-8 grid grid-cols-1 gap-6 border-t pt-6 md:grid-cols-3">
-            <OptionGroup
-              label="Barbell"
-              value={effectiveBarType}
-              onValueChange={setBarType}
-              options={[
-                {
-                  value: "standard",
-                  name: "Standard",
-                  detail: isMetric ? "20kg" : "45lb",
-                },
-                {
-                  value: "womens",
-                  name: "Women\u2019s",
-                  detail: isMetric ? "15kg" : "35lb",
-                },
-              ]}
-            />
-            <OptionGroup
-              label="Heaviest Plate"
-              value={platePreference}
-              onValueChange={setPlatePreference}
-              options={["blue", "red"].map((value) => {
-                const plate = (isMetric ? PLATE_SETS.kg : PLATE_SETS.lb)[
-                  value === "red" ? 0 : 1
-                ];
-                return {
-                  value,
-                  name: value === "red" ? "Red" : "Blue",
-                  detail: plate.name,
-                  color: plate.color,
-                };
-              })}
-            />
-            <div>
-              <div className="mb-2 flex h-5 items-center justify-between">
-                <span className="text-sm font-medium">Warm-Up Sets</span>
-                {warmupSetCount === AUTO_SET_COUNT ? (
-                  <span className="text-muted-foreground text-xs">
-                    Picked for this weight
-                  </span>
-                ) : (
-                  <Button
-                    variant="link"
-                    size="sm"
-                    className="h-5 p-0 text-xs"
-                    onClick={() => setWarmupSetCount(AUTO_SET_COUNT)}
-                  >
-                    Pick for me
-                  </Button>
-                )}
-              </div>
-              <div className="flex h-11 items-center justify-between rounded-md border px-1">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  disabled={shownSetCount <= 2}
-                  onClick={() => setWarmupSetCount(shownSetCount - 1)}
-                  aria-label="Fewer warm-up sets"
-                >
-                  <Minus />
-                </Button>
-                <span className="text-lg font-semibold tabular-nums">
-                  {shownSetCount}
-                </span>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  disabled={isFull}
-                  onClick={() =>
-                    setWarmupSetCount(Math.max(2, shownSetCount + 1))
-                  }
-                  aria-label="More warm-up sets"
-                >
-                  <Plus />
-                </Button>
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Session Sets Output */}
-      <WarmupSetsDisplayCard
-        sessionSets={sessionSets}
-        unit={unit}
-        barWeight={barWeight}
-        isMetric={isMetric}
-        animationKey={animationKey}
-      />
+        {/* Session Sets Output */}
+        <WarmupSetsDisplayCard
+          sessionSets={sessionSets}
+          unit={unit}
+          barWeight={barWeight}
+          isMetric={isMetric}
+          animationKey={animationKey}
+        />
+      </div>
 
       {relatedArticles && relatedArticles.length > 0 && (
         <RelatedArticles articles={relatedArticles} />
@@ -604,7 +608,7 @@ function WarmupSetsDisplayCard({
   const topSet = sessionSets.at(-1);
 
   return (
-    <Card className="mt-6">
+    <Card className="min-w-0">
       <CardHeader>
         <CardTitle>
           Your Warm-Up to {topSet.reps}@{topSet.weight}
@@ -675,7 +679,7 @@ function WarmupSetRow({
         )}
         style={{ width: `${Math.min(100, (set.weight / topWeight) * 100)}%` }}
       />
-      <div className="relative grid grid-cols-[minmax(0,1fr)_8.5rem] items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:grid-cols-[13rem_minmax(0,1fr)_14rem] sm:px-5">
+      <div className="relative grid grid-cols-[minmax(0,1fr)_8.5rem] items-center gap-x-3 gap-y-2 px-3 py-2.5 sm:grid-cols-[13rem_minmax(0,1fr)_14rem] sm:px-5 xl:py-1">
         <div>
           <div className="flex flex-wrap items-baseline gap-x-2">
             <span

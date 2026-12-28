@@ -1,7 +1,7 @@
 // Chat, plans and live coaching share one selection. Older chat settings
 // predate automatic requests and never authorize them on their own.
-// A coach account that has never chosen starts with coaching on, except on a
-// sheet it has just set up: there onboarding asks, and it stays off until a yes.
+// A coach account that has never chosen gets AI on by default, once it has seen
+// the line that says so (AiIntroNotice). Nothing is sent before that.
 import { useMemo } from "react";
 import { useReadLocalStorage } from "usehooks-ts";
 
@@ -9,7 +9,7 @@ import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { useAthleteBio } from "@/hooks/use-athlete-biodata";
 import { useSavedCoachSharing } from "@/hooks/use-saved-coach-sharing";
 import { useLogCoachAccess } from "@/hooks/use-log-coach-access";
-import { coachSharing, defaultCoachChoices } from "@/lib/ai/coach-sharing";
+import { coachSharing, startingChoices } from "@/lib/ai/coach-sharing";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 
 /**
@@ -26,28 +26,27 @@ export function useCoachSharing() {
   // Save the switches together so automatic requests never see half a change.
   const [saved, saveSharing, hasNeverChosen] = useSavedCoachSharing();
   const sheetId = dataSource === "sheet" ? sheetInfo?.ssid : null;
-  const questionSheet = useReadLocalStorage(
-    LOCAL_STORAGE_KEYS.COACH_QUESTION_SHEET,
-    { initializeWithValue: false },
-  );
-  const isUndecided = Boolean(hasCoach && hasNeverChosen && sheetId);
-  const isCoachQuestionOpen = isUndecided && questionSheet === sheetId;
-  const isDefaultOn = isUndecided && !isCoachQuestionOpen;
   const sharing = useMemo(
+    () => coachSharing(saved, legacyBio, sheetId),
+    [saved, legacyBio, sheetId],
+  );
+  // What to save once the athlete has been told AI is on, or null.
+  const startChoices = useMemo(
     () =>
-      coachSharing(
-        isDefaultOn ? defaultCoachChoices(sheetId, legacyBio) : saved,
-        legacyBio,
+      startingChoices({
+        canCoach: hasCoach,
         sheetId,
-      ),
-    [isDefaultOn, saved, legacyBio, sheetId],
+        hasNeverChosen,
+        sharing,
+        legacyBio,
+      }),
+    [hasCoach, sheetId, hasNeverChosen, sharing, legacyBio],
   );
   return {
     sharing,
     saveSharing,
     sheetId,
-    hasCoach,
-    isCoachQuestionOpen,
+    startChoices,
   };
 }
 
@@ -67,7 +66,7 @@ export function useCoachLiftingSummaryInputs({ today }) {
   } = useUserLiftingData();
   const { isMetric, sex, bodyweightSeries, age, bodyWeight, standards } =
     useAthleteBio();
-  const { sharing, saveSharing, sheetId } = useCoachSharing();
+  const { sharing, saveSharing, sheetId, startChoices } = useCoachSharing();
   const athleteHeightCm = useReadLocalStorage(
     LOCAL_STORAGE_KEYS.ATHLETE_HEIGHT,
     { initializeWithValue: false },
@@ -94,6 +93,7 @@ export function useCoachLiftingSummaryInputs({ today }) {
       sharing,
       saveSharing,
       sheetId,
+      startChoices,
       athleteHeightCm,
       e1rmFormula,
       today,
@@ -114,6 +114,7 @@ export function useCoachLiftingSummaryInputs({ today }) {
       sharing,
       saveSharing,
       sheetId,
+      startChoices,
       athleteHeightCm,
       e1rmFormula,
       today,

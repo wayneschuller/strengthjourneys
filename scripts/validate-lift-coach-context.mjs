@@ -45,6 +45,7 @@ const {
   nextCoachSheet,
   planTargetsOnly,
   sharesLess,
+  startingChoices,
   trainingSelection,
 } = await import("../src/lib/ai/coach-sharing.js");
 const { sheetKey } = await import("../src/lib/sheet/sheet-key.js");
@@ -55,12 +56,35 @@ const { buildCoachLiftingSummary } =
 const full = trainingSelection(true);
 const saved = { ...full, coachSheet: "test" };
 assert.equal(coachSharing(null, null, "test").any, false);
-// A coach account that never chose starts on, for the sheet it has open only.
+// Everything on, for one sheet only.
 const starting = defaultCoachChoices("test", null);
 assert.equal(coachSharing(starting, null, "test").automatic, true);
 assert.equal(coachSharing(starting, null, "test").bio, true);
 assert.equal(coachSharing(starting, null, "other").automatic, false);
 assert.equal(defaultCoachChoices("test", false).bio, false);
+// What being told about AI switches on: the default for someone who never
+// chose, their own choices for someone sharing everything, nothing otherwise.
+const start = (choices, args) =>
+  startingChoices({
+    canCoach: true,
+    sheetId: "test",
+    hasNeverChosen: false,
+    sharing: coachSharing(choices, null, "test"),
+    legacyBio: null,
+    ...args,
+  });
+const first = start(null, { hasNeverChosen: true });
+assert.equal(coachSharing(first, null, "test").automatic, true);
+assert.equal(start(null, { hasNeverChosen: true, canCoach: false }), null);
+assert.equal(start(null, { hasNeverChosen: true, sheetId: null }), null);
+assert.equal(start(null), null);
+assert.equal(start(trainingSelection(false)), null);
+assert.equal(start({ ...full, records: false }), null);
+assert.equal(start(starting), null);
+const moved = start({ ...full, bio: false, notes: false, coachSheet: "old" });
+assert.equal(coachSharing(moved, null, "test").automatic, true);
+assert.equal(moved.bio, false);
+assert.equal(moved.notes, false);
 assert.equal(coachSharing(full, true, "test").bio, true);
 assert.equal(coachSharing(full, true, "test").automatic, false);
 // Notes go along unless switched off, but never on their own.

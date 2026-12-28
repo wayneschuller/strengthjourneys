@@ -148,9 +148,6 @@ export const LOCAL_STORAGE_KEYS = {
   // AI assistant
   USER_LIFTING_METADATA: "userLiftingMetadata-selected-options",
   SHARE_BIO_DETAILS_AI: "SJ_ShareBioDetailsAI",
-  // The sheet just set up, while its coach account has yet to say yes or no to
-  // coaching. Until then coaching stays off for it.
-  COACH_QUESTION_SHEET: "SJ_coachQuestionSheet",
   // The SJ AI Coach's live line per lift on /log, for one day: { date, lines }.
   LOG_COACH_LINES: "SJ_LogCoachLines",
   LOG_COACH_PLAN: "SJ_LogCoachPlan",

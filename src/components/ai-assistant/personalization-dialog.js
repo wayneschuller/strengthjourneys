@@ -34,7 +34,6 @@ import { useLogCoachAccessStatus } from "@/hooks/use-log-coach-access";
 import { useUserLiftingData, isOwnData } from "@/hooks/use-userlift-data";
 import {
   coachSharing,
-  defaultCoachChoices,
   nextCoachSheet,
   trainingSelection,
 } from "@/lib/ai/coach-sharing";
@@ -59,7 +58,7 @@ export function PersonalizationDialog({
 }) {
   const { dataSource } = useUserLiftingData();
   const access = useLogCoachAccessStatus();
-  const { sharing, sheetId } = inputs;
+  const { sharing, sheetId, startChoices } = inputs;
   const enabled =
     surface === "coach"
       ? sharing.automatic
@@ -92,7 +91,8 @@ export function PersonalizationDialog({
       )}
       <DialogContent className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-1.5rem)] flex-col gap-0 overflow-hidden rounded-2xl p-0">
         <SharingChoices
-          key={sheetId ?? dataSource}
+          // A choice still to be made can arrive after the dialog opens.
+          key={`${sheetId ?? dataSource}:${Boolean(startChoices)}`}
           inputs={inputs}
           dataSource={dataSource}
           coach={access === true && Boolean(sheetId)}
@@ -102,62 +102,22 @@ export function PersonalizationDialog({
   );
 }
 
-/**
- * What saying yes to coaching sends, before anyone says it: the athlete's own
- * summary, word for word as the coach's requests carry it.
- */
-export function CoachDataDialog({ inputs, open, onOpenChange }) {
-  const { sheetId, athleteHeightCm } = inputs;
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-1.5rem)] flex-col rounded-2xl">
-        <DialogHeader className="text-left">
-          <DialogTitle className="pr-6">What the Coach Is Sent</DialogTitle>
-          <DialogDescription>
-            Your browser writes this summary from your log and profile. With
-            coaching on, it goes to our server and on to the AI model each time
-            the coach plans, comments or reviews.
-          </DialogDescription>
-        </DialogHeader>
-        <div className="min-h-0 space-y-3 overflow-y-auto">
-          <Preview
-            inputs={inputs}
-            selection={coachSharing(
-              defaultCoachChoices(sheetId),
-              null,
-              sheetId,
-            )}
-            height={athleteHeightCm}
-          />
-          <p className="text-muted-foreground text-sm leading-relaxed">
-            It also gets the session you are on: your sets, notes and targets,
-            and recent sessions of the same lift.
-          </p>
-        </div>
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button variant="outline">Close</Button>
-          </DialogClose>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 function SharingChoices({ inputs, dataSource, coach }) {
-  const { sharing, sheetId, saveSharing } = inputs;
-  const [draft, setDraft] = useState({
-    ...sharing.options,
-    bio: sharing.bio,
-    notes: sharing.notesWanted,
-  });
+  const { sharing, sheetId, saveSharing, startChoices } = inputs;
+  // Before the first choice, show what is about to be on.
+  const [draft, setDraft] = useState(
+    startChoices ?? {
+      ...sharing.options,
+      bio: sharing.bio,
+      notes: sharing.notesWanted,
+    },
+  );
   const selection = coachSharing(draft, false, sheetId);
   const { any, full, bio, notes, options } = selection;
   const update = (patch) => setDraft((current) => ({ ...current, ...patch }));
   const own = isOwnData(dataSource);
   const { status } = useSession();
-  // Chat may already share everything while plans still wait for a yes.
-  const turnsOnCoach = coach && full && !sharing.automatic;
+  const turnsOnCoach = coach && full && !sharing.automatic && !startChoices;
   const save = () =>
     saveSharing({
       ...options,
@@ -198,7 +158,14 @@ function SharingChoices({ inputs, dataSource, coach }) {
               <Switch
                 className="ml-auto"
                 checked={any}
-                onCheckedChange={(value) => update(trainingSelection(value))}
+                // Off means off: the profile goes with it. Advanced can still
+                // share the profile alone.
+                onCheckedChange={(value) =>
+                  update({
+                    ...trainingSelection(value),
+                    ...(!value && { bio: false }),
+                  })
+                }
               />
             </label>
             <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
@@ -212,9 +179,7 @@ function SharingChoices({ inputs, dataSource, coach }) {
                   "Plans, live tips and log reviews need all five sections and will stay off."
                 ) : (
                   <>
-                    {turnsOnCoach
-                      ? "Turn on AI coaching below to let"
-                      : "When on,"}{" "}
+                    {turnsOnCoach ? "Turn on AI below to let" : "When on,"}{" "}
                     {getLogCoachModelShortLabel(LOG_COACH_PRIMARY_MODEL_ID)}{" "}
                     automatically {turnsOnCoach ? "use" : "uses"} this sheet’s
                     summary and session details for plans and live tips. You can
@@ -314,7 +279,7 @@ function SharingChoices({ inputs, dataSource, coach }) {
         {(own || dataSource === "none") && (
           <DialogClose asChild>
             <Button onClick={save}>
-              {turnsOnCoach ? "Turn on AI coaching" : "Save choices"}
+              {turnsOnCoach ? "Turn on AI" : "Save choices"}
             </Button>
           </DialogClose>
         )}

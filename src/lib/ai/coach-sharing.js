@@ -44,17 +44,41 @@ export function coachSharing(saved, legacyBio, sheetId) {
   };
 }
 
-/**
- * What a coach account that has never chosen starts with: everything on, for
- * the sheet it has open. Only for accounts with the coach. Everyone else's chat
- * shares nothing until they say so, and any saved choice, "off" included,
- * always wins over this. An old "keep my profile out" is still respected.
- */
+/** Everything on for one sheet. An old "keep my profile out" is respected. */
 export function defaultCoachChoices(sheetId, legacyBio) {
   return {
     ...trainingSelection(true),
     bio: legacyBio !== false,
     notes: true,
+    coachSheet: sheetKey(sheetId),
+  };
+}
+
+/**
+ * AI is part of the app, so it is on by default, but only once the athlete has
+ * been told (see AiIntroNotice). These are the choices to save at that point,
+ * or null when there is nothing to tell: someone who has never chosen starts
+ * with everything on, and someone who shares everything with the chat, or had
+ * AI on for another sheet, keeps their own choices with this sheet added. Any
+ * other saved choice, "off" included, always stands.
+ */
+export function startingChoices({
+  canCoach,
+  sheetId,
+  hasNeverChosen,
+  sharing,
+  legacyBio,
+}) {
+  if (!canCoach || !sheetId) return null;
+  if (hasNeverChosen) {
+    return { ...defaultCoachChoices(sheetId, legacyBio), all: true };
+  }
+  if (!sharing.full || sharing.automatic) return null;
+  return {
+    ...sharing.options,
+    all: true,
+    bio: sharing.bio,
+    notes: sharing.notesWanted,
     coachSheet: sheetKey(sheetId),
   };
 }

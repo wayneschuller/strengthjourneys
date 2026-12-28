@@ -50,42 +50,25 @@ import {
  * Brings its own button, unless `onOpenChange` is given: then the caller opens
  * it with `open`.
  */
-export function PersonalizationDialog({
-  inputs,
-  surface = "chat",
-  open,
-  onOpenChange,
-}) {
+export function PersonalizationDialog({ inputs, open, onOpenChange }) {
   const { dataSource } = useUserLiftingData();
   const access = useLogCoachAccessStatus();
   const { sharing, sheetId, startChoices } = inputs;
-  const enabled =
-    surface === "coach"
-      ? sharing.automatic
-      : dataSource !== "demo" && (sharing.any || sharing.bio);
-  const label = enabled
-    ? "AI Preferences"
-    : surface === "coach"
-      ? "Set up AI coaching"
-      : "Personalize";
+  const isPersonal = dataSource !== "demo" && (sharing.any || sharing.bio);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {!onOpenChange && (
         <DialogTrigger asChild>
           <Button
             type="button"
-            // Setting up the coach is the main action until it's done, then the
-            // same button steps back to being a setting.
-            variant={
-              surface !== "coach" ? "outline" : enabled ? "ghost" : "default"
-            }
+            variant="outline"
             size="sm"
             className="shrink-0 gap-2"
             data-copy-exclude
           >
             <SlidersHorizontal aria-hidden />
-            {label}
-            {enabled && <Check className="text-primary" aria-hidden />}
+            {isPersonal ? "AI Preferences" : "Personalize"}
+            {isPersonal && <Check className="text-primary" aria-hidden />}
           </Button>
         </DialogTrigger>
       )}
@@ -117,7 +100,6 @@ function SharingChoices({ inputs, dataSource, coach }) {
   const update = (patch) => setDraft((current) => ({ ...current, ...patch }));
   const own = isOwnData(dataSource);
   const { status } = useSession();
-  const turnsOnCoach = coach && full && !sharing.automatic && !startChoices;
   const save = () =>
     saveSharing({
       ...options,
@@ -175,17 +157,9 @@ function SharingChoices({ inputs, dataSource, coach }) {
             </p>
             {coach && (
               <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
-                {any && !full ? (
-                  "Plans, live tips and log reviews need all five sections and will stay off."
-                ) : (
-                  <>
-                    {turnsOnCoach ? "Turn on AI below to let" : "When on,"}{" "}
-                    {getLogCoachModelShortLabel(LOG_COACH_PRIMARY_MODEL_ID)}{" "}
-                    automatically {turnsOnCoach ? "use" : "uses"} this sheet’s
-                    summary and session details for plans and live tips. You can
-                    also ask for a review.
-                  </>
-                )}
+                {any && !full
+                  ? "Session suggestions, live tips and reviews need all five sections."
+                  : `Your log and today’s sets also shape your session suggestions, live tips and reviews, written by ${getLogCoachModelShortLabel(LOG_COACH_PRIMARY_MODEL_ID)}.`}
               </p>
             )}
             {any && !full && (
@@ -278,9 +252,7 @@ function SharingChoices({ inputs, dataSource, coach }) {
         </DialogClose>
         {(own || dataSource === "none") && (
           <DialogClose asChild>
-            <Button onClick={save}>
-              {turnsOnCoach ? "Turn on AI" : "Save choices"}
-            </Button>
+            <Button onClick={save}>Save choices</Button>
           </DialogClose>
         )}
       </DialogFooter>

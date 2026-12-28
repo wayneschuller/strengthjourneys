@@ -28,12 +28,7 @@ export function CoachSharingDialog({ open, onOpenChange }) {
     today: formatDateToYmdLocal(new Date()),
   });
   return (
-    <SharingDialog
-      inputs={inputs}
-      surface="coach"
-      open={open}
-      onOpenChange={onOpenChange}
-    />
+    <SharingDialog inputs={inputs} open={open} onOpenChange={onOpenChange} />
   );
 }
 

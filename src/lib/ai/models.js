@@ -33,6 +33,13 @@ const PROVIDER_KEYS = {
   meta: "AI_GATEWAY_API_KEY",
 };
 
+// Every gateway request goes only to providers with a zero data retention
+// agreement: they keep neither the training data sent nor the answer. The
+// gateway refuses a request it can't place, and the fallback model answers.
+// Hobby teams need purchased gateway credits for this; free credits get a 403.
+// Models called with their own key (OpenAI, xAI) are not covered.
+const GATEWAY_OPTIONS = { gateway: { zeroDataRetention: true } };
+
 /**
  * IDs of the catalog models whose provider key is configured here.
  *
@@ -81,6 +88,7 @@ export function getChatModel(requestedId, { isSignedIn = false } = {}) {
     return {
       id,
       model: gateway(entry.gatewayId),
+      providerOptions: GATEWAY_OPTIONS,
       reasoning: entry.reasoning ?? "none",
     };
   }
@@ -112,6 +120,7 @@ export function getLogCoachModel(requestedId) {
   return {
     id: LOG_COACH_PRIMARY_MODEL.id,
     model: gateway(LOG_COACH_PRIMARY_MODEL.gatewayId),
+    providerOptions: GATEWAY_OPTIONS,
     reasoning: "none",
   };
 }

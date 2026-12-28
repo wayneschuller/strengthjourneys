@@ -1,0 +1,211 @@
+// Offline checks of the guided start: which lifts, which weights, what was
+// earned. No KV credentials or network calls.
+import assert from "node:assert/strict";
+import "./source-loader.mjs";
+
+const { getNextLiftPlan } =
+  await import("@/components/log/big-four-next-up-utils");
+const { getDashboardStage } =
+  await import("@/lib/home-dashboard/dashboard-stage");
+const { describeGuidedPlan, getBigFourRanks, getGuidedEarnings } =
+  await import("@/lib/guided-start");
+const { REMEMBERED_BEST_NOTE } = await import("@/lib/remembered-bests");
+const { interpolateStandardKG, LiftingStandardsKG } =
+  await import("@/lib/lifting-standards-kg");
+const { BIG_FOUR_LIFT_TYPES } = await import("@/lib/lifts/lift-registry");
+
+const standards = Object.fromEntries(
+  BIG_FOUR_LIFT_TYPES.map((lift) => [
+    lift,
+    Object.fromEntries(
+      Object.entries(
+        interpolateStandardKG(20, 79.4, "male", lift, LiftingStandardsKG),
+      ).map(([level, kg]) => [level, Math.round(kg * 2.2046)]),
+    ),
+  ]),
+);
+const set = (date, liftType, reps, weight, notes = "") => ({
+  date,
+  liftType,
+  reps,
+  weight,
+  unitType: "lb",
+  notes,
+});
+const work = (date, lift, weight, notes) =>
+  [1, 2, 3].map(() => set(date, lift, 5, weight, notes));
+const best = (lift, weight, date = "2026-12-22") =>
+  set(date, lift, 1, weight, REMEMBERED_BEST_NOTE);
+const plan = (parsedData, referenceDate = "2026-12-29") => {
+  const { dashboardStage } = getDashboardStage({
+    parsedData,
+    rawRows: parsedData.length,
+  });
+  const result = getNextLiftPlan({
+    parsedData,
+    referenceDate,
+    isMetric: false,
+    dashboardStage,
+    standards,
+    barWeight: 45,
+  });
+  if (process.argv.includes("--show")) {
+    console.log(
+      dashboardStage,
+      result.phase,
+      result.lifts
+        .map(
+          (l) =>
+            `${l.liftType} ${JSON.stringify(l.nextTopSet ?? l.firstTimeTarget)}`,
+        )
+        .join(" | "),
+      "\n  ",
+      Object.values(describeGuidedPlan(result)).join(" / "),
+    );
+  }
+  return result;
+};
+const names = ({ lifts }) => lifts.map(({ liftType }) => liftType);
+const target = ({ lifts }, name) => {
+  const lift = lifts.find(({ liftType }) => liftType === name);
+  return (lift.nextTopSet ?? lift.firstTimeTarget).weight;
+};
+
+// A saved best is a record, not a session, and sets the starting weight.
+const bencher = [best("Bench Press", 185)];
+assert.equal(
+  getDashboardStage({ parsedData: bencher, rawRows: 1 }).dataMaturityStage,
+  "no_sessions",
+);
+const first = plan(bencher);
+assert.equal(first.phase, "first");
+assert.deepEqual(names(first), ["Bench Press", "Back Squat"]);
+assert.equal(target(first, "Bench Press"), 135);
+assert.equal(first.nextNewLift, "Deadlift");
+// Longer ago starts lighter.
+assert.equal(
+  target(plan([best("Bench Press", 185, "2024-12-29")]), "Bench Press"),
+  120,
+);
+// Nothing typed: two lifts, neither assumed known.
+assert.deepEqual(names(plan([])), ["Back Squat", "Bench Press"]);
+// All four typed: still two lifts, from their own numbers.
+assert.deepEqual(
+  names(plan(BIG_FOUR_LIFT_TYPES.map((lift) => best(lift, 200)))),
+  ["Bench Press", "Back Squat"],
+);
+// A squatter keeps the squat and meets the bench.
+assert.deepEqual(names(plan([best("Back Squat", 225)])), [
+  "Back Squat",
+  "Bench Press",
+]);
+
+// One new lift a session, then the rotation.
+const day1 = [
+  ...bencher,
+  ...work("2026-12-29", "Bench Press", 135),
+  ...work("2026-12-29", "Back Squat", 95),
+];
+const second = plan(day1, "2026-12-31");
+assert.deepEqual(names(second), ["Back Squat", "Bench Press", "Deadlift"]);
+assert.equal(target(second, "Bench Press"), 140);
+assert.equal(second.newLift, "Deadlift");
+const day2 = [
+  ...day1,
+  ...work("2026-12-31", "Back Squat", 100),
+  ...work("2026-12-31", "Bench Press", 140),
+  set("2026-12-31", "Deadlift", 5, 135),
+];
+const third = plan(day2, "2027-01-02");
+assert.deepEqual(names(third), ["Back Squat", "Strict Press", "Deadlift"]);
+assert.equal(third.nextNewLift, null);
+const day3 = [...day2, ...work("2027-01-02", "Strict Press", 65)];
+const fourth = plan(day3, "2027-01-04");
+assert.equal(fourth.phase, "program");
+assert.deepEqual(names(fourth), ["Back Squat", "Bench Press", "Deadlift"]);
+
+// A pain note rests the lift, and only that lift. "No pain" does not.
+const sore = (note) =>
+  plan(
+    [
+      ...bencher,
+      ...work("2026-12-29", "Bench Press", 135),
+      ...work("2026-12-29", "Back Squat", 95, note),
+    ],
+    "2026-12-31",
+  );
+assert.deepEqual(names(sore("knees felt weird, stopped")), [
+  "Bench Press",
+  "Deadlift",
+]);
+assert.deepEqual(sore("knee pain").restingLifts, ["Back Squat"]);
+assert.equal(names(sore("no knee pain today")).length, 3);
+assert.equal(names(sore("easy, painted the gym")).length, 3);
+
+// Ranks fill in as lifts are trained, and earnings name what today added.
+const options = { standards, isMetric: false };
+const ranks = getBigFourRanks({ parsedData: bencher, ...options });
+assert.equal(ranks.filter(({ rating }) => rating).length, 1);
+assert.equal(ranks[0].isRemembered, true);
+assert.ok(ranks[0].toNext > 0);
+const earned = getGuidedEarnings({
+  parsedData: day1,
+  today: "2026-12-29",
+  ...options,
+});
+assert.deepEqual(
+  earned.map(({ liftType, isFirst, rankedUp }) => [
+    liftType,
+    isFirst,
+    rankedUp,
+  ]),
+  [
+    ["Bench Press", true, false],
+    ["Back Squat", true, true],
+  ],
+);
+
+// The log's own set buttons build to the same weight as the card.
+const { getLiftBlockCoachingState } =
+  await import("@/components/log/lift-block-coaching-state");
+const block = getLiftBlockCoachingState({
+  dashboardStage: "starter_sample",
+  isMetric: false,
+  liftType: "Bench Press",
+  parsedData: bencher,
+  realSets: [],
+  sessionDate: "2026-12-29",
+  sex: "male",
+  standards,
+  storedBarType: null,
+  storedPlatePreference: "blue",
+});
+assert.equal(block.mode, "firstLiftEmpty");
+assert.equal(block.telemetryContext.anchorWeight, 135);
+
+// Three sets of five are done after the third, a top set after one.
+const { reachedCoachGoal } = await import("@/lib/ai/coach-session");
+const goal = { nextTopSet: { sets: 3, reps: 5, weight: 135 }, unit: "lb" };
+const sets = work("2026-12-29", "Bench Press", 135);
+assert.equal(reachedCoachGoal(goal, sets.slice(0, 2)), false);
+assert.equal(reachedCoachGoal(goal, sets), true);
+const topSet = { nextTopSet: { reps: 5, weight: 135 }, unit: "lb" };
+assert.equal(reachedCoachGoal(topSet, sets.slice(0, 1)), true);
+
+// AI words may only use the session's own numbers.
+const { checkGuidedWords } = await import("@/lib/ai/guided-words");
+const words = checkGuidedWords(
+  {
+    headline: "Bench first",
+    note: "Three sets at 135lb.",
+    lines: [
+      { liftType: "Bench Press", line: "Try 225lb." },
+      { liftType: "Back Squat", line: "Feet flat." },
+    ],
+  },
+  first,
+  "Bench Press: 3x5@135lb",
+);
+assert.deepEqual(words.lines, { "Back Squat": "Feet flat." });
+
+console.log("Guided start checks passed");

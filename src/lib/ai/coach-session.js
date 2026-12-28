@@ -11,17 +11,28 @@ import {
 } from "@/lib/lifting-standards-kg";
 import { isMissedSet } from "@/lib/missed-sets";
 
+/**
+ * Whether the day's target is done. A top set is one set; a new athlete's
+ * target can be several, such as 3x5.
+ */
 export function reachedCoachGoal(goal, sets) {
   const target = goal?.nextTopSet;
-  return Boolean(
-    target &&
-    sets?.some(
-      (set) =>
-        !isMissedSet(set) &&
-        set.reps >= target.reps &&
-        getDisplayWeight(set, goal.unit === "kg").value >= target.weight,
-    ),
+  if (!target || !sets) return false;
+  const done = sets.filter((set) => meetsTarget(goal, set)).length;
+  return done >= (target.sets ?? 1);
+}
+
+function meetsTarget(goal, set) {
+  const { reps, weight } = goal.nextTopSet;
+  return (
+    !isMissedSet(set) &&
+    set.reps >= reps &&
+    getDisplayWeight(set, goal.unit === "kg").value >= weight
   );
+}
+
+function formatTarget({ sets, reps, weight }, unit) {
+  return `${sets > 1 ? `${sets}x` : ""}${reps}@${weight}${unit}`;
 }
 
 // Keep the original session facts intact when the endpoint has little room.
@@ -36,9 +47,8 @@ export function withCoachContext(base, facts, limit) {
 
 export function goalFact(goal, sets) {
   if (!goal) return "";
-  const { reps, weight } = goal.nextTopSet;
   const progress = reachedCoachGoal(goal, sets) ? " (already reached)" : "";
-  return `Earlier AI target: ${reps}@${weight}${goal.unit}${progress}.${goal.coachReason ? " " + goal.coachReason : ""}`;
+  return `${goal.isAppTarget ? "Today's target" : "Earlier AI target"}: ${formatTarget(goal.nextTopSet, goal.unit)}${progress}.${goal.coachReason ? " " + goal.coachReason : ""}`;
 }
 
 /**
@@ -50,9 +60,9 @@ export function goalFact(goal, sets) {
 export function targetReachedFact(goal, sets) {
   const target = goal?.nextTopSet;
   if (!target || !reachedCoachGoal(goal, sets)) return "";
-  const first = sets.findIndex((set) => reachedCoachGoal(goal, [set]));
+  const first = sets.findIndex((set) => meetsTarget(goal, set));
   const after = sets.slice(first);
-  const atTarget = after.filter((set) => reachedCoachGoal(goal, [set])).length;
+  const atTarget = after.filter((set) => meetsTarget(goal, set)).length;
   const load = (set) => getDisplayWeight(set, goal.unit === "kg").value;
   const lighter = after.filter(
     (set) => !isMissedSet(set) && load(set) < target.weight,
@@ -64,7 +74,7 @@ export function targetReachedFact(goal, sets) {
       : "a set back at the target weight";
   const since = after.length > 1 ? ` Their latest choice since: ${chose}.` : "";
   const share = (part) => nearestPlates(target.weight * part, goal.unit);
-  return `Today's target of ${target.reps}@${target.weight}${goal.unit} is reached: ${atTarget} ${atTarget === 1 ? "set" : "sets"} at it so far and ${lighter} lighter ${lighter === 1 ? "set" : "sets"} since. Nothing more is owed today.${since} A drop set at 80 to 90% of it would be ${share(0.8)} to ${share(0.9)}${goal.unit}.`;
+  return `Today's target of ${formatTarget(target, goal.unit)} is reached: ${atTarget} ${atTarget === 1 ? "set" : "sets"} at it so far and ${lighter} lighter ${lighter === 1 ? "set" : "sets"} since. Nothing more is owed today.${since} A drop set at 80 to 90% of it would be ${share(0.8)} to ${share(0.9)}${goal.unit}.`;
 }
 
 // To the nearest pair of the smallest common plates.
@@ -100,8 +110,8 @@ export function standingFact(goal, sets, liftType, profile) {
   const { age, sex, bodyWeight, isMetric } = profile ?? {};
   if (!levels || !last || !(age >= 18) || !(bodyWeight > 0)) return "";
   // Only the set that got there, and few enough reps to estimate from.
-  if (last.reps > 10 || !reachedCoachGoal(goal, [last])) return "";
-  if (reachedCoachGoal(goal, sets.slice(0, -1))) return "";
+  if (last.reps > 10 || !meetsTarget(goal, last)) return "";
+  if (sets.slice(0, -1).some((set) => meetsTarget(goal, set))) return "";
   const unit = isMetric ? "kg" : "lb";
   const e1rm = Math.round(estimateEntryE1RM(last, profile.e1rmFormula, unit));
   const rating = getStrengthRatingForE1RM(e1rm, levels);

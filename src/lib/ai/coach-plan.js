@@ -1,8 +1,7 @@
 /**
  * Today's plan from the SJ AI Coach: which of the big four to train, in what
  * order, the top set to work up to, and one short reason each. Shown in place
- * of the rules plan (useNextLiftPlan) on /log and the home dashboard, for
- * accounts with the logCoach entitlement.
+ * of the rules plan (useNextLiftPlan) on /log and the home dashboard.
  *
  * The rules plan always comes first and stays the fallback. The coach only
  * reorders it and changes targets: a lift it names that the rules plan does

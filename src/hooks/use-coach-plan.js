@@ -26,10 +26,7 @@ import { useMemo } from "react";
 import { useEventCallback } from "usehooks-ts";
 import useSWR from "swr";
 
-import {
-  useLogCoachAccess,
-  useLogCoachAccessStatus,
-} from "@/hooks/use-log-coach-access";
+import { useCoachReady } from "@/hooks/use-coach-account";
 import { useCoachLiftingSummaryInputs } from "@/hooks/use-coach-lifting-summary";
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { useAthleteBio } from "@/hooks/use-athlete-biodata";
@@ -59,8 +56,7 @@ import { devLog } from "@/lib/processing-utils";
 const NOT_TRAINING = new Set(["Session Note", "Bodyweight"]);
 
 export function useCoachPlan({ rulesPlan, referenceDate }) {
-  const access = useLogCoachAccessStatus();
-  const hasLogCoach = access === true;
+  const ready = useCoachReady();
   const { parsedData, dataSource, sheetInfo, parsedDataReadAt } =
     useUserLiftingData();
   const { isMetric } = useAthleteBio();
@@ -71,7 +67,7 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
   // Opted in on this sheet, so a plan is likely, though the account and the
   // live rows may still be loading.
   const likely =
-    access !== false &&
+    ready !== false &&
     summaryInputs.sharing.automatic &&
     ssid &&
     dataSource === "sheet" &&
@@ -79,7 +75,7 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
     rulesPlan?.mode === "pattern";
   const eligible =
     likely &&
-    hasLogCoach &&
+    ready &&
     // A phone can open on yesterday's saved sheet. Wait until the live
     // rows themselves have been parsed, even if the fetch already finished.
     parsedDataReadAt != null;
@@ -299,7 +295,7 @@ export function useCoachPlan({ rulesPlan, referenceDate }) {
  * @returns {{ plans: Array<{ model: string, day: string, note: string|null, lifts: Object[] }>, pending: boolean }|null}
  */
 export function useCoachNextSession({ rulesPlan, referenceDate, rhythm }) {
-  const hasLogCoach = useLogCoachAccess();
+  const ready = useCoachReady();
   const { parsedData, dataSource, sheetInfo, parsedDataReadAt } =
     useUserLiftingData();
   const { isMetric } = useAthleteBio();
@@ -323,7 +319,7 @@ export function useCoachNextSession({ rulesPlan, referenceDate, rhythm }) {
   }, [parsedData, today]);
 
   const eligible =
-    hasLogCoach &&
+    ready &&
     summaryInputs.sharing.automatic &&
     ssid &&
     dataSource === "sheet" &&
@@ -552,6 +548,20 @@ export function useTodaysCoachPlanByLift({ rulesPlan, enabled }) {
         ...lift,
         model: rulesPlan.comparePlan.model,
       });
+    }
+    // A new athlete's session carries its targets onto the log too, so the
+    // live lines work towards the same weights.
+    if (rulesPlan?.mode === "novice") {
+      for (const lift of rulesPlan.lifts) {
+        const target = lift.nextTopSet ?? lift.firstTimeTarget;
+        if (!target?.weight) continue;
+        byLift.set(lift.liftType, {
+          nextTopSet: target,
+          unit: lift.unit,
+          isAppTarget: true,
+        });
+      }
+      return { byLift, compareByLift, note: null };
     }
     if (rulesPlan?.source !== "coach")
       return { byLift, compareByLift, note: null };

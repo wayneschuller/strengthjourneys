@@ -4,8 +4,7 @@
  * short reason each (see lib/ai/coach-plan.js, which merges it over the
  * rules plan and drops anything that doesn't hold up).
  *
- * Only for a signed-in lifter whose account has the logCoach entitlement
- * (see lib/user-entitlements.js), checked here on every request. The client
+ * Only for a signed-in lifter. The client
  * asks once a day and keeps the answer; the cap here only stops a loop.
  *
  * Body: { request, liftingContext, today, modelId, forNextSession }
@@ -33,15 +32,11 @@ import {
   readLifterToday,
 } from "@/lib/ai/chat-instructions";
 import { getFallbackChatModel, getLogCoachModel } from "@/lib/ai/models";
-import {
-  LOG_COACH_BASELINE_PROMPTS,
-  getLogCoachPrompt,
-} from "@/lib/ai/log-coach-prompt";
+import { getAppPrompt } from "@/lib/ai/app-prompts";
 import { getUtcDateKey, incrementUsage } from "@/lib/ai/chat-quota";
 import { MAX_CHAT_METADATA_CHARS } from "@/lib/ai/chat-metadata-limit";
 import { recordLogCoachUsage } from "@/lib/ai/log-coach-usage";
 import { MAX_PLAN_LIFTS } from "@/lib/ai/coach-plan";
-import { ENTITLEMENTS, hasUserEntitlement } from "@/lib/user-entitlements";
 
 const MAX_REQUEST_CHARS = 4000;
 const MAX_PLAN_TOKENS = 3000;
@@ -87,6 +82,21 @@ const NEXT_SESSION_SCHEMA = PLAN_SCHEMA.extend({
   ),
 });
 
+// The words on a new lifter's session. The app has already chosen the lifts and
+// weights, so the answer has no field for them (see lib/ai/guided-words.js).
+const GUIDED_SCHEMA = z.object({
+  headline: z.string().describe("At most eight words."),
+  note: z.string().describe("One or two sentences about the session."),
+  lines: z
+    .array(
+      z.object({
+        liftType: z.string().describe("Exactly as named in the session."),
+        line: z.string().describe("One short sentence about this lift today."),
+      }),
+    )
+    .max(MAX_PLAN_LIFTS),
+});
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     res.setHeader("Allow", ["POST"]);
@@ -103,12 +113,10 @@ export default async function handler(req, res) {
   const session = await getServerSession(req, res, authOptions);
   const email = session?.user?.email?.trim().toLowerCase();
   if (!email) return res.status(401).json({ error: "Sign in first." });
-  if (!(await hasUserEntitlement(email, ENTITLEMENTS.LOG_COACH))) {
-    return res.status(403).json({ error: "Not available on this account." });
-  }
 
-  const { request, liftingContext, today, modelId, forNextSession } =
+  const { request, liftingContext, today, modelId, forNextSession, isGuided } =
     req.body ?? {};
+  const isGuidedSession = isGuided === true;
   if (
     typeof request !== "string" ||
     !request.trim() ||
@@ -134,9 +142,11 @@ export default async function handler(req, res) {
     return res.status(503).json({ error: "Quota service unavailable" });
   }
 
-  const stored = await getLogCoachPrompt("plan");
+  const { text: promptText } = await getAppPrompt(
+    isGuidedSession ? "guided" : "plan",
+  );
   const { instructions, messages } = buildLogCoachPrompt({
-    promptText: stored?.text || LOG_COACH_BASELINE_PROMPTS.plan,
+    promptText,
     today: readLifterToday(today),
     liftingContext: summary,
     request,
@@ -152,15 +162,18 @@ export default async function handler(req, res) {
         instructions,
         messages,
         output: Output.object({
-          schema: forNextSession === true ? NEXT_SESSION_SCHEMA : PLAN_SCHEMA,
+          schema: isGuidedSession
+            ? GUIDED_SCHEMA
+            : forNextSession === true
+              ? NEXT_SESSION_SCHEMA
+              : PLAN_SCHEMA,
         }),
         maxOutputTokens: MAX_PLAN_TOKENS,
         providerOptions: picked.providerOptions,
         reasoning: picked.reasoning,
       });
       await recordLogCoachUsage({
-        email,
-        feature: "plan",
+        feature: isGuidedSession ? "guided" : "plan",
         model: picked.id,
         usage: result.totalUsage ?? result.usage,
       });

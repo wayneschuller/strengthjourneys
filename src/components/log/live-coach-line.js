@@ -112,17 +112,20 @@ function GoalRow({ liftType, goal, sets, defaultModel, compact = false }) {
           <span className="text-muted-foreground"> {goal.coachReason}</span>
         )}
       </span>
-      <CoachVote
-        feature="goal"
-        model={goal.model ?? defaultModel}
-        text={`${target} ${goal.coachReason ?? ""}`}
-        transcript={{
-          lift: liftType,
-          asked: goal.asked,
-          answer: `Target ${target}. ${goal.coachReason ?? ""}`,
-        }}
-        className="-my-0.5 shrink-0"
-      />
+      {/* The app set this one, so there is no AI answer to judge. */}
+      {!goal.isAppTarget && (
+        <CoachVote
+          feature="goal"
+          model={goal.model ?? defaultModel}
+          text={`${target} ${goal.coachReason ?? ""}`}
+          transcript={{
+            lift: liftType,
+            asked: goal.asked,
+            answer: `Target ${target}. ${goal.coachReason ?? ""}`,
+          }}
+          className="-my-0.5 shrink-0"
+        />
+      )}
     </p>
   );
 }

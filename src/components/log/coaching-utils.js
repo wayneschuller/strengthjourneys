@@ -3,6 +3,7 @@
  */
 
 import { getDisplayWeight } from "@/lib/processing-utils";
+import { getRememberedWorkWeight } from "@/lib/guided-start";
 import { getCuratedLift, getLiftLogVideo } from "@/lib/lifts/lift-registry";
 
 const FIRST_TIME_WARMUP_SUBLABELS = [
@@ -39,6 +40,9 @@ const FIRST_TIME_SMALL_JUMP_SUBLABELS = [
   "nudge upward",
 ];
 const FIRST_TIME_STRETCH_SUBLABELS = ["if it felt easy", "reckless optimism"];
+
+// The standard is a one-rep max. Fives while learning a lift start below it.
+const FIRST_TIME_SHARE_OF_STANDARD = 0.85;
 
 export function isEarlyStrengthJourneyStage(dashboardStage) {
   return (
@@ -176,12 +180,29 @@ export function getFirstTimeEmptyButtons({
   ];
 }
 
+/**
+ * The weight to work up to on a lift with no sessions yet: from the best the
+ * athlete typed in, when there is one, otherwise from the standards.
+ */
 export function getFirstTimeTargetWeight({
   standards,
   liftType,
   barWeight,
   minIncrement,
+  parsedData,
+  referenceDate,
+  isMetric,
 }) {
+  const remembered = getRememberedWorkWeight({
+    parsedData,
+    liftType,
+    referenceDate,
+    isMetric,
+    barWeight,
+    minIncrement,
+  });
+  if (remembered) return remembered;
+
   let physicallyActiveWeight = standards?.[liftType]?.physicallyActive;
 
   if (!physicallyActiveWeight || physicallyActiveWeight <= 0) {
@@ -196,7 +217,9 @@ export function getFirstTimeTargetWeight({
 
   return Math.max(
     barWeight,
-    Math.ceil(physicallyActiveWeight / minIncrement) * minIncrement,
+    Math.round(
+      (physicallyActiveWeight * FIRST_TIME_SHARE_OF_STANDARD) / minIncrement,
+    ) * minIncrement,
   );
 }
 

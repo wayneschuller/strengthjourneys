@@ -1,10 +1,10 @@
 /**
  * POST { feature, model, sentiment, previous?, transcript? }: a thumbs up or
  * down on one of the /log coach's answers, counted per feature and model (see
- * lib/ai/log-coach-votes.js). Only for accounts with the coach. The count
+ * lib/ai/log-coach-votes.js). Only for a signed-in lifter. The count
  * holds no identity and no content.
  *
- * transcript { lift, asked, answer } is dropped unless the account also has
+ * transcript { lift, asked, answer } is dropped unless the account has
  * the coachTranscripts entitlement; then a thumbs down keeps it for 90 days
  * (see lib/ai/log-coach-transcripts.js).
  */
@@ -46,8 +46,8 @@ export default async function handler(req, res) {
 
   const session = await getServerSession(req, res, authOptions);
   const email = session?.user?.email;
-  if (!email || !(await hasUserEntitlement(email, ENTITLEMENTS.LOG_COACH))) {
-    return res.status(403).json({ error: "Not available on this account." });
+  if (!email) {
+    return res.status(401).json({ error: "Sign in first." });
   }
 
   await recordLogCoachVote({

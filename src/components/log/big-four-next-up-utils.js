@@ -19,6 +19,8 @@
 
 import { BIG_FOUR_LIFT_TYPES, getCuratedLift } from "@/lib/lifts/lift-registry";
 import { getDisplayWeight } from "@/lib/processing-utils";
+import { pickGuidedLifts } from "@/lib/guided-start";
+import { isRememberedBest } from "@/lib/remembered-bests";
 import {
   getDaysBetweenYmd,
   parseYmdUtc,
@@ -104,8 +106,10 @@ const WEEKDAY_NAMES = [
  * @param {Object} [params.standards] - From useAthleteBio, for first-time
  *   weights. Without it a first lift starts from the empty bar.
  * @param {number} params.barWeight - In the display unit.
- * @returns {{mode: "novice"|"pattern", lifts: Array, workout?: "A"|"B",
- *   nextWorkout?: "A"|"B", trainedYesterday?: boolean}|null}
+ * @returns {{mode: "novice"|"pattern", lifts: Array, workout?: "A"|"B"|null,
+ *   nextWorkout?: "A"|"B"|null, trainedYesterday?: boolean, phase?: string,
+ *   newLift?: string|null, nextNewLift?: string|null,
+ *   restingLifts?: string[]}|null}
  */
 export function getNextLiftPlan({
   parsedData,
@@ -325,13 +329,15 @@ export function formatNextUpSet(set, unit) {
 }
 
 /**
- * The Starting Strength workout that comes next. Bench last time means B,
+ * A new athlete's next session. Until all four lifts have been trained they
+ * arrive one at a time (see lib/guided-start.js). After that it is the
+ * Starting Strength workout that comes next. Bench last time means B,
  * press last time means A, and a first session is A. Each lift climbs from
  * its last five-rep work weight (deadlift by two steps, as the program does
  * early on), or starts from the lift block's own first-time target.
  */
 function getNovicePlan({
-  parsedData,
+  parsedData: allParsedData,
   referenceDate,
   isMetric,
   standards,
@@ -339,6 +345,8 @@ function getNovicePlan({
 }) {
   const unit = isMetric ? "kg" : "lb";
   const minIncrement = isMetric ? 2.5 : 5;
+  const guided = pickGuidedLifts({ parsedData: allParsedData, referenceDate });
+  const parsedData = allParsedData.filter((e) => !isRememberedBest(e));
   const lastDateOf = (liftType) =>
     parsedData.reduce(
       (latest, e) =>
@@ -355,7 +363,17 @@ function getNovicePlan({
     lastBench && (!lastPress || lastBench > lastPress) ? "B" : "A";
   const yesterday = subtractDaysFromStr(referenceDate, 1);
 
-  const lifts = NOVICE_WORKOUTS[workout].map((liftType) => {
+  const isProgram = guided.phase === "program";
+  const rotation = NOVICE_WORKOUTS[workout].filter(
+    (liftType) => !guided.restingLifts.includes(liftType),
+  );
+  const liftTypes = !isProgram
+    ? guided.liftTypes
+    : rotation.length
+      ? rotation
+      : NOVICE_WORKOUTS[workout];
+
+  const lifts = liftTypes.map((liftType) => {
     const lastDate = lastDateOf(liftType);
     const daysSince = lastDate
       ? getDaysBetweenYmd(lastDate, referenceDate)
@@ -396,20 +414,48 @@ function getNovicePlan({
               liftType,
               barWeight,
               minIncrement,
+              parsedData: allParsedData,
+              referenceDate,
+              isMetric,
             }),
           },
+      // The best they typed in, which the first-time target came from.
+      rememberedBest: lastDate
+        ? null
+        : getRememberedBest(allParsedData, liftType, isMetric),
+      isNew: liftType === guided.newLift,
       unit,
     };
   });
 
   return {
     mode: "novice",
-    workout,
-    nextWorkout: workout === "A" ? "B" : "A",
+    phase: guided.phase,
+    newLift: guided.newLift,
+    nextNewLift: guided.nextNewLift,
+    // Only the ones this session would otherwise have held.
+    restingLifts: guided.restingLifts.filter(
+      (liftType) =>
+        !liftTypes.includes(liftType) &&
+        (!isProgram || NOVICE_WORKOUTS[workout].includes(liftType)),
+    ),
+    // The rotation, once all four lifts have been trained.
+    workout: isProgram ? workout : null,
+    nextWorkout: isProgram ? (workout === "A" ? "B" : "A") : null,
     // Any lift yesterday, since the program wants a rest day between sessions.
     trainedYesterday: parsedData.some((e) => e.date === yesterday),
     lifts,
   };
+}
+
+function getRememberedBest(parsedData, liftType, isMetric) {
+  let best = null;
+  for (const e of parsedData) {
+    if (e.liftType !== liftType || !isRememberedBest(e)) continue;
+    const { value } = getDisplayWeight(e, isMetric);
+    if (!best || value > best.weight) best = { reps: e.reps, weight: value };
+  }
+  return best;
 }
 
 /**

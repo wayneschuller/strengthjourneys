@@ -17,6 +17,8 @@
  * - `established`: enough history for the full dashboard experience
  */
 
+import { isRememberedBest } from "@/lib/remembered-bests";
+
 // Stage boundaries, exported so the Long Game card can tell a new lifter exactly
 // what the next threshold is instead of promising vaguely that things "unlock
 // with more history". Changing a number here changes the promise the UI makes.
@@ -24,8 +26,11 @@ export const FIRST_WEEK_SPAN_DAYS = 7;
 export const FIRST_MONTH_MAX_SESSIONS = 20;
 export const EARLY_BASE_MAX_SESSIONS = 60;
 
+// A best typed in from memory is a record, not a session.
 function toEntries(parsedData) {
-  return Array.isArray(parsedData) ? parsedData : [];
+  return Array.isArray(parsedData)
+    ? parsedData.filter((entry) => !isRememberedBest(entry))
+    : [];
 }
 
 /**

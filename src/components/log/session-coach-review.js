@@ -1,7 +1,6 @@
 /**
- * The SJ AI Coach's review of the day's session on /log, for accounts with
- * the logCoach entitlement (see src/lib/user-entitlements.js). The button
- * that asks for it sits in the session footer; this panel opens under that
+ * The SJ AI Coach's review of the day's session on /log, for a
+ * signed-in lifter with AI on. The button that asks for it sits in the session footer; this panel opens under that
  * row and is loaded by log.js only once a review is asked for.
  *
  * The review is plain text (it is saved into a sheet cell), so it shows as

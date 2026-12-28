@@ -119,38 +119,59 @@ node scripts/ai-opening-suggestions.mjs [months]
 prints each audience's prompts, best pick rate first, with each lift beneath
 its template. A wide `±` means the sampler is still finding out.
 
-## The /log AI suggestions (gated)
+## Every other AI prompt
+
+Wayne's policy: prompts are proprietary. The repo holds a minimal working
+version of each, a sentence or two, and the real text lives in KV with every
+version kept. A new AI feature adds an entry to `APP_PROMPTS` in
+`src/lib/ai/app-prompts.js` and calls `getAppPrompt(name)`; never write coaching
+guidance into the code that calls it. Code sends neutral facts only.
+
+| Name | Used for |
+| --- | --- |
+| `review`, `reviewPast` | the session review on /log, today's and an older one's |
+| `lift` | the live line under each lift |
+| `plan` | today's session and the next one |
+| `guided` | the words on a new athlete's guided session |
+| `chatSuggestions` | the follow-up questions under a chat answer |
+
+    node scripts/app-prompts.mjs set <name> <prompt-file> "<note>"
+    node scripts/app-prompts.mjs show <name>
+    node scripts/app-prompts.mjs versions <name>
+    node scripts/app-prompts.mjs restore <name> <version>
+
+`set` and `restore` reach production within a minute. Each version is also
+copied to `strengthjourneys-private/prompts/` (`log-coach/` for the first four).
+
+## The guided start
+
+A new athlete's sessions are decided by `src/lib/guided-start.js`: which lifts,
+one new one at a time, and the weights. The AI only words them
+(`src/lib/ai/guided-words.js`, `useGuidedWords`), and any line naming a number
+the session doesn't hold is dropped for the app's own copy. Check with
+`node scripts/validate-guided-start.mjs`.
+
+## The /log AI suggestions
 
 Shown to the lifter as "AI suggestion" (never "SJ AI Coach", renamed Dec 10
 2026); a review saved to a note is headed "AI suggestion:".
 
-A second, separate prompt drives the coach's session review on /log. It lives
-in KV at `sj:ai:log-coach:prompt` (one key, not editions, while it is tried on
-one account) and is set with:
-
-    node scripts/log-coach-prompt.mjs set review|reviewPast|lift <prompt-file> "<note>"
-    node scripts/log-coach-prompt.mjs show review|reviewPast|lift
+Every signed-in lifter has them. What is sent follows their AI Preferences, on
+by default once they have been told (`AiIntroNotice`). An account lookup that
+fails must never read as "never chosen".
 
 `lift` is the live line under each lift on today's session
-(`sj:ai:log-coach:lift-prompt`, `/api/log-coach/lift`, own daily cap;
-it reads the same full training summary as the review).
-Its context (`src/lib/ai/lift-coach-context.js`) states the comparisons
-itself, what the set just logged beats or ties and how today's top set sits
-against last session's, because the model misjudges which weight is heavier
-often enough to matter mid-session. Keep comparisons in that code, not the prompt.
+(`/api/log-coach/lift`, own daily cap; it reads the same full training summary
+as the review). Its context (`src/lib/ai/lift-coach-context.js`) states the
+comparisons itself, what the set just logged beats or ties and how today's top
+set sits against last session's, because the model misjudges which weight is
+heavier often enough to matter mid-session. Keep comparisons in that code, not
+the prompt.
 
-Each version is copied to `strengthjourneys-private/prompts/log-coach/`. The
-code holds only a one-line baseline for when KV has nothing.
+Calls and tokens are counted per month over all lifters together, per feature
+and model, never per person (`src/lib/ai/log-coach-usage.js`):
 
-Only accounts with the `logCoach` entitlement see it or can call
-`/api/log-coach/review`; see `src/lib/user-entitlements.js`. Switch it per account:
-
-    node scripts/user-entitlements.mjs grant|revoke|show <email> logCoach
-
-Both features count calls and tokens per account, feature and model, for
-pricing (`src/lib/ai/log-coach-usage.js`):
-
-    node scripts/log-coach-usage.mjs <email> [YYYY-MM ...]
+    node scripts/log-coach-usage.mjs [YYYY-MM ...]
 
 Reviewing an older session, the browser builds the training summary as it
 stood on that date (nothing after it; records and the 12-month window end

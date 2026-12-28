@@ -2,8 +2,7 @@
  * POST: the SJ AI Coach's live line for one lift on /log, a sentence about
  * the sets so far, asked a few seconds after the lifter logs or edits a set.
  *
- * Only for a signed-in lifter whose account has the logCoach entitlement
- * (see lib/user-entitlements.js), checked here on every request. Lines have
+ * Only for a signed-in lifter. Lines have
  * their own generous daily cap, so they never use up the chat allowance, and
  * their tokens are counted (lib/ai/log-coach-usage.js) for pricing later.
  *
@@ -34,14 +33,10 @@ import {
   readLifterToday,
 } from "@/lib/ai/chat-instructions";
 import { getFallbackChatModel, getLogCoachModel } from "@/lib/ai/models";
-import {
-  LOG_COACH_BASELINE_PROMPTS,
-  getLogCoachPrompt,
-} from "@/lib/ai/log-coach-prompt";
+import { getAppPrompt } from "@/lib/ai/app-prompts";
 import { getUtcDateKey, incrementUsage } from "@/lib/ai/chat-quota";
 import { MAX_CHAT_METADATA_CHARS } from "@/lib/ai/chat-metadata-limit";
 import { recordLogCoachUsage } from "@/lib/ai/log-coach-usage";
-import { ENTITLEMENTS, hasUserEntitlement } from "@/lib/user-entitlements";
 
 const MAX_CONTEXT_CHARS = 5000;
 // Reasoning counts towards this, and Sonnet 5.6 always reasons a little: at
@@ -49,7 +44,7 @@ const MAX_CONTEXT_CHARS = 5000;
 // (Dec 22 2026). Only tokens written are billed, so the room is free.
 const MAX_LINE_TOKENS = 1600;
 // Generous while the coach is tried; a runaway loop still stops here.
-const DAILY_LINE_CAP = 1000;
+const DAILY_LINE_CAP = 300;
 const QUIET = /^[\s\-–—.]*$/;
 
 // Every line has the same shape, so every call shares one prompt cache: the
@@ -126,9 +121,6 @@ export default async function handler(req, res) {
   const session = await getServerSession(req, res, authOptions);
   const email = session?.user?.email?.trim().toLowerCase();
   if (!email) return res.status(401).json({ error: "Sign in first." });
-  if (!(await hasUserEntitlement(email, ENTITLEMENTS.LOG_COACH))) {
-    return res.status(403).json({ error: "Not available on this account." });
-  }
 
   const { context, liftingContext, today, wantGoal, modelId } = req.body ?? {};
   if (
@@ -156,13 +148,9 @@ export default async function handler(req, res) {
     return res.status(503).json({ error: "Quota service unavailable" });
   }
 
-  const stored = await getLogCoachPrompt("lift");
+  const { text: promptText } = await getAppPrompt("lift");
   const { instructions, messages } = buildLogCoachPrompt({
-    promptText: [
-      stored?.text || LOG_COACH_BASELINE_PROMPTS.lift,
-      "When describing a record for the latest set, use its log badge wording and time span if supplied. The 12-month table covers only one year and cannot establish how long since a set was last matched.",
-      "Earlier AI targets, plans and advice are optional. Base the line and nextSet on today's logged work and the lifter's latest stated intent for this lift. A newer set note overrides earlier plans. If they want to repeat the last set, keep its reps and weight unless they specify a change. If they settle on a working weight, respect it until they change their mind. Never push a heavier set just to reach an AI target. Respect pain, fatigue and requests to stop. Apply the same guidance to any new goal.",
-    ].join("\n\n"),
+    promptText,
     today: readLifterToday(today),
     liftingContext: summary,
     request: wantGoal
@@ -188,7 +176,6 @@ export default async function handler(req, res) {
         reasoning: picked.reasoning,
       });
       await recordLogCoachUsage({
-        email,
         feature: "lift",
         model: picked.id,
         usage: result.totalUsage ?? result.usage,

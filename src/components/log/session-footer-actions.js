@@ -2,7 +2,7 @@
  * The row of actions that closes out a log session: ask the AI coach about it,
  * head back to the dashboard, share the session, or delete the day.
  *
- * An account with the SJ AI Coach (see src/lib/user-entitlements.js) gets the
+ * A signed-in lifter with the SJ AI Coach on gets the
  * coach's button in place of the link to the chat, so there is one review
  * action, and its review opens straight under this row (coachPanel).
  *

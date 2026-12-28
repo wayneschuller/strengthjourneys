@@ -9,6 +9,7 @@
  */
 
 import { generateText } from "ai";
+import { getAppPrompt } from "@/lib/ai/app-prompts";
 import { getSuggestionModel } from "@/lib/ai/models";
 import { devLog } from "@/lib/processing-utils";
 
@@ -18,19 +19,8 @@ export const MAX_SUGGESTIONS = 3;
 
 const SUGGESTION_MAX_OUTPUT_TOKENS = 300;
 
-const SUGGESTION_INSTRUCTIONS = [
-  "Create clickable suggested next questions for a strength coaching chat.",
-  'Return only JSON in this shape: {"questions":["..."]}.',
-  `Return exactly ${MAX_SUGGESTIONS} questions.`,
-  `Each question must be under ${MAX_SUGGESTION_TEXT_CHARS} characters.`,
-  "Each question must be from the user's point of view, addressed to the AI coach.",
-  "Do not ask the user for information. Do not write questions the coach would ask the user.",
-  "Write sets as reps@weight with the unit, like 3@112.5kg or 3x5@225lb, never weight×reps.",
-  'Good: "Estimate my e1RM from 3@112.5kg".',
-  'Bad: "How did 3@112.5kg feel?".',
-  "Prefer concrete next-step questions tied to the latest answer.",
-  "Do not include medical diagnosis prompts.",
-].join(" ");
+// What the parser below needs, whichever prompt answers.
+const SUGGESTION_FORMAT = `Return only JSON in this shape: {"questions":["..."]}, with exactly ${MAX_SUGGESTIONS} questions, each under ${MAX_SUGGESTION_TEXT_CHARS} characters.`;
 
 export async function generateSuggestedQuestions({
   latestUserMessage,
@@ -42,11 +32,12 @@ export async function generateSuggestedQuestions({
   if (!suggestionModel) return [];
 
   try {
+    const { text: promptText } = await getAppPrompt("chatSuggestions");
     const result = await generateText({
       model: suggestionModel.model,
       providerOptions: suggestionModel.providerOptions,
       reasoning: suggestionModel.reasoning,
-      instructions: SUGGESTION_INSTRUCTIONS,
+      instructions: `${promptText}\n\n${SUGGESTION_FORMAT}`,
       prompt: buildSuggestionPrompt({ latestUserMessage, assistantText }),
       maxOutputTokens: SUGGESTION_MAX_OUTPUT_TOKENS,
     });

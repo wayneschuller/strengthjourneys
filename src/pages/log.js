@@ -13,7 +13,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useIsClient, useIsomorphicLayoutEffect } from "usehooks-ts";
 import dynamic from "next/dynamic";
 import { LOG_COACH_PRIMARY_MODEL_ID } from "@/lib/ai/log-coach-models";
-import { useLogCoachAccessStatus } from "@/hooks/use-log-coach-access";
+import { useCoachReady } from "@/hooks/use-coach-account";
 import { useCoachReview } from "@/hooks/use-coach-review";
 import { useLiveLiftCoach } from "@/hooks/use-live-lift-coach";
 import { useTodaysCoachPlanByLift } from "@/hooks/use-coach-plan";
@@ -454,10 +454,13 @@ export default function LogSessionPage({
       sessionNotes.filter((note) => !note._pending).map((note) => note.notes),
     [sessionNotes],
   );
-  const logCoachAccess = useLogCoachAccessStatus();
+  const coachReady = useCoachReady();
   const coachSummaryInputs = useCoachLiftingSummaryInputs({ today: todayIso });
   const { sharing } = coachSummaryInputs;
-  const hasLogCoach = logCoachAccess === true && sharing.automatic;
+  const hasLogCoach = coachReady === true && sharing.automatic;
+  // Known to be without the coach: signed out, or AI switched off.
+  const isWithoutCoach =
+    coachReady === false || (coachReady === true && !sharing.automatic);
   const includeNotes = sharing.notes && sharing.options.sessionData;
   const buildCoachSummary = useCallback(
     (asOf = null) => buildCoachLiftingSummary(coachSummaryInputs, asOf),
@@ -498,14 +501,14 @@ export default function LogSessionPage({
     meetDays,
     bestSince,
   ]);
-  // Gated accounts use the shared consent decision. Don't fall back to
-  // sending the whole session as a chat message when sharing is off.
+  // Signed-in lifters use their sharing choices. Don't fall back to sending
+  // the whole session as a chat message when sharing is off.
   const aiSessionReviewLink = useMemo(
     () =>
-      logCoachAccess === false && sessionReviewPrompt
+      coachReady === false && sessionReviewPrompt
         ? buildAiAssistantPromptLink(sessionReviewPrompt, { resetChat: true })
         : null,
-    [logCoachAccess, sessionReviewPrompt],
+    [coachReady, sessionReviewPrompt],
   );
   const isPastSession = sessionDate < todayIso;
   const buildCoachReviewRequest = useCallback(() => {
@@ -546,16 +549,16 @@ export default function LogSessionPage({
   );
   const isToday = sessionDate === todayIso;
   // We only know the training date. Give the lifter all of the following
-  // day before commenting, and leave coach accounts and saved reviews alone.
+  // day before commenting, and leave coached and saved reviews alone.
   const sessionAgeDays = getDaysBetweenYmd(sessionDate, todayIso);
   const commentaryEntries = useMemo(() => {
-    if (logCoachAccess !== false || hasSavedCoachReview || sessionAgeDays < 2)
+    if (!isWithoutCoach || hasSavedCoachReview || sessionAgeDays < 2)
       return null;
     const entries = Object.values(sessionLiftsWithPending).flat();
     if (entries.some((entry) => entry._pending || entry._saving)) return null;
     return entries;
   }, [
-    logCoachAccess,
+    isWithoutCoach,
     hasSavedCoachReview,
     sessionAgeDays,
     sessionLiftsWithPending,

@@ -5,6 +5,7 @@
 
 import { getDisplayWeight } from "@/lib/processing-utils";
 import { isMissedSet } from "@/lib/missed-sets";
+import { isRememberedBest } from "@/lib/remembered-bests";
 import { generateSessionSets } from "@/lib/warmups";
 import { getRankingMeta } from "@/lib/pr-ranking";
 import { findSessionBestSince, getStandoutBadgeText } from "@/lib/best-since";
@@ -95,9 +96,13 @@ export function getLiftBlockCoachingState({
   // Suggestions plan from sets that went up. A missed attempt (0 reps) as
   // the last set or last session's top would otherwise suggest 0@ the next
   // weight. With the miss set aside, the plan carries on from the last set
-  // that went up, so the missed weight comes round again as a retry.
+  // that went up, so the missed weight comes round again as a retry. A best
+  // typed in from memory sets the starting weight below, not last time's work.
   const parsedData = allParsedData.filter(
-    (entry) => entry.liftType === liftType && !isMissedSet(entry),
+    (entry) =>
+      entry.liftType === liftType &&
+      !isMissedSet(entry) &&
+      !isRememberedBest(entry),
   );
   const realSets = allRealSets.filter((set) => !isMissedSet(set));
   const lastRealSet = isMissedSet(lastLoggedSet)
@@ -133,6 +138,9 @@ export function getLiftBlockCoachingState({
     liftType,
     barWeight,
     minIncrement,
+    parsedData: allParsedData,
+    referenceDate: sessionDate,
+    isMetric,
   });
   // What suggestion telemetry needs to describe the moment, beyond the
   // buttons themselves. See lib/log-suggestion-telemetry.js.

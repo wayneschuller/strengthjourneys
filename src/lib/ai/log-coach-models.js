@@ -1,5 +1,5 @@
 /**
- * The model behind the gated /log coach (see lib/user-entitlements.js): the
+ * The model behind the /log coach: the
  * plans, live tips and reviews.
  *
  * DeepSeek V4.1 Flash 1214 since Dec 22 2026, as the best value for now.

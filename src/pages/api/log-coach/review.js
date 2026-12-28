@@ -1,8 +1,7 @@
 /**
  * POST: the /log coach's review of one session, streamed as plain text.
  *
- * Only for a signed-in lifter whose account has the logCoach entitlement
- * (see lib/user-entitlements.js), checked here on every request. Reviews have
+ * Only for a signed-in lifter. Reviews have
  * their own generous daily cap, apart from the chat allowance, and their
  * tokens are counted (lib/ai/log-coach-usage.js) for pricing later.
  *
@@ -30,18 +29,14 @@ import {
 } from "@/lib/ai/chat-instructions";
 import { MAX_CHAT_METADATA_CHARS } from "@/lib/ai/chat-metadata-limit";
 import { getFallbackChatModel, getLogCoachModel } from "@/lib/ai/models";
-import {
-  LOG_COACH_BASELINE_PROMPTS,
-  getLogCoachPrompt,
-} from "@/lib/ai/log-coach-prompt";
+import { getAppPrompt } from "@/lib/ai/app-prompts";
 import { getUtcDateKey, incrementUsage } from "@/lib/ai/chat-quota";
 import { recordLogCoachUsage } from "@/lib/ai/log-coach-usage";
-import { ENTITLEMENTS, hasUserEntitlement } from "@/lib/user-entitlements";
 
 // Room for a full review; the prompt sets the length.
 const MAX_REVIEW_TOKENS = 2500;
 // Generous while the coach is tried; a runaway loop still stops here.
-const DAILY_REVIEW_CAP = 100;
+const DAILY_REVIEW_CAP = 30;
 const MAX_REQUEST_CHARS = 6000;
 
 export default async function handler(req, res) {
@@ -59,9 +54,6 @@ export default async function handler(req, res) {
   const session = await getServerSession(req, res, authOptions);
   const email = session?.user?.email;
   if (!email) return res.status(401).json({ error: "Sign in first." });
-  if (!(await hasUserEntitlement(email, ENTITLEMENTS.LOG_COACH))) {
-    return res.status(403).json({ error: "Not available on this account." });
-  }
 
   const { liftingContext, request, today, pastSessionDate, modelId } =
     req.body ?? {};
@@ -104,12 +96,10 @@ export default async function handler(req, res) {
     return res.status(503).json({ error: "Quota service unavailable" });
   }
 
-  // An older session has its own prompt, falling back to today's.
-  const stored =
-    (pastDate ? await getLogCoachPrompt("reviewPast") : null) ??
-    (await getLogCoachPrompt("review"));
+  // An older session has its own prompt.
+  const prompt = await getAppPrompt(pastDate ? "reviewPast" : "review");
   const { instructions, messages } = buildLogCoachPrompt({
-    promptText: stored?.text || LOG_COACH_BASELINE_PROMPTS.review,
+    promptText: prompt.text,
     today: lifterToday,
     pastSessionDate: pastDate,
     liftingContext: liftingContext ?? "",
@@ -142,7 +132,7 @@ export default async function handler(req, res) {
     res.setHeader("Content-Type", "text/plain; charset=utf-8");
     // no-transform: next dev would otherwise gzip the stream into one chunk.
     res.setHeader("Cache-Control", "no-cache, no-transform");
-    res.setHeader("X-Log-Coach-Prompt", stored?.updatedAt ?? "baseline");
+    res.setHeader("X-Log-Coach-Prompt", prompt.updatedAt ?? "minimal");
     res.setHeader("X-Log-Coach-Model", modelIdUsed);
   };
 
@@ -171,7 +161,6 @@ export default async function handler(req, res) {
     }
     if (wrote) {
       await recordLogCoachUsage({
-        email,
         feature: "review",
         model: picked.id,
         usage,

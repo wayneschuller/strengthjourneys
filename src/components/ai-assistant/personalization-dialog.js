@@ -30,7 +30,7 @@ import {
 import { BioDetailsCard } from "@/components/ai-assistant/bio-details-card";
 import { LiftingDataCard } from "@/components/ai-assistant/lifting-data-card";
 import { useAthleteBio } from "@/hooks/use-athlete-biodata";
-import { useLogCoachAccessStatus } from "@/hooks/use-log-coach-access";
+import { useCoachReady } from "@/hooks/use-coach-account";
 import { useUserLiftingData, isOwnData } from "@/hooks/use-userlift-data";
 import {
   coachSharing,
@@ -52,7 +52,7 @@ import {
  */
 export function PersonalizationDialog({ inputs, open, onOpenChange }) {
   const { dataSource } = useUserLiftingData();
-  const access = useLogCoachAccessStatus();
+  const ready = useCoachReady();
   const { sharing, sheetId, startChoices } = inputs;
   const isPersonal = dataSource !== "demo" && (sharing.any || sharing.bio);
   return (
@@ -78,7 +78,7 @@ export function PersonalizationDialog({ inputs, open, onOpenChange }) {
           key={`${sheetId ?? dataSource}:${Boolean(startChoices)}`}
           inputs={inputs}
           dataSource={dataSource}
-          coach={access === true && Boolean(sheetId)}
+          coach={ready === true && Boolean(sheetId)}
         />
       </DialogContent>
     </Dialog>

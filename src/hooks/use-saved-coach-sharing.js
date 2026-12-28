@@ -4,7 +4,7 @@ import { useEffect, useMemo } from "react";
 import { useSession } from "next-auth/react";
 import { useIsClient, useLocalStorage } from "usehooks-ts";
 
-import { useLogCoachAccount } from "@/hooks/use-log-coach-access";
+import { useCoachAccount } from "@/hooks/use-coach-account";
 import {
   cleanSharing,
   currentSharing,
@@ -30,7 +30,7 @@ async function uploadSharing(choices) {
 export function useSavedCoachSharing() {
   const { data: session } = useSession();
   const account = sharingAccountKey(session?.user?.email);
-  const { data, isConfirmed, mutate } = useLogCoachAccount();
+  const { data, isConfirmed, mutate } = useCoachAccount();
   const remote = data?.sharing ?? null;
   // Until the browser's copy has been read, the account's could replace an
   // edit that is still waiting to upload.

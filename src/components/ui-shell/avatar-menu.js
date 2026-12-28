@@ -215,15 +215,12 @@ export function AvatarDropdown() {
 // Its own component so the account's choices are only read once the menu is
 // opened, not on every page.
 function AiPreferencesMenuItem({ onSelect }) {
-  const { sheetId, sharing } = useCoachSharing();
+  const { sheetId } = useCoachSharing();
   if (!sheetId) return null;
   return (
     <DropdownMenuItem className={ITEM_CLASS} onSelect={onSelect}>
       <Sparkles className="mr-2 h-4 w-4" />
       AI Preferences
-      <span className="text-muted-foreground ml-auto text-xs">
-        {sharing.any || sharing.bio ? "On" : "Off"}
-      </span>
     </DropdownMenuItem>
   );
 }

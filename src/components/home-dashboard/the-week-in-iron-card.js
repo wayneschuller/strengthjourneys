@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { GoogleSignInButton } from "@/components/onboarding/google-sign-in";
 import { getConsecutiveWorkoutGroups } from "@/components/home-dashboard/session-exercise-block";
+import { GuidedSessionDone } from "@/components/home-dashboard/guided-start-cards";
 import { DemoModeBadge } from "@/components/demo-mode-badge";
 import { WeighInNudge } from "@/components/home-dashboard/weigh-in-nudge";
 import {
@@ -87,6 +88,8 @@ import {
 } from "@/lib/ai/review-prompts";
 import { SessionCommentary } from "@/components/session-commentary";
 import { pickVariant } from "@/lib/copy-variants";
+import { describeGuidedPlan } from "@/lib/guided-start";
+import { isRememberedBest } from "@/lib/remembered-bests";
 import { formatTonnage } from "@/lib/format-utils";
 
 // ─── Day labels (Mon–Sun) ──────────────────────────────────────────────────
@@ -1178,19 +1181,33 @@ function EarlyWeekCard({
   dataMaturityStage,
   dashboardStage,
 }) {
+  const { parsedData } = useUserLiftingData();
+  const today = formatDateToYmdLocal(new Date());
   const nextLiftPlan = useNextLiftPlan({
-    referenceDate: formatDateToYmdLocal(new Date()),
+    referenceDate: today,
     dashboardStage,
   });
-  const title =
-    dashboardStage === "starter_sample" || dashboardStage === "first_real_week"
-      ? "The First Week"
-      : "The Week in Iron";
-
-  const subtitle =
-    dataMaturityStage === "no_sessions"
-      ? "Your weekly summary will appear once you log a session."
-      : "Building your first week of data.";
+  const guidedPlan =
+    dataSource === "sheet" && nextLiftPlan?.mode === "novice"
+      ? nextLiftPlan
+      : null;
+  const isDoneToday =
+    guidedPlan &&
+    parsedData?.some(
+      (entry) => entry.date === today && !isRememberedBest(entry),
+    );
+  const title = isDoneToday
+    ? "Today\u2019s Session"
+    : guidedPlan
+      ? describeGuidedPlan(guidedPlan).title
+      : "The First Week";
+  const subtitle = isDoneToday
+    ? "Logged. Here is what it earned."
+    : guidedPlan
+      ? "Tap a lift to start it in your log."
+      : dataMaturityStage === "no_sessions"
+        ? "Your weekly summary will appear once you log a session."
+        : "Building your first week of data.";
 
   return (
     <Card className="flex h-full flex-1 flex-col rounded-2xl">
@@ -1202,12 +1219,10 @@ function EarlyWeekCard({
         </CardTitle>
         <CardDescription>{subtitle}</CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-1 flex-col items-center justify-center">
-        <EmptyWeekState
-          authStatus={authStatus}
-          dataSource={dataSource}
-          dashboardStage={dashboardStage}
-        />
+      <CardContent className="flex flex-1 flex-col items-center gap-4 px-4 2xl:px-6">
+        {dataSource !== "sheet" && (
+          <EmptyWeekState authStatus={authStatus} dataSource={dataSource} />
+        )}
         {dataSource !== "sheet" && (
           <ReadOnlyWeekCta
             authStatus={authStatus}
@@ -1216,12 +1231,19 @@ function EarlyWeekCard({
             className="mt-4"
           />
         )}
-        <div className="mt-5 w-full">
-          <StartLiftPrompt
-            showLiftCoaching={dashboardStage === "starter_sample"}
-            nextLiftPlan={dataSource === "sheet" ? nextLiftPlan : null}
-          />
-        </div>
+        {isDoneToday ? (
+          <GuidedSessionDone today={today} dashboardStage={dashboardStage} />
+        ) : (
+          <div className="w-full">
+            <StartLiftPrompt
+              showIntro={!guidedPlan}
+              showLiftCoaching={
+                !guidedPlan && dashboardStage === "starter_sample"
+              }
+              nextLiftPlan={dataSource === "sheet" ? nextLiftPlan : null}
+            />
+          </div>
+        )}
         {/* Setup usually says this first; not when a preview was saved. */}
         <AiIntroNotice className="mt-4" />
       </CardContent>
@@ -1229,23 +1251,7 @@ function EarlyWeekCard({
   );
 }
 
-function EmptyWeekState({ authStatus, dataSource, dashboardStage }) {
-  if (dataSource === "sheet") {
-    // On a brand-new sheet the CardDescription directly above already says the
-    // summary arrives with the first session. Saying it a second time in a
-    // grey box costs the card its best vertical space and tells the reader
-    // nothing they did not just read, so the lift tiles below carry this
-    // stage instead.
-    if (dashboardStage === "starter_sample") return null;
-
-    return (
-      <p className="bg-muted/30 text-muted-foreground rounded-lg border border-dashed px-4 py-8 text-center text-sm">
-        Log your training sessions and this card will track your weekly rhythm —
-        sessions, volume, and lifts trained.
-      </p>
-    );
-  }
-
+function EmptyWeekState({ authStatus, dataSource }) {
   if (authStatus === "authenticated") {
     return (
       <div className="bg-muted/30 w-full space-y-4 rounded-lg border border-dashed px-4 py-6 text-center">

@@ -2,7 +2,7 @@
  * Features a lifter's account may use beyond the free app, read from the
  * `entitlements` object on their KV user record (see user-kv-keys.js):
  *
- *   sj:user:<email> -> { ..., entitlements: { logCoach: true } }
+ *   sj:user:<email> -> { ..., entitlements: { coachTranscripts: true } }
  *
  * Today they are switched on by hand with scripts/user-entitlements.mjs, to
  * try a feature on one account before anyone else sees it. A paid tier would
@@ -15,11 +15,9 @@ import { readUserRecord } from "@/lib/user-kv-keys";
 
 /** The entitlements the app knows about. */
 export const ENTITLEMENTS = {
-  // The AI coach on /log: a review of the day's session, saved to its note.
-  LOG_COACH: "logCoach",
-  // Keeps the sets, notes and answer behind a thumbs down on that coach (see
-  // lib/ai/log-coach-transcripts.js). Apart from the coach on purpose, so
-  // opening the coach to more lifters never starts storing their training.
+  // Keeps the sets, notes and answer behind a thumbs down on the /log coach
+  // (see lib/ai/log-coach-transcripts.js). The coach is for everyone; storing
+  // anyone's training is not.
   COACH_TRANSCRIPTS: "coachTranscripts",
 };
 

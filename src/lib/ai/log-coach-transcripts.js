@@ -14,7 +14,7 @@
 
 import { createHash } from "node:crypto";
 
-import { getLogCoachPrompt } from "@/lib/ai/log-coach-prompt";
+import { getAppPrompt } from "@/lib/ai/app-prompts";
 import { kv } from "@/lib/kv";
 
 const TTL_SECONDS = 90 * 24 * 60 * 60;
@@ -65,7 +65,7 @@ export async function recordLogCoachTranscript({
       return;
     }
     const kind = PROMPT_KIND[feature];
-    const prompt = kind ? await getLogCoachPrompt(kind) : null;
+    const prompt = kind ? await getAppPrompt(kind) : null;
     await kv.set(
       key,
       {

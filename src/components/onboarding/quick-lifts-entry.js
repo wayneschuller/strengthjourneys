@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAthleteBio } from "@/hooks/use-athlete-biodata";
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
+import { REMEMBERED_BEST_NOTE } from "@/lib/remembered-bests";
 import { getLocalYmdDaysAgo } from "@/lib/date-utils";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import { openSheetSetupDialog } from "@/lib/sheet/open-sheet-setup";
@@ -35,7 +36,6 @@ import { cn } from "@/lib/utils";
 
 export const QUICK_ENTRY_FORMAT_ID = "quick-entry";
 const QUICK_ENTRY_FORMAT_NAME = "Lifts entered from memory";
-const QUICK_ENTRY_NOTE = "Best entered from memory";
 const WELCOME_BACK_AFTER_MS = 60 * 60 * 1000;
 
 const BIG_LIFTS = ["Back Squat", "Bench Press", "Deadlift", "Strict Press"];
@@ -151,7 +151,7 @@ export function QuickLiftsEntry({ liftType, onRanked }) {
         reps: r,
         weight: w,
         unitType,
-        notes: QUICK_ENTRY_NOTE,
+        notes: REMEMBERED_BEST_NOTE,
       });
     }
 

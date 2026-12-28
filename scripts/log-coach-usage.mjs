@@ -1,9 +1,9 @@
 /**
- * The SJ AI Coach's use on /log for one account: calls and tokens per
+ * The SJ AI Coach's use on /log over all lifters: calls and tokens per
  * feature and model, month by month (src/lib/ai/log-coach-usage.js). Prices
  * are left out on purpose: apply the current per-token rates when reviewing.
  *
- * Usage: node scripts/log-coach-usage.mjs <email> [YYYY-MM ...]
+ * Usage: node scripts/log-coach-usage.mjs [YYYY-MM ...]
  */
 
 import path from "node:path";
@@ -14,13 +14,7 @@ process.loadEnvFile(path.join(repositoryRoot, ".env"));
 const { kv } = await import("../src/lib/kv.js");
 const { logCoachUsageKey } = await import("../src/lib/ai/log-coach-usage.js");
 
-const [email, ...requested] = process.argv.slice(2);
-if (!email) {
-  console.error(
-    "Usage: node scripts/log-coach-usage.mjs <email> [YYYY-MM ...]",
-  );
-  process.exit(1);
-}
+const requested = process.argv.slice(2);
 const months = requested.length
   ? requested
   : [0, 1, 2].map((back) => {
@@ -31,7 +25,7 @@ const months = requested.length
     });
 
 for (const month of months) {
-  const hash = (await kv.hgetall(logCoachUsageKey(email, month))) ?? {};
+  const hash = (await kv.hgetall(logCoachUsageKey(month))) ?? {};
   const rows = {};
   for (const [field, value] of Object.entries(hash)) {
     const [feature, model, kind] = field.split("|");

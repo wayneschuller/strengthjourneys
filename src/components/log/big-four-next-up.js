@@ -1,8 +1,8 @@
 /**
  * "Your next lift": the big four ordered by what the athlete is due to train,
  * each with last time's top set and one linear-progression step up. A new
- * athlete sees "Your next lifts" instead, the Starting Strength novice
- * workout that comes next, fitted to what they've logged so far.
+ * athlete sees their guided session instead (see lib/guided-start.js), fitted
+ * to what they've logged so far.
  *
  * Deliberately not a gallery. The lift explorer and the add-lift picker are
  * grids of drawings to browse; this is a short list of instructions to act on
@@ -10,7 +10,7 @@
  * is four equal cards with the most due one quietly marked, since the choice
  * is always the athlete's. `compact` is a two-up list for tighter cards.
  *
- * An AI suggestion for today (accounts with the /log AI coach) is different:
+ * An AI suggestion for today is different:
  * the AI writes the session, so only its two or three lifts are cards, in its
  * order, each with its target and reason. The choice stays the athlete's
  * through the lift gallery under the cards, which then holds every other lift.
@@ -30,8 +30,11 @@ import { useLiftColors } from "@/hooks/use-lift-colors";
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { useAthleteBio } from "@/hooks/use-athlete-biodata";
 import { getDefaultBarbellWeight } from "@/lib/barbell-defaults";
+import { describeGuidedPlan } from "@/lib/guided-start";
+import { getCuratedLift } from "@/lib/lifts/lift-registry";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import { useCoachPlan } from "@/hooks/use-coach-plan";
+import { useGuidedWords } from "@/hooks/use-guided-words";
 import {
   LOG_COACH_PRIMARY_MODEL_ID,
   SHOW_LOG_COACH_MODEL_NAMES,
@@ -47,12 +50,13 @@ import {
  * units, bar, and the bodyweight standards behind first-time targets.
  * `dashboardStage` (from getDashboardStage) decides novice or pattern.
  *
- * For an account with the SJ AI Coach, today's pattern plan is the coach's
+ * With the SJ AI Coach on, today's pattern plan is the coach's
  * (see useCoachPlan), with the rules plan until it comes and as its fallback.
  */
 export function useNextLiftPlan({ referenceDate, dashboardStage }) {
   const rulesPlan = useRulesLiftPlan({ referenceDate, dashboardStage });
-  return useCoachPlan({ rulesPlan, referenceDate });
+  const plan = useCoachPlan({ rulesPlan, referenceDate });
+  return useGuidedWords({ plan, referenceDate });
 }
 
 /** The rules plan alone, with no AI coach laid over it. */
@@ -135,6 +139,17 @@ export function BigFourNextUp({
     );
   }
 
+  if (variant === "compact" && isNovice) {
+    return (
+      <NoviceCompact
+        plan={plan}
+        onStart={onStart}
+        getHref={getHref}
+        disabled={disabled}
+      />
+    );
+  }
+
   if (variant === "compact") {
     return (
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -161,7 +176,7 @@ export function BigFourNextUp({
                 {lift.liftType}
               </span>
               <span className="text-muted-foreground mt-0.5 block text-xs leading-snug">
-                {index === 0 && lift.isDue && !isNovice ? "Up next. " : ""}
+                {index === 0 && lift.isDue ? "Up next. " : ""}
                 {getTargetLine(lift)}
               </span>
             </span>
@@ -620,16 +635,14 @@ function CoachPlanCompact({
 }
 
 /**
- * A new athlete's next Starting Strength workout: its three lifts in order,
- * each startable, with the weight to aim for. The copy never names the
- * program or its A/B workouts. The athlete just sees good lifts in a sensible
- * order, and anyone who knows the program will recognise it.
+ * A new athlete's next session (see lib/guided-start.js): its lifts in order,
+ * each startable, with the weight to aim for. The copy never names a program.
+ * The athlete just sees good lifts in a sensible order.
  */
 function NoviceWorkout({ plan, onStart, getHref, disabled }) {
   const { getColor } = useLiftColors();
   const [first] = plan.lifts;
-  const swapped = plan.workout === "A" ? "Strict Press" : "Bench Press";
-  const swappedFor = plan.workout === "A" ? "Bench Press" : "Strict Press";
+  const { title, note, footer } = getNoviceCopy(plan);
 
   return (
     <section
@@ -638,11 +651,9 @@ function NoviceWorkout({ plan, onStart, getHref, disabled }) {
     >
       <div className="space-y-0.5">
         <h2 id="big-four-next-up-heading" className="text-base font-semibold">
-          Your next lifts
+          {title}
         </h2>
-        <p className="text-muted-foreground text-sm">
-          Squat, a press, then a deadlift, each a little heavier than last time.
-        </p>
+        <p className="text-muted-foreground text-sm leading-relaxed">{note}</p>
       </div>
 
       <div
@@ -651,60 +662,14 @@ function NoviceWorkout({ plan, onStart, getHref, disabled }) {
       >
         <LiftColorEdge wide />
         <div className="space-y-4 p-4 pl-6 sm:p-5 sm:pl-7">
-          <div className="space-y-1">
-            <p className="text-lg leading-tight font-semibold">
-              Today&apos;s session?
-            </p>
-            <p className="text-muted-foreground text-sm">
-              {plan.trainedYesterday
-                ? "You trained yesterday. Strength builds on the rest day, so these might suit tomorrow."
-                : "Three lifts, in this order."}
-            </p>
-          </div>
-
-          <ol className="divide-border/60 divide-y rounded-xl border">
-            {plan.lifts.map((lift) => (
-              <li key={lift.liftType}>
-                <NextUpAction
-                  lift={lift}
-                  onStart={onStart}
-                  getHref={getHref}
-                  disabled={disabled}
-                  aria-label={getActionLabel(lift, true)}
-                  className="group hover:bg-muted/40 relative flex w-full items-center gap-3 py-2.5 pr-3 pl-4 text-left transition-colors disabled:pointer-events-none disabled:opacity-50"
-                  style={{ "--lift-color": getColor(lift.liftType) }}
-                >
-                  <LiftColorEdge />
-                  <LiftArtwork
-                    liftType={lift.liftType}
-                    size="sm"
-                    animate={false}
-                    className="shrink-0"
-                  />
-                  <span className="min-w-0 flex-1 sm:flex sm:items-baseline sm:gap-4">
-                    <span className="block text-sm font-medium sm:w-32 sm:shrink-0">
-                      {lift.liftType}
-                    </span>
-                    <span className="block text-sm font-semibold tabular-nums">
-                      {getTargetLine(lift, { tentative: true })}
-                    </span>
-                    <span className="text-muted-foreground block text-xs tabular-nums">
-                      {getNoviceContextLine(lift)}
-                    </span>
-                  </span>
-                  <ArrowRight
-                    aria-hidden="true"
-                    className="text-muted-foreground group-hover:text-foreground size-4 shrink-0 transition-colors"
-                  />
-                </NextUpAction>
-              </li>
-            ))}
-          </ol>
-
+          <NoviceLifts
+            plan={plan}
+            onStart={onStart}
+            getHref={getHref}
+            disabled={disabled}
+          />
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-muted-foreground text-xs">
-              Next time, {swapped} takes the place of {swappedFor}.
-            </p>
+            <p className="text-muted-foreground text-xs">{footer}</p>
             <StartButton
               liftType={first.liftType}
               label={`Start with ${first.liftType}`}
@@ -715,7 +680,103 @@ function NoviceWorkout({ plan, onStart, getHref, disabled }) {
           </div>
         </div>
       </div>
+      {plan.phase === "first" && <SetsExplained />}
     </section>
+  );
+}
+
+// The same session inside a dashboard card, which carries the title itself.
+function NoviceCompact({ plan, onStart, getHref, disabled }) {
+  const { title, note, footer } = getNoviceCopy(plan);
+  return (
+    <div className="space-y-3">
+      <div className="space-y-0.5">
+        {plan.words?.headline && (
+          <p className="text-base font-semibold">{title}</p>
+        )}
+        <p className="text-sm leading-relaxed">{note}</p>
+      </div>
+      <NoviceLifts
+        plan={plan}
+        onStart={onStart}
+        getHref={getHref}
+        disabled={disabled}
+      />
+      {footer && <p className="text-muted-foreground text-xs">{footer}</p>}
+      {plan.phase === "first" && <SetsExplained />}
+    </div>
+  );
+}
+
+function SetsExplained() {
+  return (
+    <p className="text-muted-foreground text-xs leading-relaxed">
+      3×5 means three sets of five reps. Rest a few minutes between them.
+    </p>
+  );
+}
+
+function getNoviceCopy(plan) {
+  const rules = describeGuidedPlan(plan);
+  const copy = plan.words
+    ? {
+        ...rules,
+        title: plan.words.headline ?? rules.title,
+        note: plan.words.note,
+      }
+    : rules;
+  if (plan.phase !== "program") return copy;
+  const [from, to] =
+    plan.workout === "A"
+      ? ["bench press", "strict press"]
+      : ["strict press", "bench press"];
+  return {
+    ...copy,
+    footer: `Next time, the ${to} takes the place of the ${from}.`,
+  };
+}
+
+function NoviceLifts({ plan, onStart, getHref, disabled }) {
+  const { getColor } = useLiftColors();
+  return (
+    <ol className="divide-border/60 divide-y rounded-xl border">
+      {plan.lifts.map((lift) => (
+        <li key={lift.liftType}>
+          <NextUpAction
+            lift={lift}
+            onStart={onStart}
+            getHref={getHref}
+            disabled={disabled}
+            aria-label={getActionLabel(lift, true)}
+            className="group hover:bg-muted/40 relative flex w-full items-center gap-3 py-2.5 pr-3 pl-4 text-left transition-colors disabled:pointer-events-none disabled:opacity-50"
+            style={{ "--lift-color": getColor(lift.liftType) }}
+          >
+            <LiftColorEdge />
+            <LiftArtwork
+              liftType={lift.liftType}
+              size="sm"
+              animate={false}
+              className="shrink-0"
+            />
+            <span className="min-w-0 flex-1">
+              <span className="flex flex-wrap items-baseline gap-x-2">
+                <span className="text-sm font-medium">{lift.liftType}</span>
+                <span className="text-sm font-semibold tabular-nums">
+                  {getTargetLine(lift, { tentative: true })}
+                </span>
+              </span>
+              <span className="text-muted-foreground mt-0.5 block text-xs leading-snug tabular-nums">
+                {plan.words?.lines[lift.liftType] ?? getNoviceContextLine(lift)}
+              </span>
+            </span>
+            <ArrowRight
+              aria-hidden="true"
+              className="text-muted-foreground group-hover:text-foreground size-4 shrink-0 transition-colors"
+            />
+          </NextUpAction>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -812,8 +873,13 @@ function getTargetLine(lift, { tentative = false } = {}) {
 
 // Under a novice target: where the number came from.
 function getNoviceContextLine(lift) {
-  if (lift.firstTimeTarget)
-    return "First time. Warmups start from the empty bar.";
+  if (lift.rememberedBest) {
+    return `From your best of ${formatNextUpSet(lift.rememberedBest, lift.unit)}. Warmups start from the empty bar.`;
+  }
+  if (lift.firstTimeTarget) {
+    // They may not know the lift by name yet.
+    return getCuratedLift(lift.liftType)?.homepageDescription ?? "First time";
+  }
   const last = formatNextUpSet(lift.lastTopSet, lift.unit);
   if (!last) return getLastTrainedLabel(lift.daysSince);
   return lift.nextTopSet?.weight === lift.lastTopSet.weight

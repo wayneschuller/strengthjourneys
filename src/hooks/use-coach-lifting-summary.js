@@ -1,6 +1,6 @@
 // Chat, plans and live coaching share one selection. Older chat settings
 // predate automatic requests and never authorize them on their own.
-// A coach account that has never chosen gets AI on by default, once it has seen
+// A lifter who has never chosen gets AI on by default, once they have seen
 // the line that says so (AiIntroNotice). Nothing is sent before that.
 import { useMemo } from "react";
 import { useReadLocalStorage } from "usehooks-ts";
@@ -8,7 +8,7 @@ import { useReadLocalStorage } from "usehooks-ts";
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { useAthleteBio } from "@/hooks/use-athlete-biodata";
 import { useSavedCoachSharing } from "@/hooks/use-saved-coach-sharing";
-import { useLogCoachAccess } from "@/hooks/use-log-coach-access";
+import { useCoachReady } from "@/hooks/use-coach-account";
 import { coachSharing, startingChoices } from "@/lib/ai/coach-sharing";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 
@@ -18,7 +18,7 @@ import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
  */
 export function useCoachSharing() {
   const { dataSource, sheetInfo } = useUserLiftingData();
-  const hasCoach = useLogCoachAccess();
+  const isReady = useCoachReady() === true;
   const legacyBio = useReadLocalStorage(
     LOCAL_STORAGE_KEYS.SHARE_BIO_DETAILS_AI,
     { initializeWithValue: false },
@@ -34,13 +34,13 @@ export function useCoachSharing() {
   const startChoices = useMemo(
     () =>
       startingChoices({
-        canCoach: hasCoach,
+        canCoach: isReady,
         sheetId,
         hasNeverChosen,
         sharing,
         legacyBio,
       }),
-    [hasCoach, sheetId, hasNeverChosen, sharing, legacyBio],
+    [isReady, sheetId, hasNeverChosen, sharing, legacyBio],
   );
   return {
     sharing,

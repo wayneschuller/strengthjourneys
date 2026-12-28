@@ -4,8 +4,8 @@
  * Two cases, told apart by the session's hasDriveAccess (set at sign-in from
  * the scopes Google granted):
  *   - Drive declined: Google's consent screen had the Drive box unticked, so
- *     nothing can be saved. One button signs in again for that box, and the
- *     pending action brings setup straight back when Google returns.
+ *     nothing can be saved. One button shows which box to tick and leads
+ *     back to Google, and setup carries on when they return.
  *   - Drive granted, or not known (sessions from before the flag): one button
  *     opens sheet setup, which still routes to the Drive repair panel if
  *     Google says no.
@@ -31,15 +31,13 @@ import {
   AppBannerMessage,
 } from "@/components/ui/app-banner";
 import { Button } from "@/components/ui/button";
-import { GoogleSignInButton } from "@/components/onboarding/google-sign-in";
+import { GoogleLogo } from "@/components/onboarding/google-sign-in";
 import { pickVariant } from "@/lib/copy-variants";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import { GOOGLE_SHEETS_ICON_URL } from "@/lib/sheet/google-sheets-icon";
 import { openSheetSetupDialog } from "@/lib/sheet/open-sheet-setup";
-import {
-  PENDING_SHEET_ACTIONS,
-  persistPendingSheetAction,
-} from "@/lib/sheet/pending-sheet-action";
+import { PENDING_SHEET_ACTIONS } from "@/lib/sheet/pending-sheet-action";
+import { cn } from "@/lib/utils";
 
 /** Local midnight tonight: "Not now" lasts for the rest of today. */
 function startOfTomorrow() {
@@ -92,35 +90,28 @@ export function welcomeLine(lines, name, seed) {
 }
 
 /**
- * The button that asks Google again for the Drive box. Saves the interrupted
- * action first, so setup (or the import save) resumes on return.
+ * Opens the dialog that shows which Google box to tick; its button then goes to
+ * Google. Never straight to Google from here: that is how the box got missed.
  */
 export function AllowDriveButton({
   action = PENDING_SHEET_ACTIONS.BOOTSTRAP_PROVISION,
   className,
   children = "Allow Google Sheets",
+  iconSize = 16,
   ...props
 }) {
-  const router = useRouter();
   return (
-    <GoogleSignInButton
-      cta="sheet_scope_banner"
-      callbackUrl={router.asPath}
-      skipEducation
+    <Button
       size="sm"
-      className={className}
-      onClick={() => {
-        persistPendingSheetAction({
-          type: action,
-          hadLocalBefore: false,
-          intent: "bootstrap",
-          returnPath: router.asPath,
-        });
-      }}
+      data-journey="signin"
+      data-placement="sheet_scope_banner"
+      className={cn("flex items-center gap-2", className)}
+      onClick={() => openSheetSetupDialog("bootstrap", { action })}
       {...props}
     >
+      <GoogleLogo size={iconSize} />
       {children}
-    </GoogleSignInButton>
+    </Button>
   );
 }
 

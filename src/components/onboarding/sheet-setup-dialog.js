@@ -1276,11 +1276,26 @@ export function SheetSetupDialog() {
 
       // Without a sheet, setting one up during a preview means saving it,
       // whichever button asked.
-      if (
+      const isSavingPreview =
         dataSource === "import" &&
         (requestedAction === PENDING_SHEET_ACTIONS.CREATE_SHEET_FROM_IMPORT ||
-          (requestedIntent !== "switch_sheet" && !sheetInfo?.ssid))
-      ) {
+          (requestedIntent !== "switch_sheet" && !sheetInfo?.ssid));
+
+      // Sign-in already said the Drive box was unticked. Show which box to
+      // tick now, without a request that can only be refused.
+      if (session?.hasDriveAccess === false) {
+        setHadLocalSheetBefore(Boolean(sheetInfo?.ssid));
+        routeToScopeRepair({
+          actionType: isSavingPreview
+            ? PENDING_SHEET_ACTIONS.CREATE_SHEET_FROM_IMPORT
+            : PENDING_SHEET_ACTIONS.BOOTSTRAP_PROVISION,
+          message: null,
+          intent: requestedIntent,
+        });
+        return;
+      }
+
+      if (isSavingPreview) {
         savePreview();
         return;
       }
@@ -1295,7 +1310,15 @@ export function SheetSetupDialog() {
     return () => {
       window.removeEventListener(OPEN_SHEET_SETUP_EVENT, handleOpenSheetSetup);
     };
-  }, [authStatus, savePreview, dataSource, resolveSheetFlow, sheetInfo?.ssid]);
+  }, [
+    authStatus,
+    savePreview,
+    dataSource,
+    resolveSheetFlow,
+    routeToScopeRepair,
+    session?.hasDriveAccess,
+    sheetInfo?.ssid,
+  ]);
 
   // Trigger "recover": Google says the linked sheet is gone.
   useEffect(() => {

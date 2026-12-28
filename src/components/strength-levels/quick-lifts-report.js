@@ -85,6 +85,7 @@ function describeLift(entry, { unit, standards, formula, bodyWeight, hasBio }) {
     weight: entry.weight,
     entryUnit: entry.unitType,
     e1rm,
+    unit,
     isSingle: entry.reps === 1,
     ...place,
     bodyweightMultiple: hasBio && bodyWeight > 0 ? e1rm / bodyWeight : null,
@@ -133,7 +134,13 @@ function factsFor(lift, unit) {
   return facts;
 }
 
-export function QuickLiftsReport({ liftType, className }) {
+/**
+ * `renderSaveOffer(lift)` draws the offer to keep these lifts. The report
+ * places it, straight under what the next level takes, because that gap is the
+ * reason to start a log. It gets the page's own lift, or null when the athlete
+ * did not type that one.
+ */
+export function QuickLiftsReport({ liftType, className, renderSaveOffer }) {
   const { parsedData } = useUserLiftingData();
   const { standards, isMetric, bodyWeight, age, sex, bioDataIsDefault } =
     useAthleteBio();
@@ -164,7 +171,7 @@ export function QuickLiftsReport({ liftType, className }) {
   const others = LIFT_ORDER.filter((l) => l !== liftType && byLift[l]).map(
     (l) => byLift[l],
   );
-  if (!main && !others.length) return null;
+  if (!main && !others.length) return renderSaveOffer?.(null) ?? null;
 
   // The 1000lb club counts squat, bench and deadlift, always in pounds.
   const sbd = ["Back Squat", "Bench Press", "Deadlift"].map((l) => byLift[l]);
@@ -191,6 +198,7 @@ export function QuickLiftsReport({ liftType, className }) {
 
   return (
     <div className={cn("space-y-4 rounded-lg border p-4", className)}>
+      {!main && renderSaveOffer?.(null)}
       {main && (
         <div className="space-y-3">
           <div>
@@ -234,6 +242,8 @@ export function QuickLiftsReport({ liftType, className }) {
                 : "Right at the Elite standard. Rare air."}
             </p>
           )}
+
+          {renderSaveOffer?.(main)}
 
           {main.plates >= 0 && (
             <p className="text-muted-foreground text-sm">

@@ -651,8 +651,10 @@ function StrengthLevelsDataCta({ page, onRanked }) {
   if (isOwnData(dataSource)) {
     return importedFormatId === QUICK_ENTRY_FORMAT_ID ? (
       <>
-        <QuickLiftsSaveStrip />
-        <QuickLiftsReport liftType={page.liftType} />
+        <QuickLiftsReport
+          liftType={page.liftType}
+          renderSaveOffer={(lift) => <QuickLiftsSaveStrip lift={lift} />}
+        />
         <QuickLiftsSavePrompt />
       </>
     ) : null;

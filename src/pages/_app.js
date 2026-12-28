@@ -71,6 +71,10 @@ export default function App({ Component, pageProps, session }) {
     // sliders sync their state into the URL via useStateFromQueryOrLocalStorage).
     // They are not navigations, so sending page_view for them inflates GA4 views
     // by 10-20x on the calculator pages.
+    // This only works with GA4's own history tracking off (Admin > Data streams
+    // > Enhanced measurement > Page views > "Page changes based on browser
+    // history events"). While that is on, Google's tag counts every URL change
+    // itself, slider moves included, whatever we skip here.
     const handleRouteChange = (url, { shallow } = {}) => {
       if (shallow) return;
       pageView(typeof window !== "undefined" ? window.location.href : ""); // Google Analytics: send page_view with full URL

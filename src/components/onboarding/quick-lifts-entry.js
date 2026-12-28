@@ -374,11 +374,15 @@ export function QuickLiftsSavePrompt({
 }
 
 /**
- * One line, straight under a fresh ranking: the full report below runs long on
- * a phone, and the Save prompt after it was out of sight (Dec 2026: about 90
- * strangers ranked their lifts on the standards pages in four days and none
- * pressed Save). It carries its own cta tag so the funnel can tell it apart
- * from the prompt under the report.
+ * The offer inside a fresh ranking, high in the report because the Save prompt
+ * after it runs out of sight on a phone. It carries its own cta tag so the
+ * funnel can tell it apart from that prompt.
+ *
+ * Signed out it leads with the athlete's own next level (`lift`, from
+ * QuickLiftsReport). KV journey review 2026-12-28: the older wording, "Keep
+ * these lifts" above the result, was seen in 354 visits and sign-in was clicked
+ * in about 10. One number an athlete already knows is little to save; a level
+ * to reach is a reason to log.
  *
  * Signed out it offers Google and brings the athlete back to this page. Signed
  * in with nothing saved yet it stays put and greets them with the one step
@@ -388,10 +392,11 @@ export function QuickLiftsSavePrompt({
 export function QuickLiftsSaveStrip({
   className,
   cta = "quick_lifts_ranked_top",
+  lift = null,
 }) {
   const router = useRouter();
   const { data: session, status: authStatus } = useSession();
-  const { hasLinkedSheet } = useUserLiftingData();
+  const { hasLinkedSheet, parsedData } = useUserLiftingData();
   const firstName = useFirstName();
 
   const signedOut = authStatus === "unauthenticated";
@@ -410,10 +415,16 @@ export function QuickLiftsSaveStrip({
       <p className="text-sm">
         {signedOut ? (
           <>
-            <span className="font-semibold">Keep these lifts.</span>{" "}
+            <span className="block text-base font-semibold">
+              {offerHeadline(lift)}
+            </span>
             <span className="text-muted-foreground">
-              Save them to your own free training log and watch your level
-              climb.
+              Start a free training log with{" "}
+              {parsedData?.length === 1 ? "this lift" : "these lifts"} and{" "}
+              {lift && !lift.nextLevel
+                ? "see every session add up."
+                : "watch your level climb as you train."}{" "}
+              It lives in a Google Sheet you own.
             </span>
           </>
         ) : driveMissing ? (
@@ -438,11 +449,10 @@ export function QuickLiftsSaveStrip({
         <GoogleSignInButton
           cta={cta}
           callbackUrl={router.asPath}
-          size="sm"
-          className="flex shrink-0 items-center gap-2"
-          iconSize={14}
+          className="flex min-h-11 w-full shrink-0 items-center gap-2 sm:w-auto"
+          iconSize={16}
         >
-          Continue with Google
+          Start My Free Log
         </GoogleSignInButton>
       ) : driveMissing ? (
         <AllowDriveButton
@@ -465,4 +475,20 @@ export function QuickLiftsSaveStrip({
       )}
     </div>
   );
+}
+
+/**
+ * The next level as the goal, in the words the report uses just above it. The
+ * gap leads only when it is the shorter half of the climb: "90 lb to Beginner"
+ * is a poor welcome, while the weight to aim for reads well from anywhere.
+ */
+function offerHeadline(lift) {
+  if (!lift) return "Keep these lifts and build on them.";
+  if (lift.nextLevel && lift.bandProgress < 0.5) {
+    return `Your next level starts at ${lift.nextAt} ${lift.unit}. Log your way there.`;
+  }
+  if (lift.nextLevel) {
+    return `${lift.gap} ${lift.unit} to ${lift.nextLevel}. Log your way there.`;
+  }
+  return `An Elite ${lift.liftType}. Put it on the record.`;
 }

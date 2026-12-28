@@ -924,7 +924,7 @@ export function ImportWorkflowSection({
                       description={`Sign in with Google and Strength Journeys saves ${entryCount === 1 ? "your entry" : `all ${entryCount.toLocaleString()} entries`} to a Google Sheet in your own Drive. It is yours to keep, and each session you log here adds to the story above.`}
                       finePrint="On Google's screen, tick the Google Drive box so we can create your sheet. Until then this preview lives in this tab."
                     >
-                      <GoogleSignInButton cta="import_overview" savesPreview>
+                      <GoogleSignInButton cta="import_overview">
                         Save &amp; keep my progress
                       </GoogleSignInButton>
                     </SaveImportPanel>

@@ -1,8 +1,6 @@
 import { useState, useEffect } from "react";
-import { tagSignInSource } from "@/components/onboarding/google-sign-in";
-import { journey } from "@/lib/analytics/journey";
-import { signIn } from "next-auth/react";
-import { gaTrackSignInClick } from "@/lib/analytics/analytics";
+import { startGoogleSignIn } from "@/components/onboarding/google-sign-in";
+import { useRouter } from "next/router";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Zap } from "lucide-react";
@@ -45,11 +43,13 @@ export function useVoteWeight(authStatus, ssid) {
  * @param {string} [className]
  */
 export function VoteWeightBanner({ info, className }) {
+  const router = useRouter();
   const handleSignIn = () => {
-    gaTrackSignInClick("gym-playlist-leaderboard", "vote-weight-banner");
-    journey("google", "vote-weight-banner");
-    tagSignInSource("vote-weight-banner");
-    signIn("google");
+    startGoogleSignIn({
+      pathname: "gym-playlist-leaderboard",
+      cta: "vote-weight-banner",
+      callbackUrl: router.asPath,
+    });
   };
 
   const weight = info?.weight ?? 1;

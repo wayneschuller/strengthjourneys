@@ -80,7 +80,6 @@ export function SignInEducationDialog({
   onOpenChange,
   cta,
   callbackUrl = "/",
-  savesPreview = false,
 }) {
   const router = useRouter();
   // A real imported history makes the dialog about saving it; otherwise
@@ -105,9 +104,6 @@ export function SignInEducationDialog({
       pathname: router.pathname,
       cta,
       callbackUrl,
-      // The story title says "Save Your ...", so Continue has to mean it,
-      // whichever button opened this.
-      savesPreview: savesPreview || Boolean(story),
     });
   };
 

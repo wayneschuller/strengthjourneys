@@ -1327,7 +1327,6 @@ function ReadOnlyWeekCta({
         ) : (
           <GoogleSignInButton
             cta="week_in_iron_read_only_cta"
-            savesPreview={dataSource === "import"}
             className="gap-2"
           >
             {dataSource === "import"

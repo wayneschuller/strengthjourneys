@@ -15,6 +15,7 @@ import { notePreviewStep, readPreviewVisitorId } from "@/lib/preview-funnel";
 import {
   PENDING_SHEET_ACTIONS,
   persistPendingSheetAction,
+  readPendingSheetAction,
 } from "@/lib/sheet/pending-sheet-action";
 import { isReturningLifter } from "@/lib/sign-in-dialog-gate";
 
@@ -107,24 +108,31 @@ export function tagSignInSource(cta, callbackUrl = "/") {
   )}; path=/; max-age=120; samesite=lax`;
 }
 
+// The copy that survives the trip to Google. Read at the click because the
+// button may have only just stored it.
+function hasStoredImport() {
+  try {
+    return sessionStorage.getItem("sj_importedData") !== null;
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Leaves for Google. `savesPreview` is for buttons that promise to save the
- * athlete's preview: it leaves a note so sheet setup carries on with the save
- * when they return, with no second press.
+ * Leaves for Google. Signing in with an import open is asking to keep it, from
+ * any button: a note is left so sheet setup puts it in their new sheet when they
+ * return, with nothing more to press.
  */
-export function startGoogleSignIn({
-  pathname,
-  cta,
-  callbackUrl = "/",
-  savesPreview = false,
-}) {
+export function startGoogleSignIn({ pathname, cta, callbackUrl = "/" }) {
   gaTrackSignInClick(pathname, cta);
   notePreviewStep({ step: "google", cta });
   tagSignInSource(cta, callbackUrl);
-  if (savesPreview) {
+  // Leave alone a note from the Drive repair screen about switching sheets.
+  const note = readPendingSheetAction();
+  if (hasStoredImport() && note?.intent !== "switch_sheet") {
     persistPendingSheetAction({
       type: PENDING_SHEET_ACTIONS.CREATE_SHEET_FROM_IMPORT,
-      hadLocalBefore: false,
+      hadLocalBefore: Boolean(note?.hadLocalBefore),
       intent: "bootstrap",
       returnPath: callbackUrl,
     });
@@ -132,7 +140,7 @@ export function startGoogleSignIn({
   signIn("google", { callbackUrl });
 }
 
-function useDirectSignIn({ cta, callbackUrl = "/", savesPreview = false }) {
+function useDirectSignIn({ cta, callbackUrl = "/" }) {
   const router = useRouter();
 
   return () =>
@@ -140,7 +148,6 @@ function useDirectSignIn({ cta, callbackUrl = "/", savesPreview = false }) {
       pathname: router.pathname,
       cta,
       callbackUrl,
-      savesPreview,
     });
 }
 
@@ -149,13 +156,8 @@ function useDirectSignIn({ cta, callbackUrl = "/", savesPreview = false }) {
  * Drive-permission primer before Google's consent screen. Returning browsers
  * and `skipEducation` callers (recovery rails) always go straight to Google.
  */
-function useMaybeEducateSignIn({
-  cta,
-  callbackUrl,
-  skipEducation,
-  savesPreview,
-}) {
-  const directSignIn = useDirectSignIn({ cta, callbackUrl, savesPreview });
+function useMaybeEducateSignIn({ cta, callbackUrl, skipEducation }) {
+  const directSignIn = useDirectSignIn({ cta, callbackUrl });
   const [dialogOpen, setDialogOpen] = useState(false);
 
   const shouldEducate =
@@ -179,7 +181,6 @@ function EducationDialogMount({
   setDialogOpen,
   cta,
   callbackUrl,
-  savesPreview,
 }) {
   if (!shouldEducate) return null;
   return (
@@ -188,7 +189,6 @@ function EducationDialogMount({
       onOpenChange={setDialogOpen}
       cta={cta}
       callbackUrl={callbackUrl}
-      savesPreview={savesPreview}
     />
   );
 }
@@ -204,11 +204,10 @@ export function GoogleSignInButton({
   className,
   onClick,
   skipEducation = false,
-  savesPreview = false,
   ...props
 }) {
   const { trigger, dialogOpen, setDialogOpen, shouldEducate } =
-    useMaybeEducateSignIn({ cta, callbackUrl, skipEducation, savesPreview });
+    useMaybeEducateSignIn({ cta, callbackUrl, skipEducation });
 
   return (
     <>
@@ -232,7 +231,6 @@ export function GoogleSignInButton({
         setDialogOpen={setDialogOpen}
         cta={cta}
         callbackUrl={callbackUrl}
-        savesPreview={savesPreview}
       />
     </>
   );
@@ -285,11 +283,10 @@ export function GoogleSignInToastAction({
   className,
   onClick,
   skipEducation = false,
-  savesPreview = false,
   ...props
 }) {
   const { trigger, dialogOpen, setDialogOpen, shouldEducate } =
-    useMaybeEducateSignIn({ cta, callbackUrl, skipEducation, savesPreview });
+    useMaybeEducateSignIn({ cta, callbackUrl, skipEducation });
 
   return (
     <>
@@ -314,7 +311,6 @@ export function GoogleSignInToastAction({
         setDialogOpen={setDialogOpen}
         cta={cta}
         callbackUrl={callbackUrl}
-        savesPreview={savesPreview}
       />
     </>
   );

@@ -64,7 +64,6 @@ export function PreviewLogCta({ dataSource }) {
         <GoogleSignInButton
           size="sm"
           cta="log_lift_gallery"
-          savesPreview={dataSource === "import"}
           callbackUrl="/log"
           className="shrink-0"
         >

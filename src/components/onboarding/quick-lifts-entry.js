@@ -332,7 +332,6 @@ export function QuickLiftsSavePrompt({
       <div className="flex flex-wrap items-center gap-3">
         {authStatus === "unauthenticated" && (
           <GoogleSignInButton
-            savesPreview
             cta={cta}
             callbackUrl={router.asPath}
             className="min-h-11 w-full sm:w-auto"
@@ -437,7 +436,6 @@ export function QuickLiftsSaveStrip({
       </p>
       {signedOut ? (
         <GoogleSignInButton
-          savesPreview
           cta={cta}
           callbackUrl={router.asPath}
           size="sm"

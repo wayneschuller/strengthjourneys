@@ -802,7 +802,6 @@ function ImportedDataBanner({ entryCount, onClear }) {
                   <GoogleSignInButton
                     size="sm"
                     cta="preview_banner"
-                    savesPreview
                     className="h-7 text-xs"
                   >
                     Save my data

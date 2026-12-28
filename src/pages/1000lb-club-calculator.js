@@ -1174,7 +1174,6 @@ function ThousandPoundClubCalculatorMain({ relatedArticles }) {
                         <GoogleSignInButton
                           cta="1000lb_lifts_saved"
                           className="min-h-11 w-full"
-                          savesPreview
                           onClick={prepareClubPreview}
                         >
                           Continue with Google
@@ -1848,7 +1847,6 @@ function TotalTimelineSavePromptInline() {
         ) : (
           <GoogleSignInButton
             cta="1000lb_club_preview_save"
-            savesPreview={parsedData?.length > 0}
             callbackUrl="/1000lb-club-calculator"
             className="sm:shrink-0"
           >

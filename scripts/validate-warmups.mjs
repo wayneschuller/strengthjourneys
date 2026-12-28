@@ -20,6 +20,19 @@ assert.equal(ramp(225, 5, false), "10@45 5@135 3@185 5@225");
 assert.equal(ramp(315, 3, false), "10@45 5@135 3@225 2@275 3@315");
 assert.equal(ramp(130, 5, true), "10@20 5@70 3@110 1@120 5@130");
 assert.equal(ramp(160, 1, true), "10@20 5@70 3@120 1@150 1@160");
+assert.equal(
+  ramp(200, 1, true, "red", 5),
+  "10@20 5@70 5@120 1@170 1@190 1@200",
+);
+// Choosing red has to put reds on the bar, not just allow them.
+const topPlates = (weight, preference) =>
+  generateSessionSets(weight, 1, 20, true, preference)
+    .at(-1)
+    .plateBreakdown.platesPerSide.map((p) => `${p.count}x${p.weight}`)
+    .join(" ");
+assert.equal(topPlates(200, "red"), "3x25 1x15");
+assert.equal(topPlates(220, "red"), "4x25");
+assert.equal(topPlates(200, "blue"), "4x20 1x10");
 // The bar alone needs no ramp, and a light top set has no room for six.
 assert.equal(ramp(20, 5, true), "5@20");
 assert.equal(ramp(40, 5, true, null, 6), "10@20 5@25 3@30 2@35 5@40");

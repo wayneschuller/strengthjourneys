@@ -15,6 +15,10 @@ const REPEATED_SMALL_PLATE_COST = 1.5;
 // A bar carrying only big plates is the one everybody recognises: one plate,
 // two plates, three plates.
 const BIG_PLATES_ONLY_BONUS = 2.5;
+// A lifter who picked reds expects to see them, so each red that would fit but
+// is left off costs extra. Otherwise 20s cost the same as 25s, and the round
+// 100, 140, 180 ramp hides the reds altogether.
+const SKIPPED_RED_COST = 3;
 
 /**
  * How many warm-ups, empty bar included, a top set deserves. It follows how
@@ -226,7 +230,10 @@ function findBestRamp({
         if (!arrival) continue;
         next.push({
           ...arrival,
-          cost: arrival.cost + (drift * drift * strictness) / DRIFT_TOLERANCE,
+          cost:
+            arrival.cost +
+            (drift * drift * strictness) / DRIFT_TOLERANCE +
+            skippedRedCost(loading, allowedPlates),
         });
       }
     }
@@ -243,7 +250,9 @@ function findBestRamp({
       minFinalJump,
       topWeight,
     );
-    if (arrival && (!best || arrival.cost < best.cost)) best = arrival;
+    if (!arrival) continue;
+    arrival.cost += skippedRedCost(loading, allowedPlates);
+    if (!best || arrival.cost < best.cost) best = arrival;
   }
   if (!best) return null;
 
@@ -294,6 +303,19 @@ function handlingCost(fromLoading, toLoading) {
   }
   if (toLoading.every((plate) => plate.isBig)) cost -= BIG_PLATES_ONLY_BONUS;
   return cost;
+}
+
+/**
+ * The price of each red a sleeve has room for but does without. Only applies
+ * when reds are allowed: with blues heaviest there is no rival big plate.
+ */
+function skippedRedCost(loading, allowedPlates) {
+  if (!allowedPlates[1].isBig) return 0;
+  const heaviest = allowedPlates[0].weight;
+  const perSide = loading.reduce((total, plate) => total + plate.weight, 0);
+  const used = loading.filter((plate) => plate.weight === heaviest).length;
+  const skipped = Math.floor(perSide / heaviest) - used;
+  return skipped * SKIPPED_RED_COST;
 }
 
 function countKeptPlates(fromLoading, toLoading) {
@@ -545,7 +567,8 @@ export function getPlateDimensions(weight, isMetric) {
 /**
  * Get allowed plate set based on preference.
  * Blue preferred: never show red (25kg/55lb) - only blue and smaller.
- * Red preferred: allow all plates - blue can be used when it helps minimize plate count.
+ * Red preferred: allow all plates - the ramp starts on a red wherever that is sensible,
+ * and blue fills in behind it.
  * @param {Array} allPlates - Full plate set (kg or lb)
  * @param {boolean} isMetric - Whether using kg (true) or lb (false)
  * @param {string|null} platePreference - "red" or "blue"; null picks the usual one for the unit

@@ -122,7 +122,18 @@ export const LiftTypeRepPRsDisplay = ({ liftType, compact = false }) => {
       ? requestedReps
       : null;
 
-  const scope = scopeOverride ?? requestedScope ?? "lifetime"; // "lifetime" | "yearly"
+  // Until this lift goes back more than a year, both scopes hold the same sets.
+  const hasOlderData = useMemo(() => {
+    const yearAgo = shiftYmdByYears(todayYmd, -1);
+    return Boolean(
+      parsedData?.some(
+        (entry) => entry.liftType === liftType && entry.date < yearAgo,
+      ),
+    );
+  }, [parsedData, liftType, todayYmd]);
+  const scope = hasOlderData
+    ? (scopeOverride ?? requestedScope ?? "lifetime")
+    : "lifetime"; // "lifetime" | "yearly"
   // null means untouched, so the URL still decides; -1 means deliberately closed.
   const openRep =
     openRepOverride === null
@@ -217,7 +228,7 @@ export const LiftTypeRepPRsDisplay = ({ liftType, compact = false }) => {
               {dataSource === "demo" && <DemoModeBadge size="sm" />}
               {liftType} PRs
             </h2>
-            {hasYearlyData && (
+            {hasOlderData && hasYearlyData && (
               <div className="flex items-center rounded-full border p-0.5 text-xs">
                 <ScopeButton
                   isActive={scope === "lifetime"}

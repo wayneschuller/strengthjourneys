@@ -11,11 +11,13 @@
  * pages render on first request, carry noindex, and read the lift name back out
  * of the lifter's own data, because the server has never heard of it.
  *
- * Section order flips on whether the visitor has data for this lift: lifters
- * get their numbers first, everyone else gets the movement first.
+ * Section order flips on how much of this lift they have logged: after a few
+ * sessions lifters get their numbers first, everyone else gets the movement
+ * first.
  */
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import Head from "next/head";
 import Link from "next/link";
 import { NextSeo } from "next-seo";
@@ -63,6 +65,11 @@ import {
 import { LiftJourneyCard } from "@/components/visualizer/lift-journey-card";
 import { LiftTypeRepPRsDisplay } from "@/components/lift-explorer/lift-type-prs-display";
 import { MostRecentSessionCard } from "@/components/lift-explorer/most-recent-session-card";
+import {
+  SESSIONS_FOR_CHART,
+  SESSIONS_TO_LEAD_WITH_DATA,
+  getLiftSessions,
+} from "@/components/visualizer/lift-sessions";
 import { VisualizerMini } from "@/components/visualizer/visualizer-mini";
 import { TonnageChart } from "@/components/visualizer/visualizer-tonnage";
 import { StrengthPotentialBarChart } from "@/components/visualizer/strength-potential-bar-chart";
@@ -75,6 +82,15 @@ import { SingleLiftStrengthCirclesSection } from "@/components/strength-circles/
 import { AthleteBioInlineSettings } from "@/components/athlete-bio-quick-settings";
 import { getLiftArtwork, LiftArtworkImage } from "@/components/lift-artwork";
 import { getLiftIcon } from "@/components/lift-icon";
+
+// Only a lift with one or two sessions needs it, so nobody else downloads it.
+const FirstSessionsCard = dynamic(
+  () =>
+    import("@/components/visualizer/first-sessions-card").then(
+      (mod) => mod.FirstSessionsCard,
+    ),
+  { ssr: false },
+);
 
 // A lifter's own lift names become URL slugs, so anything that could not have
 // come out of slugifyLiftType is a stray URL and gets a real 404.
@@ -272,7 +288,7 @@ function CuratedLiftGuide({ lift, relatedArticles, variations }) {
  * long page reads as chapters rather than one flat column of cards.
  */
 function CuratedLiftGuideMain({ page, relatedArticles, variations }) {
-  const { dataSource, liftTypes } = useUserLiftingData();
+  const { parsedData, dataSource, liftTypes } = useUserLiftingData();
   const { getColor } = useLiftColors();
   const {
     liftType,
@@ -392,7 +408,14 @@ function CuratedLiftGuideMain({ page, relatedArticles, variations }) {
     </>
   ) : null;
 
-  const lifterFirst = isOwnData(dataSource) && hasLiftData;
+  // While a lift is still new to them, the videos and technique come first.
+  const lifterFirst = useMemo(
+    () =>
+      isOwnData(dataSource) &&
+      getLiftSessions(parsedData, liftType).length >=
+        SESSIONS_TO_LEAD_WITH_DATA,
+    [parsedData, dataSource, liftType],
+  );
 
   return (
     <PageContainer>
@@ -629,6 +652,12 @@ function LiftAnalysisSections({ liftType, isBigFour, strengthLevelsPath }) {
   // The E1RM chart can omit light sessions, so sync by date, never array index.
   const syncId = useId();
   const [dismissed, setDismissed] = useState(false);
+  const { parsedData, dataSource } = useUserLiftingData();
+  const hasFewSessions = useMemo(() => {
+    if (!isOwnData(dataSource)) return false;
+    const { length } = getLiftSessions(parsedData, liftType);
+    return length > 0 && length < SESSIONS_FOR_CHART;
+  }, [parsedData, dataSource, liftType]);
 
   // A touch selection can linger on both synced charts after a swipe.
   // Leave the plots mounted so dismissing it preserves the range and series.
@@ -685,21 +714,32 @@ function LiftAnalysisSections({ liftType, isBigFour, strengthLevelsPath }) {
           <LiftLogCta liftType={liftType} />
         </div>
       </SectionReveal>
-      {/* The log's progression badge deep links here. */}
-      <SectionReveal id="progress-chart" {...resumeSelection}>
-        <VisualizerMini
-          syncId={syncId}
-          dismissed={dismissed}
-          liftType={liftType}
-        />
-      </SectionReveal>
-      <SectionReveal id="tonnage-chart" {...resumeSelection}>
-        <TonnageChart
-          syncId={syncId}
-          dismissed={dismissed}
-          liftType={liftType}
-        />
-      </SectionReveal>
+      {hasFewSessions ? (
+        // Links to either chart land here until there are enough sessions.
+        <SectionReveal id="progress-chart">
+          <div id="tonnage-chart" className="scroll-mt-24">
+            <FirstSessionsCard liftType={liftType} />
+          </div>
+        </SectionReveal>
+      ) : (
+        <>
+          {/* The log's progression badge deep links here. */}
+          <SectionReveal id="progress-chart" {...resumeSelection}>
+            <VisualizerMini
+              syncId={syncId}
+              dismissed={dismissed}
+              liftType={liftType}
+            />
+          </SectionReveal>
+          <SectionReveal id="tonnage-chart" {...resumeSelection}>
+            <TonnageChart
+              syncId={syncId}
+              dismissed={dismissed}
+              liftType={liftType}
+            />
+          </SectionReveal>
+        </>
+      )}
       {strengthLevelsPath && (
         <SectionReveal id="strength-standards">
           <StrengthLevelsCard

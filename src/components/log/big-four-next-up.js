@@ -30,7 +30,10 @@ import { useLiftColors } from "@/hooks/use-lift-colors";
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { useAthleteBio } from "@/hooks/use-athlete-biodata";
 import { getDefaultBarbellWeight } from "@/lib/barbell-defaults";
+import { shiftYmd } from "@/lib/date-utils";
 import { describeGuidedPlan } from "@/lib/guided-start";
+import { getSuggestedNextSession } from "@/lib/next-session";
+import { isRememberedBest } from "@/lib/remembered-bests";
 import { getCuratedLift } from "@/lib/lifts/lift-registry";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import { useCoachPlan } from "@/hooks/use-coach-plan";
@@ -83,6 +86,37 @@ export function useRulesLiftPlan({ referenceDate, dashboardStage }) {
     [parsedData, referenceDate, isMetric, dashboardStage, barWeight],
   );
   return rulesPlan;
+}
+
+/**
+ * The rules plan for the next session to come, and which day that might be.
+ * After training today it is planned from that later day, so today's sets count
+ * as last time's, and at least a day ahead: a new athlete's lifts want the rest.
+ */
+export function useUpcomingLiftPlan({ today, dashboardStage }) {
+  const { parsedData } = useUserLiftingData();
+  const { trainedToday, rhythm } = useMemo(() => {
+    const dates = new Set(
+      (parsedData ?? [])
+        .filter((entry) => !isRememberedBest(entry))
+        .map(({ date }) => date),
+    );
+    return {
+      trainedToday: dates.has(today),
+      rhythm: getSuggestedNextSession([...dates], today),
+    };
+  }, [parsedData, today]);
+  const plan = useRulesLiftPlan({
+    referenceDate: trainedToday
+      ? shiftYmd(today, Math.max(2, rhythm.days))
+      : today,
+    dashboardStage,
+  });
+  const needsRest = trainedToday ? rhythm.days < 2 : plan?.trainedYesterday;
+  const dayLabel = needsRest
+    ? "After a Rest Day"
+    : `Maybe ${trainedToday ? rhythm.label : "Today"}`;
+  return { plan, dayLabel };
 }
 
 export function BigFourNextUp({

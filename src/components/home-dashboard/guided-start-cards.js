@@ -13,7 +13,7 @@ import {
   getNoviceContextLine,
   getNoviceTarget,
   isFindingWeight,
-  useRulesLiftPlan,
+  useUpcomingLiftPlan,
 } from "@/components/log/big-four-next-up";
 import { describeWorkSets } from "@/components/log/big-four-next-up-utils";
 import { Button } from "@/components/ui/button";
@@ -27,10 +27,8 @@ import {
 import { useAthleteBio } from "@/hooks/use-athlete-biodata";
 import { useLiftColors } from "@/hooks/use-lift-colors";
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
-import { shiftYmd } from "@/lib/date-utils";
 import { describeGuidedPlan, liftInSentence } from "@/lib/guided-start";
 import { BIG_FOUR_LIFT_TYPES, getCuratedLift } from "@/lib/lifts/lift-registry";
-import { getSuggestedNextSession } from "@/lib/next-session";
 import { getDisplayWeight } from "@/lib/processing-utils";
 import { cn } from "@/lib/utils";
 import { isRememberedBest } from "@/lib/remembered-bests";
@@ -54,22 +52,10 @@ export function GuidedSessionDone({
     () => getTopWork(parsedData, today, isMetric),
     [parsedData, today, isMetric],
   );
-  const rhythm = useMemo(
-    () =>
-      getSuggestedNextSession(
-        [...new Set((parsedData ?? []).map(({ date }) => date))],
-        today,
-      ),
-    [parsedData, today],
-  );
-  // Planned from the day it is for, so today's sets count as last time's. At
-  // least a day ahead: a new athlete's lifts want the rest.
-  const next = useRulesLiftPlan({
-    referenceDate: shiftYmd(today, Math.max(2, rhythm.days)),
+  const { plan: next, dayLabel: nextDay } = useUpcomingLiftPlan({
+    today,
     dashboardStage,
   });
-  const nextDay =
-    rhythm.days > 1 ? `Maybe ${rhythm.label}` : "After a Rest Day";
 
   return (
     <div className="w-full space-y-8" data-copy-exclude>

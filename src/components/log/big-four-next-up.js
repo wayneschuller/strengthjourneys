@@ -735,8 +735,8 @@ function getNoviceCopy(plan) {
   };
 }
 
-/** The session's lifts. A preview shows a later day, so nothing starts. */
-export function NoviceLifts({ plan, onStart, getHref, disabled, isPreview }) {
+/** The session's lifts, each one a way to start it. */
+function NoviceLifts({ plan, onStart, getHref, disabled }) {
   const { getColor } = useLiftColors();
   return (
     <ol className="divide-border/60 divide-y rounded-xl border">
@@ -747,9 +747,8 @@ export function NoviceLifts({ plan, onStart, getHref, disabled, isPreview }) {
             onStart={onStart}
             getHref={getHref}
             disabled={disabled}
-            isPreview={isPreview}
-            aria-label={isPreview ? undefined : getActionLabel(lift, true)}
-            className={`group relative flex w-full items-center gap-3 py-2.5 pr-3 pl-4 text-left transition-colors disabled:pointer-events-none disabled:opacity-50 ${isPreview ? "" : "hover:bg-muted/40"}`}
+            aria-label={getActionLabel(lift, true)}
+            className={`group hover:bg-muted/40 relative flex w-full items-center gap-3 py-2.5 pr-3 pl-4 text-left transition-colors disabled:pointer-events-none disabled:opacity-50`}
             style={{ "--lift-color": getColor(lift.liftType) }}
           >
             <LiftColorEdge />
@@ -775,12 +774,10 @@ export function NoviceLifts({ plan, onStart, getHref, disabled, isPreview }) {
                   getNoviceContextLine(lift)}
               </span>
             </span>
-            {!isPreview && (
-              <ArrowRight
-                aria-hidden="true"
-                className="text-muted-foreground group-hover:text-foreground size-4 shrink-0 transition-colors"
-              />
-            )}
+            <ArrowRight
+              aria-hidden="true"
+              className="text-muted-foreground group-hover:text-foreground size-4 shrink-0 transition-colors"
+            />
           </NextUpAction>
         </li>
       ))}
@@ -825,11 +822,9 @@ function NextUpAction({
   onStart,
   getHref,
   disabled,
-  isPreview = false,
   children,
   ...props
 }) {
-  if (isPreview) return <div {...props}>{children}</div>;
   if (onStart) {
     return (
       <button

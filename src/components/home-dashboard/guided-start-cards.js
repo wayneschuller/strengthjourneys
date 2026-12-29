@@ -8,18 +8,14 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 
 import { AiIntroNotice } from "@/components/ai-assistant/coach-sharing-button";
+import { LiftArtworkImage, getLiftArtwork } from "@/components/lift-artwork";
 import {
-  LiftArtwork,
-  LiftArtworkImage,
-  getLiftArtwork,
-} from "@/components/lift-artwork";
-import {
-  NoviceLifts,
   getNoviceContextLine,
   getNoviceTarget,
   isFindingWeight,
   useRulesLiftPlan,
 } from "@/components/log/big-four-next-up";
+import { describeWorkSets } from "@/components/log/big-four-next-up-utils";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -32,25 +28,28 @@ import { useAthleteBio } from "@/hooks/use-athlete-biodata";
 import { useLiftColors } from "@/hooks/use-lift-colors";
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { shiftYmd } from "@/lib/date-utils";
-import {
-  describeGuidedPlan,
-  getBigFourRanks,
-  liftInSentence,
-} from "@/lib/guided-start";
-import { getCuratedLift } from "@/lib/lifts/lift-registry";
+import { describeGuidedPlan, liftInSentence } from "@/lib/guided-start";
+import { BIG_FOUR_LIFT_TYPES, getCuratedLift } from "@/lib/lifts/lift-registry";
 import { getSuggestedNextSession } from "@/lib/next-session";
+import { getDisplayWeight } from "@/lib/processing-utils";
+import { isRememberedBest } from "@/lib/remembered-bests";
 
-/** After today's session: what was logged, then the next one. */
-export function GuidedSessionDone({ today, dashboardStage }) {
+/**
+ * After a lift is logged today: what was done, then whatever is left of the
+ * session, or the next one when nothing is. That one is for reading, not tapping, so it is set as
+ * plain text with nothing around it that looks like a button.
+ */
+export function GuidedSessionDone({
+  today,
+  dashboardStage,
+  stillToDo,
+  getHref,
+}) {
   const { parsedData } = useUserLiftingData();
   const { isMetric } = useAthleteBio();
   const unit = isMetric ? "kg" : "lb";
   const logged = useMemo(
-    () =>
-      getBigFourRanks({
-        parsedData: (parsedData ?? []).filter(({ date }) => date === today),
-        isMetric,
-      }).filter(({ best }) => best),
+    () => getTopWork(parsedData, today, isMetric),
     [parsedData, today, isMetric],
   );
   const rhythm = useMemo(
@@ -70,30 +69,39 @@ export function GuidedSessionDone({ today, dashboardStage }) {
   const nextDay = rhythm.days > 1 ? rhythm.label : "After a Rest Day";
 
   return (
-    <div className="w-full space-y-6" data-copy-exclude>
-      {logged.length > 0 && (
-        <ul className="flex flex-wrap gap-x-6 gap-y-3">
-          {logged.map(({ liftType, best }) => (
-            <li key={liftType} className="flex items-center gap-2">
-              <LiftArtwork
-                liftType={liftType}
-                size="sm"
-                animate={false}
-                className="shrink-0"
+    <div className="w-full space-y-8" data-copy-exclude>
+      <div className="space-y-4">
+        <ul className="flex flex-wrap gap-x-8 gap-y-4">
+          {logged.map(({ liftType, work }) => (
+            <li key={liftType} className="flex items-center gap-3">
+              <LiftArtworkImage
+                src={getLiftArtwork(liftType)}
+                className="h-14 w-auto shrink-0"
               />
-              <span className="text-sm">
-                <span className="block font-medium">{liftType}</span>
-                <span className="text-muted-foreground block text-xs tabular-nums">
-                  {best.weight}
-                  {unit} for {best.reps} {best.reps === 1 ? "rep" : "reps"}
-                </span>
-              </span>
+              <div>
+                <p className="font-semibold">{liftType}</p>
+                <p className="text-muted-foreground text-sm tabular-nums">
+                  {describeWorkSets(work, unit)}
+                </p>
+              </div>
             </li>
           ))}
         </ul>
-      )}
-      {next?.mode === "novice" && (
-        <div className="space-y-3">
+        {stillToDo.length > 0 && (
+          <Button
+            asChild
+            size="lg"
+            className="h-auto min-h-11 w-full rounded-xl px-4 text-base whitespace-normal"
+          >
+            <Link href={getHref(stillToDo[0].liftType)}>
+              Then {stillToDo[0].liftType}
+              <ArrowRight aria-hidden="true" />
+            </Link>
+          </Button>
+        )}
+      </div>
+      {!stillToDo.length && next?.mode === "novice" && (
+        <section className="space-y-4 border-t pt-6">
           <div>
             <h3 className="text-lg font-semibold">
               Your Next Session: {nextDay}
@@ -104,30 +112,82 @@ export function GuidedSessionDone({ today, dashboardStage }) {
               </p>
             )}
           </div>
-          <NoviceLifts plan={next} isPreview />
-        </div>
+          <dl className="space-y-3 text-sm">
+            {next.lifts.map((lift) => (
+              <div
+                key={lift.liftType}
+                className="grid gap-x-4 sm:grid-cols-[8rem_minmax(0,1fr)]"
+              >
+                <dt className="font-medium">{lift.liftType}</dt>
+                <dd className="tabular-nums">
+                  {getNoviceTarget(lift)}
+                  <span className="text-muted-foreground block">
+                    {getNoviceContextLine(lift)}
+                  </span>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
       )}
     </div>
   );
 }
 
-/** The one rule a new athlete needs. */
+// The day's heaviest work on each of the big four: "3 sets of 5 at 35kg".
+function getTopWork(parsedData, date, isMetric) {
+  const byLift = new Map();
+  for (const entry of parsedData ?? []) {
+    if (entry.date !== date || !(entry.reps > 0) || isRememberedBest(entry))
+      continue;
+    if (!BIG_FOUR_LIFT_TYPES.includes(entry.liftType)) continue;
+    const { value: weight } = getDisplayWeight(entry, isMetric);
+    const top = byLift.get(entry.liftType);
+    if (!top || weight > top.weight) {
+      byLift.set(entry.liftType, { sets: 1, reps: entry.reps, weight });
+    } else if (weight === top.weight) {
+      if (entry.reps === top.reps) top.sets += 1;
+      else if (entry.reps > top.reps)
+        Object.assign(top, { sets: 1, reps: entry.reps });
+    }
+  }
+  return [...byLift].map(([liftType, work]) => ({ liftType, work }));
+}
+
+/** The program in three lines, for someone who has never followed one. */
 export function GuidedStartBasics() {
   const { isMetric } = useAthleteBio();
   const [step, deadliftStep] = isMetric ? ["2.5kg", "5kg"] : ["5lb", "10lb"];
+  const rules = [
+    [
+      "Squat every session.",
+      "The weights are light enough to recover from in a day or two, and practice is what makes them climb.",
+    ],
+    [
+      "Press every session too.",
+      "Bench press one day, strict press the next, once you have learned both.",
+    ],
+    [
+      "Add a little each time.",
+      `Get every rep and it goes up ${step} (${deadliftStep} on the deadlift). Miss a few and you try the same weight again.`,
+    ],
+  ];
 
   return (
-    <div
-      className="bg-muted/40 w-full space-y-1 rounded-xl p-4 text-sm leading-relaxed"
+    <section
+      className="w-full space-y-3 border-t pt-6 text-sm leading-relaxed"
       data-copy-exclude
     >
-      <h3 className="font-semibold">How the Weight Goes Up</h3>
-      <p className="text-muted-foreground">
-        Warm up from the empty bar, then do your sets of 5. Get every rep and
-        you add {step} next time ({deadliftStep} on the deadlift). Miss a few
-        and you try the same weight again.
-      </p>
-    </div>
+      <h3 className="text-lg font-semibold">How It Works</h3>
+      <ul className="space-y-2">
+        {rules.map(([rule, why]) => (
+          <li key={rule}>
+            <span className="font-medium">{rule}</span>{" "}
+            <span className="text-muted-foreground">{why}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

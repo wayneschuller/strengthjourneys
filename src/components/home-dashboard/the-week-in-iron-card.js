@@ -1200,18 +1200,24 @@ function EarlyWeekCard({
     dataSource === "sheet" && nextLiftPlan?.mode === "novice"
       ? nextLiftPlan
       : null;
-  const isDoneToday =
-    guidedPlan &&
-    parsedData?.some(
-      (entry) => entry.date === today && !isRememberedBest(entry),
-    );
+  const loggedToday = new Set(
+    (parsedData ?? [])
+      .filter((entry) => entry.date === today && !isRememberedBest(entry))
+      .map(({ liftType }) => liftType),
+  );
+  const isDoneToday = guidedPlan && loggedToday.size > 0;
+  const stillToDo = (guidedPlan?.lifts ?? []).filter(
+    ({ liftType }) => !loggedToday.has(liftType),
+  );
   const title = isDoneToday
     ? "Today\u2019s Session"
     : guidedPlan
       ? describeGuidedPlan(guidedPlan).title
       : "The First Week";
   const subtitle = isDoneToday
-    ? "Logged. Nice work."
+    ? stillToDo.length
+      ? `Good start. ${stillToDo.length === 1 ? "One more lift" : `${stillToDo.length} more lifts`} to go.`
+      : "Logged. Nice work."
     : guidedPlan
       ? "Tap a lift to start it in your log."
       : dataMaturityStage === "no_sessions"
@@ -1256,7 +1262,12 @@ function EarlyWeekCard({
           />
         )}
         {isDoneToday ? (
-          <GuidedSessionDone today={today} dashboardStage={dashboardStage} />
+          <GuidedSessionDone
+            today={today}
+            dashboardStage={dashboardStage}
+            stillToDo={stillToDo}
+            getHref={getStartLiftHref}
+          />
         ) : (
           <div className="w-full">
             <StartLiftPrompt

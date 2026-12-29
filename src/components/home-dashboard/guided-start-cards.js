@@ -4,18 +4,19 @@
  * four with their ranks filling in, in place of the month card until there is
  * a month to compare.
  */
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { useReadLocalStorage } from "usehooks-ts";
 
-import { AthleteBioInlineSettings } from "@/components/athlete-bio-quick-settings";
 import { DemoModeBadge } from "@/components/demo-mode-badge";
 import { LiftArtwork } from "@/components/lift-artwork";
 import { getLiftDetailUrl } from "@/components/lift-type-indicator";
 import { formatNextUpSet } from "@/components/log/big-four-next-up-utils";
 import { useRulesLiftPlan } from "@/components/log/big-four-next-up";
+import { ProfileSetupForm } from "@/components/onboarding/profile-setup-form";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -23,6 +24,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   STRENGTH_LEVEL_EMOJI,
   useAthleteBio,
@@ -144,13 +152,16 @@ function formatTarget(lift) {
 export function BigFourRanksCard({ dataSource }) {
   const { parsedData } = useUserLiftingData();
   const options = useRankOptions();
-  const { bioDataIsDefault, isMetric } = useAthleteBio();
+  const { ageIsDefault, bodyWeightIsDefault, isMetric } = useAthleteBio();
+  // A rank from a stand-in age or bodyweight would not be theirs.
+  const needsProfile = ageIsDefault || bodyWeightIsDefault;
   const unit = isMetric ? "kg" : "lb";
   const ranks = useMemo(
     () => getBigFourRanks({ parsedData, ...options }),
     [parsedData, options],
   );
   const filled = ranks.filter(({ best }) => best).length;
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
 
   return (
     <Card className="flex h-full flex-1 flex-col rounded-2xl">
@@ -184,14 +195,14 @@ export function BigFourRanksCard({ dataSource }) {
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="text-sm font-medium">{rank.liftType}</span>
-                    {rank.rating && !bioDataIsDefault && (
+                    {rank.rating && !needsProfile && (
                       <Badge variant={getRatingBadgeVariant(rank.rating)}>
                         {STRENGTH_LEVEL_EMOJI[rank.rating]} {rank.rating}
                       </Badge>
                     )}
                   </span>
                   <span className="text-muted-foreground mt-0.5 block text-xs leading-snug tabular-nums">
-                    {describeRank(rank, unit, bioDataIsDefault)}
+                    {describeRank(rank, unit, needsProfile)}
                   </span>
                 </span>
                 <ArrowRight
@@ -202,22 +213,43 @@ export function BigFourRanksCard({ dataSource }) {
             </li>
           ))}
         </ul>
-        {bioDataIsDefault && (
-          <AthleteBioInlineSettings defaultBioPrompt="Add your age and bodyweight to see your ranks." />
+        {needsProfile && (
+          <Button
+            variant="outline"
+            className="w-full"
+            onClick={() => setIsProfileOpen(true)}
+          >
+            Add your details to see your ranks
+          </Button>
         )}
         <p className="text-muted-foreground text-sm leading-relaxed">
           Finish each work set knowing you had two or three good reps left. The
           weight goes up a little at a time, and so do the ranks.
         </p>
       </CardContent>
+      <Dialog open={isProfileOpen} onOpenChange={setIsProfileOpen}>
+        <DialogContent className="w-[calc(100%-1.5rem)] max-w-md rounded-lg">
+          <DialogHeader className="text-left">
+            <DialogTitle>Your Details</DialogTitle>
+            <DialogDescription>
+              They set your starting weights and strength ranks.
+            </DialogDescription>
+          </DialogHeader>
+          <ProfileSetupForm onDone={() => setIsProfileOpen(false)}>
+            <Button type="submit" size="lg" className="w-full">
+              Done
+            </Button>
+          </ProfileSetupForm>
+        </DialogContent>
+      </Dialog>
     </Card>
   );
 }
 
-function describeRank(rank, unit, bioDataIsDefault) {
+function describeRank(rank, unit, needsProfile) {
   if (!rank.best) return "Ready for its first session";
   const best = `${rank.isRemembered ? "Your best" : "Best"} ${formatNextUpSet(rank.best, unit)}`;
-  return rank.toNext && !bioDataIsDefault
+  return rank.toNext && !needsProfile
     ? `${best}. ${rank.toNext}${unit} on your max to ${rank.nextRating}`
     : best;
 }

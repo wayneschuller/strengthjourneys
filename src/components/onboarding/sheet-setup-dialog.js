@@ -44,12 +44,11 @@ import { DriveCheckboxGuide } from "@/components/onboarding/drive-checkbox-guide
 import { DrivePickerContainer } from "@/components/onboarding/drive-picker-container";
 import { GoogleSignInButton } from "@/components/onboarding/google-sign-in";
 import { ChooseSheetPanel } from "@/components/home-dashboard/choose-sheet-panel";
-import { AthleteBioSliderSettings } from "@/components/athlete-bio-quick-settings";
+import { ProfileSetupForm } from "@/components/onboarding/profile-setup-form";
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { useImportSaveStory } from "@/hooks/use-import-save-story";
 import { handleOpenFilePicker } from "@/lib/sheet/handle-open-picker";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
-import { AiIntroNotice } from "@/components/ai-assistant/coach-sharing-button";
 import { useLocalStorage } from "usehooks-ts";
 import { OPEN_SHEET_SETUP_EVENT } from "@/lib/sheet/open-sheet-setup";
 import {
@@ -59,7 +58,6 @@ import {
   readPendingSheetAction,
 } from "@/lib/sheet/pending-sheet-action";
 import { devLog } from "@/lib/processing-utils";
-import { GOOGLE_SHEETS_ICON_URL } from "@/lib/sheet/google-sheets-icon";
 import { SHEET_FLOW_ERROR_CODES } from "@/lib/sheet/sheet-flow-errors";
 import { importWriter, useImportMerge } from "@/hooks/use-import-merge";
 import { useToast } from "@/hooks/use-toast";
@@ -81,7 +79,6 @@ import {
   ExternalLink,
   FolderOpen,
   LoaderCircle,
-  Activity,
 } from "lucide-react";
 import { PlateDiagram } from "@/components/plate-diagram";
 import { PLATE_SETS } from "@/lib/warmups";
@@ -244,9 +241,14 @@ function getSheetDialogCopy({
 }) {
   if (state === "created_confirmation") {
     return {
-      eyebrow: wasCreated ? "Lifting log created" : "Lifting log connected",
-      title: "Your lifting log is ready.",
-      description: null,
+      eyebrow: wasCreated
+        ? "Your lifting log is ready"
+        : "Your lifting log is connected",
+      title: intent === "switch_sheet" ? "All Set" : "Now Make It Yours",
+      description:
+        intent === "switch_sheet"
+          ? null
+          : "A few details set your starting weights and strength ranks.",
       tone: "ready",
     };
   }
@@ -420,7 +422,7 @@ export function SheetSetupDialog() {
     {
       working: "w-[min(96vw,560px)]",
       choose_sheet: "w-[min(96vw,820px)]",
-      created_confirmation: "w-[min(96vw,1100px)]",
+      created_confirmation: "w-[min(96vw,500px)]",
       fallback_error: "w-[min(96vw,720px)]",
       scope_reauth_required: "w-[min(96vw,560px)]",
     }[dialogPhase] || "w-[min(96vw,560px)]";
@@ -1378,7 +1380,7 @@ export function SheetSetupDialog() {
             dialogWidthClass,
           )}
         >
-          <Card className="border-primary/20 bg-background/95 flex max-h-[92vh] flex-col overflow-hidden">
+          <Card className="border-primary/20 bg-background flex max-h-[92vh] flex-col overflow-hidden">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={dialogPhase}
@@ -1809,127 +1811,62 @@ function CreatedSheetPanel({
   onGoToDashboard,
 }) {
   const sheetUrl = getSheetUrl(sheetInfo?.ssid, sheetInfo?.url);
-  const sheetLabel =
-    sheetInfo?.filename || "Your Strength Journeys lifting log";
-  const showRecoveryHint = reason === "reprovision_after_missing_sheet";
-  const isLinked = !wasCreated;
-  const badgeText = isLinked
-    ? "Connected from your Google Drive"
-    : "Created in your Google Drive";
-  const subtitleText = isLinked
-    ? "Your lifting data is ready. Let's see what you've built."
-    : "Every set you log becomes part of your strength story.";
-  const infoText = isLinked
-    ? "Your dashboards will load with your existing data."
-    : "Log lifts in your sheet. Your dashboards update automatically.";
-  const showBioSetupPrompt = intent !== "switch_sheet";
+  const isNewLog = wasCreated && !previewMerge;
+  const continueButton = (
+    <Button
+      type="submit"
+      size="lg"
+      variant={previewMerge ? "outline" : "default"}
+      className="w-full gap-2"
+      onClick={intent === "switch_sheet" ? onGoToDashboard : undefined}
+    >
+      {isNewLog ? "See My First Session" : "Go to My Dashboard"}
+      <ArrowRight className="h-4 w-4" aria-hidden />
+    </Button>
+  );
 
-  const sheetCard = (
-    <div className="flex items-start gap-4">
-      <div className="border-border bg-background rounded-md border p-4">
-        <img
-          src={GOOGLE_SHEETS_ICON_URL}
-          alt=""
-          className="h-16 w-16"
-          aria-hidden
-        />
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-foreground truncate text-xl font-extrabold md:text-2xl">
-          {sheetLabel}
-        </p>
-        <p className="bg-primary/10 text-primary mt-2 inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium">
-          <CheckCircle2 className="h-3.5 w-3.5" />
-          {badgeText}
-        </p>
+  return (
+    <div className="space-y-6 pb-2">
+      {previewMerge ? <PreviewMergeCard {...previewMerge} /> : null}
+      {intent === "switch_sheet" ? (
+        continueButton
+      ) : (
+        <ProfileSetupForm introduceAi={introduceAi} onDone={onGoToDashboard}>
+          {continueButton}
+        </ProfileSetupForm>
+      )}
+      <p className="text-muted-foreground text-center text-xs leading-relaxed">
+        Your log is{" "}
         {sheetUrl ? (
           <a
             href={sheetUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-muted-foreground hover:text-primary mt-3 inline-flex items-center gap-1.5 text-sm font-medium underline underline-offset-4 transition-colors"
+            className="hover:text-foreground underline underline-offset-4"
           >
-            Open in Google Sheets
-            <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+            a Google Sheet you own
+            <ExternalLink className="ml-1 inline h-3 w-3" aria-hidden />
           </a>
+        ) : (
+          "a Google Sheet you own"
+        )}
+        , saved in your Drive.
+        {reason === "reprovision_after_missing_sheet" ? (
+          <>
+            {" "}
+            Looking for an older one? Check your{" "}
+            <a
+              href="https://drive.google.com/drive/trash"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-foreground underline underline-offset-4"
+            >
+              Google Drive trash
+            </a>
+            .
+          </>
         ) : null}
-      </div>
-    </div>
-  );
-
-  return (
-    <div className="mx-auto w-full max-w-5xl space-y-8 pb-2">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.85 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.4, ease: "easeOut" }}
-        className="text-center text-5xl"
-        aria-hidden
-      >
-        🎉
-      </motion.div>
-      <motion.div
-        initial={{ opacity: 0, scale: 0.97, y: 12 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={{ duration: 0.35, ease: "easeOut", delay: 0.1 }}
-        className="mx-auto w-full max-w-2xl"
-      >
-        <div className="border-border/70 bg-muted/30 rounded-lg border p-5 text-left">
-          {sheetCard}
-        </div>
-      </motion.div>
-      {previewMerge ? <PreviewMergeCard {...previewMerge} /> : null}
-      {introduceAi ? <AiIntroNotice className="mx-auto max-w-2xl" /> : null}
-      <p className="text-foreground/80 text-center text-sm font-medium italic">
-        {subtitleText}
       </p>
-      <div className="border-border/70 bg-card/20 text-muted-foreground rounded-lg border px-4 py-3 text-center text-sm leading-relaxed">
-        {infoText}
-      </div>
-      {showBioSetupPrompt ? (
-        <div className="border-primary/20 bg-background/80 rounded-lg border px-4 py-4 text-left">
-          <div className="mb-4 space-y-2">
-            <p className="text-foreground flex items-center gap-2 text-base font-semibold">
-              <Activity className="text-primary h-4 w-4" aria-hidden />
-              Add your bio details
-            </p>
-            <p className="text-muted-foreground text-sm leading-relaxed">
-              Set age, sex, and bodyweight now so strength standards and
-              coaching context use your actual profile. The unit switch here
-              also chooses your app display units between kg and lb. Each Google
-              Sheet row still keeps its own unit, so direct sheet edits can mix
-              kg and lb entries when you need them.
-            </p>
-          </div>
-          <AthleteBioSliderSettings className="bg-muted/20 rounded-md p-3" />
-        </div>
-      ) : null}
-      {showRecoveryHint ? (
-        <div className="border-border/70 bg-muted/20 text-muted-foreground rounded-lg border px-4 py-3 text-center text-sm leading-relaxed">
-          We created a new lifting log for you. If you deleted your old one
-          recently, you may still be able to restore it from{" "}
-          <a
-            href="https://drive.google.com/drive/trash"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-foreground hover:text-primary font-medium underline underline-offset-4 transition-colors"
-          >
-            Google Drive trash
-          </a>
-          .
-        </div>
-      ) : null}
-      <div className="flex flex-wrap items-center justify-center gap-3">
-        <Button
-          size="lg"
-          variant={previewMerge ? "outline" : "default"}
-          className="gap-2 shadow-sm"
-          onClick={onGoToDashboard}
-        >
-          Go to Home Dashboard
-          <ArrowRight className="h-4 w-4" />
-        </Button>
-      </div>
     </div>
   );
 }

@@ -696,11 +696,11 @@ export function TheWeekInIronCard({
     (isGuided && dataSource === "sheet");
 
   // A new athlete's first month is one guided session at a time. The weekly
-  // recap takes over when the month card arrives beside it.
+  // recap takes over when the month card arrives beside it, and brings the
+  // share button with it: until then there is no recap on the card to share.
   if (shouldShowEarlyWeekCard) {
     return (
       <EarlyWeekCard
-        shareWeek={shareWeek}
         authStatus={authStatus}
         dataSource={dataSource}
         dataMaturityStage={dataMaturityStage}
@@ -1184,7 +1184,6 @@ function WeekSessionList({ authStatus, dataSource, rows }) {
 }
 
 function EarlyWeekCard({
-  shareWeek,
   authStatus,
   dataSource,
   dataMaturityStage,
@@ -1249,7 +1248,6 @@ function EarlyWeekCard({
         <CardTitle className="flex flex-wrap items-center gap-2 text-xl leading-tight min-[1650px]:text-2xl">
           {dataSource === "demo" && <DemoModeBadge size="sm" />}
           {title}
-          {shareWeek}
         </CardTitle>
         <CardDescription>{subtitle}</CardDescription>
       </CardHeader>

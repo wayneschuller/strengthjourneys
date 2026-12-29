@@ -94,7 +94,7 @@ import {
 } from "@/lib/ai/review-prompts";
 import { SessionCommentary } from "@/components/session-commentary";
 import { pickVariant } from "@/lib/copy-variants";
-import { describeGuidedPlan, liftInSentence } from "@/lib/guided-start";
+import { describeGuidedPlan } from "@/lib/guided-start";
 import { cn } from "@/lib/utils";
 import { isRememberedBest } from "@/lib/remembered-bests";
 import { formatTonnage } from "@/lib/format-utils";
@@ -1217,7 +1217,7 @@ function EarlyWeekCard({
       : "The First Week";
   const subtitle = isDoneToday
     ? stillToDo.length
-      ? `Good start. The ${liftInSentence(stillToDo[0].liftType)} could be next.`
+      ? "Good start."
       : "Logged. Nice work."
     : guidedPlan
       ? "An idea for today. Tap a lift to start it in your log."

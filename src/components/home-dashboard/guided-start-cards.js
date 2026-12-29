@@ -49,6 +49,7 @@ export function GuidedSessionDone({
   const { parsedData } = useUserLiftingData();
   const { isMetric } = useAthleteBio();
   const unit = isMetric ? "kg" : "lb";
+  const [upNext] = stillToDo;
   const logged = useMemo(
     () => getTopWork(parsedData, today, isMetric),
     [parsedData, today, isMetric],
@@ -89,20 +90,33 @@ export function GuidedSessionDone({
             </li>
           ))}
         </ul>
-        {stillToDo.length > 0 && (
-          <Button
-            asChild
-            size="lg"
-            className="h-auto min-h-11 w-full rounded-xl px-4 text-base whitespace-normal"
-          >
-            <Link href={getHref(stillToDo[0].liftType)}>
-              Then {stillToDo[0].liftType}
-              <ArrowRight aria-hidden="true" />
-            </Link>
-          </Button>
+        {upNext && (
+          <div className="flex flex-col gap-4 border-t pt-6 sm:flex-row sm:items-center">
+            <LiftArtworkImage
+              src={getLiftArtwork(upNext.liftType)}
+              className="h-24 w-auto shrink-0 self-start"
+            />
+            <div className="space-y-3">
+              <div>
+                <h3 className="text-lg font-semibold">
+                  {upNext.lastDate ? "Feel like" : "Want to try"} the{" "}
+                  {liftInSentence(upNext.liftType)} today as well?
+                </h3>
+                <p className="text-muted-foreground text-sm tabular-nums">
+                  {getNoviceTarget(upNext)}
+                </p>
+              </div>
+              <Button asChild className="rounded-xl">
+                <Link href={getHref(upNext.liftType)}>
+                  Log {upNext.liftType}
+                  <ArrowRight aria-hidden="true" />
+                </Link>
+              </Button>
+            </div>
+          </div>
         )}
       </div>
-      {!stillToDo.length && next?.mode === "novice" && (
+      {!upNext && next?.mode === "novice" && (
         <section className="space-y-4 border-t pt-6">
           <div>
             <h3 className="text-lg font-semibold">
@@ -260,7 +274,7 @@ export function FirstSessionCard({ plan, getHref, importNudge }) {
                   className="h-auto min-h-11 w-full rounded-xl px-4 text-base whitespace-normal"
                 >
                   <Link href={getHref(lift.liftType)}>
-                    {index === 0 ? "Start with" : "Then"} {lift.liftType}
+                    {index === 0 ? "Start with" : "Log"} {lift.liftType}
                     <ArrowRight aria-hidden="true" />
                   </Link>
                 </Button>

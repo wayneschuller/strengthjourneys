@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { buildUserEmail } from "../src/lib/founder/founder-user-email.js";
+import {
+  buildGmailComposeUrl,
+  buildUserEmail,
+} from "../src/lib/founder/founder-user-email.js";
 
 for (const user of [
   {},
@@ -49,25 +52,11 @@ for (const [user, expected] of [
   assert.equal(buildUserEmail(user).text.split("\n")[0], `Hi ${expected},`);
 }
 
-for (const [record, topic] of [
-  [
-    {
-      firstSignInPage: "/strength-levels/deadlift",
-      firstSignInCta: "quick_lifts_ranked_top",
-    },
-    "deadlift calculator",
-  ],
-  [
-    { firstSignInPage: "/strength-levels/bench-press?private" },
-    "bench press calculator",
-  ],
-  [{ firstSignInPage: "/import/strong" }, "import"],
-  [{ firstSignInCta: "import_overview" }, "import"],
-  [{ firstSignInCta: "quick_lifts_ranked" }, "strength rating"],
-  [{ firstSignInPage: "/strength-levels/private" }, "Strength Journeys"],
-]) {
-  const { subject, text } = buildUserEmail({}, record);
-  assert.ok(subject.includes(topic));
-  assert.ok(![subject, text].join(" ").includes("private"));
-  assert.equal(text.split("?").length, 2);
-}
+// Gmail must get back exactly the note we wrote, "+" addresses included.
+const user = { name: "José & Co", email: "jose+gym@example.org" };
+const url = new URL(buildGmailComposeUrl(user));
+const note = buildUserEmail(user);
+assert.equal(url.origin, "https://mail.google.com");
+assert.equal(url.searchParams.get("to"), user.email);
+assert.equal(url.searchParams.get("su"), note.subject);
+assert.equal(url.searchParams.get("body"), note.text);

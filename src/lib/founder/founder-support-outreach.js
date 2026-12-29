@@ -1,54 +1,30 @@
 /**
- * Turns noisy onboarding events into one founder notification and one delayed,
- * reply-first note to the lifter. Resend owns the delay so this flow needs no
- * cron job and no queue worker.
+ * Turns noisy onboarding events into founder notifications that make it quick
+ * to write to a new lifter by hand.
  *
- * ONE note goes to the lifter, whatever happens during setup. An earlier design
- * had a separate "you seem to have stopped at the Drive step" note, which meant
- * committing to that wording at sign-in, days before the outcome was known, and
- * then reaching back to cancel it if the person carried on. When a restricted
- * API key silently broke every cancel, lifters who were fully set up received a
- * note telling them setup had failed. Nothing is scheduled in advance that can
- * become untrue, so there is nothing to cancel and no queue to police.
+ * Nothing here emails the lifter. The automated note this replaced drew one
+ * reply from more than a hundred sends, while the notes Wayne wrote from his
+ * own Gmail drew about 13%. So each `[SJ]` notification carries a link that
+ * opens his note in Gmail, and he adds his week's lifting and a screenshot.
  *
- * The founder gets `[SJ]` notifications immediately, as things happen, plus a
- * bcc of the note itself when it lands. See `DEFAULT_DISABLED_EVENTS` in
- * "@/lib/founder/founder-notifications" for the legacy per-step emails this superseded.
+ * See `DEFAULT_DISABLED_EVENTS` in "@/lib/founder/founder-notifications" for
+ * the legacy per-step emails this superseded.
  */
 
 import { Resend } from "resend";
 
-import { buildUserEmail } from "./founder-user-email";
+import { buildGmailComposeUrl } from "./founder-user-email";
 import { kv } from "@/lib/kv";
 import { isLeaderboardAdminEmail } from "@/lib/playlists/playlist-security";
 import { mergeUserRecord, readUserRecord } from "@/lib/user-kv-keys";
 
 const FROM_EMAIL = "Strength Journeys <feedback@updates.strengthjourneys.xyz>";
-// The note to the lifter is a question from a person, so it comes from one. A
-// brand name in the inbox reads as an app notification, and the manual version
-// of this note, sent from Wayne's own Gmail, drew replies where the branded one
-// drew none. Any address on the verified sending domain works, and replies go
-// to `replyTo`, so this mailbox never needs to exist.
-const USER_NOTE_FROM_EMAIL =
-  "Wayne Schuller <wayne@updates.strengthjourneys.xyz>";
-// The note lands the morning after the day the lifter signed in, US time. The
-// note does not say when they signed in: Central days only match the lifter's
-// own day in the Americas, so "yesterday" was wrong for late Pacific sign-ins
-// and much of the rest of the world, and for anyone who reads it late. The old
-// rule was "24 to 72 hours later" at whatever minute that fell on, which put
-// over a third of notes in an inbox overnight, under the morning pile. Most lifters are in the US, so a Central
-// morning is a sensible morning for nearly all of them. Even a sign-in just
-// before midnight has a night in between, so it never reads like a receipt.
-const SEND_TIME_ZONE = "America/Chicago";
-const SEND_WINDOW_START_MINUTES = 8 * 60 + 30;
-const SEND_WINDOW_MINUTES = 120;
 const SUPPORT_LOCK_SECONDS = 30;
 // How close to the "signed in without the Drive scope" notification a recovery
 // has to be before the follow-up is not worth a second email. Most recoveries
 // that happen at all happen inside a minute, so this mostly catches someone
 // tapping through the consent screen twice.
 const QUICK_RECOVERY_MS = 5 * 60 * 1000;
-const FOUNDER_EMAIL_HISTORY_LIMIT = 25;
 
 function normalizeEmail(email) {
   return typeof email === "string" ? email.trim().toLowerCase() : "";
@@ -70,96 +46,18 @@ function getLockKey(email) {
 /**
  * Opt-out hook, intentionally left without a writer for now.
  *
- * The current practice is a single personal email to each new user, which then
- * becomes a hand-managed reply thread — closer to correspondence than to a
- * mailing list, so there is no list to leave. Nothing sets
+ * The current practice is a single personal email to each new user, written and
+ * sent by hand, which then becomes a reply thread. That is correspondence, not
+ * a mailing list, so there is no list to leave. Nothing sets
  * `emailPreferences.founderSupportUnsubscribedAt` yet; the check exists so the
  * suppression point is already in the right place.
  *
  * If this ever grows into recurring or bulk sending, it stops being
  * correspondence and needs real list infrastructure: a writer for this field,
- * an unsubscribe link in `buildUserEmail`, and a `List-Unsubscribe` header on
- * the Resend payload.
+ * an unsubscribe link, and a `List-Unsubscribe` header.
  */
 function hasFounderSupportOptOut(record) {
   return Boolean(record.emailPreferences?.founderSupportUnsubscribedAt);
-}
-
-function appendFounderEmailHistory(record, entry) {
-  const history = Array.isArray(record.founderEmailHistory)
-    ? record.founderEmailHistory
-    : [];
-  return [...history, entry].slice(-FOUNDER_EMAIL_HISTORY_LIMIT);
-}
-
-function hashEmail(email) {
-  let hash = 0;
-  for (const character of normalizeEmail(email)) {
-    hash = (hash * 31 + character.codePointAt(0)) >>> 0;
-  }
-  return hash;
-}
-
-// The wall-clock date and time in `timeZone` at `date`, as numbers.
-function getZonedParts(date, timeZone) {
-  const parts = {};
-  const formatter = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-    hour: "numeric",
-    minute: "numeric",
-  });
-  for (const { type, value } of formatter.formatToParts(date)) {
-    parts[type] = Number(value);
-  }
-  return parts;
-}
-
-// Minutes `timeZone` is ahead of UTC at `date` (negative for the Americas).
-function getOffsetMinutes(date, timeZone) {
-  const wall = getZonedParts(date, timeZone);
-  const wallAsUtc = Date.UTC(
-    wall.year,
-    wall.month - 1,
-    wall.day,
-    wall.hour,
-    wall.minute,
-  );
-  const instant = Math.floor(date.getTime() / 60000) * 60000;
-  return Math.round((wallAsUtc - instant) / 60000);
-}
-
-// The instant a wall clock in `timeZone` reads `minutesIntoDay` on the given
-// date. Day overflow is fine: Date.UTC rolls day 32 into the next month.
-function getZonedInstant({ year, month, day }, minutesIntoDay, timeZone) {
-  const wallAsUtc = Date.UTC(year, month - 1, day, 0, minutesIntoDay);
-  const firstGuess =
-    wallAsUtc - getOffsetMinutes(new Date(wallAsUtc), timeZone) * 60000;
-  // Read the offset again at the answer, so a date on the far side of a
-  // daylight saving switch uses that side's offset.
-  return new Date(
-    wallAsUtc - getOffsetMinutes(new Date(firstGuess), timeZone) * 60000,
-  );
-}
-
-/**
- * The send-window slot on the calendar day after `now`, in `SEND_TIME_ZONE`.
- * Each lifter gets a fixed minute inside the window from a hash of their
- * address, so notes do not all leave on the same tick and a retry lands on the
- * same slot.
- */
-function getScheduledAt(email, now = new Date()) {
-  const minutesIntoDay =
-    SEND_WINDOW_START_MINUTES + (hashEmail(email) % SEND_WINDOW_MINUTES);
-  const today = getZonedParts(now, SEND_TIME_ZONE);
-  return getZonedInstant(
-    { ...today, day: today.day + 1 },
-    minutesIntoDay,
-    SEND_TIME_ZONE,
-  ).toISOString();
 }
 
 function getFounderName(user) {
@@ -174,11 +72,9 @@ const FOUNDER_TIME_ZONE = "Australia/Melbourne";
 /**
  * Absolute and readable.
  *
- * Deliberately not relative ("2 hours ago"). The note to the lifter is composed
- * now and handed to Resend for delivery up to a day and a half later, so any
- * phrase measured against composition time would be wrong by the time it is
- * read. A gap between two timestamps that are both in the message is safe,
- * which is what `formatGap` is for.
+ * Deliberately not relative ("2 hours ago"), which would be wrong by the time
+ * the notification is read. A gap between two timestamps that are both in the
+ * message is safe, which is what `formatGap` is for.
  */
 function formatStamp(isoString) {
   if (!isoString) return null;
@@ -288,16 +184,10 @@ const FOUNDER_SUMMARIES = {
  * two of these, which is the story worth telling: they arrived, then they came
  * back and finished.
  *
- * `userNoteSubject` is passed only once the note to the lifter is actually
- * scheduled, so this message never announces a send that did not happen.
+ * It ends with a link that opens Wayne's note to them in Gmail, unless the old
+ * automated note already went out.
  */
-function buildFounderEmail(
-  user,
-  outcome,
-  record,
-  scheduledAt = null,
-  userNoteSubject = null,
-) {
+function buildFounderEmail(user, outcome, record) {
   const name = getFounderName(user);
   const identity =
     user?.email && name !== user.email ? `${name} (${user.email})` : name;
@@ -340,32 +230,50 @@ function buildFounderEmail(
       : "Drive scope not granted at this sign-in."
     : "Drive scope granted on the first ask.";
 
+  const text = [
+    identity,
+    FOUNDER_SUMMARIES[outcome],
+    "",
+    arrivedLine,
+    signInLine,
+    sheetLine,
+    scopeLine,
+  ]
+    .filter((line) => line !== null)
+    .join("\n");
+
+  // Lifters who arrived before this change may have the automated note already.
+  const composeUrl = record.supportUserNoteEmailId
+    ? null
+    : buildGmailComposeUrl(user);
+  // This can be the second notification about the same person.
+  const linkLabel =
+    outcome === "recovered"
+      ? "Write to them, if you haven't yet"
+      : "Write to them";
+
   return {
     // The full address rides in the subject so a search for someone's email
     // finds the notification as well as the thread it started.
     subject: `[SJ] ${identity} ${FOUNDER_SUBJECT_OUTCOMES[outcome]}${
       entry ? `, from ${entry}` : ""
     }`,
-    text: [
-      identity,
-      FOUNDER_SUMMARIES[outcome],
-      "",
-      arrivedLine,
-      signInLine,
-      sheetLine,
-      scopeLine,
-      "",
-      userNoteSubject && scheduledAt
-        ? `Their note "${userNoteSubject}" is scheduled for ${formatStamp(scheduledAt)}. You are bcc'd on it and their replies come to you.`
-        : scheduledAt
-          ? `A note to them is scheduled for ${formatStamp(scheduledAt)}.`
-          : null,
-    ]
-      .filter((line) => line !== null)
-      .join("\n")
-      .replace(/\n{3,}/g, "\n\n")
-      .trim(),
+    text: composeUrl
+      ? `${text}\n\n${linkLabel}:\n${composeUrl}`
+      : `${text}\n\nThe old automatic note already went to them.`,
+    // The compose link is over a thousand characters, so it hides behind words.
+    html: composeUrl
+      ? `<p>${escapeHtml(text).replaceAll("\n", "<br>")}</p><p><a href="${escapeHtml(composeUrl)}">${linkLabel}</a></p>`
+      : undefined,
   };
+}
+
+function escapeHtml(value) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
 }
 
 function getResendContext(user) {
@@ -390,8 +298,7 @@ function getResendContext(user) {
     // Raw provider address, used only to resolve the KV record key.
     recordEmail: user.email,
     resend: new Resend(apiKey),
-    // Normalized address, used for the lock, the `to:` header and Resend
-    // idempotency keys.
+    // Normalized address, used for the lock and Resend idempotency keys.
     userEmail,
   };
 }
@@ -408,54 +315,13 @@ async function releaseLock(email) {
   await kv.del(getLockKey(email));
 }
 
-async function scheduleEmail(resend, payload, idempotencyKey) {
-  const { data, error } = await resend.emails.send(payload, { idempotencyKey });
-  if (error || !data?.id) {
-    throw new Error(
-      error?.message || "Resend did not return a scheduled email ID",
-    );
-  }
-  return data.id;
-}
-
 async function sendEmail(resend, payload, idempotencyKey) {
   const { error } = await resend.emails.send(payload, { idempotencyKey });
   if (error) throw new Error(error.message || "Resend failed to send email");
 }
 
-async function scheduleUserNote({ context, message, scheduledAt }) {
-  return scheduleEmail(
-    context.resend,
-    {
-      bcc: context.founderEmail,
-      from: USER_NOTE_FROM_EMAIL,
-      to: context.userEmail,
-      replyTo: context.founderEmail,
-      subject: message.subject,
-      text: message.text,
-      scheduledAt,
-    },
-    // One note per lifter, so the key carries no outcome. Two racing events
-    // cannot produce two notes even if both get past the lock.
-    `founder-support/user/${context.userEmail}`,
-  );
-}
-
-async function sendFounderOutcome({
-  context,
-  user,
-  outcome,
-  record,
-  scheduledAt = null,
-  userNoteSubject = null,
-}) {
-  const message = buildFounderEmail(
-    user,
-    outcome,
-    record,
-    scheduledAt,
-    userNoteSubject,
-  );
+async function sendFounderOutcome({ context, user, outcome, record }) {
+  const message = buildFounderEmail(user, outcome, record);
   await sendEmail(
     context.resend,
     {
@@ -463,57 +329,18 @@ async function sendFounderOutcome({
       to: context.founderEmail,
       subject: message.subject,
       text: message.text,
+      html: message.html,
     },
     `founder-support/founder/${outcome}/${context.userEmail}`,
   );
 }
 
 /**
- * Schedules the one note to the lifter, if it is not already on its way.
- *
- * Returns the subject the lifter will receive, or null when nothing was
- * scheduled here, so the founder notification only mentions a send that is
- * really happening.
- */
-async function ensureUserNoteScheduled({
-  context,
-  user,
-  record,
-  writeKey,
-  now,
-}) {
-  if (record.supportUserNoteEmailId) return null;
-
-  const scheduledAt = getScheduledAt(context.userEmail, now);
-  const message = buildUserEmail(user, record);
-  const emailId = await scheduleUserNote({ context, message, scheduledAt });
-
-  // Append onto the freshest history so anything a concurrent request added
-  // survives. The outreach lock excludes the only other writer of this field,
-  // but the read happened before the network call above.
-  await mergeUserRecord(writeKey, (latest) => ({
-    founderEmailHistory: appendFounderEmailHistory(latest, {
-      category: "founder_support",
-      recordedAt: now.toISOString(),
-      resendEmailId: emailId,
-      scheduledAt,
-      status: "scheduled",
-    }),
-    supportUserNoteEmailId: emailId,
-    supportUserNoteScheduledFor: scheduledAt,
-  }));
-
-  return { scheduledAt, subject: message.subject };
-}
-
-/**
  * A new lifter signed in without granting drive.file, so no sheet was
  * bootstrapped for them.
  *
- * Both the founder notification and the note to the lifter happen here and now.
- * Nothing is held back waiting to see whether they come good, because the note
- * says the same thing either way and the notification is a statement about this
- * moment rather than a verdict on how it ends.
+ * The notification goes out now rather than waiting to see whether they come
+ * good: it is a statement about this moment, not a verdict on how it ends.
  */
 export async function handleSupportSignIn(user, meta = {}) {
   if (meta.hasRequiredDriveScope !== false) return;
@@ -540,21 +367,11 @@ export async function handleSupportSignIn(user, meta = {}) {
       supportSignInNotifiedAt: nowIso,
     };
 
-    const note = await ensureUserNoteScheduled({
-      context,
-      user,
-      record,
-      writeKey,
-      now,
-    });
-
     await sendFounderOutcome({
       context,
       user,
       outcome: "awaiting_scope",
       record: { ...record, ...authoredFields },
-      scheduledAt: note?.scheduledAt ?? record.supportUserNoteScheduledFor,
-      userNoteSubject: note?.subject ?? null,
     });
     await mergeUserRecord(writeKey, authoredFields);
   } finally {
@@ -565,8 +382,8 @@ export async function handleSupportSignIn(user, meta = {}) {
 /**
  * A new lifter finished setup and has a sheet.
  *
- * `supportOutcomeAt` closes the record: this is the last notification either of
- * them gets from this flow.
+ * `supportOutcomeAt` closes the record: this is the last notification about them
+ * from this flow.
  */
 export async function handleSupportActivation(
   user,
@@ -604,15 +421,6 @@ export async function handleSupportActivation(
       Number.isFinite(signInNotifiedMs) &&
       now.getTime() - signInNotifiedMs < QUICK_RECOVERY_MS;
 
-    const note = await ensureUserNoteScheduled({
-      context,
-      user,
-      record,
-      writeKey,
-      now,
-    });
-    const scheduledAt = note?.scheduledAt ?? record.supportUserNoteScheduledFor;
-
     const authoredFields = {
       ...(hadMissingScope && !record.driveScopeRecoveredAt
         ? { driveScopeRecoveredAt: nowIso }
@@ -620,7 +428,6 @@ export async function handleSupportActivation(
       supportOutcome: outcome,
       supportOutcomeAt: nowIso,
       supportOutcomeNotifiedAt: isQuickRecovery ? null : nowIso,
-      supportUserNoteScheduledFor: scheduledAt || null,
     };
 
     if (!isQuickRecovery) {
@@ -629,8 +436,6 @@ export async function handleSupportActivation(
         user,
         outcome,
         record: { ...record, ...authoredFields },
-        scheduledAt,
-        userNoteSubject: note?.subject ?? null,
       });
     }
     // Write only the fields authored here: the sign-in callback may have

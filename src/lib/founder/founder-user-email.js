@@ -89,62 +89,47 @@ function greeting(user) {
   return fallback ? `Hi ${fallback},` : "Hi there,";
 }
 
-// Only use known entry points. Setup can change before Resend delivers
-// the note, and a page visit doesn't tell us whether an import succeeded.
-function question({ firstSignInPage, firstSignInCta }) {
-  const page =
-    typeof firstSignInPage === "string" ? firstSignInPage.split(/[?#]/)[0] : "";
-  const lift = page.match(
-    /^\/strength-levels\/(bench-press|deadlift|squat|strict-press)\/?$/,
-  )?.[1];
-  if (lift) {
-    const calculator = lift.replace("-", " ") + " calculator";
-    return [
-      `How did you go with the ${calculator}?`,
-      `Did the ${calculator} tell you what you wanted to know?`,
-    ];
-  }
-  if (firstSignInCta === "import_overview" || /^\/import(\/|$)/.test(page)) {
-    return [
-      "How did you go with the import?",
-      "Were you able to bring your training history into Strength Journeys?",
-    ];
-  }
-  if (
-    [
-      "how_strong_am_i",
-      "how_strong_lifts_saved",
-      "quick_lifts_ranked",
-      "quick_lifts_ranked_top",
-      "strength_levels_page",
-    ].includes(firstSignInCta)
-  ) {
-    return [
-      "How did you go with your strength rating?",
-      "Was it clear how your lifts compare with other lifters?",
-    ];
-  }
-  return [
-    "Quick question about Strength Journeys",
-    "Did you find what you came to Strength Journeys for?",
-  ];
-}
-
-export function buildUserEmail(user, record = {}) {
-  const [subject, prompt] = question(record);
+/**
+ * The personal note Wayne finishes and sends from his own Gmail. The two
+ * bracketed lines are his to replace: what he lifted this week, and a
+ * screenshot, which a compose link cannot attach. Never fill in the lifting
+ * line with an example, because it could be sent as though it were true.
+ */
+export function buildUserEmail(user) {
   return {
-    subject,
+    subject: "Quick question about Strength Journeys",
     text: [
       greeting(user),
       "",
-      "I'm Wayne. I build Strength Journeys from my garage gym in Australia.",
+      "Thanks for signing into Strength Journeys. I'm the guy building it.",
       "",
-      prompt,
+      "I'm a 52 year old garage gym lifter in Australia. I started in CrossFit, but now I mainly do the big four lifts, hopefully for the rest of my life.",
       "",
-      "Even a quick yes or no would help. I read every reply.",
+      "Here's my week so far. [ONE LINE ABOUT YOUR LIFTING]",
       "",
-      "Cheers,",
+      "[PASTE SCREENSHOT]",
+      "",
+      "What was your first impression when you opened the app?",
+      "",
+      "Even a quick sentence helps a lot.",
+      "",
+      "Thanks,",
       "Wayne",
+      "https://www.strengthjourneys.xyz/",
+      "https://www.instagram.com/wayneschuller/",
     ].join("\n"),
   };
+}
+
+/** A link that opens the note, addressed and ready to edit, in Gmail. */
+export function buildGmailComposeUrl(user) {
+  const { subject, text } = buildUserEmail(user);
+  const params = Object.entries({
+    view: "cm",
+    fs: "1",
+    to: user.email,
+    su: subject,
+    body: text,
+  }).map(([key, value]) => `${key}=${encodeURIComponent(value)}`);
+  return `https://mail.google.com/mail/?${params.join("&")}`;
 }

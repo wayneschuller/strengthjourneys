@@ -38,12 +38,13 @@ const NO_PAIN_NOTE =
   /\b(no|without|zero|not any)\s+(\w+\s+)?pain\b|pain[- ]free/i;
 const PAIN_NOTE_DAYS = 10;
 
-const NEXT_LEVEL = {
-  "Physically Active": ["Beginner", "beginner"],
-  Beginner: ["Intermediate", "intermediate"],
-  Intermediate: ["Advanced", "advanced"],
-  Advanced: ["Elite", "elite"],
-};
+const LEVELS = [
+  "Physically Active",
+  "Beginner",
+  "Intermediate",
+  "Advanced",
+  "Elite",
+];
 
 /** "bench press", for the middle of a sentence. */
 export function liftInSentence(liftType) {
@@ -155,14 +156,11 @@ export function pickGuidedLifts({ parsedData, referenceDate }) {
 
 /**
  * Where each of the big four stands: the best set so far, typed or trained,
- * its rank, and what the next rank takes.
+ * and its rank.
  *
  * @returns {Array<{ liftType: string, best: Object|null, isRemembered: boolean,
- *   rating: string|null, level: number|null, nextRating: string|null,
- *   nextWeight: number|null }>}
- *   In the order the lifts are introduced. level is 1 to 5. nextWeight is
- *   about what the next rank takes for the reps of the best set, so the two
- *   compare at a glance, in the display unit.
+ *   rating: string|null, level: number|null }>}
+ *   In the order the lifts are introduced. level is 1 to 5.
  */
 export function getBigFourRanks({
   parsedData,
@@ -185,19 +183,15 @@ export function getBigFourRanks({
     const standard = standards?.[liftType];
     const rating =
       best && standard ? getStrengthRatingForE1RM(max, standard) : null;
-    const [nextRating = null, nextKey = null] = NEXT_LEVEL[rating] ?? [];
-    const weight = best ? getDisplayWeight(best, isMetric).value : null;
-    const step = isMetric ? 2.5 : 5;
     return {
       liftType,
-      best: best && { reps: best.reps, weight },
+      best: best && {
+        reps: best.reps,
+        weight: getDisplayWeight(best, isMetric).value,
+      },
       isRemembered: isRememberedBest(best),
       rating,
-      nextRating,
-      level: rating ? Object.keys(NEXT_LEVEL).indexOf(rating) + 1 || 5 : null,
-      nextWeight: nextKey
-        ? Math.ceil((weight * standard[nextKey]) / max / step) * step
-        : null,
+      level: rating ? LEVELS.indexOf(rating) + 1 : null,
     };
   });
 }

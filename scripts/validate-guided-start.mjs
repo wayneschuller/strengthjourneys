@@ -147,7 +147,6 @@ const options = { standards, isMetric: false };
 const ranks = getBigFourRanks({ parsedData: bencher, ...options });
 assert.equal(ranks.filter(({ rating }) => rating).length, 1);
 assert.equal(ranks[0].isRemembered, true);
-assert.ok(ranks[0].nextWeight > ranks[0].best.weight);
 assert.ok(ranks[0].level >= 1 && ranks[0].level <= 5);
 const earned = getGuidedEarnings({
   parsedData: day1,
@@ -165,6 +164,25 @@ assert.deepEqual(
     ["Back Squat", true, true],
   ],
 );
+
+// Linear progression: up a step once every set of five is done, the same
+// weight until then, and room for fives after a day of triples.
+const { getNoviceStep } =
+  await import("@/components/log/big-four-next-up-utils");
+const step = (liftType, entries, referenceDate = "2026-12-31") =>
+  getNoviceStep({
+    parsedData: entries,
+    liftType,
+    referenceDate,
+    isMetric: false,
+  })?.next.weight;
+const fives = work("2026-12-29", "Back Squat", 95);
+assert.equal(step("Back Squat", fives), 100);
+assert.equal(step("Back Squat", fives.slice(0, 2)), 95);
+assert.equal(step("Back Squat", fives, "2027-01-20"), 95);
+assert.equal(step("Back Squat", [{ ...fives[0], reps: 3 }]), 85);
+assert.equal(step("Deadlift", work("2026-12-29", "Deadlift", 135)), 145);
+assert.equal(step("Back Squat", []), undefined);
 
 // The log's own set buttons build to the same weight as the card.
 const { getLiftBlockCoachingState } =

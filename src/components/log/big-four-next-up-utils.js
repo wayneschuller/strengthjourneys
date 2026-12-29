@@ -18,6 +18,7 @@
  */
 
 import { BIG_FOUR_LIFT_TYPES, getCuratedLift } from "@/lib/lifts/lift-registry";
+import { estimateEntryE1RM } from "@/lib/estimate-e1rm";
 import { getDisplayWeight } from "@/lib/processing-utils";
 import { pickGuidedLifts } from "@/lib/guided-start";
 import { isRememberedBest } from "@/lib/remembered-bests";
@@ -78,6 +79,9 @@ const NOVICE_REPS = 5;
 // The program adds weight every session, so a novice who's been away longer
 // than this repeats last time's weight before climbing again.
 const NOVICE_REPEAT_AFTER_DAYS = 14;
+// Sets of five after a session of only shorter ones, as a share of its
+// estimated max. A single five takes about 89%.
+const FIVES_FROM_SHORT_SETS = 0.85;
 
 const WEEKDAY_NAMES = [
   "Sunday",
@@ -329,12 +333,76 @@ export function formatNextUpSet(set, unit) {
 }
 
 /**
+ * A new athlete's next step on one lift, or null before its first session.
+ * Linear progression: once every work set of five is done, a little more
+ * weight (deadlift by two steps, as programs do early on). Until then, or
+ * after two weeks away, the same weight again.
+ */
+export function getNoviceStep({
+  parsedData,
+  liftType,
+  referenceDate,
+  isMetric,
+}) {
+  const unit = isMetric ? "kg" : "lb";
+  const minIncrement = isMetric ? 2.5 : 5;
+  const past = parsedData.filter(
+    (e) =>
+      e.liftType === liftType &&
+      e.date < referenceDate &&
+      !isRememberedBest(e) &&
+      e.reps > 0,
+  );
+  if (!past.length) return null;
+  const lastDate = past.reduce(
+    (latest, { date }) => (date > latest ? date : latest),
+    "",
+  );
+  const sets = NOVICE_WORK_SETS[liftType] ?? NOVICE_DEFAULT_WORK_SETS;
+  const next = (weight) => ({ sets, reps: NOVICE_REPS, weight });
+
+  const work = getLastFiveRepWork(past, liftType, lastDate, isMetric);
+  if (work) {
+    const isReady =
+      work.sets >= sets &&
+      getDaysBetweenYmd(lastDate, referenceDate) <= NOVICE_REPEAT_AFTER_DAYS;
+    const step = liftType === "Deadlift" ? minIncrement * 2 : minIncrement;
+    return {
+      last: work,
+      next: next(
+        isReady
+          ? Math.round((work.weight + step) / minIncrement) * minIncrement
+          : work.weight,
+      ),
+    };
+  }
+
+  // Only short sets, such as a triple: a weight that leaves room for fives.
+  let last = null;
+  let max = 0;
+  for (const entry of past) {
+    if (entry.date !== lastDate) continue;
+    const estimate = estimateEntryE1RM(entry, "Brzycki", unit);
+    if (estimate > max) {
+      max = estimate;
+      last = {
+        reps: entry.reps,
+        weight: getDisplayWeight(entry, isMetric).value,
+      };
+    }
+  }
+  const weight =
+    Math.floor((max * FIVES_FROM_SHORT_SETS) / minIncrement) * minIncrement;
+  return { last, next: weight > 0 ? next(weight) : null };
+}
+
+/**
  * A new athlete's next session. Until all four lifts have been trained they
  * arrive one at a time (see lib/guided-start.js). After that it is the
  * Starting Strength workout that comes next. Bench last time means B,
- * press last time means A, and a first session is A. Each lift climbs from
- * its last five-rep work weight (deadlift by two steps, as the program does
- * early on), or starts from the lift block's own first-time target.
+ * press last time means A, and a first session is A. Each lift takes its next
+ * step (see getNoviceStep), or starts from the lift block's own first-time
+ * target.
  */
 function getNovicePlan({
   parsedData: allParsedData,
@@ -379,15 +447,12 @@ function getNovicePlan({
       ? getDaysBetweenYmd(lastDate, referenceDate)
       : null;
     const sets = NOVICE_WORK_SETS[liftType] ?? NOVICE_DEFAULT_WORK_SETS;
-    const lastWork = lastDate
-      ? getLastFiveRepWork(parsedData, liftType, lastDate, isMetric)
-      : null;
-    const step = liftType === "Deadlift" ? minIncrement * 2 : minIncrement;
-    const nextWeight = lastWork
-      ? daysSince > NOVICE_REPEAT_AFTER_DAYS
-        ? lastWork.weight
-        : Math.round((lastWork.weight + step) / minIncrement) * minIncrement
-      : null;
+    const step = getNoviceStep({
+      parsedData,
+      liftType,
+      referenceDate,
+      isMetric,
+    });
 
     return {
       liftType,
@@ -398,10 +463,8 @@ function getNovicePlan({
       usualWeekday: null,
       companionOf: null,
       workSets: sets,
-      lastTopSet: lastWork,
-      nextTopSet: nextWeight
-        ? { sets, reps: NOVICE_REPS, weight: nextWeight }
-        : null,
+      lastTopSet: step?.last ?? null,
+      nextTopSet: step?.next ?? null,
       // First time under this bar: the same target the lift block builds its
       // warmups toward, or null to start from the empty bar.
       firstTimeTarget: lastDate

@@ -61,8 +61,8 @@ export function buildGuidedRequest({
       "",
       "Strength levels so far:",
       ...ranked.map(
-        ({ liftType, rating, level, nextRating }) =>
-          `- ${liftType}: ${rating}, level ${level} of 5${nextRating ? `, next is ${nextRating}` : ""}.`,
+        ({ liftType, rating, level }) =>
+          `- ${liftType}: ${rating}, level ${level} of 5.`,
       ),
     );
   }

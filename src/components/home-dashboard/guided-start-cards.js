@@ -12,7 +12,10 @@ import { useReadLocalStorage } from "usehooks-ts";
 import { DemoModeBadge } from "@/components/demo-mode-badge";
 import { LiftArtwork } from "@/components/lift-artwork";
 import { getLiftDetailUrl } from "@/components/lift-type-indicator";
-import { formatNextUpSet } from "@/components/log/big-four-next-up-utils";
+import {
+  formatNextUpSet,
+  getNoviceStep,
+} from "@/components/log/big-four-next-up-utils";
 import { useRulesLiftPlan } from "@/components/log/big-four-next-up";
 import { ProfileSetupForm } from "@/components/onboarding/profile-setup-form";
 import { Badge } from "@/components/ui/badge";
@@ -36,7 +39,7 @@ import {
   useAthleteBio,
 } from "@/hooks/use-athlete-biodata";
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
-import { shiftYmd } from "@/lib/date-utils";
+import { formatDateToYmdLocal, shiftYmd } from "@/lib/date-utils";
 import {
   getBigFourRanks,
   getGuidedEarnings,
@@ -161,6 +164,18 @@ export function BigFourRanksCard({ dataSource }) {
     () => getBigFourRanks({ parsedData, ...options }),
     [parsedData, options],
   );
+  // Counted from tomorrow, so today's sets are already last time's.
+  const steps = useMemo(() => {
+    const referenceDate = shiftYmd(formatDateToYmdLocal(new Date()), 1);
+    return ranks.map(({ liftType }) =>
+      getNoviceStep({
+        parsedData: parsedData ?? [],
+        liftType,
+        referenceDate,
+        isMetric,
+      }),
+    );
+  }, [ranks, parsedData, isMetric]);
   const filled = ranks.filter(({ best }) => best).length;
   const [isProfileOpen, setIsProfileOpen] = useState(false);
 
@@ -179,7 +194,7 @@ export function BigFourRanksCard({ dataSource }) {
       </CardHeader>
       <CardContent className="flex flex-1 flex-col gap-4 px-4 2xl:px-6">
         <ul className="divide-border/60 divide-y rounded-xl border">
-          {ranks.map((rank) => (
+          {ranks.map((rank, i) => (
             <li key={rank.liftType}>
               <Link
                 href={getLiftDetailUrl(rank.liftType)}
@@ -205,8 +220,10 @@ export function BigFourRanksCard({ dataSource }) {
                       ? `Best so far: ${describeSet(rank.best, unit)}`
                       : "Ready for its first session"}
                   </span>
-                  {rank.level && !bioDataIsDefault && (
-                    <LevelSteps rank={rank} unit={unit} />
+                  {steps[i]?.next && (
+                    <span className="mt-0.5 block text-xs leading-snug font-medium tabular-nums">
+                      Next time: {describeWork(steps[i].next, unit)}
+                    </span>
                   )}
                 </span>
                 <ArrowRight
@@ -226,10 +243,15 @@ export function BigFourRanksCard({ dataSource }) {
             Add your details to see your levels
           </Button>
         )}
-        <p className="text-muted-foreground text-sm leading-relaxed">
-          Finish each work set knowing you had two or three good reps left. The
-          weight goes up a little at a time, and so do your levels.
-        </p>
+        <div className="space-y-1 text-sm leading-relaxed">
+          <p className="font-medium">Small Steps Build Big Lifts</p>
+          <p className="text-muted-foreground">
+            {isMetric
+              ? "Do all your sets of five, then add 2.5kg next time, or 5kg on the deadlift."
+              : "Do all your sets of five, then add 5lb next time, or 10lb on the deadlift."}{" "}
+            Short of a rep or two? Stay at that weight until you have them all.
+          </p>
+        </div>
       </CardContent>
       <Dialog open={isProfileOpen} onOpenChange={setIsProfileOpen}>
         <DialogContent className="w-[calc(100%-1.5rem)] max-w-md rounded-lg">
@@ -250,27 +272,8 @@ export function BigFourRanksCard({ dataSource }) {
   );
 }
 
-/** The five strength levels as steps, and what reaching the next one takes. */
-function LevelSteps({ rank: { level, best, nextRating, nextWeight }, unit }) {
-  return (
-    <span className="mt-1.5 block">
-      <span className="flex gap-1" aria-hidden="true">
-        {[1, 2, 3, 4, 5].map((step) => (
-          <span
-            key={step}
-            className={`h-1.5 flex-1 rounded-full ${step <= level ? "bg-primary" : "bg-muted"}`}
-          />
-        ))}
-      </span>
-      <span className="text-muted-foreground mt-1.5 block text-xs leading-snug tabular-nums">
-        Level {level} of 5.{" "}
-        {nextRating
-          ? `Next is ${nextRating}, around ${describeSet({ ...best, weight: nextWeight }, unit)}.`
-          : "The top one."}
-      </span>
-    </span>
-  );
-}
+const describeWork = ({ sets, reps, weight }, unit) =>
+  `${sets === 1 ? "1 set" : `${sets} sets`} of ${reps} at ${weight}${unit}`;
 
 const describeSet = ({ weight, reps }, unit) =>
   `${weight}${unit} for ${reps} ${reps === 1 ? "rep" : "reps"}`;

@@ -135,9 +135,12 @@ export function GuidedSessionDone({ today, dashboardStage }) {
   );
 }
 
-function describeEarning({ isFirst, rankedUp, rating }, bioDataIsDefault) {
+function describeEarning(
+  { isFirst, rankedUp, rating, level },
+  bioDataIsDefault,
+) {
   if (rankedUp && !bioDataIsDefault) {
-    return isFirst ? `First rank: ${rating}` : `New rank: ${rating}`;
+    return `${isFirst ? "Strength level" : "New strength level"}: ${rating}, ${level} of 5`;
   }
   return isFirst ? "First session logged" : "Another session logged";
 }
@@ -152,9 +155,7 @@ function formatTarget(lift) {
 export function BigFourRanksCard({ dataSource }) {
   const { parsedData } = useUserLiftingData();
   const options = useRankOptions();
-  const { ageIsDefault, bodyWeightIsDefault, isMetric } = useAthleteBio();
-  // A rank from a stand-in age or bodyweight would not be theirs.
-  const needsProfile = ageIsDefault || bodyWeightIsDefault;
+  const { bioDataIsDefault, isMetric } = useAthleteBio();
   const unit = isMetric ? "kg" : "lb";
   const ranks = useMemo(
     () => getBigFourRanks({ parsedData, ...options }),
@@ -172,10 +173,8 @@ export function BigFourRanksCard({ dataSource }) {
         </CardTitle>
         <CardDescription>
           {filled === ranks.length
-            ? "All four lifts ranked. Now each one climbs."
-            : filled
-              ? `${filled} of 4 lifts ranked. The rest fill in as you train them.`
-              : "Four lifts, four ranks. Each fills in with its first session."}
+            ? "Your strength level on each lift, for your age, sex and bodyweight."
+            : "The four lifts that build strength. Each one gets a strength level once you train it."}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-1 flex-col gap-4 px-4 2xl:px-6">
@@ -195,15 +194,20 @@ export function BigFourRanksCard({ dataSource }) {
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="text-sm font-medium">{rank.liftType}</span>
-                    {rank.rating && !needsProfile && (
+                    {rank.rating && !bioDataIsDefault && (
                       <Badge variant={getRatingBadgeVariant(rank.rating)}>
                         {STRENGTH_LEVEL_EMOJI[rank.rating]} {rank.rating}
                       </Badge>
                     )}
                   </span>
                   <span className="text-muted-foreground mt-0.5 block text-xs leading-snug tabular-nums">
-                    {describeRank(rank, unit, needsProfile)}
+                    {rank.best
+                      ? `Best so far: ${describeSet(rank.best, unit)}`
+                      : "Ready for its first session"}
                   </span>
+                  {rank.level && !bioDataIsDefault && (
+                    <LevelSteps rank={rank} unit={unit} />
+                  )}
                 </span>
                 <ArrowRight
                   aria-hidden="true"
@@ -213,18 +217,18 @@ export function BigFourRanksCard({ dataSource }) {
             </li>
           ))}
         </ul>
-        {needsProfile && (
+        {bioDataIsDefault && (
           <Button
             variant="outline"
             className="w-full"
             onClick={() => setIsProfileOpen(true)}
           >
-            Add your details to see your ranks
+            Add your details to see your levels
           </Button>
         )}
         <p className="text-muted-foreground text-sm leading-relaxed">
           Finish each work set knowing you had two or three good reps left. The
-          weight goes up a little at a time, and so do the ranks.
+          weight goes up a little at a time, and so do your levels.
         </p>
       </CardContent>
       <Dialog open={isProfileOpen} onOpenChange={setIsProfileOpen}>
@@ -232,7 +236,7 @@ export function BigFourRanksCard({ dataSource }) {
           <DialogHeader className="text-left">
             <DialogTitle>Your Details</DialogTitle>
             <DialogDescription>
-              They set your starting weights and strength ranks.
+              They set your starting weights and strength levels.
             </DialogDescription>
           </DialogHeader>
           <ProfileSetupForm onDone={() => setIsProfileOpen(false)}>
@@ -246,10 +250,27 @@ export function BigFourRanksCard({ dataSource }) {
   );
 }
 
-function describeRank(rank, unit, needsProfile) {
-  if (!rank.best) return "Ready for its first session";
-  const best = `${rank.isRemembered ? "Your best" : "Best"} ${formatNextUpSet(rank.best, unit)}`;
-  return rank.toNext && !needsProfile
-    ? `${best}. ${rank.toNext}${unit} on your max to ${rank.nextRating}`
-    : best;
+/** The five strength levels as steps, and what reaching the next one takes. */
+function LevelSteps({ rank: { level, best, nextRating, nextWeight }, unit }) {
+  return (
+    <span className="mt-1.5 block">
+      <span className="flex gap-1" aria-hidden="true">
+        {[1, 2, 3, 4, 5].map((step) => (
+          <span
+            key={step}
+            className={`h-1.5 flex-1 rounded-full ${step <= level ? "bg-primary" : "bg-muted"}`}
+          />
+        ))}
+      </span>
+      <span className="text-muted-foreground mt-1.5 block text-xs leading-snug tabular-nums">
+        Level {level} of 5.{" "}
+        {nextRating
+          ? `Next is ${nextRating}, around ${describeSet({ ...best, weight: nextWeight }, unit)}.`
+          : "The top one."}
+      </span>
+    </span>
+  );
 }
+
+const describeSet = ({ weight, reps }, unit) =>
+  `${weight}${unit} for ${reps} ${reps === 1 ? "rep" : "reps"}`;

@@ -208,8 +208,13 @@ export function AthleteBioQuickSettings() {
  * @param {Object} props
  * @param {Function} [props.onUnitChange] - Optional override for unit changes. Receives next isMetric boolean.
  * @param {string} [props.className] - Optional wrapper classes.
+ * @param {boolean} [props.stacked] - Keep one column at every width, for dialogs. Leaves out the hint, which the dialog's own words cover.
  */
-export function AthleteBioSliderSettings({ onUnitChange, className }) {
+export function AthleteBioSliderSettings({
+  onUnitChange,
+  className,
+  stacked = false,
+}) {
   const {
     age,
     setAge,
@@ -227,14 +232,21 @@ export function AthleteBioSliderSettings({ onUnitChange, className }) {
 
   return (
     <div className={cn("flex flex-col gap-3", className)}>
-      {bioDataIsDefault && (
+      {bioDataIsDefault && !stacked && (
         <p className="text-muted-foreground text-center text-xs">
           Set your real details so the standards reflect your profile instead of
           the default starting values.
         </p>
       )}
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.1fr)_auto_minmax(0,1.35fr)] xl:items-end">
+      <div
+        className={cn(
+          "grid grid-cols-1",
+          stacked
+            ? "gap-6"
+            : "gap-4 xl:grid-cols-[minmax(0,1.1fr)_auto_minmax(0,1.35fr)] xl:items-end",
+        )}
+      >
         <div className="flex flex-col gap-1.5">
           <div className="flex items-end justify-between gap-4">
             <Label
@@ -283,7 +295,14 @@ export function AthleteBioSliderSettings({ onUnitChange, className }) {
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div
+            className={cn(
+              "flex",
+              stacked
+                ? "items-end justify-between"
+                : "flex-col gap-3 sm:flex-row sm:items-end sm:justify-between",
+            )}
+          >
             <Label
               htmlFor="page-athlete-bodyweight-slider"
               className="text-muted-foreground text-sm font-semibold tracking-wide uppercase"

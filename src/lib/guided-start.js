@@ -155,12 +155,14 @@ export function pickGuidedLifts({ parsedData, referenceDate }) {
 
 /**
  * Where each of the big four stands: the best set so far, typed or trained,
- * its rank, and how far the next rank is.
+ * its rank, and what the next rank takes.
  *
  * @returns {Array<{ liftType: string, best: Object|null, isRemembered: boolean,
- *   rating: string|null, nextRating: string|null, toNext: number|null }>}
- *   In the order the lifts are introduced. toNext is in the display unit, on
- *   the estimated max.
+ *   rating: string|null, level: number|null, nextRating: string|null,
+ *   nextWeight: number|null }>}
+ *   In the order the lifts are introduced. level is 1 to 5. nextWeight is
+ *   about what the next rank takes for the reps of the best set, so the two
+ *   compare at a glance, in the display unit.
  */
 export function getBigFourRanks({
   parsedData,
@@ -184,16 +186,18 @@ export function getBigFourRanks({
     const rating =
       best && standard ? getStrengthRatingForE1RM(max, standard) : null;
     const [nextRating = null, nextKey = null] = NEXT_LEVEL[rating] ?? [];
+    const weight = best ? getDisplayWeight(best, isMetric).value : null;
+    const step = isMetric ? 2.5 : 5;
     return {
       liftType,
-      best: best && {
-        reps: best.reps,
-        weight: getDisplayWeight(best, isMetric).value,
-      },
+      best: best && { reps: best.reps, weight },
       isRemembered: isRememberedBest(best),
       rating,
       nextRating,
-      toNext: nextKey ? Math.max(1, Math.ceil(standard[nextKey] - max)) : null,
+      level: rating ? Object.keys(NEXT_LEVEL).indexOf(rating) + 1 || 5 : null,
+      nextWeight: nextKey
+        ? Math.ceil((weight * standard[nextKey]) / max / step) * step
+        : null,
     };
   });
 }

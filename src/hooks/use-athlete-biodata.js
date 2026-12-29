@@ -697,12 +697,10 @@ export const useAthleteBioData = (modifyURLQuery = false, options = {}) => {
   return {
     age,
     setAge,
-    ageIsDefault,
     applyBioGuess,
     isMetric,
     setIsMetric,
     sex,
-    sexIsDefault,
     setSex,
     bodyWeight,
     bodyWeightIsDefault,

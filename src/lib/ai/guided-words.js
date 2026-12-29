@@ -59,10 +59,10 @@ export function buildGuidedRequest({
   if (ranked.length && hasProfile) {
     lines.push(
       "",
-      "Strength ranks so far:",
+      "Strength levels so far:",
       ...ranked.map(
-        ({ liftType, rating, toNext, nextRating }) =>
-          `- ${liftType}: ${rating}${toNext ? `, ${toNext}${plan.lifts[0].unit} on their max to ${nextRating}` : ""}.`,
+        ({ liftType, rating, level, nextRating }) =>
+          `- ${liftType}: ${rating}, level ${level} of 5${nextRating ? `, next is ${nextRating}` : ""}.`,
       ),
     );
   }

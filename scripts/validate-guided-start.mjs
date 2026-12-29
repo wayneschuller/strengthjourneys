@@ -147,7 +147,8 @@ const options = { standards, isMetric: false };
 const ranks = getBigFourRanks({ parsedData: bencher, ...options });
 assert.equal(ranks.filter(({ rating }) => rating).length, 1);
 assert.equal(ranks[0].isRemembered, true);
-assert.ok(ranks[0].toNext > 0);
+assert.ok(ranks[0].nextWeight > ranks[0].best.weight);
+assert.ok(ranks[0].level >= 1 && ranks[0].level <= 5);
 const earned = getGuidedEarnings({
   parsedData: day1,
   today: "2026-12-29",

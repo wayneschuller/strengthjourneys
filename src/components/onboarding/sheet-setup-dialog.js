@@ -248,7 +248,7 @@ function getSheetDialogCopy({
       description:
         intent === "switch_sheet"
           ? null
-          : "A few details set your starting weights and strength ranks.",
+          : "A few details set your starting weights and strength levels.",
       tone: "ready",
     };
   }

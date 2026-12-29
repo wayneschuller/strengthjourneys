@@ -25,7 +25,11 @@ import Link from "next/link";
 import { useReadLocalStorage } from "usehooks-ts";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { LiftArtwork } from "@/components/lift-artwork";
+import {
+  LiftArtwork,
+  LiftArtworkImage,
+  getLiftArtwork,
+} from "@/components/lift-artwork";
 import { useLiftColors } from "@/hooks/use-lift-colors";
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { useAthleteBio } from "@/hooks/use-athlete-biodata";
@@ -774,7 +778,7 @@ function getNoviceCopy(plan) {
 function NoviceLifts({ plan, onStart, getHref, disabled }) {
   const { getColor } = useLiftColors();
   return (
-    <ol className="divide-border/60 divide-y rounded-xl border">
+    <ol className="divide-border/60 @container divide-y rounded-xl border">
       {plan.lifts.map((lift) => (
         <li key={lift.liftType}>
           <NextUpAction
@@ -783,24 +787,26 @@ function NoviceLifts({ plan, onStart, getHref, disabled }) {
             getHref={getHref}
             disabled={disabled}
             aria-label={getActionLabel(lift, true)}
-            className={`group hover:bg-muted/40 relative flex w-full items-center gap-3 py-2.5 pr-3 pl-4 text-left transition-colors disabled:pointer-events-none disabled:opacity-50`}
+            className={`group hover:bg-muted/40 relative flex w-full items-center gap-3 py-3 pr-3 pl-4 text-left transition-colors disabled:pointer-events-none disabled:opacity-50 @lg:gap-5 @lg:pr-5`}
             style={{ "--lift-color": getColor(lift.liftType) }}
           >
             <LiftColorEdge />
-            <LiftArtwork
-              liftType={lift.liftType}
-              size="sm"
-              animate={false}
-              className="shrink-0"
+            {/* Sized by the row, which is narrow in a dashboard column and very
+                wide when the card has the page to itself. */}
+            <LiftArtworkImage
+              src={getLiftArtwork(lift.liftType)}
+              className="h-12 w-auto shrink-0 @md:h-16 @lg:h-20 @2xl:h-24"
             />
             <span className="min-w-0 flex-1">
               <span className="flex flex-wrap items-baseline gap-x-2">
-                <span className="text-sm font-medium">{lift.liftType}</span>
-                <span className="text-sm font-semibold tabular-nums">
+                <span className="text-sm font-medium @lg:text-base">
+                  {lift.liftType}
+                </span>
+                <span className="text-sm font-semibold tabular-nums @lg:text-base">
                   {getNoviceTarget(lift)}
                 </span>
               </span>
-              <span className="text-muted-foreground mt-0.5 block text-xs leading-snug tabular-nums">
+              <span className="text-muted-foreground mt-0.5 block text-xs leading-snug tabular-nums @lg:text-sm">
                 {/* How to find a weight and why it moved are the lesson, so
                     they are never reworded. */}
                 {(!lift.stepReason &&

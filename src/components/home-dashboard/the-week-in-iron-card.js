@@ -1798,7 +1798,7 @@ function StartLiftPrompt({
         </div>
       ) : null}
       {isGuided ? (
-        <Button asChild size="lg" className="w-full rounded-full">
+        <Button asChild size="lg" className="w-full rounded-xl sm:w-auto">
           <Link href={getStartLiftHref(nextLiftPlan.lifts[0].liftType)}>
             Start with {nextLiftPlan.lifts[0].liftType}
             <ArrowRight aria-hidden="true" />

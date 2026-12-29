@@ -3,7 +3,6 @@
  * and analysis cards that need editable age, sex, or bodyweight context.
  */
 import { useState, useEffect, useRef } from "react";
-import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -188,11 +187,14 @@ export function AthleteBioQuickSettings() {
             />
           </div>
           <p className="text-muted-foreground pt-1 text-[10px] leading-snug">
-            Stays on this device — stored only in your browser, never sent to
-            our servers, and used solely to personalize your results. See our{" "}
-            <Link href="/privacy" className="underline underline-offset-2">
+            Saved in this browser, not on our servers. If you share your profile
+            with AI, it shapes your suggestions too. See our{" "}
+            <a
+              href="/privacy-policy.html"
+              className="underline underline-offset-2"
+            >
               privacy policy
-            </Link>
+            </a>
             .
           </p>
         </div>

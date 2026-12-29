@@ -51,6 +51,12 @@ function weekdayOf(ymd) {
  * at least twice and at least half as often as their most used day. Empty
  * when there are too few sessions to tell.
  *
+ * A day that falls short may only be sharing its session with the day beside
+ * it: five Fridays and three Saturdays are one weekly session that sometimes
+ * slips. So a day left out, with no usual day beside it, also counts the
+ * sessions on the days either side. Without this, a Monday, Wednesday, Friday
+ * athlete whose Fridays slip is told on Wednesday to come back on Monday.
+ *
  * @param {string[]} sessionDates YYYY-MM-DD, any order, repeats allowed.
  * @param {string} today YYYY-MM-DD.
  * @returns {number[]} Weekday numbers, Sunday 0, in week order.
@@ -61,10 +67,19 @@ export function getUsualTrainingWeekdays(sessionDates, today) {
   const counts = new Array(7).fill(0);
   for (const date of dates) counts[weekdayOf(date)]++;
   const most = Math.max(...counts);
-  return counts
+  const isUsual = counts.map((count) => count >= 2 && count >= most / 2);
+  // Most used first, so the day a session mostly falls on is the one named.
+  const leftOut = counts
     .map((count, weekday) => ({ count, weekday }))
-    .filter(({ count }) => count >= 2 && count >= most / 2)
-    .map(({ weekday }) => weekday);
+    .filter(({ count, weekday }) => count >= 2 && !isUsual[weekday])
+    .sort((a, b) => b.count - a.count);
+  for (const { count, weekday } of leftOut) {
+    const before = (weekday + 6) % 7;
+    const after = (weekday + 1) % 7;
+    if (isUsual[before] || isUsual[after]) continue;
+    isUsual[weekday] = count + counts[before] + counts[after] >= most / 2;
+  }
+  return counts.map((_, weekday) => weekday).filter((day) => isUsual[day]);
 }
 
 /**

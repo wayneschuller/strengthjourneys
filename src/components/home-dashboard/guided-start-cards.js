@@ -156,14 +156,17 @@ function getTopWork(parsedData, date, isMetric) {
   return [...byLift].map(([liftType, work]) => ({ liftType, work }));
 }
 
-/** The program in three lines, for someone who has never followed one. */
+/**
+ * The program in three lines, for someone who has never followed one. It says
+ * who it is for, because squatting every session is advice for new lifters only.
+ */
 export function GuidedStartBasics({ className = "border-t pt-6" }) {
   const { isMetric } = useAthleteBio();
   const [step, deadliftStep] = isMetric ? ["2.5kg", "5kg"] : ["5lb", "10lb"];
   const rules = [
     [
-      "Squatting every session works well.",
-      "The weights are light enough to recover from in a day or two, and the practice helps them climb.",
+      "Squatting every session works well early on.",
+      "The weights are still light enough to recover from in a day or two, and the practice helps them climb. Later, as they get heavy, most lifters squat hard less often.",
     ],
     [
       "A press each time fits too.",
@@ -181,6 +184,10 @@ export function GuidedStartBasics({ className = "border-t pt-6" }) {
       data-copy-exclude
     >
       <h3 className="text-lg font-semibold">How It Works</h3>
+      <p>
+        This is for your first months of lifting, when strength comes fastest.
+        Lifters call it novice gains, and it&apos;s a great time to train.
+      </p>
       <ul className="space-y-2">
         {rules.map(([rule, why]) => (
           <li key={rule}>

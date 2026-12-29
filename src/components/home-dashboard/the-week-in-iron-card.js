@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { GoogleSignInButton } from "@/components/onboarding/google-sign-in";
 import { getConsecutiveWorkoutGroups } from "@/components/home-dashboard/session-exercise-block";
+import { LongGameImportNudge } from "@/components/home-dashboard/long-game/long-game-starter-states";
 import {
   GuidedSessionDone,
   GuidedStartBasics,
@@ -702,6 +703,7 @@ export function TheWeekInIronCard({
         dataSource={dataSource}
         dataMaturityStage={dataMaturityStage}
         dashboardStage={dashboardStage}
+        sessionCount={sessionCount}
       />
     );
   }
@@ -1185,6 +1187,7 @@ function EarlyWeekCard({
   dataSource,
   dataMaturityStage,
   dashboardStage,
+  sessionCount,
 }) {
   const { parsedData } = useUserLiftingData();
   const today = formatDateToYmdLocal(new Date());
@@ -1251,6 +1254,13 @@ function EarlyWeekCard({
           </div>
         )}
         {guidedPlan && <GuidedStartBasics />}
+        {/* The long game card carries this offer once it is on the page. */}
+        {guidedPlan && sessionCount === 0 && (
+          <LongGameImportNudge
+            dashboardStage={dashboardStage}
+            sessionCount={sessionCount}
+          />
+        )}
         {/* Setup usually says this first; not when a preview was saved. */}
         <AiIntroNotice className="mt-4" />
       </CardContent>

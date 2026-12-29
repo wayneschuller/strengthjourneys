@@ -19,8 +19,8 @@ const REP_WORDS =
   /\b(doubles?|triples?|twos|threes|fours|sixes|sevens|eights|nines|tens|twelves)\b/i;
 
 function formatWork(set, unit) {
-  const sets = set.sets > 1 ? `${set.sets}x` : "";
-  return `${sets}${set.reps}@${set.weight}${unit}`;
+  const sets = set.sets > 1 ? `${set.sets} sets of ${set.reps}` : `${set.reps}`;
+  return `${sets}${set.sets > 1 ? "" : set.reps === 1 ? " rep" : " reps"} at ${set.weight}${unit}`;
 }
 
 /**
@@ -80,7 +80,7 @@ function describeLift(lift) {
   const work = target?.weight
     ? formatWork(target, lift.unit)
     : target
-      ? `${target.sets > 1 ? `${target.sets}x` : ""}${target.reps} from the empty bar`
+      ? `${target.sets > 1 ? `${target.sets} sets of ` : ""}${target.reps} with the empty bar`
       : "fives at a weight that moves well";
   const history = lift.rememberedBest
     ? `they know this lift, best ${formatWork(lift.rememberedBest, lift.unit)} from memory`

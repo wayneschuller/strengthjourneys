@@ -143,6 +143,9 @@ export function HomeDashboard() {
       }),
     [parsedData, dashboardStage],
   );
+  // Until something is logged there is one thing to do, and one card.
+  const isBeforeFirstSession =
+    hasDataLoaded && dataSource === "sheet" && sessionCount === 0;
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (authStatus !== "authenticated") return;
@@ -238,6 +241,7 @@ export function HomeDashboard() {
   return (
     <DashboardLayout
       hasMonth={!hasDataLoaded || !isGuided}
+      hasLongGame={!isBeforeFirstSession}
       greeting={
         session?.user?.name || hasDataLoaded ? (
           <DashboardGreeting
@@ -283,13 +287,15 @@ export function HomeDashboard() {
               />
             </div>
           )}
-          <div id="the-long-game" className="h-full scroll-mt-24">
-            <TheLongGameCard
-              dashboardStage={dashboardStage}
-              dataMaturityStage={dataMaturityStage}
-              sessionCount={sessionCount}
-            />
-          </div>
+          {!isBeforeFirstSession && (
+            <div id="the-long-game" className="h-full scroll-mt-24">
+              <TheLongGameCard
+                dashboardStage={dashboardStage}
+                dataMaturityStage={dataMaturityStage}
+                sessionCount={sessionCount}
+              />
+            </div>
+          )}
         </>
       )}
     </DashboardLayout>
@@ -302,6 +308,7 @@ export function DashboardLayout({
   greeting,
   status,
   hasMonth = true,
+  hasLongGame = true,
   children,
 }) {
   const pending = !children;
@@ -326,30 +333,37 @@ export function DashboardLayout({
           </div>
         )}
       </div>
-      <nav
-        inert={pending}
-        aria-label="Jump to training summary"
-        className="bg-card/90 mb-3 flex rounded-xl border p-0.5 shadow-xs lg:hidden"
-      >
-        {DASHBOARD_SECTIONS.filter(
-          ({ id }) => hasMonth || id !== "the-month-in-iron",
-        ).map(({ id, label, icon: Icon }) => (
-          <a
-            key={id}
-            href={`#${id}`}
-            className="text-card-foreground hover:bg-muted focus-visible:ring-ring active:bg-muted flex min-h-11 flex-auto items-center justify-center gap-1.5 rounded-xl text-sm font-semibold transition-colors focus-visible:ring-2"
-          >
-            <Icon aria-hidden="true" className="text-muted-foreground size-4" />
-            {label}
-          </a>
-        ))}
-      </nav>
+      {hasLongGame && (
+        <nav
+          inert={pending}
+          aria-label="Jump to training summary"
+          className="bg-card/90 mb-3 flex rounded-xl border p-0.5 shadow-xs lg:hidden"
+        >
+          {DASHBOARD_SECTIONS.filter(
+            ({ id }) => hasMonth || id !== "the-month-in-iron",
+          ).map(({ id, label, icon: Icon }) => (
+            <a
+              key={id}
+              href={`#${id}`}
+              className="text-card-foreground hover:bg-muted focus-visible:ring-ring active:bg-muted flex min-h-11 flex-auto items-center justify-center gap-1.5 rounded-xl text-sm font-semibold transition-colors focus-visible:ring-2"
+            >
+              <Icon
+                aria-hidden="true"
+                className="text-muted-foreground size-4"
+              />
+              {label}
+            </a>
+          ))}
+        </nav>
+      )}
       <section
         className={cn(
           "grid grid-cols-1 gap-4 2xl:gap-6",
           hasMonth
             ? "lg:grid-cols-2 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.3fr)] lg:[&>*:last-child]:col-span-2 xl:[&>*:last-child]:col-span-1"
-            : "lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]",
+            : hasLongGame
+              ? "lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]"
+              : "mx-auto max-w-3xl",
         )}
       >
         {pending ? <DashboardCardSkeletons /> : children}

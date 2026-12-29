@@ -12,12 +12,15 @@ import { findSessionBestSince, getStandoutBadgeText } from "@/lib/best-since";
 import { getDefaultBarbellWeight } from "@/lib/barbell-defaults";
 import { getDaysBetweenYmd } from "@/lib/date-utils";
 import {
+  canFindStartingWeight,
+  getFindWeightStep,
   getFirstTimeEmptyButtons,
   getFirstTimeProgressionButtons,
   getFirstTimeTargetWeight,
   getInSessionCoachingCopy,
   getJourneyTechniqueAssist,
   getNonBigFourThreeByFiveCoaching,
+  isEarlyStrengthJourneyStage,
 } from "@/components/log/coaching-utils";
 
 const HEAVIER_SET_SUBLABELS = [
@@ -133,8 +136,11 @@ export function getLiftBlockCoachingState({
     !journeyTechniqueAssist && completedSetCount >= 3
       ? getNonBigFourThreeByFiveCoaching(liftType)
       : null;
+  // A table of standards can't know what a new athlete can lift, so they find
+  // it with the bar. Only a best they typed in gives them a weight to aim for.
+  const isNewAthlete = isEarlyStrengthJourneyStage(dashboardStage);
   const firstTimeTargetWeight = getFirstTimeTargetWeight({
-    standards,
+    standards: isNewAthlete ? null : standards,
     liftType,
     barWeight,
     minIncrement,
@@ -142,6 +148,8 @@ export function getLiftBlockCoachingState({
     referenceDate: sessionDate,
     isMetric,
   });
+  const findsWeight =
+    isNewAthlete && !firstTimeTargetWeight && canFindStartingWeight(liftType);
   // What suggestion telemetry needs to describe the moment, beyond the
   // buttons themselves. See lib/log-suggestion-telemetry.js.
   const firstTimeTelemetryContext = {
@@ -194,6 +202,7 @@ export function getLiftBlockCoachingState({
           liftType,
           minIncrement,
           unitType,
+          findsWeight,
         }),
         journeyTechniqueAssist: journeyTechniqueAssist
           ? {
@@ -206,6 +215,26 @@ export function getLiftBlockCoachingState({
                 : null,
             }
           : null,
+        telemetryContext: firstTimeTelemetryContext,
+      };
+    }
+
+    const findWeightStep = findsWeight
+      ? getFindWeightStep({
+          liftType,
+          realSets,
+          barWeight,
+          minIncrement,
+          isMetric,
+          unitType,
+        })
+      : null;
+    if (findWeightStep) {
+      return {
+        mode: "firstLiftInProgress",
+        buttons: findWeightStep.buttons,
+        inSessionCoaching: findWeightStep.coaching,
+        journeyTechniqueAssist,
         telemetryContext: firstTimeTelemetryContext,
       };
     }

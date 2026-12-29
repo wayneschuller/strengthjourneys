@@ -100,11 +100,8 @@ export function LiftBlock({
   aiNextSet = null,
 }) {
   const { dataSource } = useUserLiftingData();
-  const { age, bodyWeight, sex, standards, bioDataIsDefault } = useAthleteBio();
+  const { age, bodyWeight, sex, standards } = useAthleteBio();
   const isNewAthlete = isEarlyStrengthJourneyStage(dashboardStage);
-  // Stand-in details would set a stranger's starting weight. Without their own
-  // a new athlete starts a new lift from the empty bar.
-  const startingStandards = isNewAthlete && bioDataIsDefault ? null : standards;
   const { getColor } = useLiftColors();
   const prefersReducedMotion = useReducedMotion();
   const e1rmFormula =
@@ -259,7 +256,7 @@ export function LiftBlock({
         realSets,
         sessionDate,
         sex,
-        standards: startingStandards,
+        standards,
         storedBarType,
         storedPlatePreference,
         topLiftsByTypeAndReps,
@@ -274,7 +271,7 @@ export function LiftBlock({
       realSets,
       sessionDate,
       sex,
-      startingStandards,
+      standards,
       storedBarType,
       storedPlatePreference,
       topLiftsByTypeAndReps,

@@ -361,9 +361,7 @@ export function DashboardLayout({
           "grid grid-cols-1 gap-4 2xl:gap-6",
           hasMonth
             ? "lg:grid-cols-2 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.3fr)] lg:[&>*:last-child]:col-span-2 xl:[&>*:last-child]:col-span-1"
-            : hasLongGame
-              ? "lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]"
-              : "mx-auto max-w-3xl",
+            : hasLongGame && "lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]",
         )}
       >
         {pending ? <DashboardCardSkeletons /> : children}

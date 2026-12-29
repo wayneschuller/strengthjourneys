@@ -4,7 +4,11 @@
 
 import { getDisplayWeight } from "@/lib/processing-utils";
 import { getRememberedWorkWeight } from "@/lib/guided-start";
-import { getCuratedLift, getLiftLogVideo } from "@/lib/lifts/lift-registry";
+import {
+  BIG_FOUR_LIFT_TYPES,
+  getCuratedLift,
+  getLiftLogVideo,
+} from "@/lib/lifts/lift-registry";
 
 const FIRST_TIME_WARMUP_SUBLABELS = [
   "start your engine",
@@ -342,6 +346,110 @@ export function getFirstTimeProgressionButtons({
   return buttons;
 }
 
+/**
+ * Whether we know enough about a lift to say how its bar should be loaded, so
+ * a new athlete can work up from the empty bar on it.
+ */
+export function canFindStartingWeight(liftType) {
+  return (
+    BIG_FOUR_LIFT_TYPES.includes(liftType) ||
+    Boolean(getCuratedLift(liftType)?.coaching?.standardsRef)
+  );
+}
+
+/**
+ * A new athlete's first day on a lift, once the bar has moved: fives from the
+ * empty bar, a little heavier each set, until it slows down. That weight is
+ * their starting weight, and the rest of the work sets are done there. Staying
+ * at a weight, or falling short of five, says it has been found.
+ */
+export function getFindWeightStep({
+  liftType,
+  realSets,
+  barWeight,
+  minIncrement,
+  isMetric,
+  unitType,
+}) {
+  const isDeadlift = liftType === "Deadlift";
+  const jump = minIncrement * (isDeadlift ? 4 : 2);
+  const needed = isDeadlift ? 1 : 3;
+  const sets = realSets
+    .map((set) => ({
+      reps: set.reps ?? 0,
+      weight: getDisplayWeight(set, isMetric).value,
+    }))
+    .filter(({ reps, weight }) => reps > 0 && weight > 0);
+  if (!sets.length) return null;
+
+  const fives = sets.filter(({ reps }) => reps >= 5);
+  const heaviest = Math.max(...sets.map(({ weight }) => weight));
+  const found = Math.max(0, ...fives.map(({ weight }) => weight));
+  // No five yet: step back to a weight that leaves room for one.
+  const weight = found || Math.max(barWeight, heaviest - jump);
+  const count = fives.filter((set) => set.weight === found).length;
+  const fellShort = heaviest > found;
+  // Two sets with the empty bar is a normal warmup.
+  const isFound = fellShort || count >= (weight > barWeight ? 2 : 3);
+  const remaining = Math.max(0, needed - count);
+
+  const button = (kind, load, sublabel, variant) => ({
+    kind,
+    label: `5@${load}${unitType}`,
+    sublabel,
+    reps: 5,
+    weight: load,
+    unitType,
+    variant,
+  });
+  const repeat = (sublabel) =>
+    button("first-repeat", weight, sublabel, "secondary");
+  const smallJump = button(
+    "first-small-jump",
+    weight + minIncrement,
+    "small jump",
+    "outline",
+  );
+  const copy = (body, effortCue) => ({
+    eyebrow: null,
+    title: null,
+    body,
+    effortCue,
+  });
+
+  if (!isFound) {
+    return {
+      buttons: [
+        button("first-double-jump", weight + jump, "moved fast", "primary"),
+        smallJump,
+        repeat(isDeadlift ? "one more here" : "slowed down, stay here"),
+      ],
+      coaching: copy(
+        "If the bar moved fast, add a little for the next set of 5.",
+        isDeadlift
+          ? "When it slows down, stop there. That's your starting weight."
+          : "When it slows down, stay there for 2 more sets of 5. That's your starting weight.",
+      ),
+    };
+  }
+  if (remaining) {
+    return {
+      buttons: [repeat("your starting weight"), smallJump],
+      coaching: copy(
+        `${weight}${unitType} is your starting weight. ${remaining} more ${remaining === 1 ? "set" : "sets"} of 5 there.`,
+        "Rest a few minutes between sets.",
+      ),
+    };
+  }
+  return {
+    buttons: [repeat("one more here"), smallJump],
+    coaching: copy(
+      `That's ${liftType} done. ${weight}${unitType} is your starting weight.`,
+      "Next time you add a little more.",
+    ),
+  };
+}
+
 function getIndexedSublabel(labels, index) {
   if (!labels?.length) return "";
 
@@ -354,10 +462,19 @@ export function getInSessionCoachingCopy({
   liftType,
   hasReachedTarget = false,
   workSetCount = 0,
+  findsWeight = false,
 }) {
   const earlyStage = isEarlyStrengthJourneyStage(dashboardStage);
 
   if (mode === "firstLiftEmpty") {
+    if (findsWeight) {
+      return {
+        eyebrow: "First lift",
+        title: `First time logging ${liftType}?`,
+        body: "Start with the empty bar. Add a little each set of 5 until it slows down.",
+        effortCue: "That's your starting weight.",
+      };
+    }
     return earlyStage
       ? {
           eyebrow: "First lift",

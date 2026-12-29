@@ -46,7 +46,6 @@ const plan = (parsedData, referenceDate = "2026-12-29") => {
     referenceDate,
     isMetric: false,
     dashboardStage,
-    standards,
     barWeight: 45,
   });
   if (process.argv.includes("--show")) {
@@ -200,8 +199,86 @@ const block = getLiftBlockCoachingState({
 assert.equal(block.mode, "firstLiftEmpty");
 assert.equal(block.telemetryContext.anchorWeight, 135);
 
+// With no best typed in there is no target: they work up from the empty bar,
+// and the log follows until the weight is found.
+assert.equal(target(first, "Back Squat"), null);
+const onTheLog = (liftType, done, dashboardStage = "starter_sample") => {
+  const realSets = done.map(([reps, weight]) =>
+    set("2026-12-29", liftType, reps, weight),
+  );
+  const { buttons, inSessionCoaching } = getLiftBlockCoachingState({
+    dashboardStage,
+    isMetric: false,
+    liftType,
+    parsedData: realSets,
+    realSets,
+    lastRealSet: realSets.at(-1),
+    sessionDate: "2026-12-29",
+    sex: "male",
+    standards,
+    storedBarType: null,
+    storedPlatePreference: "blue",
+  });
+  return {
+    offers: buttons.map(({ reps, weight }) => `${reps}@${weight}`),
+    says: inSessionCoaching?.body ?? "",
+  };
+};
+const squat = (...done) => onTheLog("Back Squat", done);
+assert.equal(squat().offers[0], "5@45");
+assert.match(squat().says, /empty bar/);
+assert.deepEqual(squat([5, 45]).offers, ["5@55", "5@50", "5@45"]);
+// Two empty-bar sets are a warmup, three are the work.
+assert.equal(squat([5, 45], [5, 45]).offers[0], "5@55");
+assert.match(squat([5, 45], [5, 45], [5, 45]).says, /done/);
+// Staying at a weight says it was found, and so does a set that fell short.
+const ramp = [
+  [5, 45],
+  [5, 65],
+  [5, 85],
+];
+assert.equal(squat(...ramp).offers[0], "5@95");
+assert.match(squat(...ramp, [5, 85]).says, /^85lb is .* 1 more set of 5/);
+assert.equal(squat(...ramp, [5, 85]).offers[0], "5@85");
+assert.match(squat(...ramp, [5, 85], [5, 85]).says, /done/);
+assert.match(squat(...ramp, [3, 95]).says, /^85lb is .* 2 more sets of 5/);
+assert.equal(squat([3, 95]).offers[0], "5@85");
+// The deadlift climbs faster and needs one work set.
+assert.equal(onTheLog("Deadlift", [[5, 45]]).offers[0], "5@65");
+assert.match(
+  onTheLog("Deadlift", [
+    [5, 135],
+    [3, 155],
+  ]).says,
+  /done/,
+);
+// A regular trying a new lift keeps the suggestions they had.
+assert.doesNotMatch(
+  onTheLog("Strict Press", [[5, 45]], "established").says,
+  /bar moved fast/,
+);
+// The next session starts from the weight that was found.
+const found = (n) => [
+  ...ramp.slice(0, 2).map(([r, w]) => set("2026-12-29", "Back Squat", r, w)),
+  ...work("2026-12-29", "Back Squat", 85).slice(0, n),
+];
+assert.equal(step("Back Squat", found(1)), 85);
+assert.equal(step("Back Squat", found(3)), 90);
+
 // Three sets of five are done after the third, a top set after one.
-const { reachedCoachGoal } = await import("@/lib/ai/coach-session");
+const { reachedCoachGoal, standingFact } =
+  await import("@/lib/ai/coach-session");
+// A lift with no target today has nothing to say about reaching it.
+assert.equal(
+  standingFact(undefined, fives, "Back Squat", {
+    standards,
+    age: 20,
+    sex: "male",
+    bodyWeight: 175,
+    isMetric: false,
+  }),
+  "",
+);
 const goal = { nextTopSet: { sets: 3, reps: 5, weight: 135 }, unit: "lb" };
 const sets = work("2026-12-29", "Bench Press", 135);
 assert.equal(reachedCoachGoal(goal, sets.slice(0, 2)), false);

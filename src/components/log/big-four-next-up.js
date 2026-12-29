@@ -63,7 +63,7 @@ export function useNextLiftPlan({ referenceDate, dashboardStage }) {
 /** The rules plan alone, with no AI coach laid over it. */
 export function useRulesLiftPlan({ referenceDate, dashboardStage }) {
   const { parsedData } = useUserLiftingData();
-  const { isMetric, sex, standards, bioDataIsDefault } = useAthleteBio();
+  const { isMetric, sex } = useAthleteBio();
   // The warmup calculator's bar choice, as the lift block reads it.
   const storedBarType =
     useReadLocalStorage(LOCAL_STORAGE_KEYS.WARMUPS_BAR_TYPE, {
@@ -78,20 +78,9 @@ export function useRulesLiftPlan({ referenceDate, dashboardStage }) {
         referenceDate,
         isMetric,
         dashboardStage,
-        // Without their details the standards are for someone else, and a new
-        // lift starts from the empty bar.
-        standards: bioDataIsDefault ? null : standards,
         barWeight,
       }),
-    [
-      parsedData,
-      referenceDate,
-      isMetric,
-      dashboardStage,
-      standards,
-      bioDataIsDefault,
-      barWeight,
-    ],
+    [parsedData, referenceDate, isMetric, dashboardStage, barWeight],
   );
   return rulesPlan;
 }
@@ -778,8 +767,11 @@ export function NoviceLifts({ plan, onStart, getHref, disabled, isPreview }) {
                 </span>
               </span>
               <span className="text-muted-foreground mt-0.5 block text-xs leading-snug tabular-nums">
-                {/* Why the weight moved is the lesson, so it is never reworded. */}
-                {(!lift.stepReason && plan.words?.lines[lift.liftType]) ||
+                {/* How to find a weight and why it moved are the lesson, so
+                    they are never reworded. */}
+                {(!lift.stepReason &&
+                  !isFindingWeight(lift) &&
+                  plan.words?.lines[lift.liftType]) ||
                   getNoviceContextLine(lift)}
               </span>
             </span>
@@ -875,10 +867,9 @@ function getTargetLine(lift, { tentative = false } = {}) {
   const next = formatNextUpSet(lift.nextTopSet, lift.unit);
   if (next) return tentative ? `Maybe up to ${next}?` : `Go for ${next}?`;
   if (lift.firstTimeTarget) {
-    const { sets, reps, weight } = lift.firstTimeTarget;
-    return weight
+    return lift.firstTimeTarget.weight
       ? `Work up to ${formatNextUpSet(lift.firstTimeTarget, lift.unit)}?`
-      : `${sets > 1 ? `${sets}×` : ""}${reps} from the empty bar?`;
+      : "Start with the empty bar";
   }
   if (lift.workSets && !lift.lastTopSet) {
     const sets = lift.workSets > 1 ? `${lift.workSets}×` : "";
@@ -889,7 +880,13 @@ function getTargetLine(lift, { tentative = false } = {}) {
   return "Your first session";
 }
 
-function getNoviceTarget(lift) {
+/** A first time on a lift with no best typed in: they find the weight. */
+export function isFindingWeight(lift) {
+  return Boolean(lift.firstTimeTarget && !lift.firstTimeTarget.weight);
+}
+
+export function getNoviceTarget(lift) {
+  if (isFindingWeight(lift)) return "Start with the empty bar";
   const work = lift.nextTopSet ?? lift.firstTimeTarget;
   return work
     ? describeWorkSets(work, lift.unit)
@@ -897,9 +894,12 @@ function getNoviceTarget(lift) {
 }
 
 // Under a novice target: where the number came from.
-function getNoviceContextLine(lift) {
+export function getNoviceContextLine(lift) {
+  if (isFindingWeight(lift)) {
+    return "Add a little each set of 5 until it slows down. That's your weight.";
+  }
   if (lift.rememberedBest) {
-    return `From your best of ${formatNextUpSet(lift.rememberedBest, lift.unit)}. Warmups start from the empty bar.`;
+    return `From your best of ${lift.rememberedBest.weight}${lift.unit} for ${lift.rememberedBest.reps}. Warmups start from the empty bar.`;
   }
   if (lift.firstTimeTarget) {
     // They may not know the lift by name yet.
@@ -914,7 +914,10 @@ function getNoviceContextLine(lift) {
     return `Same weight, this time for all ${workSets} sets.`;
   }
   if (stepReason === "fives") {
-    return `Last time ${lastTopSet.weight}${unit} for ${lastTopSet.reps}. A little lighter, to build sets of five.`;
+    const last = `Last time ${lastTopSet.weight}${unit} for ${lastTopSet.reps}.`;
+    return nextTopSet.weight < lastTopSet.weight
+      ? `${last} A little lighter, to build sets of five.`
+      : `${last} Now for sets of five.`;
   }
   return `Same weight as last time.`;
 }

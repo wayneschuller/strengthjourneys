@@ -80,7 +80,7 @@ function describeLift(lift) {
   const work = target?.weight
     ? formatWork(target, lift.unit)
     : target
-      ? `${target.sets > 1 ? `${target.sets} sets of ` : ""}${target.reps} with the empty bar`
+      ? `sets of ${target.reps} from the empty bar, a little more each set until the bar slows down, to find their starting weight`
       : "fives at a weight that moves well";
   const history = lift.rememberedBest
     ? `they know this lift, best ${formatWork(lift.rememberedBest, lift.unit)} from memory`

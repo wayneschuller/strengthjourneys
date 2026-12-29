@@ -27,6 +27,7 @@ import { GoogleSignInButton } from "@/components/onboarding/google-sign-in";
 import { getConsecutiveWorkoutGroups } from "@/components/home-dashboard/session-exercise-block";
 import { LongGameImportNudge } from "@/components/home-dashboard/long-game/long-game-starter-states";
 import {
+  FirstSessionCard,
   GuidedSessionDone,
   GuidedStartBasics,
 } from "@/components/home-dashboard/guided-start-cards";
@@ -1217,6 +1218,21 @@ function EarlyWeekCard({
         ? "Your weekly summary will appear once you log a session."
         : "Building your first week of data.";
 
+  if (guidedPlan && sessionCount === 0) {
+    return (
+      <FirstSessionCard
+        plan={guidedPlan}
+        getHref={getStartLiftHref}
+        importNudge={
+          <LongGameImportNudge
+            dashboardStage={dashboardStage}
+            sessionCount={sessionCount}
+          />
+        }
+      />
+    );
+  }
+
   return (
     <Card className="flex h-full flex-1 flex-col rounded-2xl">
       <CardHeader className="from-chart-2/10 rounded-t-[inherit] bg-linear-to-b to-transparent px-4 py-5 2xl:px-6">
@@ -1254,13 +1270,6 @@ function EarlyWeekCard({
           </div>
         )}
         {guidedPlan && <GuidedStartBasics />}
-        {/* The long game card carries this offer once it is on the page. */}
-        {guidedPlan && sessionCount === 0 && (
-          <LongGameImportNudge
-            dashboardStage={dashboardStage}
-            sessionCount={sessionCount}
-          />
-        )}
         {/* Setup usually says this first; not when a preview was saved. */}
         <AiIntroNotice className="mt-4" />
       </CardContent>

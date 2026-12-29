@@ -146,7 +146,9 @@ copied to `strengthjourneys-private/prompts/` (`log-coach/` for the first four).
 ## The guided start
 
 A new athlete's sessions are decided by `src/lib/guided-start.js`: which lifts,
-one new one at a time, and the weights. The AI only words them
+one new one at a time, and the weights. A lift with no history and no typed-in
+best gets no weight: the athlete finds it on `/log`, adding a little to the empty
+bar each set of five until it slows down (`getFindWeightStep`). The AI only words them
 (`src/lib/ai/guided-words.js`, `useGuidedWords`), and any line naming a number
 the session doesn't hold is dropped for the app's own copy. Check with
 `node scripts/validate-guided-start.mjs`.

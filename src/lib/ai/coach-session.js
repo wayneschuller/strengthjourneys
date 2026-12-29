@@ -109,6 +109,8 @@ export function standingFact(goal, sets, liftType, profile) {
   const levels = profile?.standards?.[liftType];
   const { age, sex, bodyWeight, isMetric } = profile ?? {};
   if (!levels || !last || !(age >= 18) || !(bodyWeight > 0)) return "";
+  // A first day on a lift has no target to reach.
+  if (!goal?.nextTopSet) return "";
   // Only the set that got there, and few enough reps to estimate from.
   if (last.reps > 10 || !meetsTarget(goal, last)) return "";
   if (sets.slice(0, -1).some((set) => meetsTarget(goal, set))) return "";

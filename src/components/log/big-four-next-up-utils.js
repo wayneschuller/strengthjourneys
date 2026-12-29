@@ -20,17 +20,14 @@
 import { BIG_FOUR_LIFT_TYPES, getCuratedLift } from "@/lib/lifts/lift-registry";
 import { estimateEntryE1RM } from "@/lib/estimate-e1rm";
 import { getDisplayWeight } from "@/lib/processing-utils";
-import { pickGuidedLifts } from "@/lib/guided-start";
+import { getRememberedWorkWeight, pickGuidedLifts } from "@/lib/guided-start";
 import { isRememberedBest } from "@/lib/remembered-bests";
 import {
   getDaysBetweenYmd,
   parseYmdUtc,
   subtractDaysFromStr,
 } from "@/lib/date-utils";
-import {
-  getFirstTimeTargetWeight,
-  isEarlyStrengthJourneyStage,
-} from "@/components/log/coaching-utils";
+import { isEarlyStrengthJourneyStage } from "@/components/log/coaching-utils";
 import {
   RECENT_TOP_SET_SESSION_LIMIT,
   getRecentTopSetHistory,
@@ -107,8 +104,6 @@ const WEEKDAY_NAMES = [
  * @param {string} params.referenceDate - YYYY-MM-DD, usually today.
  * @param {boolean} params.isMetric
  * @param {string} params.dashboardStage - From getDashboardStage.
- * @param {Object} [params.standards] - From useAthleteBio, for first-time
- *   weights. Without it a first lift starts from the empty bar.
  * @param {number} params.barWeight - In the display unit.
  * @returns {{mode: "novice"|"pattern", lifts: Array, workout?: "A"|"B"|null,
  *   nextWorkout?: "A"|"B"|null, trainedYesterday?: boolean, phase?: string,
@@ -120,7 +115,6 @@ export function getNextLiftPlan({
   referenceDate,
   isMetric,
   dashboardStage,
-  standards,
   barWeight,
 }) {
   if (!Array.isArray(parsedData) || !referenceDate) return null;
@@ -134,7 +128,6 @@ export function getNextLiftPlan({
     parsedData,
     referenceDate,
     isMetric,
-    standards,
     barWeight,
   });
 }
@@ -407,14 +400,13 @@ export function getNoviceStep({
  * arrive one at a time (see lib/guided-start.js). After that it is the
  * Starting Strength workout that comes next. Bench last time means B,
  * press last time means A, and a first session is A. Each lift takes its next
- * step (see getNoviceStep), or starts from the lift block's own first-time
- * target.
+ * step (see getNoviceStep). A first time starts from the best they typed in, or
+ * with no weight given, from the empty bar to find it.
  */
 function getNovicePlan({
   parsedData: allParsedData,
   referenceDate,
   isMetric,
-  standards,
   barWeight,
 }) {
   const unit = isMetric ? "kg" : "lb";
@@ -479,8 +471,7 @@ function getNovicePlan({
         : {
             sets,
             reps: NOVICE_REPS,
-            weight: getFirstTimeTargetWeight({
-              standards,
+            weight: getRememberedWorkWeight({
               liftType,
               barWeight,
               minIncrement,

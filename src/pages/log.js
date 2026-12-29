@@ -988,6 +988,11 @@ export default function LogSessionPage({
     (liftType, previous) => {
       const goal = coachPlanByLift.get(liftType) ?? previous?.goal;
       const sets = sessionLiftsWithPending[liftType] ?? [];
+      const planned = nextLiftPlan?.lifts.find(
+        (lift) => lift.liftType === liftType,
+      );
+      const findsWeight =
+        !goal && planned?.firstTimeTarget && !planned.firstTimeTarget.weight;
       const { context: liftContext, hasSets } = buildLiftCoachContext({
         liftType,
         sessionDate,
@@ -1006,6 +1011,8 @@ export default function LogSessionPage({
         liftContext,
         [
           goalFact(goal, sets),
+          findsWeight &&
+            "Their first day on this lift, with no target weight. They start with the empty bar and add a little each set of 5 until it slows down. That is their starting weight, and the remaining work sets are done there.",
           buildUpFact(goal, sets),
           targetReachedFact(goal, sets),
           standingFact(
@@ -1039,6 +1046,7 @@ export default function LogSessionPage({
       coachSummaryInputs,
       coachPlanByLift,
       coachPlanNote,
+      nextLiftPlan,
       heaviestBeforeToday,
       isMetric,
       parsedData,

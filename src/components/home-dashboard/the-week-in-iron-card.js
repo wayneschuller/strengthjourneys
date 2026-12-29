@@ -9,6 +9,7 @@ import Link from "next/link";
 import { format } from "date-fns";
 import { motion } from "motion/react";
 import {
+  ArrowRight,
   ChevronLeft,
   ChevronRight,
   PartyPopper,
@@ -24,7 +25,10 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { GoogleSignInButton } from "@/components/onboarding/google-sign-in";
 import { getConsecutiveWorkoutGroups } from "@/components/home-dashboard/session-exercise-block";
-import { GuidedSessionDone } from "@/components/home-dashboard/guided-start-cards";
+import {
+  GuidedSessionDone,
+  GuidedStartBasics,
+} from "@/components/home-dashboard/guided-start-cards";
 import { DemoModeBadge } from "@/components/demo-mode-badge";
 import { WeighInNudge } from "@/components/home-dashboard/weigh-in-nudge";
 import {
@@ -534,6 +538,7 @@ function buildWeekCardPromptSummary({
 // ─── Main component ────────────────────────────────────────────────────────
 
 export function TheWeekInIronCard({
+  isGuided = false,
   dashboardStage = "established",
   dataMaturityStage = "mature",
   sessionCount = 0,
@@ -684,11 +689,11 @@ export function TheWeekInIronCard({
   const shouldShowEarlyWeekCard =
     dataMaturityStage === "no_sessions" ||
     dashboardStage === "starter_sample" ||
-    dashboardStage === "first_real_week";
+    dashboardStage === "first_real_week" ||
+    (isGuided && dataSource === "sheet");
 
-  // Unlock the detailed weekly recap as soon as the user exits the first real
-  // week. The monthly and long-game cards can stay staged longer, but the week
-  // card should reflect current sessions immediately once week two begins.
+  // A new athlete's first month is one guided session at a time. The weekly
+  // recap takes over when the month card arrives beside it.
   if (shouldShowEarlyWeekCard) {
     return (
       <EarlyWeekCard
@@ -1202,7 +1207,7 @@ function EarlyWeekCard({
       ? describeGuidedPlan(guidedPlan).title
       : "The First Week";
   const subtitle = isDoneToday
-    ? "Logged. Here is what it earned."
+    ? "Logged. Nice work."
     : guidedPlan
       ? "Tap a lift to start it in your log."
       : dataMaturityStage === "no_sessions"
@@ -1241,9 +1246,11 @@ function EarlyWeekCard({
                 !guidedPlan && dashboardStage === "starter_sample"
               }
               nextLiftPlan={dataSource === "sheet" ? nextLiftPlan : null}
+              isGuided={Boolean(guidedPlan)}
             />
           </div>
         )}
+        {guidedPlan && <GuidedStartBasics />}
         {/* Setup usually says this first; not when a preview was saved. */}
         <AiIntroNotice className="mt-4" />
       </CardContent>
@@ -1634,6 +1641,7 @@ function StartLiftPrompt({
   showLiftCoaching = false,
   trainedLiftTypes = [],
   nextLiftPlan = null,
+  isGuided = false,
 }) {
   // Hold the place while the coach's plan is on its way, so one program
   // doesn't appear and then turn into another.
@@ -1736,7 +1744,16 @@ function StartLiftPrompt({
           ))}
         </div>
       ) : null}
-      <LogAnyLiftButton />
+      {isGuided ? (
+        <Button asChild size="lg" className="w-full rounded-full">
+          <Link href={getStartLiftHref(nextLiftPlan.lifts[0].liftType)}>
+            Start with {nextLiftPlan.lifts[0].liftType}
+            <ArrowRight aria-hidden="true" />
+          </Link>
+        </Button>
+      ) : (
+        <LogAnyLiftButton />
+      )}
     </div>
   );
 }

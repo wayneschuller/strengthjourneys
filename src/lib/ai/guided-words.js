@@ -85,7 +85,7 @@ function describeLift(lift) {
   const history = lift.rememberedBest
     ? `they know this lift, best ${formatWork(lift.rememberedBest, lift.unit)} from memory`
     : lift.lastTopSet
-      ? `last time ${formatWork(lift.lastTopSet, lift.unit)}`
+      ? `last time ${formatWork(lift.lastTopSet, lift.unit)}${lift.stepReason === "repeat" ? ", same weight until every set is done" : ""}`
       : lift.lastDate
         ? "trained before"
         : "their first time on this lift";

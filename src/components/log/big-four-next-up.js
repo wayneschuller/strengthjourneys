@@ -41,6 +41,7 @@ import {
   getLogCoachModelShortLabel,
 } from "@/lib/ai/log-coach-models";
 import {
+  describeWorkSets,
   formatNextUpSet,
   getNextLiftPlan,
 } from "@/components/log/big-four-next-up-utils";
@@ -62,7 +63,7 @@ export function useNextLiftPlan({ referenceDate, dashboardStage }) {
 /** The rules plan alone, with no AI coach laid over it. */
 export function useRulesLiftPlan({ referenceDate, dashboardStage }) {
   const { parsedData } = useUserLiftingData();
-  const { isMetric, sex, standards } = useAthleteBio();
+  const { isMetric, sex, standards, bioDataIsDefault } = useAthleteBio();
   // The warmup calculator's bar choice, as the lift block reads it.
   const storedBarType =
     useReadLocalStorage(LOCAL_STORAGE_KEYS.WARMUPS_BAR_TYPE, {
@@ -77,10 +78,20 @@ export function useRulesLiftPlan({ referenceDate, dashboardStage }) {
         referenceDate,
         isMetric,
         dashboardStage,
-        standards,
+        // Without their details the standards are for someone else, and a new
+        // lift starts from the empty bar.
+        standards: bioDataIsDefault ? null : standards,
         barWeight,
       }),
-    [parsedData, referenceDate, isMetric, dashboardStage, standards, barWeight],
+    [
+      parsedData,
+      referenceDate,
+      isMetric,
+      dashboardStage,
+      standards,
+      bioDataIsDefault,
+      barWeight,
+    ],
   );
   return rulesPlan;
 }
@@ -703,7 +714,6 @@ function NoviceCompact({ plan, onStart, getHref, disabled }) {
         disabled={disabled}
       />
       {footer && <p className="text-muted-foreground text-xs">{footer}</p>}
-      {plan.phase === "first" && <SetsExplained />}
     </div>
   );
 }
@@ -711,7 +721,7 @@ function NoviceCompact({ plan, onStart, getHref, disabled }) {
 function SetsExplained() {
   return (
     <p className="text-muted-foreground text-xs leading-relaxed">
-      3×5 means three sets of five reps. Rest a few minutes between them.
+      In your log, 3×5 means 3 sets of 5 reps. Rest a few minutes between them.
     </p>
   );
 }
@@ -736,7 +746,8 @@ function getNoviceCopy(plan) {
   };
 }
 
-function NoviceLifts({ plan, onStart, getHref, disabled }) {
+/** The session's lifts. A preview shows a later day, so nothing starts. */
+export function NoviceLifts({ plan, onStart, getHref, disabled, isPreview }) {
   const { getColor } = useLiftColors();
   return (
     <ol className="divide-border/60 divide-y rounded-xl border">
@@ -747,8 +758,9 @@ function NoviceLifts({ plan, onStart, getHref, disabled }) {
             onStart={onStart}
             getHref={getHref}
             disabled={disabled}
-            aria-label={getActionLabel(lift, true)}
-            className="group hover:bg-muted/40 relative flex w-full items-center gap-3 py-2.5 pr-3 pl-4 text-left transition-colors disabled:pointer-events-none disabled:opacity-50"
+            isPreview={isPreview}
+            aria-label={isPreview ? undefined : getActionLabel(lift, true)}
+            className={`group relative flex w-full items-center gap-3 py-2.5 pr-3 pl-4 text-left transition-colors disabled:pointer-events-none disabled:opacity-50 ${isPreview ? "" : "hover:bg-muted/40"}`}
             style={{ "--lift-color": getColor(lift.liftType) }}
           >
             <LiftColorEdge />
@@ -762,17 +774,21 @@ function NoviceLifts({ plan, onStart, getHref, disabled }) {
               <span className="flex flex-wrap items-baseline gap-x-2">
                 <span className="text-sm font-medium">{lift.liftType}</span>
                 <span className="text-sm font-semibold tabular-nums">
-                  {getTargetLine(lift, { tentative: true })}
+                  {getNoviceTarget(lift)}
                 </span>
               </span>
               <span className="text-muted-foreground mt-0.5 block text-xs leading-snug tabular-nums">
-                {plan.words?.lines[lift.liftType] ?? getNoviceContextLine(lift)}
+                {/* Why the weight moved is the lesson, so it is never reworded. */}
+                {(!lift.stepReason && plan.words?.lines[lift.liftType]) ||
+                  getNoviceContextLine(lift)}
               </span>
             </span>
-            <ArrowRight
-              aria-hidden="true"
-              className="text-muted-foreground group-hover:text-foreground size-4 shrink-0 transition-colors"
-            />
+            {!isPreview && (
+              <ArrowRight
+                aria-hidden="true"
+                className="text-muted-foreground group-hover:text-foreground size-4 shrink-0 transition-colors"
+              />
+            )}
           </NextUpAction>
         </li>
       ))}
@@ -817,9 +833,11 @@ function NextUpAction({
   onStart,
   getHref,
   disabled,
+  isPreview = false,
   children,
   ...props
 }) {
+  if (isPreview) return <div {...props}>{children}</div>;
   if (onStart) {
     return (
       <button
@@ -871,6 +889,13 @@ function getTargetLine(lift, { tentative = false } = {}) {
   return "Your first session";
 }
 
+function getNoviceTarget(lift) {
+  const work = lift.nextTopSet ?? lift.firstTimeTarget;
+  return work
+    ? describeWorkSets(work, lift.unit)
+    : `${lift.workSets > 1 ? `${lift.workSets} sets` : "1 set"} of 5 at a weight that moves well`;
+}
+
 // Under a novice target: where the number came from.
 function getNoviceContextLine(lift) {
   if (lift.rememberedBest) {
@@ -880,11 +905,18 @@ function getNoviceContextLine(lift) {
     // They may not know the lift by name yet.
     return getCuratedLift(lift.liftType)?.homepageDescription ?? "First time";
   }
-  const last = formatNextUpSet(lift.lastTopSet, lift.unit);
-  if (!last) return getLastTrainedLabel(lift.daysSince);
-  return lift.nextTopSet?.weight === lift.lastTopSet.weight
-    ? `Last time ${last}. Repeat it after the break.`
-    : `Last time ${last}`;
+  if (!lift.lastTopSet) return getLastTrainedLabel(lift.daysSince);
+  const { stepReason, nextTopSet, lastTopSet, unit, workSets } = lift;
+  if (stepReason === "up") {
+    return `Up ${Math.round((nextTopSet.weight - lastTopSet.weight) * 10) / 10}${unit}. Every set of five was there last time.`;
+  }
+  if (stepReason === "repeat") {
+    return `Same weight, this time for all ${workSets} sets.`;
+  }
+  if (stepReason === "fives") {
+    return `Last time ${lastTopSet.weight}${unit} for ${lastTopSet.reps}. A little lighter, to build sets of five.`;
+  }
+  return `Same weight as last time.`;
 }
 
 // Under a pattern target: last time's set, then why it's in this order.

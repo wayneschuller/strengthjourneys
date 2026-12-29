@@ -1,5 +1,5 @@
-// Offline checks of the guided start: which lifts, which weights, what was
-// earned. No KV credentials or network calls.
+// Offline checks of the guided start: which lifts, which weights, and
+// how they go up. No KV credentials or network calls.
 import assert from "node:assert/strict";
 import "./source-loader.mjs";
 
@@ -7,7 +7,7 @@ const { getNextLiftPlan } =
   await import("@/components/log/big-four-next-up-utils");
 const { getDashboardStage } =
   await import("@/lib/home-dashboard/dashboard-stage");
-const { describeGuidedPlan, getBigFourRanks, getGuidedEarnings } =
+const { describeGuidedPlan, getBigFourRanks } =
   await import("@/lib/guided-start");
 const { REMEMBERED_BEST_NOTE } = await import("@/lib/remembered-bests");
 const { interpolateStandardKG, LiftingStandardsKG } =
@@ -142,28 +142,12 @@ assert.deepEqual(sore("knee pain").restingLifts, ["Back Squat"]);
 assert.equal(names(sore("no knee pain today")).length, 3);
 assert.equal(names(sore("easy, painted the gym")).length, 3);
 
-// Ranks fill in as lifts are trained, and earnings name what today added.
+// Ranks fill in as lifts are trained.
 const options = { standards, isMetric: false };
 const ranks = getBigFourRanks({ parsedData: bencher, ...options });
 assert.equal(ranks.filter(({ rating }) => rating).length, 1);
 assert.equal(ranks[0].isRemembered, true);
 assert.ok(ranks[0].level >= 1 && ranks[0].level <= 5);
-const earned = getGuidedEarnings({
-  parsedData: day1,
-  today: "2026-12-29",
-  ...options,
-});
-assert.deepEqual(
-  earned.map(({ liftType, isFirst, rankedUp }) => [
-    liftType,
-    isFirst,
-    rankedUp,
-  ]),
-  [
-    ["Bench Press", true, false],
-    ["Back Squat", true, true],
-  ],
-);
 
 // Linear progression: up a step once every set of five is done, the same
 // weight until then, and room for fives after a day of triples.
@@ -183,6 +167,20 @@ assert.equal(step("Back Squat", fives, "2027-01-20"), 95);
 assert.equal(step("Back Squat", [{ ...fives[0], reps: 3 }]), 85);
 assert.equal(step("Deadlift", work("2026-12-29", "Deadlift", 135)), 145);
 assert.equal(step("Back Squat", []), undefined);
+
+const warmupThenTriple = [
+  { ...fives[0], weight: 45 },
+  { ...fives[0], reps: 3 },
+];
+assert.equal(step("Back Squat", warmupThenTriple), 85);
+
+// The guided month ends 30 days after the first real session.
+const { isGuidedStart } = await import("@/lib/guided-start");
+const guidedOn = (today, dashboardStage = "first_month") =>
+  isGuidedStart({ parsedData: fives, dashboardStage, today });
+assert.equal(guidedOn("2027-01-27"), true);
+assert.equal(guidedOn("2027-01-28"), false);
+assert.equal(guidedOn("2026-12-30", "established"), false);
 
 // The log's own set buttons build to the same weight as the card.
 const { getLiftBlockCoachingState } =

@@ -20,6 +20,9 @@ import {
   LOCAL_STORAGE_KEYS,
   getSheetScopedStorageKey,
 } from "@/lib/localStorage-keys";
+import { formatDateToYmdLocal } from "@/lib/date-utils";
+import { isGuidedStart } from "@/lib/guided-start";
+import { cn } from "@/lib/utils";
 import { getDashboardStage } from "@/lib/home-dashboard/dashboard-stage";
 
 // The headline cards' anchors, linked from AI coach answers.
@@ -129,6 +132,17 @@ export function HomeDashboard() {
         }),
       [parsedData, rawRows, sheetInfo],
     );
+  // One session at a time through the first month, with nothing beside it to
+  // compete. The month card waits for a month to compare.
+  const isGuided = useMemo(
+    () =>
+      isGuidedStart({
+        parsedData,
+        dashboardStage,
+        today: formatDateToYmdLocal(new Date()),
+      }),
+    [parsedData, dashboardStage],
+  );
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (authStatus !== "authenticated") return;
@@ -223,6 +237,7 @@ export function HomeDashboard() {
 
   return (
     <DashboardLayout
+      hasMonth={!hasDataLoaded || !isGuided}
       greeting={
         session?.user?.name || hasDataLoaded ? (
           <DashboardGreeting
@@ -253,18 +268,21 @@ export function HomeDashboard() {
           {/* Each card sits in an anchor the AI coach can link to. */}
           <div id="the-week-in-iron" className="h-full scroll-mt-24">
             <TheWeekInIronCard
+              isGuided={isGuided}
               dashboardStage={dashboardStage}
               dataMaturityStage={dataMaturityStage}
               sessionCount={sessionCount}
             />
           </div>
-          <div id="the-month-in-iron" className="h-full scroll-mt-24">
-            <TheMonthInIronCard
-              dashboardStage={dashboardStage}
-              dataMaturityStage={dataMaturityStage}
-              sessionCount={sessionCount}
-            />
-          </div>
+          {!isGuided && (
+            <div id="the-month-in-iron" className="h-full scroll-mt-24">
+              <TheMonthInIronCard
+                dashboardStage={dashboardStage}
+                dataMaturityStage={dataMaturityStage}
+                sessionCount={sessionCount}
+              />
+            </div>
+          )}
           <div id="the-long-game" className="h-full scroll-mt-24">
             <TheLongGameCard
               dashboardStage={dashboardStage}
@@ -280,7 +298,12 @@ export function HomeDashboard() {
 
 // With no children this also renders before hydration for a returning lifter.
 // Keep the header, mobile navigation and card breakpoints in one place.
-export function DashboardLayout({ greeting, status, children }) {
+export function DashboardLayout({
+  greeting,
+  status,
+  hasMonth = true,
+  children,
+}) {
   const pending = !children;
   return (
     <div aria-busy={pending}>
@@ -308,7 +331,9 @@ export function DashboardLayout({ greeting, status, children }) {
         aria-label="Jump to training summary"
         className="bg-card/90 mb-3 flex rounded-xl border p-0.5 shadow-xs lg:hidden"
       >
-        {DASHBOARD_SECTIONS.map(({ id, label, icon: Icon }) => (
+        {DASHBOARD_SECTIONS.filter(
+          ({ id }) => hasMonth || id !== "the-month-in-iron",
+        ).map(({ id, label, icon: Icon }) => (
           <a
             key={id}
             href={`#${id}`}
@@ -319,7 +344,14 @@ export function DashboardLayout({ greeting, status, children }) {
           </a>
         ))}
       </nav>
-      <section className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.3fr)] 2xl:gap-6 lg:[&>*:last-child]:col-span-2 xl:[&>*:last-child]:col-span-1">
+      <section
+        className={cn(
+          "grid grid-cols-1 gap-4 2xl:gap-6",
+          hasMonth
+            ? "lg:grid-cols-2 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.3fr)] lg:[&>*:last-child]:col-span-2 xl:[&>*:last-child]:col-span-1"
+            : "lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]",
+        )}
+      >
         {pending ? <DashboardCardSkeletons /> : children}
       </section>
     </div>

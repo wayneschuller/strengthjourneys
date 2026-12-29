@@ -4,6 +4,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { isEarlyStrengthJourneyStage } from "@/components/log/coaching-utils";
 import Link from "next/link";
 
 import { ChevronRight } from "lucide-react";
@@ -99,7 +100,11 @@ export function LiftBlock({
   aiNextSet = null,
 }) {
   const { dataSource } = useUserLiftingData();
-  const { age, bodyWeight, sex, standards } = useAthleteBio();
+  const { age, bodyWeight, sex, standards, bioDataIsDefault } = useAthleteBio();
+  const isNewAthlete = isEarlyStrengthJourneyStage(dashboardStage);
+  // Stand-in details would set a stranger's starting weight. Without their own
+  // a new athlete starts a new lift from the empty bar.
+  const startingStandards = isNewAthlete && bioDataIsDefault ? null : standards;
   const { getColor } = useLiftColors();
   const prefersReducedMotion = useReducedMotion();
   const e1rmFormula =
@@ -254,7 +259,7 @@ export function LiftBlock({
         realSets,
         sessionDate,
         sex,
-        standards,
+        standards: startingStandards,
         storedBarType,
         storedPlatePreference,
         topLiftsByTypeAndReps,
@@ -269,7 +274,7 @@ export function LiftBlock({
       realSets,
       sessionDate,
       sex,
-      standards,
+      startingStandards,
       storedBarType,
       storedPlatePreference,
       topLiftsByTypeAndReps,
@@ -848,6 +853,7 @@ export function LiftBlock({
             e1rmFormula={e1rmFormula}
             bestSet={bestEverSet}
             yearBestSet={yearBestSet}
+            showNextLevel={!isNewAthlete}
           />
         </div>
       )}

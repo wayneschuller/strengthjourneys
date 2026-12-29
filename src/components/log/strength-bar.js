@@ -185,6 +185,7 @@ export function StrengthBar({
   e1rmFormula = "Brzycki",
   bestSet = null,
   yearBestSet = null,
+  showNextLevel = true,
 }) {
   const { bodyweightSeries } = useAthleteBio();
   const trackRef = useRef(null);
@@ -310,8 +311,9 @@ export function StrengthBar({
             {unit}
           </span>
         </Link>
+        {/* To a new athlete, "46lb to Beginner" reads as the next weight to try. */}
         <span className="text-right tabular-nums">
-          {nextTier ? (
+          {!showNextLevel ? null : nextTier ? (
             <>
               <span className="text-foreground font-semibold">
                 {toNext}

@@ -4,8 +4,7 @@
  * for and brings in the others one at a time.
  *
  * Everything here is worked out from the log. The AI may word the session (see
- * lib/ai/guided-words.js), but which lifts, which weights and what has been
- * earned are always decided in this file and the planner that uses it
+ * lib/ai/guided-words.js), but which lifts and which weights are always decided in this file and the planner that uses it
  * (components/log/big-four-next-up-utils.js).
  */
 
@@ -45,6 +44,24 @@ const LEVELS = [
   "Advanced",
   "Elite",
 ];
+
+// The dashboard is one guided session at a time for this long, until there is
+// a month behind them to compare with.
+const GUIDED_DAYS = 30;
+
+/** Whether an athlete on this stage is still in their first month. */
+export function isGuidedStart({ parsedData, dashboardStage, today }) {
+  if (dashboardStage === "starter_sample") return true;
+  if (dashboardStage === "established") return false;
+  const first = (parsedData ?? []).reduce(
+    (earliest, entry) =>
+      !isRememberedBest(entry) && (!earliest || entry.date < earliest)
+        ? entry.date
+        : earliest,
+    null,
+  );
+  return !first || getDaysBetweenYmd(first, today) < GUIDED_DAYS;
+}
 
 /** "bench press", for the middle of a sentence. */
 export function liftInSentence(liftType) {
@@ -193,41 +210,6 @@ export function getBigFourRanks({
       rating,
       level: rating ? LEVELS.indexOf(rating) + 1 : null,
     };
-  });
-}
-
-/**
- * What today's session earned on the big four, lifts in the order they stand
- * in getBigFourRanks. `isFirst` is the lift's first ever session, `rankedUp` a
- * higher rank than the one held this morning.
- */
-export function getGuidedEarnings({ parsedData, today, ...options }) {
-  const entries = parsedData ?? [];
-  const before = getBigFourRanks({
-    parsedData: entries.filter(({ date }) => date < today),
-    ...options,
-  });
-  const now = getBigFourRanks({ parsedData: entries, ...options });
-  const todays = getBigFourRanks({
-    parsedData: entries.filter(({ date }) => date === today),
-    ...options,
-  });
-  return now.flatMap((rank, i) => {
-    if (!todays[i].best) return [];
-    const isFirst = !entries.some(
-      (entry) =>
-        entry.liftType === rank.liftType &&
-        entry.date < today &&
-        !isRememberedBest(entry),
-    );
-    return [
-      {
-        ...rank,
-        best: todays[i].best,
-        isFirst,
-        rankedUp: Boolean(rank.rating && rank.rating !== before[i].rating),
-      },
-    ];
   });
 }
 

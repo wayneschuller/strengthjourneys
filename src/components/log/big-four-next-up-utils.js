@@ -322,6 +322,12 @@ function getCadenceDays(recent) {
   return gaps.length % 2 ? gaps[mid] : (gaps[mid - 1] + gaps[mid]) / 2;
 }
 
+/** "3 sets of 5 at 100lb", for an athlete still learning the shorthand. */
+export function describeWorkSets({ sets, reps, weight }, unit) {
+  const load = weight ? `at ${weight}${unit}` : "with the empty bar";
+  return `${sets > 1 ? `${sets} sets` : "1 set"} of ${reps} ${load}`;
+}
+
 /**
  * "5@152.5kg", the app's usual shorthand for a set, or "3×5@60kg" when the
  * set carries a count of work sets.
@@ -336,7 +342,8 @@ export function formatNextUpSet(set, unit) {
  * A new athlete's next step on one lift, or null before its first session.
  * Linear progression: once every work set of five is done, a little more
  * weight (deadlift by two steps, as programs do early on). Until then, or
- * after two weeks away, the same weight again.
+ * after two weeks away, the same weight again. `reason` says which it was:
+ * "up", "repeat", "break", or "fives" after a session of shorter sets.
  */
 export function getNoviceStep({
   parsedData,
@@ -361,23 +368,6 @@ export function getNoviceStep({
   const sets = NOVICE_WORK_SETS[liftType] ?? NOVICE_DEFAULT_WORK_SETS;
   const next = (weight) => ({ sets, reps: NOVICE_REPS, weight });
 
-  const work = getLastFiveRepWork(past, liftType, lastDate, isMetric);
-  if (work) {
-    const isReady =
-      work.sets >= sets &&
-      getDaysBetweenYmd(lastDate, referenceDate) <= NOVICE_REPEAT_AFTER_DAYS;
-    const step = liftType === "Deadlift" ? minIncrement * 2 : minIncrement;
-    return {
-      last: work,
-      next: next(
-        isReady
-          ? Math.round((work.weight + step) / minIncrement) * minIncrement
-          : work.weight,
-      ),
-    };
-  }
-
-  // Only short sets, such as a triple: a weight that leaves room for fives.
   let last = null;
   let max = 0;
   for (const entry of past) {
@@ -391,9 +381,25 @@ export function getNoviceStep({
       };
     }
   }
-  const weight =
+  const fromShortSets =
     Math.floor((max * FIVES_FROM_SHORT_SETS) / minIncrement) * minIncrement;
-  return { last, next: weight > 0 ? next(weight) : null };
+
+  // The heaviest five may only be a warmup for a triple, and then the triple
+  // says more: a weight that leaves room for fives.
+  const work = getLastFiveRepWork(past, liftType, lastDate, isMetric);
+  if (!work || work.weight < fromShortSets) {
+    if (fromShortSets <= 0) return { last, next: null, reason: null };
+    return { last, next: next(fromShortSets), reason: "fives" };
+  }
+  if (getDaysBetweenYmd(lastDate, referenceDate) > NOVICE_REPEAT_AFTER_DAYS) {
+    return { last: work, next: next(work.weight), reason: "break" };
+  }
+  if (work.sets < sets) {
+    return { last: work, next: next(work.weight), reason: "repeat" };
+  }
+  const step = liftType === "Deadlift" ? minIncrement * 2 : minIncrement;
+  const up = Math.round((work.weight + step) / minIncrement) * minIncrement;
+  return { last: work, next: next(up), reason: "up" };
 }
 
 /**
@@ -465,6 +471,7 @@ function getNovicePlan({
       workSets: sets,
       lastTopSet: step?.last ?? null,
       nextTopSet: step?.next ?? null,
+      stepReason: step?.reason ?? null,
       // First time under this bar: the same target the lift block builds its
       // warmups toward, or null to start from the empty bar.
       firstTimeTarget: lastDate

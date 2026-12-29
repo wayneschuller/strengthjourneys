@@ -4,7 +4,6 @@
  * (the Big Four first), tonnage and strength tiers.
  */
 import { useMemo, useState, useEffect, useRef } from "react";
-import { BigFourRanksCard } from "@/components/home-dashboard/guided-start-cards";
 import { MonthInIronHelp } from "@/components/home-dashboard/month-in-iron-help";
 import Link from "next/link";
 import { motion, useInView } from "motion/react";
@@ -392,10 +391,6 @@ export function TheMonthInIronCard({
       ),
     [boundaries, monthCopyLines],
   );
-
-  if (dataMaturityStage !== "mature") {
-    return <BigFourRanksCard dataSource={dataSource} />;
-  }
 
   return (
     <Card ref={cardRef} className="flex h-full flex-1 flex-col rounded-2xl">

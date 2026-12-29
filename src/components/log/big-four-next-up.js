@@ -710,7 +710,8 @@ function NoviceCompact({ plan, onStart, getHref, disabled }) {
 function SetsExplained() {
   return (
     <p className="text-muted-foreground text-xs leading-relaxed">
-      In your log, 3×5 means 3 sets of 5 reps. Rest a few minutes between them.
+      In your log, 3×5 means 3 sets of 5 reps. A few minutes of rest between
+      them helps.
     </p>
   );
 }
@@ -731,7 +732,7 @@ function getNoviceCopy(plan) {
       : ["strict press", "bench press"];
   return {
     ...copy,
-    footer: `Next time, the ${to} takes the place of the ${from}.`,
+    footer: `Next time, the ${to} could take the place of the ${from}.`,
   };
 }
 
@@ -864,7 +865,7 @@ function getTargetLine(lift, { tentative = false } = {}) {
   if (lift.firstTimeTarget) {
     return lift.firstTimeTarget.weight
       ? `Work up to ${formatNextUpSet(lift.firstTimeTarget, lift.unit)}?`
-      : "Start with the empty bar";
+      : "Maybe start with the empty bar?";
   }
   if (lift.workSets && !lift.lastTopSet) {
     const sets = lift.workSets > 1 ? `${lift.workSets}×` : "";
@@ -881,7 +882,7 @@ export function isFindingWeight(lift) {
 }
 
 export function getNoviceTarget(lift) {
-  if (isFindingWeight(lift)) return "Start with the empty bar";
+  if (isFindingWeight(lift)) return "Maybe start with the empty bar";
   const work = lift.nextTopSet ?? lift.firstTimeTarget;
   return work
     ? describeWorkSets(work, lift.unit)
@@ -891,10 +892,10 @@ export function getNoviceTarget(lift) {
 // Under a novice target: where the number came from.
 export function getNoviceContextLine(lift) {
   if (isFindingWeight(lift)) {
-    return "Add a little each set of 5 until it slows down. That's your weight.";
+    return "You could add a little each set of 5. Where it slows down is a good weight to settle on.";
   }
   if (lift.rememberedBest) {
-    return `From your best of ${lift.rememberedBest.weight}${lift.unit} for ${lift.rememberedBest.reps}. Warmups start from the empty bar.`;
+    return `From your best of ${lift.rememberedBest.weight}${lift.unit} for ${lift.rememberedBest.reps}. The empty bar is a good warmup.`;
   }
   if (lift.firstTimeTarget) {
     // They may not know the lift by name yet.
@@ -906,7 +907,7 @@ export function getNoviceContextLine(lift) {
     return `Up ${Math.round((nextTopSet.weight - lastTopSet.weight) * 10) / 10}${unit}. Every set of five was there last time.`;
   }
   if (stepReason === "repeat") {
-    return `Same weight, this time for all ${workSets} sets.`;
+    return `Same weight, maybe for all ${workSets} sets this time.`;
   }
   if (stepReason === "fives") {
     const last = `Last time ${lastTopSet.weight}${unit} for ${lastTopSet.reps}.`;

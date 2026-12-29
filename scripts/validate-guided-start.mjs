@@ -230,7 +230,7 @@ assert.match(squat().says, /empty bar/);
 assert.deepEqual(squat([5, 45]).offers, ["5@55", "5@50", "5@45"]);
 // Two empty-bar sets are a warmup, three are the work.
 assert.equal(squat([5, 45], [5, 45]).offers[0], "5@55");
-assert.match(squat([5, 45], [5, 45], [5, 45]).says, /done/);
+assert.match(squat([5, 45], [5, 45], [5, 45]).says, /could be it/);
 // Staying at a weight says it was found, and so does a set that fell short.
 const ramp = [
   [5, 45],
@@ -238,10 +238,10 @@ const ramp = [
   [5, 85],
 ];
 assert.equal(squat(...ramp).offers[0], "5@95");
-assert.match(squat(...ramp, [5, 85]).says, /^85lb is .* 1 more set of 5/);
+assert.match(squat(...ramp, [5, 85]).says, /^85lb looks .* 1 more set of 5/);
 assert.equal(squat(...ramp, [5, 85]).offers[0], "5@85");
-assert.match(squat(...ramp, [5, 85], [5, 85]).says, /done/);
-assert.match(squat(...ramp, [3, 95]).says, /^85lb is .* 2 more sets of 5/);
+assert.match(squat(...ramp, [5, 85], [5, 85]).says, /could be it/);
+assert.match(squat(...ramp, [3, 95]).says, /^85lb looks .* 2 more sets of 5/);
 assert.equal(squat([3, 95]).offers[0], "5@85");
 // The deadlift climbs faster and needs one work set.
 assert.equal(onTheLog("Deadlift", [[5, 45]]).offers[0], "5@65");
@@ -250,7 +250,7 @@ assert.match(
     [5, 135],
     [3, 155],
   ]).says,
-  /done/,
+  /could be it/,
 );
 // A regular trying a new lift keeps the suggestions they had.
 assert.doesNotMatch(

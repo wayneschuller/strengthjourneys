@@ -425,27 +425,27 @@ export function getFindWeightStep({
         repeat(isDeadlift ? "one more here" : "slowed down, stay here"),
       ],
       coaching: copy(
-        "If the bar moved fast, add a little for the next set of 5.",
+        "If the bar moved fast, you could add a little for the next set of 5.",
         isDeadlift
-          ? "When it slows down, stop there. That's your starting weight."
-          : "When it slows down, stay there for 2 more sets of 5. That's your starting weight.",
+          ? "Where it slows down is a good starting weight, and a good place to stop."
+          : "Where it slows down is a good starting weight. Maybe 2 more sets of 5 there.",
       ),
     };
   }
   if (remaining) {
     return {
-      buttons: [repeat("your starting weight"), smallJump],
+      buttons: [repeat("stay here"), smallJump],
       coaching: copy(
-        `${weight}${unitType} is your starting weight. ${remaining} more ${remaining === 1 ? "set" : "sets"} of 5 there.`,
-        "Rest a few minutes between sets.",
+        `${weight}${unitType} looks like a good starting weight. Maybe ${remaining} more ${remaining === 1 ? "set" : "sets"} of 5 there.`,
+        "A few minutes of rest between sets helps.",
       ),
     };
   }
   return {
     buttons: [repeat("one more here"), smallJump],
     coaching: copy(
-      `That's ${liftType} done. ${weight}${unitType} is your starting weight.`,
-      "Next time you add a little more.",
+      `That could be it for ${liftType} today. ${weight}${unitType} is a good starting weight.`,
+      "Next time you could add a little more.",
     ),
   };
 }
@@ -471,8 +471,8 @@ export function getInSessionCoachingCopy({
       return {
         eyebrow: "First lift",
         title: `First time logging ${liftType}?`,
-        body: "Start with the empty bar. Add a little each set of 5 until it slows down.",
-        effortCue: "That's your starting weight.",
+        body: "The empty bar is a good place to start. You could add a little each set of 5.",
+        effortCue: "Where it slows down is a good starting weight.",
       };
     }
     return earlyStage

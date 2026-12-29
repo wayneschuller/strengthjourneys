@@ -94,7 +94,8 @@ import {
 } from "@/lib/ai/review-prompts";
 import { SessionCommentary } from "@/components/session-commentary";
 import { pickVariant } from "@/lib/copy-variants";
-import { describeGuidedPlan } from "@/lib/guided-start";
+import { describeGuidedPlan, liftInSentence } from "@/lib/guided-start";
+import { cn } from "@/lib/utils";
 import { isRememberedBest } from "@/lib/remembered-bests";
 import { formatTonnage } from "@/lib/format-utils";
 
@@ -1216,13 +1217,16 @@ function EarlyWeekCard({
       : "The First Week";
   const subtitle = isDoneToday
     ? stillToDo.length
-      ? `Good start. ${stillToDo.length === 1 ? "One more lift" : `${stillToDo.length} more lifts`} to go.`
+      ? `Good start. The ${liftInSentence(stillToDo[0].liftType)} could be next.`
       : "Logged. Nice work."
     : guidedPlan
-      ? "Tap a lift to start it in your log."
+      ? "An idea for today. Tap a lift to start it in your log."
       : dataMaturityStage === "no_sessions"
         ? "Your weekly summary will appear once you log a session."
         : "Building your first week of data.";
+
+  // The long game joins at two sessions (see HomeDashboard).
+  const isAlone = guidedPlan && sessionCount < 2;
 
   if (guidedPlan && sessionCount === 0) {
     return (
@@ -1261,26 +1265,45 @@ function EarlyWeekCard({
             className="mt-4"
           />
         )}
-        {isDoneToday ? (
-          <GuidedSessionDone
-            today={today}
-            dashboardStage={dashboardStage}
-            stillToDo={stillToDo}
-            getHref={getStartLiftHref}
-          />
-        ) : (
-          <div className="w-full">
-            <StartLiftPrompt
-              showIntro={!guidedPlan}
-              showLiftCoaching={
-                !guidedPlan && dashboardStage === "starter_sample"
-              }
-              nextLiftPlan={dataSource === "sheet" ? nextLiftPlan : null}
-              isGuided={Boolean(guidedPlan)}
+        {/* With the page to itself, the explanation sits beside the session. */}
+        <div
+          className={cn(
+            "grid w-full gap-8",
+            isAlone && "lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-12",
+          )}
+        >
+          {isDoneToday ? (
+            <GuidedSessionDone
+              today={today}
+              dashboardStage={dashboardStage}
+              stillToDo={stillToDo}
+              getHref={getStartLiftHref}
             />
-          </div>
-        )}
-        {guidedPlan && <GuidedStartBasics />}
+          ) : (
+            <div className="w-full">
+              <StartLiftPrompt
+                showIntro={!guidedPlan}
+                showLiftCoaching={
+                  !guidedPlan && dashboardStage === "starter_sample"
+                }
+                nextLiftPlan={dataSource === "sheet" ? nextLiftPlan : null}
+                isGuided={Boolean(guidedPlan)}
+              />
+            </div>
+          )}
+          {guidedPlan && (
+            <div className={cn("space-y-6", !isAlone && "border-t pt-6")}>
+              <GuidedStartBasics className="" />
+              {/* The long game card carries this offer once it is here. */}
+              {isAlone && (
+                <LongGameImportNudge
+                  dashboardStage={dashboardStage}
+                  sessionCount={sessionCount}
+                />
+              )}
+            </div>
+          )}
+        </div>
         {/* Setup usually says this first; not when a preview was saved. */}
         <AiIntroNotice className="mt-4" />
       </CardContent>

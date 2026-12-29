@@ -143,9 +143,10 @@ export function HomeDashboard() {
       }),
     [parsedData, dashboardStage],
   );
-  // Until something is logged there is one thing to do, and one card.
-  const isBeforeFirstSession =
-    hasDataLoaded && dataSource === "sheet" && sessionCount === 0;
+  // One session is not a long game yet, so the guided session has the page to
+  // itself until there are two.
+  const isSessionAlone =
+    hasDataLoaded && dataSource === "sheet" && isGuided && sessionCount < 2;
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (authStatus !== "authenticated") return;
@@ -241,7 +242,7 @@ export function HomeDashboard() {
   return (
     <DashboardLayout
       hasMonth={!hasDataLoaded || !isGuided}
-      hasLongGame={!isBeforeFirstSession}
+      hasLongGame={!isSessionAlone}
       greeting={
         session?.user?.name || hasDataLoaded ? (
           <DashboardGreeting
@@ -287,7 +288,7 @@ export function HomeDashboard() {
               />
             </div>
           )}
-          {!isBeforeFirstSession && (
+          {!isSessionAlone && (
             <div id="the-long-game" className="h-full scroll-mt-24">
               <TheLongGameCard
                 dashboardStage={dashboardStage}

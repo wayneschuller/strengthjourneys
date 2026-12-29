@@ -222,15 +222,15 @@ export function describeGuidedPlan(plan) {
   let note;
   if (phase === "first") {
     note = newLift
-      ? `Start with the ${names[0]} you know, then meet the ${liftInSentence(newLift)}.`
-      : `Two lifts to begin: the ${names[0]} and the ${names[1]}. Start light and add a little while it moves well.`;
+      ? `You could start with the ${names[0]} you know, then meet the ${liftInSentence(newLift)}.`
+      : `Two good lifts to begin with: the ${names[0]} and the ${names[1]}.`;
   } else if (phase === "building") {
     note =
       names.length > 1
-        ? `The ${liftInSentence(newLift)} joins in today. Everything else picks up where you left it.`
+        ? `The ${liftInSentence(newLift)} could join in today. Everything else picks up where you left it.`
         : `The ${liftInSentence(newLift)} gets the day to itself.`;
   } else {
-    note = "In this order, each building on last time.";
+    note = "This order works well, each lift building on last time.";
   }
   if (restingLifts.length) {
     const resting = restingLifts.map((lift) => `the ${liftInSentence(lift)}`);
@@ -243,7 +243,7 @@ export function describeGuidedPlan(plan) {
   }
 
   const footer = nextNewLift
-    ? `Next time, the ${liftInSentence(nextNewLift)} joins in.`
+    ? `Next time, the ${liftInSentence(nextNewLift)} could join in.`
     : phase === "building"
       ? "That makes all four of the big lifts."
       : null;

@@ -32,6 +32,7 @@ import { describeGuidedPlan, liftInSentence } from "@/lib/guided-start";
 import { BIG_FOUR_LIFT_TYPES, getCuratedLift } from "@/lib/lifts/lift-registry";
 import { getSuggestedNextSession } from "@/lib/next-session";
 import { getDisplayWeight } from "@/lib/processing-utils";
+import { cn } from "@/lib/utils";
 import { isRememberedBest } from "@/lib/remembered-bests";
 
 /**
@@ -66,7 +67,8 @@ export function GuidedSessionDone({
     referenceDate: shiftYmd(today, Math.max(2, rhythm.days)),
     dashboardStage,
   });
-  const nextDay = rhythm.days > 1 ? rhythm.label : "After a Rest Day";
+  const nextDay =
+    rhythm.days > 1 ? `Maybe ${rhythm.label}` : "After a Rest Day";
 
   return (
     <div className="w-full space-y-8" data-copy-exclude>
@@ -108,7 +110,7 @@ export function GuidedSessionDone({
             </h3>
             {next.newLift && (
               <p className="text-muted-foreground text-sm">
-                The {liftInSentence(next.newLift)} joins in.
+                The {liftInSentence(next.newLift)} could join in.
               </p>
             )}
           </div>
@@ -155,27 +157,27 @@ function getTopWork(parsedData, date, isMetric) {
 }
 
 /** The program in three lines, for someone who has never followed one. */
-export function GuidedStartBasics() {
+export function GuidedStartBasics({ className = "border-t pt-6" }) {
   const { isMetric } = useAthleteBio();
   const [step, deadliftStep] = isMetric ? ["2.5kg", "5kg"] : ["5lb", "10lb"];
   const rules = [
     [
-      "Squat every session.",
-      "The weights are light enough to recover from in a day or two, and practice is what makes them climb.",
+      "Squatting every session works well.",
+      "The weights are light enough to recover from in a day or two, and the practice helps them climb.",
     ],
     [
-      "Press every session too.",
-      "Bench press one day, strict press the next, once you have learned both.",
+      "A press each time fits too.",
+      "Maybe bench press one day and strict press the next, once you have tried both.",
     ],
     [
-      "Add a little each time.",
-      `Get every rep and it goes up ${step} (${deadliftStep} on the deadlift). Miss a few and you try the same weight again.`,
+      "Small steps add up.",
+      `If every rep was there, you could try ${step} more next time (${deadliftStep} on the deadlift). If not, the same weight is worth another go.`,
     ],
   ];
 
   return (
     <section
-      className="w-full space-y-3 border-t pt-6 text-sm leading-relaxed"
+      className={cn("w-full space-y-3 text-sm leading-relaxed", className)}
       data-copy-exclude
     >
       <h3 className="text-lg font-semibold">How It Works</h3>
@@ -200,14 +202,17 @@ export function FirstSessionCard({ plan, getHref, importNudge }) {
   const { isMetric } = useAthleteBio();
   const { title, note, footer } = describeGuidedPlan(plan);
   const steps = [
-    ["Start With the Empty Bar", "Do 5 reps and get used to the movement."],
     [
-      "Add a Little Each Set",
-      "Another 5 reps each time, while the bar still moves fast.",
+      "The Empty Bar First",
+      "Five easy reps are a good way to get used to the movement.",
     ],
     [
-      "Stop When It Slows Down",
-      `That\u2019s your weight. Do 3 sets of 5 there, and next time add ${isMetric ? "2.5kg" : "5lb"}.`,
+      "A Little More Each Set",
+      "While the bar still moves fast, you could add some for the next 5.",
+    ],
+    [
+      "Settle Where It Slows Down",
+      `That\u2019s a good starting weight. Maybe 3 sets of 5 there, then ${isMetric ? "2.5kg" : "5lb"} more next time.`,
     ],
   ];
 
@@ -265,7 +270,7 @@ export function FirstSessionCard({ plan, getHref, importNudge }) {
         </ol>
         {plan.lifts.some(isFindingWeight) ? (
           <section className="space-y-4">
-            <h3 className="text-lg font-semibold">How to Find Your Weight</h3>
+            <h3 className="text-lg font-semibold">Finding Your Weight</h3>
             <ol className="grid gap-4 md:grid-cols-3 md:gap-6">
               {steps.map(([heading, body], index) => (
                 <li key={heading} className="flex gap-3">

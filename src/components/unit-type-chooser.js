@@ -120,6 +120,7 @@ export function UnitChooser({ isMetric, onSwitchChange }) {
         <TooltipTrigger asChild>
           <Button
             ref={buttonRef}
+            type="button"
             variant="outline"
             size="icon"
             aria-label={`Switch app units to ${nextUnit}`}

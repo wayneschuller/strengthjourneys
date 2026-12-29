@@ -312,38 +312,52 @@ function CuratedLiftGuideMain({ page, relatedArticles, variations }) {
   // anonymous visitor sees it working, and the layout never jumps on load.
   const showAnalysis = page.bigFour || hasLiftData;
 
-  const sections = [
-    showAnalysis && {
-      href: "#progress-history",
-      prefix: navLiftLabel,
-      label: "Progress",
-    },
-    showAnalysis && { href: "#progress-chart", label: "Charts" },
-    showAnalysis &&
-      strengthLevelsPath && {
-        href: "#strength-standards",
-        prefix: navLiftLabel,
-        label: "Standards",
-      },
-    showAnalysis &&
-      page.bigFour && {
-        href: "#strength-circles",
-        prefix: navLiftLabel,
-        label: "Percentiles",
-      },
-    showAnalysis && {
-      href: "#strength-potential",
-      prefix: navLiftLabel,
-      label: "Potential",
-    },
-    showAnalysis && {
-      href: "#recent-sessions",
-      prefix: navLiftLabel,
-      label: "Sessions",
-    },
+  // While a lift is still new to them, the videos and technique come first.
+  const lifterFirst = useMemo(
+    () =>
+      isOwnData(dataSource) &&
+      getLiftSessions(parsedData, liftType).length >=
+        SESSIONS_TO_LEAD_WITH_DATA,
+    [parsedData, dataSource, liftType],
+  );
+
+  // The links follow the page: each group in the order its sections appear, and
+  // the groups in whichever order the page puts them.
+  const analysisLinks = showAnalysis
+    ? [
+        {
+          href: "#progress-history",
+          prefix: navLiftLabel,
+          label: "Progress",
+        },
+        { href: "#recent-sessions", prefix: navLiftLabel, label: "Sessions" },
+        { href: "#progress-chart", label: "Charts" },
+        strengthLevelsPath && {
+          href: "#strength-standards",
+          prefix: navLiftLabel,
+          label: "Standards",
+        },
+        page.bigFour && {
+          href: "#strength-circles",
+          prefix: navLiftLabel,
+          label: "Percentiles",
+        },
+        {
+          href: "#strength-potential",
+          prefix: navLiftLabel,
+          label: "Potential",
+        },
+        { href: "#lift-prs", label: "Rep PRs" },
+      ]
+    : [];
+  const editorialLinks = [
     coaching && { href: "#technique", label: "Technique" },
     videos.length > 0 && { href: "#video-guides", label: "Videos" },
-    showAnalysis && { href: "#lift-prs", label: "Rep PRs" },
+  ];
+  const sections = [
+    ...(lifterFirst
+      ? [...analysisLinks, ...editorialLinks]
+      : [...editorialLinks, ...analysisLinks]),
     faqItems.length > 0 && { href: "#lift-faq", label: "FAQ" },
     variations && { href: "#variations", label: "Variations" },
     relatedArticles?.length > 0 && {
@@ -407,15 +421,6 @@ function CuratedLiftGuideMain({ page, relatedArticles, variations }) {
       )}
     </>
   ) : null;
-
-  // While a lift is still new to them, the videos and technique come first.
-  const lifterFirst = useMemo(
-    () =>
-      isOwnData(dataSource) &&
-      getLiftSessions(parsedData, liftType).length >=
-        SESSIONS_TO_LEAD_WITH_DATA,
-    [parsedData, dataSource, liftType],
-  );
 
   return (
     <PageContainer>
@@ -779,9 +784,13 @@ function BackToLiftExplorer() {
 // Let wrapped rows scroll away on phones so they leave room for the charts.
 function LiftSectionNav({ liftType, sections }) {
   const [active, setActive] = useState(null);
+  // Several cards render nothing until they have something to say. A link to an
+  // empty section goes nowhere, so it waits until the section has a height.
+  // Kept as a string so an unchanged answer doesn't render again.
+  const [emptyHrefs, setEmptyHrefs] = useState("");
   useEffect(() => {
-    // The editorial sections move above the charts for visitors. Use actual
-    // positions, and honour the chosen link when two cards share a row.
+    // Use actual positions, and honour the chosen link when two cards share a
+    // row.
     const targets = sections.map(({ href }) => ({
       href,
       node: document.getElementById(href.slice(1)),
@@ -801,22 +810,34 @@ function LiftSectionNav({ liftType, sections }) {
         current = href;
       }
       setActive(current);
+      setEmptyHrefs(
+        targets
+          .filter(({ node }) => !node?.offsetHeight)
+          .map(({ href }) => href)
+          .join(" "),
+      );
     }
     function schedule() {
       if (frame == null) frame = requestAnimationFrame(update);
     }
     schedule();
+    // Cards fill in and empty out as the lifter's data arrives.
+    const observer = new ResizeObserver(schedule);
+    for (const { node } of targets) if (node) observer.observe(node);
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
     window.addEventListener("hashchange", schedule);
     return () => {
       cancelAnimationFrame(frame);
+      observer.disconnect();
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
       window.removeEventListener("hashchange", schedule);
     };
   }, [sections]);
   if (sections.length < 2) return null;
+  const empty = new Set(emptyHrefs.split(" "));
+  const shown = sections.filter(({ href }) => !empty.has(href));
 
   return (
     <nav
@@ -824,7 +845,7 @@ function LiftSectionNav({ liftType, sections }) {
       className="border-border/40 bg-background/90 top-0 z-20 -mx-4 border-y px-4 py-2.5 backdrop-blur-sm sm:sticky sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"
     >
       <div className="text-muted-foreground flex [scrollbar-width:none] flex-wrap justify-center gap-1 text-sm whitespace-nowrap sm:flex-nowrap sm:justify-start sm:gap-x-4 sm:overflow-x-auto [&::-webkit-scrollbar]:hidden">
-        {sections.map((section) => (
+        {shown.map((section) => (
           <Link
             key={section.href}
             href={section.href}

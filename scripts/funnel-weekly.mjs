@@ -30,7 +30,12 @@ const TOKEN = process.env.KV_REST_API_READ_ONLY_TOKEN;
 const args = process.argv.slice(2);
 const weeksArg = Number(args[args.indexOf("--weeks") + 1]);
 const WEEKS = args.includes("--weeks") && weeksArg > 0 ? weeksArg : 12;
-const OWNER_PATTERN = /schuller/;
+// Test accounts stay in .env (comma separated), since this repo is public.
+const TEST_ACCOUNTS = (process.env.SJ_TEST_ACCOUNTS ?? "")
+  .split(",")
+  .map((name) => name.trim())
+  .filter(Boolean);
+const OWNER_PATTERN = new RegExp(["schuller", ...TEST_ACCOUNTS].join("|"));
 
 async function call(command) {
   const response = await fetch(URL_, {

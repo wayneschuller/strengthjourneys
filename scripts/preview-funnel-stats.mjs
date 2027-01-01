@@ -27,7 +27,12 @@ const useDev = args.includes("--dev");
 const since = args[args.indexOf("--since") + 1]?.match(/^\d{4}-\d{2}-\d{2}$/)
   ? args[args.indexOf("--since") + 1]
   : "2000-01-01";
-const OWNER_PATTERN = /schuller/;
+// Test accounts stay in .env (comma separated), since this repo is public.
+const TEST_ACCOUNTS = (process.env.SJ_TEST_ACCOUNTS ?? "")
+  .split(",")
+  .map((name) => name.trim())
+  .filter(Boolean);
+const OWNER_PATTERN = new RegExp(["schuller", ...TEST_ACCOUNTS].join("|"));
 
 async function call(command) {
   const response = await fetch(URL_, {

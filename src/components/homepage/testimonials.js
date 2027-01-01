@@ -118,6 +118,12 @@ const testimonialData = [
       "I thought I'd accidentally signed up for a free trial of something. The analytics and visualizations are so much better than what you get with Hevy and Strong, even as a paid user.",
   },
   {
+    name: "Ricky",
+    description: "Chasing the 1,000 lb club.",
+    comment:
+      "Googled to see if something like this exists, turns out it did and you made it free! Absolutely perfect.",
+  },
+  {
     name: "Manny",
     description: "Online commenter, 25.",
     comment:
@@ -154,6 +160,12 @@ const testimonialData = [
       "An amazing resource for any level of lifter. The site has a very professional, well-organized look that inspires confidence. I look forward to logging my lifts here for a long time.",
   },
   {
+    name: "Tom",
+    description: "Returning lifter.",
+    comment:
+      "I think you have something special here so I'll gladly champion this site for you!",
+  },
+  {
     name: "Alex P",
     description: "21, guy on Telegram.",
     comment: "This is sick. I love simple clean stuff like this.",
@@ -163,6 +175,11 @@ const testimonialData = [
     description: "Lifter, introduced by a coach.",
     comment:
       "I really liked this site from the start. My coach showed it to us to track our progress and see our milestones. I especially like the 1,000 lb total.",
+  },
+  {
+    name: "Mohamed",
+    description: "Lifter.",
+    comment: "It's a really nice way to visualize your lifts.",
   },
   {
     name: "Jerry S.",

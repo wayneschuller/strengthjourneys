@@ -95,6 +95,7 @@ import { LogRestTimer } from "@/components/log/log-rest-timer";
 import { LogDateNav } from "@/components/log/log-date-nav";
 import { WeighInStrip } from "@/components/log/weigh-in-strip";
 import { SessionNotes } from "@/components/log/session-notes";
+import { LogCoachingCard } from "@/components/ai-assistant/coaching-notices";
 import { MeetDayBanner } from "@/components/log/meet-day-banner";
 import { PreviewLogCta } from "@/components/log/preview-log-cta";
 
@@ -1254,6 +1255,10 @@ export default function LogSessionPage({
                     </AppBannerMessage>
                   </AppBannerContent>
                 </AppBanner>
+              )}
+
+              {isToday && !showSessionBootstrap && !isWriteBlocked && (
+                <LogCoachingCard />
               )}
 
               {/* The session follows a sideways drag and slides between

@@ -8,6 +8,7 @@ import { useRef, useEffect, useState, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { useSession } from "next-auth/react";
+import { CoachingBannerSlot } from "@/components/ai-assistant/coaching-notices";
 import { NavBar } from "@/components/ui-shell/nav-bar";
 import { Footer } from "@/components/ui-shell/footer";
 import { AppBackground } from "@/components/ui-shell/app-background";
@@ -294,7 +295,9 @@ export function Layout({ children }) {
         {router.pathname === "/" && <HomeImportMergeNudge />}
         <SheetConnectionNotice />
         <ThemeRewardUnlockBanner suppress={dataSource === "import"} />
-        <StrengthUnwrappedBanner />
+        <CoachingBannerSlot>
+          <StrengthUnwrappedBanner />
+        </CoachingBannerSlot>
         <SheetSetupDialogLoader />
         <main
           className={cn(

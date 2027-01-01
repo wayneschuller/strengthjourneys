@@ -827,7 +827,6 @@ export function TheWeekInIronCard({
                         unit={unit}
                       />
                     )}
-                    <AiIntroNotice />
                     {hasLiftedToday ? (
                       <NextSessionPrompt
                         referenceDate={boundaries.todayStr}

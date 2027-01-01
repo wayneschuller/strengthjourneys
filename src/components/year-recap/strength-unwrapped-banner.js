@@ -8,6 +8,7 @@ import { ChevronRight, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { APP_BANNER_STRIP_INSET } from "@/components/ui/app-banner";
+import { useIsFindingSheet } from "@/components/ui-shell/sheet-setup-banner";
 import { useUserLiftingData, isOwnData } from "@/hooks/use-userlift-data";
 import {
   computeLifterTypeForYear,
@@ -68,6 +69,7 @@ export function StrengthUnwrappedBanner() {
     null,
     { initializeWithValue: false },
   );
+  const isFindingSheet = useIsFindingSheet();
   const viewedYear = useReadLocalStorage(LOCAL_STORAGE_KEYS.RECAP_VIEWED_YEAR, {
     initializeWithValue: false,
   });
@@ -92,6 +94,7 @@ export function StrengthUnwrappedBanner() {
         (ownData || router.pathname === "/"))) &&
     dataSource !== "loading" &&
     dataSource !== "restoring" &&
+    !isFindingSheet &&
     !(ownData && !parsedData);
 
   const teaser = useMemo(() => {

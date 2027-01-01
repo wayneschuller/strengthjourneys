@@ -19,7 +19,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/router";
 import { useSession } from "next-auth/react";
-import { useLocalStorage } from "usehooks-ts";
+import { useLocalStorage, useReadLocalStorage } from "usehooks-ts";
 import { FileUp, X } from "lucide-react";
 
 import {
@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/app-banner";
 import { Button } from "@/components/ui/button";
 import { GoogleLogo } from "@/components/onboarding/google-sign-in";
+import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { pickVariant } from "@/lib/copy-variants";
 import { LOCAL_STORAGE_KEYS } from "@/lib/localStorage-keys";
 import { GOOGLE_SHEETS_ICON_URL } from "@/lib/sheet/google-sheets-icon";
@@ -115,10 +116,29 @@ export function AllowDriveButton({
   );
 }
 
+/**
+ * True while a signed-in athlete's sheet is still being looked for. Setup does
+ * that by itself after a sign-in (see SheetSetupDialog) until it is dismissed,
+ * and most athletes turn out to have a log, so nothing should tell them to
+ * start one yet. Someone whose saved sheet can't be read is not waiting.
+ */
+export function useIsFindingSheet() {
+  const { dataSource } = useUserLiftingData();
+  const isDismissed = useReadLocalStorage(
+    LOCAL_STORAGE_KEYS.SHEET_SETUP_DISMISSED,
+    { initializeWithValue: false },
+  );
+  const savedSheet = useReadLocalStorage(LOCAL_STORAGE_KEYS.SHEET_INFO, {
+    initializeWithValue: false,
+  });
+  return dataSource === "none" && !isDismissed && !savedSheet?.ssid;
+}
+
 export function SheetSetupBanner() {
   const router = useRouter();
   const { data: session } = useSession();
   const name = useFirstName();
+  const isFindingSheet = useIsFindingSheet();
   const [snoozedUntil, setSnoozedUntil] = useLocalStorage(
     LOCAL_STORAGE_KEYS.SHEET_SETUP_BANNER_SNOOZED_UNTIL,
     0,
@@ -128,7 +148,7 @@ export function SheetSetupBanner() {
   // Read once per mount; the next page load picks up a snooze that ended.
   const [now] = useState(() => Date.now());
 
-  if (Number(snoozedUntil) > now) return null;
+  if (isFindingSheet || Number(snoozedUntil) > now) return null;
 
   const driveMissing = session?.hasDriveAccess === false;
   const seed = router.pathname;

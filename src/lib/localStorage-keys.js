@@ -180,6 +180,9 @@ export const LOCAL_STORAGE_KEYS = {
   TIMER_MUTED: "SJ_timerMuted",
 
   // Analytics flags
+  // UTC month ("2027-01") this browser last clicked a Buy Me a Coffee link, so
+  // repeat clicks count as one browser (lib/coffee-telemetry.js).
+  COFFEE_CLICK_MONTH: "SJ_coffeeClickMonth",
   HOME_DASHBOARD_FIRST_VIEW_TRACKED: "SJ_homeDashboardFirstViewTracked",
   HOME_DASHBOARD_LAST_TRACKED_STAGE: "SJ_homeDashboardLastTrackedStage",
   HOME_DASHBOARD_IMPORT_NUDGE_DISMISSED: "SJ_homeDashboardImportNudgeDismissed",

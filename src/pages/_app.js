@@ -17,6 +17,7 @@ import { useRouter } from "next/router";
 import Script from "next/script";
 import { devLog } from "@/lib/processing-utils";
 import { pageView, captureUtmFromUrl } from "@/lib/analytics/analytics";
+import { listenForCoffeeClicks } from "@/lib/coffee-telemetry";
 import {
   REDDIT_PIXEL_ID,
   isRedditPixelEnabled,
@@ -87,6 +88,8 @@ export default function App({ Component, pageProps, session }) {
     router.events.on("routeChangeComplete", handleRouteChange);
     return () => router.events.off("routeChangeComplete", handleRouteChange);
   }, [router.events]);
+
+  useEffect(() => listenForCoffeeClicks(), []);
 
   return (
     <>

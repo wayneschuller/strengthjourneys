@@ -555,6 +555,7 @@ export function TheMonthInIronCard({
                 <p className="leading-snug">{coffeeNudgeText}</p>
                 <a
                   href="https://buymeacoffee.com/lrhvbjxzqr"
+                  data-coffee-surface={coffeeNudgeSurface}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => gaTrackCoffeeNudgeClick(coffeeNudgeSurface)}

@@ -670,6 +670,7 @@ export function FeedbackWidget({ labels = {} }) {
                   <p className="mt-1">{donationAsk}</p>
                   <a
                     href="https://buymeacoffee.com/lrhvbjxzqr"
+                    data-coffee-surface="feedback"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="mt-2 inline-flex items-center gap-2 rounded-md bg-amber-400 px-3 py-1.5 font-medium text-amber-950 transition-colors hover:bg-amber-500"

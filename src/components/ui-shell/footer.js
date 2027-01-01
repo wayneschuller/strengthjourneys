@@ -96,13 +96,14 @@ const LEGAL = [
   { href: "/terms-of-service.html", label: "Terms of Service" },
 ];
 
-function FooterLink({ href, label, external }) {
+function FooterLink({ href, label, external, coffeeSurface }) {
   if (external) {
     return (
       <a
         href={href}
         target="_blank"
         rel="noreferrer"
+        data-coffee-surface={coffeeSurface}
         className="text-muted-foreground hover:text-foreground text-sm transition-colors"
       >
         {label}
@@ -162,6 +163,7 @@ export function Footer() {
             />
             <FooterLink
               href="https://buymeacoffee.com/lrhvbjxzqr"
+              coffeeSurface="footer"
               label="Buy me a coffee"
               external
             />

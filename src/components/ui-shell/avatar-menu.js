@@ -180,6 +180,7 @@ export function AvatarDropdown() {
             <DropdownMenuItem asChild className={ITEM_CLASS}>
               <a
                 href="https://buymeacoffee.com/lrhvbjxzqr"
+                data-coffee-surface="avatar_menu"
                 target="_blank"
                 rel="noopener noreferrer"
               >

@@ -819,6 +819,7 @@ function ImportDiagnosticsNotice({ diagnostics }) {
             and cardio support sooner.{" "}
             <a
               href="https://buymeacoffee.com/lrhvbjxzqr"
+              data-coffee-surface="import_skipped_sets"
               target="_blank"
               rel="noopener noreferrer"
               onClick={() => gaTrackCoffeeNudgeClick("import_skipped_sets")}

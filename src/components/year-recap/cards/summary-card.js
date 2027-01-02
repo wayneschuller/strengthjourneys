@@ -9,11 +9,11 @@ import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { useAthleteBio } from "@/hooks/use-athlete-biodata";
 import {
   computeLifterTypeForYear,
-  computeMostTrainedLiftForYear,
   computeSessionStatsForYear,
   computeTonnageForYear,
   computeTrainingCalendarForYear,
   findHeaviestLiftForYear,
+  findMostTrainedLift,
   getBarWeight,
 } from "@/lib/year-recap-stats";
 import { getLifetimePRsAchievedInYear } from "@/lib/processing-utils";
@@ -49,7 +49,7 @@ export function SummaryCard({ year, isDemo, isActive = true }) {
       year,
       isMetric ? "kg" : "lb",
     );
-    const { mostTrainedLift } = computeMostTrainedLiftForYear(parsedData, year);
+    const mostTrainedLift = findMostTrainedLift(parsedData, year);
     const calendar = computeTrainingCalendarForYear(parsedData, year, meetDays);
     return {
       sessions,

@@ -12,7 +12,7 @@ import { useIsFindingSheet } from "@/components/ui-shell/sheet-setup-banner";
 import { useUserLiftingData, isOwnData } from "@/hooks/use-userlift-data";
 import {
   computeLifterTypeForYear,
-  computeMostTrainedLiftForYear,
+  findMostTrainedLift,
   computeSessionStatsForYear,
 } from "@/lib/year-recap-stats";
 import { getLifetimePRsAchievedInYear } from "@/lib/processing-utils";
@@ -105,8 +105,7 @@ export function StrengthUnwrappedBanner() {
       sessionCount: sessions.count,
       prCount: getLifetimePRsAchievedInYear(parsedData, seasonYear).length,
       lifterType: computeLifterTypeForYear(parsedData, seasonYear, meetDays),
-      mostTrainedLift: computeMostTrainedLiftForYear(parsedData, seasonYear)
-        .mostTrainedLift,
+      mostTrainedLift: findMostTrainedLift(parsedData, seasonYear),
     };
   }, [shouldShow, ownData, parsedData, seasonYear, meetDays]);
 

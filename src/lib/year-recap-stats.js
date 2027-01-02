@@ -16,7 +16,6 @@ import {
   BIG_FOUR_LIFT_TYPES,
   getDisplayWeight,
   getLifetimePRsAchievedInYear,
-  getLiftVolumeMultiplier,
 } from "@/lib/processing-utils";
 import {
   addDaysFromStr,
@@ -275,66 +274,47 @@ export function computeTonnageForYear(
 }
 
 /**
- * The lift trained most in a year, weighted by each lift's volume multiplier so
- * a deadlift set is not counted as equal work to a curl set.
+ * A year's lifts, the most trained first: by gym days, then by weight moved.
+ *
+ * Days and not sets, because the card prints the numbers it ranks by. Sets with
+ * a hidden bonus for deadlifts, as the favourite badges use, can put a lift on
+ * top that trails in every column a reader can see.
  *
  * @param {Array} parsedData - Parsed lift entries.
  * @param {number|string} year - Calendar year.
- * @returns {{mostTrainedLift: string|null, mostTrainedLiftSets: number,
- *   mostTrainedLiftReps: number, mostTrainedLiftSessions: number, sessionCount: number}}
+ * @param {string} [unit] - "kg" or "lb" for the tonnage.
+ * @returns {Array<{liftType: string, days: number, reps: number, tonnage: number}>}
  */
-export function computeMostTrainedLiftForYear(parsedData, year) {
-  const empty = {
-    mostTrainedLift: null,
-    mostTrainedLiftSets: 0,
-    mostTrainedLiftReps: 0,
-    mostTrainedLiftSessions: 0,
-    sessionCount: 0,
-  };
-  if (!parsedData || !year) return empty;
-  const yearStart = `${year}-01-01`;
-  const yearEnd = `${year}-12-31`;
-  const sessionDates = new Set();
-  const liftTypeSets = {};
-  const liftTypeReps = {};
-  const liftTypeSessionDates = {};
-  parsedData.forEach((entry) => {
-    if (!entry.date) return;
-    if (entry.date < yearStart || entry.date > yearEnd) return;
-    sessionDates.add(entry.date);
-    const lt = entry.liftType;
-    liftTypeSets[lt] = (liftTypeSets[lt] ?? 0) + 1;
-    liftTypeReps[lt] = (liftTypeReps[lt] ?? 0) + (entry.reps ?? 0);
-    if (!liftTypeSessionDates[lt]) liftTypeSessionDates[lt] = new Set();
-    liftTypeSessionDates[lt].add(entry.date);
+export function computeTopLiftsForYear(parsedData, year, unit = "lb") {
+  const lifts = new Map();
+  (parsedData || []).forEach((entry) => {
+    const { date, liftType, reps, weight, unitType } = entry;
+    // Weight may be zero here: a bodyweight pull-up is still a lift trained.
+    if (!(reps >= 1) || !isInYear(entry, year)) return;
+    if (!lifts.has(liftType)) {
+      lifts.set(liftType, { dates: new Set(), reps: 0, tonnage: 0 });
+    }
+    const lift = lifts.get(liftType);
+    lift.dates.add(date);
+    lift.reps += reps;
+    lift.tonnage += convertWeight(weight || 0, unitType, unit) * reps;
   });
-  const sessionCount = sessionDates.size;
-  const mostTrainedEntry =
-    Object.keys(liftTypeSets).length > 0
-      ? Object.entries(liftTypeSets).sort(
-          (a, b) =>
-            b[1] * getLiftVolumeMultiplier(b[0]) -
-            a[1] * getLiftVolumeMultiplier(a[0]),
-        )[0]
-      : null;
-  const mostTrainedLift = mostTrainedEntry ? mostTrainedEntry[0] : null;
-  const mostTrainedLiftSets = mostTrainedLift
-    ? liftTypeSets[mostTrainedLift]
-    : 0;
-  const mostTrainedLiftReps = mostTrainedLift
-    ? liftTypeReps[mostTrainedLift]
-    : 0;
-  const mostTrainedLiftSessions =
-    mostTrainedLift && liftTypeSessionDates[mostTrainedLift]
-      ? liftTypeSessionDates[mostTrainedLift].size
-      : 0;
-  return {
-    mostTrainedLift,
-    mostTrainedLiftSets,
-    mostTrainedLiftReps,
-    mostTrainedLiftSessions,
-    sessionCount,
-  };
+  return Array.from(lifts, ([liftType, { dates, reps, tonnage }]) => ({
+    liftType,
+    days: dates.size,
+    reps,
+    tonnage,
+  })).sort((a, b) => b.days - a.days || b.tonnage - a.tonnage);
+}
+
+/**
+ * The lift trained on the most days of a year.
+ * @param {Array} parsedData - Parsed lift entries.
+ * @param {number|string} year - Calendar year.
+ * @returns {string|null}
+ */
+export function findMostTrainedLift(parsedData, year) {
+  return computeTopLiftsForYear(parsedData, year)[0]?.liftType ?? null;
 }
 
 export const MONTH_NAMES = [
@@ -858,7 +838,7 @@ export function buildRecapSummaryText({
     year,
     isMetric ? "kg" : "lb",
   );
-  const { mostTrainedLift } = computeMostTrainedLiftForYear(parsedData, year);
+  const mostTrainedLift = findMostTrainedLift(parsedData, year);
   const prs = getLifetimePRsAchievedInYear(parsedData, year);
   const lifterType = computeLifterTypeForYear(parsedData, year, meetDays);
 

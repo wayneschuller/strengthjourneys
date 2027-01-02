@@ -49,6 +49,12 @@ const DAYS_PER_MONTH = 365.25 / 12;
 const MIN_THEN_SESSIONS = 4;
 const MIN_CLIMB = 0.1;
 
+// The same for a log that began in the recap year: its first four weeks, once
+// there are a couple of months to look back over.
+const FIRST_MONTH_DAYS = 28;
+const MIN_FIRST_MONTH_SESSIONS = 3;
+const MIN_FIRST_YEAR_SPAN_DAYS = 60;
+
 // The biggest of three days is not much of a claim.
 const MIN_SESSIONS_FOR_BIGGEST_DAY = 5;
 
@@ -568,35 +574,41 @@ export function findHeaviestLiftForYear(parsedData, year) {
 }
 
 /**
- * One lift's heaviest set in its first year beside the heaviest of the recap
- * year, for the Big Four lift that has climbed the most.
+ * Where one lift started beside where it got to in the recap year, for the Big
+ * Four lift that has climbed the most.
  *
- * The first year needs a few sessions of the lift in it, so one light try-out
- * is not taken for where the lifter started.
+ * The start is the lift's first calendar year. A lifter whose whole log began
+ * in the recap year has no earlier one, so theirs is the lift's first four
+ * weeks, against the best since. First-year lifters climb fastest and would
+ * otherwise never see this card.
+ *
+ * Either start needs a few sessions of the lift in it, so one light try-out is
+ * not taken for where the lifter began.
  *
  * @param {Array} parsedData - Parsed lift entries.
  * @param {number|string} year - Calendar year.
- * @returns {{liftType: string, then: Object, now: Object}|null} Two lift
- *   entries, or null when no lift has climbed enough to celebrate.
+ * @returns {{liftType: string, then: Object, now: Object,
+ *   isFirstYear: boolean}|null} `then` and `now` are lift entries. Null when no
+ *   lift has climbed enough to celebrate.
  */
 export function computeThenAndNow(parsedData, year) {
-  if (!parsedData || !year) return null;
+  const sets = (parsedData || []).filter(
+    (entry) => entry.date && isRealSet(entry),
+  );
+  if (sets.length === 0 || !year) return null;
+  const isFirstYear = getFirstDate(sets).slice(0, 4) === String(year);
+
   const climbs = BIG_FOUR_LIFT_TYPES.flatMap((liftType) => {
-    const sets = parsedData.filter(
-      (entry) => entry.liftType === liftType && isRealSet(entry) && entry.date,
-    );
-    if (sets.length === 0) return [];
-    const firstYear = sets
-      .reduce((min, { date }) => (date < min ? date : min), sets[0].date)
-      .slice(0, 4);
-    if (Number(firstYear) >= Number(year)) return [];
+    const liftSets = sets.filter((entry) => entry.liftType === liftType);
+    if (liftSets.length === 0) return [];
+    const { thenSets, nowSets, minSessions } = isFirstYear
+      ? splitFirstYear(liftSets, year)
+      : splitByYear(liftSets, year);
+    const sessions = new Set(thenSets.map(({ date }) => date)).size;
+    if (sessions < minSessions) return [];
 
-    const firstYearSets = sets.filter((entry) => isInYear(entry, firstYear));
-    const sessions = new Set(firstYearSets.map(({ date }) => date)).size;
-    if (sessions < MIN_THEN_SESSIONS) return [];
-
-    const then = findHeaviestSet(firstYearSets);
-    const now = findHeaviestSet(sets.filter((entry) => isInYear(entry, year)));
+    const then = findHeaviestSet(thenSets);
+    const now = findHeaviestSet(nowSets);
     if (!now) return [];
     const thenKg = toKg(then.weight, then.unitType);
     const gainKg = toKg(now.weight, now.unitType) - thenKg;
@@ -608,7 +620,7 @@ export function computeThenAndNow(parsedData, year) {
   const { liftType, then, now } = climbs.reduce((best, climb) =>
     climb.gainKg > best.gainKg ? climb : best,
   );
-  return { liftType, then, now };
+  return { liftType, then, now, isFirstYear };
 }
 
 /**
@@ -909,6 +921,42 @@ function isRealSet({ reps, weight }) {
 
 function isInYear({ date }, year) {
   return Boolean(date) && date.slice(0, 4) === String(year);
+}
+
+function getFirstDate(sets) {
+  return sets.reduce(
+    (min, { date }) => (date < min ? date : min),
+    sets[0].date,
+  );
+}
+
+// A lift picked up during the recap year has no earlier year to compare with.
+function splitByYear(liftSets, year) {
+  const firstYear = getFirstDate(liftSets).slice(0, 4);
+  return {
+    thenSets:
+      Number(firstYear) < Number(year)
+        ? liftSets.filter((entry) => isInYear(entry, firstYear))
+        : [],
+    nowSets: liftSets.filter((entry) => isInYear(entry, year)),
+    minSessions: MIN_THEN_SESSIONS,
+  };
+}
+
+function splitFirstYear(liftSets, year) {
+  const inYear = liftSets.filter((entry) => isInYear(entry, year));
+  const firstDate = getFirstDate(liftSets);
+  const daysIn = ({ date }) => getDaysBetweenYmd(firstDate, date);
+  const isLongEnough = inYear.some(
+    (entry) => daysIn(entry) >= MIN_FIRST_YEAR_SPAN_DAYS,
+  );
+  return {
+    thenSets: isLongEnough
+      ? inYear.filter((entry) => daysIn(entry) < FIRST_MONTH_DAYS)
+      : [],
+    nowSets: inYear.filter((entry) => daysIn(entry) >= FIRST_MONTH_DAYS),
+    minSessions: MIN_FIRST_MONTH_SESSIONS,
+  };
 }
 
 // Ties go to the set with more reps.

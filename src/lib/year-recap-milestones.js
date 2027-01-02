@@ -21,8 +21,8 @@ const BASELINE_DAYS = 28;
 // range the PR cards use.
 const MAX_REPS_FOR_ESTIMATE = 10;
 
-// Enough to fill the card without crowding it.
-const MAX_MILESTONES = 5;
+// Each one explains itself in two lines, so a fifth runs under the watermark.
+const MAX_MILESTONES = 4;
 
 const CLUB_LIFTS = ["Back Squat", "Bench Press", "Deadlift"];
 const CLUBS_LB = [1000, 1200, 1500];

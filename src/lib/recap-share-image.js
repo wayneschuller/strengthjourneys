@@ -62,10 +62,11 @@ export async function captureRecapSlideBlob(slideEl, options = {}) {
   const html2canvas = (await import("html2canvas-pro")).default;
 
   const sourceWidth = slideEl.offsetWidth || targetWidth;
-  const scale = Math.min(
-    MAX_CAPTURE_SCALE,
-    Math.max(1, targetWidth / sourceWidth),
-  );
+  // html2canvas rounds the scaled size down, so a product that floating point
+  // leaves a hair under a whole pixel would lose one. The nudge covers that.
+  const scale =
+    Math.min(MAX_CAPTURE_SCALE, Math.max(1, targetWidth / sourceWidth)) *
+    (1 + 1e-9);
 
   const watermarkEl = appendWatermark(slideEl);
   try {

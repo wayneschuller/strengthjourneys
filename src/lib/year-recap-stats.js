@@ -16,6 +16,7 @@ import {
   BIG_FOUR_LIFT_TYPES,
   getDisplayWeight,
   getLifetimePRsAchievedInYear,
+  getLiftVolumeMultiplier,
 } from "@/lib/processing-utils";
 import {
   addDaysFromStr,
@@ -274,16 +275,17 @@ export function computeTonnageForYear(
 }
 
 /**
- * A year's lifts, the most trained first: by gym days, then by weight moved.
- *
- * Days and not sets, because the card prints the numbers it ranks by. Sets with
- * a hidden bonus for deadlifts, as the favourite badges use, can put a lift on
- * top that trails in every column a reader can see.
+ * A year's lifts, the most trained first. Ranked by effort: sets, with each
+ * lift's volume multiplier, because deadlifts take more out of a lifter and are
+ * done for fewer sets and reps. The favourite badges use the same calibration.
+ * `effort` is returned so a card can draw the order it is showing; the raw days
+ * and reps will not always descend with it.
  *
  * @param {Array} parsedData - Parsed lift entries.
  * @param {number|string} year - Calendar year.
  * @param {string} [unit] - "kg" or "lb" for the tonnage.
- * @returns {Array<{liftType: string, days: number, reps: number, tonnage: number}>}
+ * @returns {Array<{liftType: string, days: number, reps: number, tonnage: number,
+ *   effort: number}>}
  */
 export function computeTopLiftsForYear(parsedData, year, unit = "lb") {
   const lifts = new Map();
@@ -292,23 +294,25 @@ export function computeTopLiftsForYear(parsedData, year, unit = "lb") {
     // Weight may be zero here: a bodyweight pull-up is still a lift trained.
     if (!(reps >= 1) || !isInYear(entry, year)) return;
     if (!lifts.has(liftType)) {
-      lifts.set(liftType, { dates: new Set(), reps: 0, tonnage: 0 });
+      lifts.set(liftType, { dates: new Set(), sets: 0, reps: 0, tonnage: 0 });
     }
     const lift = lifts.get(liftType);
     lift.dates.add(date);
+    lift.sets += 1;
     lift.reps += reps;
     lift.tonnage += convertWeight(weight || 0, unitType, unit) * reps;
   });
-  return Array.from(lifts, ([liftType, { dates, reps, tonnage }]) => ({
+  return Array.from(lifts, ([liftType, { dates, sets, reps, tonnage }]) => ({
     liftType,
     days: dates.size,
     reps,
     tonnage,
-  })).sort((a, b) => b.days - a.days || b.tonnage - a.tonnage);
+    effort: sets * getLiftVolumeMultiplier(liftType),
+  })).sort((a, b) => b.effort - a.effort || b.tonnage - a.tonnage);
 }
 
 /**
- * The lift trained on the most days of a year.
+ * The most trained lift of a year, by the same ranking.
  * @param {Array} parsedData - Parsed lift entries.
  * @param {number|string} year - Calendar year.
  * @returns {string|null}

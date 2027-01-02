@@ -1,7 +1,9 @@
 // Strength Unwrapped card for the lifts that filled the year. It reads at two
 // speeds: the top lift large, for anyone scrolling past, then a ranked table of
 // the top five for anyone who stops. The top lift is always the table's first
-// row, and the bars draw the column the table is ranked by.
+// row. The ranking is by effort, which counts a deadlift set for more, so the
+// bars draw that and not a column: a deadlift can rightly outrank a lift with
+// more days and reps.
 
 import { useMemo } from "react";
 import { motion } from "motion/react";
@@ -106,7 +108,7 @@ export function MostTrainedLiftCard({ year, isActive = true }) {
             delay={0.4}
             className={cn(ROW_GRID, "text-muted-foreground text-xs")}
           >
-            <span className="text-left">Top {lifts.length} lifts</span>
+            <span className="text-left">Top {lifts.length} by effort</span>
             <span className="text-right">Days</span>
             <span className="text-right">Reps</span>
             <span className="text-right whitespace-nowrap">Total {unit}</span>
@@ -115,7 +117,7 @@ export function MostTrainedLiftCard({ year, isActive = true }) {
             <LiftRow
               key={lift.liftType}
               lift={lift}
-              share={lift.days / top.days}
+              share={lift.effort / top.effort}
               isTop={i === 0}
               isActive={isActive}
               delay={0.5 + i * 0.1}
@@ -148,7 +150,7 @@ function LiftRow({ lift, share, isTop, isActive, delay }) {
         >
           {liftType}
         </span>
-        <span className="text-foreground text-right font-bold">{days}</span>
+        <span className="text-muted-foreground text-right">{days}</span>
         <span className="text-muted-foreground text-right">
           {reps.toLocaleString()}
         </span>

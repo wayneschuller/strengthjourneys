@@ -11,6 +11,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
@@ -34,9 +35,11 @@ import {
   Copy,
   Download,
   GalleryHorizontal,
+  LayoutGrid,
   Loader2,
   MoreHorizontal,
   Share2,
+  Square,
   Type,
   X,
 } from "lucide-react";
@@ -57,6 +60,13 @@ const BATCH_SETTLE_MS = 1900;
 // Downloads fired back to back get collapsed or blocked by some browsers.
 const BATCH_DOWNLOAD_GAP_MS = 300;
 
+// Instagram feed posts want a square. A square slide keeps the story's content
+// column and is sized to whatever that column needs, then exported at 1080px,
+// so a tall card comes out slightly smaller instead of cropped. The padding
+// leaves the watermark its own strip at the bottom.
+const SQUARE_PADDING_PX = 40;
+const MIN_SQUARE_SIDE_PX = 420;
+
 function fireConfetti() {
   import("canvas-confetti").then((confetti) => {
     const fn = confetti.default;
@@ -72,8 +82,8 @@ function fireConfetti() {
  * Segments across the top show progress and jump to a card; tapping the right
  * of a card moves on and the left goes back, like a story. Confetti greets the
  * title, any milestones and the lifter type reveal. Sharing covers the active
- * card (native share sheet, clipboard, 1080x1920 PNG), every card at once, and
- * a plain-text summary for text-first places like Reddit or X.
+ * card (native share sheet, clipboard, 1080x1920 PNG), every card at once, either
+ * of those as 1080x1080 squares for feed posts, and a plain-text summary for text-first places like Reddit or X.
  * @param {Object} props
  * @param {number|string} props.year - The recap year to display across all slide cards.
  * @param {boolean} props.isDemo - When true, suppresses confetti and hides sharing in favour of a "Demo mode" label.
@@ -174,7 +184,7 @@ export function YearRecapCarousel({ year, isDemo }) {
   const trackShare = (action) =>
     gaTrackShareCopy("year_recap", {
       page: "/strength-year-in-review",
-      slide: action === "share_all" ? "all" : activeSlideId,
+      slide: action.startsWith("share_all") ? "all" : activeSlideId,
       action,
     });
 
@@ -275,15 +285,18 @@ export function YearRecapCarousel({ year, isDemo }) {
     }
   };
 
-  // --- Every card at once ---
+  // --- Every card at once, and squares ---
   //
-  // A second copy of the deck renders hidden with every card active, so all the
-  // entrances play together and finish together. Once it settles, each card is
-  // captured in turn. On a phone the share sheet then needs a fresh tap: the
+  // A second copy of the cards renders hidden with every card active, so all
+  // the entrances play together and finish together. Once it settles, each card
+  // is captured in turn. Squares go this way even for one card, because the
+  // deck on screen is story shaped. On a phone the share sheet then needs a fresh tap: the
   // captures take longer than a browser keeps a tap's permission alive, so the
   // footer offers "Share all" rather than calling share straight away.
-  const [batch, setBatch] = useState(null); // { status, done, files }
+  const [batch, setBatch] = useState(null); // { status, done, cards, square, files }
   const batchRef = useRef(null);
+  const batchSquare = Boolean(batch?.square);
+  const batchTotal = batch?.cards.length ?? 0;
 
   useEffect(() => {
     if (batch?.status !== "rendering") return;
@@ -296,10 +309,13 @@ export function YearRecapCarousel({ year, isDemo }) {
       const files = [];
       for (let i = 0; i < slides.length; i++) {
         if (cancelled) return;
+        if (batchSquare) fitSlideToSquare(slides[i]);
         const blob = await captureRecapSlideBlob(slides[i]);
+        const order =
+          slides.length > 1 ? `${String(i + 1).padStart(2, "0")}-` : "";
         const name = recapImageFileName(
           year,
-          `${String(i + 1).padStart(2, "0")}-${slides[i].dataset.recapSlide}`,
+          `${order}${slides[i].dataset.recapSlide}${batchSquare ? "-square" : ""}`,
         );
         files.push(new File([blob], name, { type: "image/png" }));
         setBatch((prev) => prev && { ...prev, done: i + 1 });
@@ -309,7 +325,7 @@ export function YearRecapCarousel({ year, isDemo }) {
       const canShareAll =
         canNativeShare && navigator.canShare?.({ files }) === true;
       if (canShareAll) {
-        setBatch({ status: "ready", done: files.length, files });
+        setBatch((prev) => prev && { ...prev, status: "ready", files });
         return;
       }
       for (const file of files) {
@@ -319,20 +335,20 @@ export function YearRecapCarousel({ year, isDemo }) {
         );
       }
       setBatch(null);
-      toast({ title: `Saved ${files.length} images` });
+      toast({ title: savedTitle(files.length) });
     };
 
     run().catch((error) => {
       console.error("Save all error:", error);
       if (!cancelled) {
         setBatch(null);
-        toast({ variant: "destructive", title: "Could not save the cards" });
+        toast({ variant: "destructive", title: "Could not save the images" });
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [batch?.status, year, canNativeShare, toast]);
+  }, [batch?.status, batchSquare, year, canNativeShare, toast]);
 
   const handleShareAllReady = async () => {
     const files = batch?.files;
@@ -353,9 +369,12 @@ export function YearRecapCarousel({ year, isDemo }) {
         );
       }
       setBatch(null);
-      toast({ title: `Saved ${files.length} images` });
+      toast({ title: savedTitle(files.length) });
     }
   };
+
+  const startBatch = (batchCards, square = false) =>
+    setBatch({ status: "rendering", done: 0, cards: batchCards, square });
 
   const runShareAction = (action, handler) => {
     trackShare(action);
@@ -427,7 +446,7 @@ export function YearRecapCarousel({ year, isDemo }) {
           ) : batch ? (
             <BatchStatus
               batch={batch}
-              total={cards.length}
+              total={batchTotal}
               onShare={handleShareAllReady}
               onCancel={() => setBatch(null)}
             />
@@ -461,9 +480,7 @@ export function YearRecapCarousel({ year, isDemo }) {
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem
                     onSelect={() =>
-                      runShareAction("share_all", () =>
-                        setBatch({ status: "rendering", done: 0 }),
-                      )
+                      runShareAction("share_all", () => startBatch(cards))
                     }
                   >
                     <GalleryHorizontal className="mr-2 h-4 w-4" />
@@ -487,6 +504,28 @@ export function YearRecapCarousel({ year, isDemo }) {
                     <Download className="mr-2 h-4 w-4" />
                     Save image (1080&times;1920)
                   </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      runShareAction("share_square", () =>
+                        startBatch([cards[selectedIndex]], true),
+                      )
+                    }
+                  >
+                    <Square className="mr-2 h-4 w-4" />
+                    {canNativeShare ? "Share" : "Save"} as square post
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() =>
+                      runShareAction("share_all_square", () =>
+                        startBatch(cards, true),
+                      )
+                    }
+                  >
+                    <LayoutGrid className="mr-2 h-4 w-4" />
+                    {canNativeShare ? "Share" : "Save"} all as square posts
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem
                     onSelect={() => runShareAction("copy_text", handleCopyText)}
                   >
@@ -509,7 +548,7 @@ export function YearRecapCarousel({ year, isDemo }) {
             className="pointer-events-none fixed top-0 left-0 w-[360px]"
             style={{ visibility: "hidden" }}
           >
-            {cards.map((card) => (
+            {batch.cards.map((card) => (
               <div key={card.id} className="absolute inset-x-0 top-0">
                 <RecapSlide card={card} year={year} isDemo={isDemo} isActive />
               </div>
@@ -535,7 +574,7 @@ function RecapSlide({ card, year, isDemo, isActive, onClick }) {
       className="border-border bg-card relative flex aspect-[9/16] w-full items-center justify-center overflow-hidden rounded-xl border p-6"
     >
       <RecapBackdrop accent={accent} />
-      <div className="relative flex w-full justify-center">
+      <div data-recap-content className="relative flex w-full justify-center">
         <Component
           key={`${id}-${year}`}
           year={year}
@@ -545,6 +584,35 @@ function RecapSlide({ card, year, isDemo, isActive, onClick }) {
       </div>
     </div>
   );
+}
+
+// Reshape a hidden, settled slide into a square that holds all of its content.
+// The content column's width is pinned first, so nothing rewraps.
+function fitSlideToSquare(slideEl) {
+  const content = slideEl.querySelector("[data-recap-content]");
+  if (!content) return;
+  // Buttons are left out of the image, so they should not take up room in it.
+  content.querySelectorAll("[data-html2canvas-ignore]").forEach((el) => {
+    el.style.display = "none";
+  });
+  content.style.width = `${content.offsetWidth}px`;
+  content.style.flexShrink = "0";
+  const needed = content.offsetHeight + SQUARE_PADDING_PX * 2;
+  // Even, so 1080 / side * side does not round down to 1079.
+  const side = Math.max(MIN_SQUARE_SIDE_PX, Math.ceil(needed / 2) * 2);
+  Object.assign(slideEl.style, {
+    aspectRatio: "auto",
+    width: `${side}px`,
+    height: `${side}px`,
+    // Full bleed: a feed post has no page behind it to show through rounded,
+    // transparent corners.
+    borderRadius: "0",
+    border: "none",
+  });
+}
+
+function savedTitle(count) {
+  return count === 1 ? "Image saved" : `Saved ${count} images`;
 }
 
 // Two soft pools of the theme's chart colours in opposite corners. Plain
@@ -576,13 +644,15 @@ function BatchStatus({ batch, total, onShare, onCancel }) {
       <div className="flex items-center gap-1.5">
         <Button size="sm" onClick={onShare}>
           <Share2 className="mr-1.5 h-4 w-4" />
-          Share all {batch.files.length}
+          {batch.files.length === 1
+            ? "Share square post"
+            : `Share all ${batch.files.length}`}
         </Button>
         <Button
           variant="ghost"
           size="icon"
           className="h-9 w-9"
-          aria-label="Cancel sharing all cards"
+          aria-label="Cancel sharing"
           onClick={onCancel}
         >
           <X className="h-4 w-4" />
@@ -593,7 +663,9 @@ function BatchStatus({ batch, total, onShare, onCancel }) {
   return (
     <span className="text-muted-foreground flex items-center gap-2 text-sm">
       <Loader2 className="h-4 w-4 animate-spin" />
-      {batch.done > 0 ? `Preparing ${batch.done} of ${total}` : "Preparing"}
+      {batch.done > 0 && total > 1
+        ? `Preparing ${batch.done} of ${total}`
+        : "Preparing"}
     </span>
   );
 }

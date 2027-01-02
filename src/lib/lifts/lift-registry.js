@@ -35,6 +35,9 @@
  *   homepageDescription   Big four: one line for someone new to the lift.
  *   bodyBenefit           Big four: what the lift gives the body, as an
  *                         invitation. Never a count of time away.
+ *   plainAction           Big four: what was done to the bar, for someone who
+ *                         does not lift. Follows a weight: "405 lb, picked up
+ *                         off the floor".
  *
  *  Links, media and coaching
  *   calculatorUrl   Its 1RM calculator page, when one exists.

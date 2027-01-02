@@ -7,6 +7,7 @@
   "tagline": "The heaviest bar you will ever move.",
   "homepageDescription": "Lifting a barbell from the floor to a standing lockout.",
   "bodyBenefit": "Grip, back and hips learning to pick up something heavy and put it down well. That is the most useful thing strength does, and this is the lift that teaches it.",
+  "plainAction": "picked up off the floor",
   "calculatorUrl": "/calculator/deadlift-1rm-calculator",
   "artwork": {
     "src": "/lifts/default/deadlift.svg",

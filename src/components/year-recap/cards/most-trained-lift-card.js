@@ -9,10 +9,10 @@ import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { computeMostTrainedLiftForYear } from "@/lib/year-recap-stats";
 import { Trophy } from "lucide-react";
 import { LiftArtwork } from "@/components/lift-artwork";
-import { ordinal } from "@/lib/format-utils";
+import { getCuratedLift } from "@/lib/lifts/lift-registry";
 
 /**
- * Recap slide highlighting the lift the user trained most frequently during the given year, with set/rep counts and a session frequency sentence.
+ * Recap slide highlighting the lift the user trained most frequently during the given year, with its total reps, the gym days it appeared on and, for a big lift, what it is.
  * Displays the lift's SVG illustration with a spring animation when active.
  * @param {Object} props
  * @param {number|string} props.year - The recap year to compute the most-trained lift for.
@@ -41,22 +41,19 @@ export function MostTrainedLiftCard({ year, isDemo, isActive = true }) {
 
   const {
     mostTrainedLift: lift,
-    mostTrainedLiftSets: sets,
     mostTrainedLiftReps: reps,
     mostTrainedLiftSessions: sessionsWithLift,
     sessionCount,
   } = stats;
 
+  const plainAction = getCuratedLift(lift)?.plainAction;
+  // Counted, not rounded: "every gym day" has to mean every one of them.
   const sessionsLine =
-    lift &&
-    sessionCount > 0 &&
-    sessionsWithLift > 0 &&
-    (() => {
-      const ratio = sessionCount / sessionsWithLift;
-      if (ratio <= 1.5) return `Every gym session had ${lift}`;
-      const n = Math.round(ratio);
-      return `On average every ${ordinal(n)} gym session had ${lift}`;
-    })();
+    lift && sessionsWithLift > 0
+      ? sessionsWithLift === sessionCount
+        ? "On every single gym day"
+        : `On ${sessionsWithLift.toLocaleString()} of ${sessionCount.toLocaleString()} gym days`
+      : null;
 
   return (
     <div className="flex flex-col items-center justify-center text-center">
@@ -102,14 +99,24 @@ export function MostTrainedLiftCard({ year, isDemo, isActive = true }) {
       >
         {lift ?? "Still to come"}
       </motion.p>
-      {lift && (sets > 0 || reps > 0) && (
+      {plainAction && (
+        <motion.p
+          className="text-muted-foreground mt-1 text-sm"
+          initial={{ opacity: 0 }}
+          animate={isActive ? { opacity: 1 } : { opacity: 0 }}
+          transition={{ delay: isActive ? 0.38 : 0 }}
+        >
+          {plainAction[0].toUpperCase() + plainAction.slice(1)}
+        </motion.p>
+      )}
+      {lift && reps > 0 && (
         <motion.p
           className="text-muted-foreground mt-2 text-sm"
           initial={{ opacity: 0, y: 8 }}
           animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 }}
           transition={{ delay: isActive ? 0.4 : 0 }}
         >
-          {sets.toLocaleString()} sets, {reps.toLocaleString()} reps
+          Lifted {reps.toLocaleString()} times
         </motion.p>
       )}
       {sessionsLine && (
@@ -133,5 +140,3 @@ export function MostTrainedLiftCard({ year, isDemo, isActive = true }) {
     </div>
   );
 }
-
-// --- Supporting functions ---

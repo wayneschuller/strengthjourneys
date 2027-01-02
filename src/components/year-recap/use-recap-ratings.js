@@ -15,11 +15,11 @@ import {
 import { bodyweightAt } from "@/lib/bodyweight";
 import { formatDateToYmdLocal, getDaysBetweenYmd } from "@/lib/date-utils";
 import { LIFT_TYPE_TO_PERCENTILE_KEY } from "@/lib/strength-circles/strength-score";
-import {
-  getLiftPercentiles,
-  pickBestUniverse,
-} from "@/lib/strength-circles/universe-percentiles";
+import { getLiftPercentiles } from "@/lib/strength-circles/universe-percentiles";
 import { toKg, unitTypeFor } from "@/lib/weight-units";
+
+// Only worth quoting when it flatters.
+const MIN_PERCENTILE = 60;
 
 // How long the bodyweight in someone's profile speaks for their past sets.
 const PROFILE_BODYWEIGHT_DAYS = 365;
@@ -28,7 +28,9 @@ const PROFILE_BODYWEIGHT_DAYS = 365;
  * @returns {{rateLift: Function|null, measureLift: Function}} Both take a set
  *   and its estimated max in the display unit. rateLift gives a strength level
  *   name, and is null without a profile. measureLift gives
- *   `{ percentile: {percentile, label}|null, bodyweightMultiple: number|null }`.
+ *   `{ percentile: number|null, bodyweightMultiple: number|null }`.
+ *   The percentile is against the general population, of the same age, sex and
+ *   size: the friends who see a shared card are not powerlifters.
  */
 export function useRecapRatings() {
   const {
@@ -85,8 +87,9 @@ export function useRecapRatings() {
               percentileKey,
               toKg(e1rm, unit),
             );
+      const percentile = percentiles?.["General Population"];
       return {
-        percentile: pickBestUniverse(percentiles),
+        percentile: percentile >= MIN_PERCENTILE ? percentile : null,
         // The weight on the bar, not the estimate: this one was really lifted.
         bodyweightMultiple: toKg(entry.weight, entry.unitType) / bodyweightKg,
       };

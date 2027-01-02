@@ -67,7 +67,7 @@ export function SessionsCard({ year, isDemo, isActive = true }) {
   const sessionsUp = count - (prevYearCountToDate ?? count);
   const comparisonText =
     comparisonLabel && sessionsUp > 0
-      ? `Up ${sessionsUp} session${sessionsUp === 1 ? "" : "s"} on ${comparisonLabel}`
+      ? `Up ${sessionsUp} day${sessionsUp === 1 ? "" : "s"} on ${comparisonLabel}`
       : null;
 
   const grade = consistencyGrade?.grade ?? null;
@@ -77,8 +77,8 @@ export function SessionsCard({ year, isDemo, isActive = true }) {
   // twelve months and did not match the maths.
   const periodLabel = isPartialYear ? `so far in ${year}` : `in ${year}`;
   const consistencyLabel = isPartialYear
-    ? `${year} consistency so far`
-    : `${year} consistency`;
+    ? `Consistency grade for ${year} so far`
+    : `Consistency grade for ${year}`;
 
   return (
     <div className="flex flex-col items-center justify-center gap-0 text-center">
@@ -117,7 +117,7 @@ export function SessionsCard({ year, isDemo, isActive = true }) {
             delay: isActive ? 0.12 : 0,
           }}
         >
-          training sessions
+          {count === 1 ? "day" : "days"} in the gym
         </motion.p>
         <motion.p
           className="text-muted-foreground mt-0.5 text-base"
@@ -150,7 +150,7 @@ export function SessionsCard({ year, isDemo, isActive = true }) {
         )}
         {showGrade && (
           <motion.p
-            className="text-muted-foreground mt-1 text-xs font-medium tracking-wider uppercase"
+            className="text-muted-foreground mt-1 text-sm"
             initial={{ opacity: 0 }}
             animate={isActive ? { opacity: 1 } : { opacity: 0 }}
             transition={{ delay: isActive ? 0.3 : 0 }}
@@ -167,7 +167,7 @@ export function SessionsCard({ year, isDemo, isActive = true }) {
             animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 }}
             transition={{ delay: isActive ? 0.31 : 0 }}
           >
-            {sessionsPerWeek} session{sessionsPerWeek === 1 ? "" : "s"} per week{" "}
+            Trained {describeWeeklyRate(sessionsPerWeek)}{" "}
             {firstYearSpan ? `over ${firstYearSpan}` : `in ${year}`}
           </motion.p>
         )}
@@ -191,12 +191,12 @@ export function SessionsCard({ year, isDemo, isActive = true }) {
           animate={isActive ? { opacity: 1 } : { opacity: 0 }}
           transition={{ delay: isActive ? 0.3 : 0 }}
         >
-          <p className="text-muted-foreground text-base">Best streak:</p>
+          <p className="text-muted-foreground text-base">Longest streak</p>
           <p className="text-foreground text-2xl font-bold tabular-nums md:text-3xl">
-            {bestStreak} week{bestStreak !== 1 ? "s" : ""}
+            {bestStreak} {bestStreak === 1 ? "week" : "weeks in a row"}
           </p>
           <p className="text-muted-foreground text-xs">
-            weeks with {STREAK_SESSIONS_PER_WEEK}+ sessions
+            training {STREAK_SESSIONS_PER_WEEK} or more times a week
           </p>
         </motion.div>
       )}
@@ -211,4 +211,12 @@ export function SessionsCard({ year, isDemo, isActive = true }) {
       </motion.p>
     </div>
   );
+}
+
+// --- Supporting functions ---
+
+function describeWeeklyRate(sessionsPerWeek) {
+  return sessionsPerWeek === 1
+    ? "once a week"
+    : `${sessionsPerWeek} times a week`;
 }

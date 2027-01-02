@@ -13,10 +13,15 @@ import {
   computeSessionStatsForYear,
   computeTonnageForYear,
   computeTrainingCalendarForYear,
+  findHeaviestLiftForYear,
+  getBarWeight,
 } from "@/lib/year-recap-stats";
 import { getLifetimePRsAchievedInYear } from "@/lib/processing-utils";
 import { LiftArtwork } from "@/components/lift-artwork";
 import { getRecapFirstName } from "@/components/year-recap/cards/title-card";
+
+// Two rows of three.
+const MAX_TILES = 6;
 
 const compactNumber = new Intl.NumberFormat("en-US", {
   notation: "compact",
@@ -52,6 +57,7 @@ export function SummaryCard({ year, isDemo, isActive = true }) {
       mostTrainedLift,
       prCount: getLifetimePRsAchievedInYear(parsedData, year).length,
       lifterType: computeLifterTypeForYear(parsedData, year, meetDays),
+      heaviestLift: findHeaviestLiftForYear(parsedData, year),
       busiestMonth:
         calendar.busiestMonthIndex != null
           ? calendar.months[calendar.busiestMonthIndex].name
@@ -66,25 +72,39 @@ export function SummaryCard({ year, isDemo, isActive = true }) {
     year,
     parsedData?.length ?? 0,
   );
+  const heaviest = summary.heaviestLift
+    ? getBarWeight(summary.heaviestLift, isMetric)
+    : null;
   const grade = summary.sessions.consistencyGrade?.grade;
 
   const tiles = [
     {
-      label: "Sessions",
+      label: summary.sessions.count === 1 ? "Gym day" : "Gym days",
       value: summary.sessions.count.toLocaleString(),
     },
     {
       label: `${summary.tonnage.primaryUnit} lifted`,
       value: compactNumber.format(Math.round(summary.tonnage.tonnage)),
     },
-    { label: "Lifetime PRs", value: summary.prCount },
+    // Nothing to show in a year without any; the heaviest lift takes the tile.
+    { label: "Personal bests", value: summary.prCount || null },
     {
-      label: "Best streak",
-      value: `${summary.sessions.bestStreak} wk${summary.sessions.bestStreak === 1 ? "" : "s"}`,
+      label: "Longest streak",
+      value: summary.sessions.bestStreak
+        ? `${summary.sessions.bestStreak} wk${summary.sessions.bestStreak === 1 ? "" : "s"}`
+        : null,
     },
     { label: "Busiest month", value: summary.busiestMonth?.slice(0, 3) },
     { label: "Consistency", value: grade && grade !== "." ? grade : null },
-  ].filter((tile) => tile.value != null && tile.value !== "");
+    {
+      label: "Heaviest lift",
+      value: heaviest
+        ? `${heaviest.value.toLocaleString()} ${heaviest.unit}`
+        : null,
+    },
+  ]
+    .filter((tile) => tile.value != null && tile.value !== "")
+    .slice(0, MAX_TILES);
 
   return (
     <div className="flex w-full flex-col items-center justify-center text-center">

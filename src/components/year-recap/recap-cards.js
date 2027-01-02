@@ -16,9 +16,16 @@
 import { useMemo } from "react";
 
 import { useUserLiftingData } from "@/hooks/use-userlift-data";
-import { useRecapNotableLifts } from "@/components/year-recap/use-recap-notable-lifts";
+import { useRecapBestLifts } from "@/components/year-recap/use-recap-best-lifts";
 import { useRecapMilestones } from "@/components/year-recap/use-recap-milestones";
-import { computeTrainingYears } from "@/lib/year-recap-stats";
+import { useAthleteBio } from "@/hooks/use-athlete-biodata";
+import {
+  computeBiggestDayForYear,
+  computeThenAndNow,
+  computeTrainingYears,
+  findHeaviestLiftForYear,
+} from "@/lib/year-recap-stats";
+import { unitTypeFor } from "@/lib/weight-units";
 import { TitleCard } from "@/components/year-recap/cards/title-card";
 import { SessionsCard } from "@/components/year-recap/cards/sessions-card";
 import { TrainingCalendarCard } from "@/components/year-recap/cards/training-calendar-card";
@@ -26,8 +33,10 @@ import { TonnageCard } from "@/components/year-recap/cards/tonnage-card";
 import { MostTrainedLiftCard } from "@/components/year-recap/cards/most-trained-lift-card";
 import { StrengthGainsCard } from "@/components/year-recap/cards/strength-gains-card";
 import { MilestonesCard } from "@/components/year-recap/cards/milestones-card";
-import { LifetimePRsCard } from "@/components/year-recap/cards/lifetime-prs-card";
-import { NotableLiftsCard } from "@/components/year-recap/cards/notable-lifts-card";
+import { HowStrongCard } from "@/components/year-recap/cards/how-strong-card";
+import { BiggestDayCard } from "@/components/year-recap/cards/biggest-day-card";
+import { ThenAndNowCard } from "@/components/year-recap/cards/then-and-now-card";
+import { BestLiftsCard } from "@/components/year-recap/cards/best-lifts-card";
 import { TrainingYearsCard } from "@/components/year-recap/cards/training-years-card";
 import { LifterTypeCard } from "@/components/year-recap/cards/lifter-type-card";
 import { SummaryCard } from "@/components/year-recap/cards/summary-card";
@@ -44,10 +53,18 @@ const MIN_TRAINING_YEARS = 3;
 export function useRecapCards(year) {
   const { parsedData } = useUserLiftingData();
   const milestoneCount = useRecapMilestones(year).length;
-  const notableCount = useRecapNotableLifts(year).length;
-  const trainingYears = useMemo(
-    () => computeTrainingYears(parsedData, year).yearCount,
-    [parsedData, year],
+  const bestLiftCount = useRecapBestLifts(year).length;
+  const { isMetric } = useAthleteBio();
+  const facts = useMemo(
+    () => ({
+      trainingYears: computeTrainingYears(parsedData, year).yearCount,
+      hasHeaviestLift: Boolean(findHeaviestLiftForYear(parsedData, year)),
+      hasBiggestDay: Boolean(
+        computeBiggestDayForYear(parsedData, year, unitTypeFor(isMetric)),
+      ),
+      hasClimb: Boolean(computeThenAndNow(parsedData, year)),
+    }),
+    [parsedData, year, isMetric],
   );
 
   return useMemo(
@@ -55,9 +72,9 @@ export function useRecapCards(year) {
       RECAP_CARDS.filter(
         ({ isAvailable }) =>
           !isAvailable ||
-          isAvailable({ milestoneCount, notableCount, trainingYears }),
+          isAvailable({ milestoneCount, bestLiftCount, ...facts }),
       ),
-    [milestoneCount, notableCount, trainingYears],
+    [milestoneCount, bestLiftCount, facts],
   );
 }
 
@@ -77,10 +94,24 @@ const RECAP_CARDS = [
   },
   { id: "tonnage", label: "Tonnage", accent: [3, 4], Component: TonnageCard },
   {
+    id: "biggest-day",
+    label: "Biggest day",
+    accent: [1, 4],
+    Component: BiggestDayCard,
+    isAvailable: ({ hasBiggestDay }) => hasBiggestDay,
+  },
+  {
     id: "most-trained",
     label: "Most trained lift",
     accent: [1, 5],
     Component: MostTrainedLiftCard,
+  },
+  {
+    id: "how-strong",
+    label: "How strong is that",
+    accent: [4, 1],
+    Component: HowStrongCard,
+    isAvailable: ({ hasHeaviestLift }) => hasHeaviestLift,
   },
   {
     id: "strength-gains",
@@ -96,17 +127,11 @@ const RECAP_CARDS = [
     isAvailable: ({ milestoneCount }) => milestoneCount > 0,
   },
   {
-    id: "lifetime-prs",
-    label: "Lifetime PRs",
-    accent: [1, 4],
-    Component: LifetimePRsCard,
-  },
-  {
-    id: "notable-lifts",
-    label: "Notable lifts",
+    id: "best-lifts",
+    label: "Best lifts",
     accent: [5, 2],
-    Component: NotableLiftsCard,
-    isAvailable: ({ notableCount }) => notableCount > 0,
+    Component: BestLiftsCard,
+    isAvailable: ({ bestLiftCount }) => bestLiftCount > 0,
   },
   {
     id: "training-years",
@@ -114,6 +139,13 @@ const RECAP_CARDS = [
     accent: [5, 4],
     Component: TrainingYearsCard,
     isAvailable: ({ trainingYears }) => trainingYears >= MIN_TRAINING_YEARS,
+  },
+  {
+    id: "then-and-now",
+    label: "Then and now",
+    accent: [2, 3],
+    Component: ThenAndNowCard,
+    isAvailable: ({ hasClimb }) => hasClimb,
   },
   {
     id: "lifter-type",

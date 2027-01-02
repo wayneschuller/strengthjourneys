@@ -19,6 +19,7 @@ import { useUserLiftingData } from "@/hooks/use-userlift-data";
 import { useAthleteBio } from "@/hooks/use-athlete-biodata";
 import { getDisplayWeight } from "@/lib/processing-utils";
 import { getReadableDateString } from "@/lib/date-utils";
+import { describeSet } from "@/lib/year-recap-stats";
 
 const CLUB_LIFTS = ["Back Squat", "Bench Press", "Deadlift"];
 
@@ -157,15 +158,19 @@ function getMilestoneTitle({ type, rank, levelName, liftType }) {
     : `${levelName} ${lift}`;
 }
 
+// Says what each milestone means, for friends who have never heard of it.
 // Plates were really lifted, so they quote the set. Clubs and levels rest on
 // estimated maxes, and say so.
-function getMilestoneDetail({ type, entry, estimate }, isMetric) {
-  const date = getReadableDateString(entry.date);
+function getMilestoneDetail({ type, rank, entry, estimate }, isMetric) {
+  // Non-breaking spaces, so a wrapped line never splits the date.
+  const date = getReadableDateString(entry.date).replaceAll(" ", "\u00a0");
   if (type === "plates") {
-    const { value, unit } = getDisplayWeight(entry, isMetric);
-    return `${entry.reps}@${value}${unit} · ${date}`;
+    const plates = rank === 1 ? "a big plate" : `${rank} big plates`;
+    return `${describeSet(entry, isMetric)}, with ${plates} on each end · ${date}`;
   }
   const { value, unit } = getDisplayWeight(estimate, isMetric);
-  const label = type === "club" ? "Estimated total" : "Estimated max";
-  return `${label} ${Math.round(value).toLocaleString()} ${unit} · ${date}`;
+  const weight = `${Math.round(value).toLocaleString()} ${unit}`;
+  return type === "club"
+    ? `Squat, bench and deadlift bests adding up to an estimated ${weight} · ${date}`
+    : `An estimated ${weight}, rated for age, sex and size · ${date}`;
 }

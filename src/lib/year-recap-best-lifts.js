@@ -1,10 +1,9 @@
-// The notable lifts card of Strength Unwrapped: a few sets from the year, each
-// with the strongest true thing to say about it.
+// The best lifts card of Strength Unwrapped: one set from the year for each Big
+// Four lift, with the strongest true thing to say about it.
 //
 // A set is chosen for its story, not only its weight. For each Big Four lift,
 // every set close to the year's best is a candidate, and the one with the best
-// claim wins: a plate count not seen in years beats a slightly heavier set with
-// nothing to say. Sets the lifetime PRs card already shows are left out.
+// claim wins: a lifetime best beats a slightly heavier set with nothing to say.
 //
 // Rankings are judged on the log up to the end of the recap year, so an old
 // recap still celebrates what was true then, and a best that was beaten a few
@@ -15,19 +14,12 @@
 // Results only. How far away the next level is belongs on the closing card,
 // because a target beside real results reads as one of them.
 
-import {
-  BIG_FOUR_LIFT_TYPES,
-  getDisplayWeight,
-  getLifetimePRsAchievedInYear,
-} from "@/lib/processing-utils";
+import { BIG_FOUR_LIFT_TYPES, getDisplayWeight } from "@/lib/processing-utils";
 import { getDaysBetweenYmd } from "@/lib/date-utils";
 import { estimateE1RM } from "@/lib/estimate-e1rm";
 import { getRepStanding } from "@/lib/lift-highlights";
 import { convertWeight, toKg, unitTypeFor } from "@/lib/weight-units";
 import { countPlates, MILESTONE_LEVELS } from "@/lib/year-recap-milestones";
-
-// Each lift carries several lines, so three fill the card.
-const MAX_LIFTS = 3;
 
 // Same range the PR cards use; estimates drift upwards on longer sets.
 const MAX_REPS = 10;
@@ -50,11 +42,9 @@ const RANK_DEPTH = 5;
  * @param {Function|null} [options.measureLift] - See useRecapRatings.
  * @returns {Array<{entry: Object, headline: {type: string, rank?: number,
  *   stillTrue?: boolean, plates?: number, sinceYear?: string}, level: string|null,
- *   percentile: {percentile: number, label: string}|null,
- *   bodyweightMultiple: number|null, plates: number,
- *   estimate: {weight: number, unitType: string}}>} Best story first.
+ *   bodyweightMultiple: number|null, plates: number}>} Best story first.
  */
-export function computeNotableLiftsForYear(
+export function computeBestLiftsForYear(
   parsedData,
   year,
   { isMetric, e1rmFormula, rateLift = null, measureLift = null },
@@ -64,11 +54,8 @@ export function computeNotableLiftsForYear(
   const yearEnd = `${year}-12-31`;
   const unit = unitTypeFor(isMetric);
 
-  // Matched without the date, so repeating a PR does not show it twice.
+  // Matched without the date, so a repeated set counts once.
   const setKey = (entry) => `${entry.liftType}|${entry.reps}|${entry.weight}`;
-  const shownAsPRs = new Set(
-    getLifetimePRsAchievedInYear(parsedData, year).map(setKey),
-  );
 
   // Every set of each lift in one unit, for comparing across the whole log.
   const historyByLift = {};
@@ -104,20 +91,26 @@ export function computeNotableLiftsForYear(
     inYear.forEach((set) => {
       const key = setKey(set.entry);
       if (set.e1rmKg < bestKg * NEAR_BEST) return;
-      if (shownAsPRs.has(key) || candidates.has(key)) return;
+      if (candidates.has(key)) return;
       candidates.set(key, set);
     });
 
     const [best] = Array.from(candidates.values(), (set) => ({
       set,
       ...findHeadline(set, history, yearEnd, set.e1rmKg === bestKg),
-    })).sort((a, b) => a.priority - b.priority || b.set.e1rmKg - a.set.e1rmKg);
+    })).sort(
+      // Equal claims go to the heavier bar, which is the one the heaviest lift
+      // card shows.
+      (a, b) =>
+        a.priority - b.priority ||
+        b.set.weight - a.set.weight ||
+        b.set.e1rmKg - a.set.e1rmKg,
+    );
     return best ? [best] : [];
   });
 
   return stories
     .sort((a, b) => a.priority - b.priority)
-    .slice(0, MAX_LIFTS)
     .map(({ set, headline }) => {
       const { entry, e1rm, plates } = set;
       const displayE1rm = convertWeight(e1rm, entry.unitType, unit);
@@ -127,10 +120,8 @@ export function computeNotableLiftsForYear(
         entry,
         headline,
         level: MILESTONE_LEVELS.includes(level) ? level : null,
-        percentile: measured?.percentile ?? null,
         bodyweightMultiple: measured?.bodyweightMultiple ?? null,
         plates,
-        estimate: { weight: e1rm, unitType: entry.unitType || "lb" },
       };
     });
 }

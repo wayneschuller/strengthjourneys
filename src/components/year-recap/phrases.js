@@ -86,59 +86,35 @@ export const MOST_TRAINED_LIFT_PHRASES = [
   "The one you show up for",
 ];
 
-export const NOTABLE_LIFTS_PHRASES = [
-  "More solid work",
-  "Other peaks worth noting",
-  "Still impressive",
-  "Nice supporting cast",
-  "The full picture",
-  "More highlights",
-  "Round out the year",
-  "Other strong lifts",
-  "More to celebrate",
-  "The rest of the story",
-];
-
-/** Encouraging phrases when there are no lifetime PRs this year */
-export const PR_EMPTY_PHRASES = [
-  "Next year's PRs are waiting",
-  "The bar is patient",
-  "Building the foundation",
-  "Strength in the making",
-  "The iron never forgets",
-  "Your next PR is out there",
-  "Every rep counts",
-  "Foundation year",
-  "The journey continues",
-  "Keep showing up",
-  "Your future self will thank you",
-  "One rep at a time",
-  "The best is yet to come",
-  "Patience and persistence",
-  "Warming up for greatness",
-];
-
-export const PR_HIGHLIGHTS_PHRASES = [
+export const BEST_LIFTS_PHRASES = [
   "Look at this champion",
   "Someone get this hero some beers",
   "Big kahuna energy",
   "Top banana (or other fruit)",
-  "You truly are the savage",
-  "The big cheese",
-  "Bigshot over here",
-  "The big wheel",
-  "Top dog",
-  "Boss status",
-  "Professional mode",
   "Hero energy",
-  "Winner vibes",
   "Champion material",
-  "The victor",
-  "Big wig",
-  "Top of the heap",
   "Crushing it",
   "Living legend",
   "The main event",
+  "The heavy stuff",
+];
+
+export const BIGGEST_DAY_PHRASES = [
+  "Dinner was very large that night",
+  "Stairs were a problem the next day",
+  "Worth every rep",
+  "That's a day's work",
+  "The couch was earned",
+  "One to remember",
+];
+
+export const THEN_AND_NOW_PHRASES = [
+  "Same lifter, heavier bar",
+  "This is what showing up does",
+  "Look how far it's come",
+  "Built a little at a time",
+  "Past you would be amazed",
+  "The long way up",
 ];
 
 // "{month}" is replaced with the busiest month's name.

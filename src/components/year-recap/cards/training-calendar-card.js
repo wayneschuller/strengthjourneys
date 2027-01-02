@@ -57,7 +57,7 @@ export function TrainingCalendarCard({ year, isDemo, isActive = true }) {
         animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: -10 }}
         transition={{ type: "spring", stiffness: 220, damping: 22 }}
       >
-        Busiest month
+        Busiest month in the gym
       </motion.p>
       <motion.p
         className="text-foreground text-4xl font-bold tracking-tight"
@@ -81,12 +81,12 @@ export function TrainingCalendarCard({ year, isDemo, isActive = true }) {
           animate={isActive ? { opacity: 1 } : { opacity: 0 }}
           transition={{ delay: isActive ? 0.15 : 0 }}
         >
-          {busiestMonthCount} session{busiestMonthCount === 1 ? "" : "s"} in{" "}
-          {busiestMonth}, {trainingDays} across the year
+          {busiestMonthCount} gym day{busiestMonthCount === 1 ? "" : "s"} in{" "}
+          {busiestMonth}, {trainingDays} in all of {year}
         </motion.p>
       )}
 
-      <div className="mt-5 grid w-full grid-cols-3 gap-x-3 gap-y-3">
+      <div className="mt-3 grid w-full grid-cols-3 gap-x-3 gap-y-2">
         {months.map((month, i) => (
           <motion.div
             key={month.name}
@@ -132,7 +132,7 @@ export function TrainingCalendarCard({ year, isDemo, isActive = true }) {
       </div>
 
       <motion.div
-        className="text-muted-foreground mt-3 flex items-center gap-3 text-[10px]"
+        className="text-muted-foreground mt-2 flex items-center gap-3 text-[10px]"
         initial={{ opacity: 0 }}
         animate={isActive ? { opacity: 1 } : { opacity: 0 }}
         transition={{ delay: isActive ? 0.8 : 0 }}
@@ -158,7 +158,7 @@ export function TrainingCalendarCard({ year, isDemo, isActive = true }) {
 
       {phrase && (
         <motion.p
-          className="text-muted-foreground mt-4 text-sm italic"
+          className="text-muted-foreground mt-1.5 text-sm italic"
           initial={{ opacity: 0, y: 8 }}
           animate={isActive ? { opacity: 1, y: 0 } : { opacity: 0, y: 8 }}
           transition={{ delay: isActive ? 0.9 : 0 }}

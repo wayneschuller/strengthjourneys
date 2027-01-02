@@ -28,7 +28,7 @@ import {
 } from "@/lib/date-utils";
 import { getGradeAndColor, getTargetSessions } from "@/lib/consistency-grades";
 import { findBestE1RMInWindow } from "@/lib/lift-bests";
-import { LB_PER_KG, toKg } from "@/lib/weight-units";
+import { convertWeight, LB_PER_KG, toKg } from "@/lib/weight-units";
 
 // The consistency grade assumes a 3-sessions-per-week training habit.
 
@@ -43,6 +43,14 @@ const MIN_TRACKED_DAYS_FOR_GRADE = 28;
 // Spans shorter than this read in weeks, longer ones in months.
 const MIN_DAYS_FOR_MONTHS_LABEL = 84;
 const DAYS_PER_MONTH = 365.25 / 12;
+
+// A "then" worth comparing with: a lift trained a few times that first year,
+// and a climb big enough to see.
+const MIN_THEN_SESSIONS = 4;
+const MIN_CLIMB = 0.1;
+
+// The biggest of three days is not much of a claim.
+const MIN_SESSIONS_FOR_BIGGEST_DAY = 5;
 
 const RECAP_URL = "https://www.strengthjourneys.xyz/strength-year-in-review";
 
@@ -519,6 +527,126 @@ export function computeTrainingYears(parsedData, year) {
   };
 }
 
+/**
+ * The weight on the bar for a recap card: exact in the unit it was logged in,
+ * a whole number once converted. 237.5 kg is real; 374.8 lb is arithmetic.
+ * @param {{weight: number, unitType: string}} entry
+ * @param {boolean} isMetric
+ * @returns {{value: number, unit: string}}
+ */
+export function getBarWeight(entry, isMetric) {
+  const { value, unit } = getDisplayWeight(entry, isMetric);
+  return { value: unit === entry.unitType ? value : Math.round(value), unit };
+}
+
+/**
+ * A set in words anyone can read: "405 lb for 3 reps", or "405 lb" for a single.
+ * The lifter's shorthand, 3@405lb, reads as code on a shared image.
+ * @param {{reps: number, weight: number, unitType: string}} entry
+ * @param {boolean} isMetric
+ * @returns {string}
+ */
+export function describeSet(entry, isMetric) {
+  const { value, unit } = getBarWeight(entry, isMetric);
+  const weight = `${value.toLocaleString("en-US")} ${unit}`;
+  return entry.reps > 1 ? `${weight} for ${entry.reps} reps` : weight;
+}
+
+/**
+ * The heaviest Big Four set of a year: weight really on the bar, no estimates.
+ * @param {Array} parsedData - Parsed lift entries.
+ * @param {number|string} year - Calendar year.
+ * @returns {Object|null} The lift entry.
+ */
+export function findHeaviestLiftForYear(parsedData, year) {
+  return findHeaviestSet(
+    (parsedData || []).filter(
+      (entry) =>
+        BIG_FOUR_LIFT_TYPES.includes(entry.liftType) && isInYear(entry, year),
+    ),
+  );
+}
+
+/**
+ * One lift's heaviest set in its first year beside the heaviest of the recap
+ * year, for the Big Four lift that has climbed the most.
+ *
+ * The first year needs a few sessions of the lift in it, so one light try-out
+ * is not taken for where the lifter started.
+ *
+ * @param {Array} parsedData - Parsed lift entries.
+ * @param {number|string} year - Calendar year.
+ * @returns {{liftType: string, then: Object, now: Object}|null} Two lift
+ *   entries, or null when no lift has climbed enough to celebrate.
+ */
+export function computeThenAndNow(parsedData, year) {
+  if (!parsedData || !year) return null;
+  const climbs = BIG_FOUR_LIFT_TYPES.flatMap((liftType) => {
+    const sets = parsedData.filter(
+      (entry) => entry.liftType === liftType && isRealSet(entry) && entry.date,
+    );
+    if (sets.length === 0) return [];
+    const firstYear = sets
+      .reduce((min, { date }) => (date < min ? date : min), sets[0].date)
+      .slice(0, 4);
+    if (Number(firstYear) >= Number(year)) return [];
+
+    const firstYearSets = sets.filter((entry) => isInYear(entry, firstYear));
+    const sessions = new Set(firstYearSets.map(({ date }) => date)).size;
+    if (sessions < MIN_THEN_SESSIONS) return [];
+
+    const then = findHeaviestSet(firstYearSets);
+    const now = findHeaviestSet(sets.filter((entry) => isInYear(entry, year)));
+    if (!now) return [];
+    const thenKg = toKg(then.weight, then.unitType);
+    const gainKg = toKg(now.weight, now.unitType) - thenKg;
+    return gainKg >= thenKg * MIN_CLIMB
+      ? [{ liftType, then, now, gainKg }]
+      : [];
+  });
+  if (climbs.length === 0) return null;
+  const { liftType, then, now } = climbs.reduce((best, climb) =>
+    climb.gainKg > best.gainKg ? climb : best,
+  );
+  return { liftType, then, now };
+}
+
+/**
+ * The day of a year on which the most weight was moved.
+ * @param {Array} parsedData - Parsed lift entries.
+ * @param {number|string} year - Calendar year.
+ * @param {string} unit - "kg" or "lb", the lifter's display unit.
+ * @returns {{date: string, tonnage: number, sets: number, reps: number,
+ *   lifts: Array<{liftType: string, tonnage: number}>}|null} Lifts are biggest
+ *   first. Null when there are too few sessions for one to stand out.
+ */
+export function computeBiggestDayForYear(parsedData, year, unit) {
+  const days = new Map();
+  (parsedData || []).forEach((entry) => {
+    if (!isRealSet(entry) || !isInYear(entry, year)) return;
+    const { date, liftType, reps, weight, unitType } = entry;
+    const moved = convertWeight(weight, unitType, unit) * reps;
+    if (!days.has(date)) {
+      days.set(date, { date, tonnage: 0, sets: 0, reps: 0, byLift: {} });
+    }
+    const day = days.get(date);
+    day.tonnage += moved;
+    day.sets += 1;
+    day.reps += reps;
+    day.byLift[liftType] = (day.byLift[liftType] ?? 0) + moved;
+  });
+  if (days.size < MIN_SESSIONS_FOR_BIGGEST_DAY) return null;
+  const { byLift, ...biggest } = Array.from(days.values()).reduce(
+    (best, day) => (day.tonnage > best.tonnage ? day : best),
+  );
+  return {
+    ...biggest,
+    lifts: Object.entries(byLift)
+      .map(([liftType, tonnage]) => ({ liftType, tonnage }))
+      .sort((a, b) => b.tonnage - a.tonnage),
+  };
+}
+
 // Lifter types, checked in order; the first that fits names the year. Every
 // one is something to be proud of, including the fallback, because a recap is
 // a celebration and not an assessment.
@@ -758,13 +886,12 @@ export function buildRecapSummaryText({
   }
 
   if (prs.length > 0) {
-    const shown = prs.slice(0, 3).map((pr) => {
-      const { value, unit } = getDisplayWeight(pr, isMetric);
-      return `${pr.liftType} ${pr.reps}@${value}${unit}`;
-    });
+    const shown = prs
+      .slice(0, 3)
+      .map((pr) => `${pr.liftType} ${describeSet(pr, isMetric)}`);
     const remaining = prs.length - shown.length;
     lines.push(
-      `🏆 Lifetime PRs: ${shown.join(", ")}${remaining > 0 ? ` (+${remaining} more)` : ""}`,
+      `🏆 Personal bests: ${shown.join(", ")}${remaining > 0 ? ` (+${remaining} more)` : ""}`,
     );
   }
 
@@ -774,6 +901,25 @@ export function buildRecapSummaryText({
 }
 
 // --- Supporting functions ---
+
+// A missed set is logged with 0 reps, and nothing here should count it.
+function isRealSet({ reps, weight }) {
+  return reps >= 1 && weight > 0;
+}
+
+function isInYear({ date }, year) {
+  return Boolean(date) && date.slice(0, 4) === String(year);
+}
+
+// Ties go to the set with more reps.
+function findHeaviestSet(sets) {
+  return sets.filter(isRealSet).reduce((best, entry) => {
+    if (!best) return entry;
+    const diff =
+      toKg(entry.weight, entry.unitType) - toKg(best.weight, best.unitType);
+    return diff > 0 || (diff === 0 && entry.reps > best.reps) ? entry : best;
+  }, null);
+}
 
 /**
  * Days of `year` that have happened and that the log covers. A past year counts

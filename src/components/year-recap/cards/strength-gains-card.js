@@ -98,7 +98,7 @@ export function StrengthGainsCard({ year, isDemo, isActive = true }) {
         animate={isActive ? { opacity: 1 } : { opacity: 0 }}
         transition={{ delay: isActive ? 0.15 : 0 }}
       >
-        Estimated one rep max from your best set
+        The most you could lift once, estimated from your best sets
       </motion.p>
 
       {displayRows.length > 0 ? (

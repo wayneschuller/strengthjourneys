@@ -8,7 +8,7 @@ import {
   getPrevYearComparisonLabel,
 } from "@/lib/year-recap-stats";
 import { getLiftArtwork, LiftArtworkImage } from "@/components/lift-artwork";
-import { pickRecapPhrase } from "@/components/year-recap/phrases";
+import { compareTotal } from "@/lib/year-recap-comparisons";
 import { useCountUp } from "@/components/year-recap/use-count-up";
 
 /**
@@ -29,7 +29,7 @@ export function TonnageCard({ year, isDemo, isActive = true }) {
       [parsedData, year, isMetric],
     );
 
-  const equiv = pickTonnageEquivalent(tonnage, primaryUnit, year);
+  const equiv = compareTotal(tonnage, primaryUnit, "tonnage", year);
   const displayTonnage = useCountUp(Math.round(tonnage), isActive, {
     duration: 1.4,
   });
@@ -50,18 +50,8 @@ export function TonnageCard({ year, isDemo, isActive = true }) {
   const isCurrentYear = Number(year) === new Date().getFullYear();
   const yearPhrase = isCurrentYear ? "this year" : `in ${year}`;
 
-  const formattedCount =
-    equiv && equiv.count >= 100
-      ? Math.round(equiv.count).toLocaleString()
-      : equiv
-        ? equiv.count.toLocaleString("en-US", {
-            minimumFractionDigits: 1,
-            maximumFractionDigits: 1,
-          })
-        : "";
-
   return (
-    <div className="flex flex-col items-center justify-center text-center">
+    <div className="flex w-full flex-col items-center justify-center text-center">
       <motion.div
         initial={{ opacity: 0, rotate: -12 }}
         animate={
@@ -97,7 +87,7 @@ export function TonnageCard({ year, isDemo, isActive = true }) {
           delay: isActive ? 0.18 : 0,
         }}
       >
-        moved {yearPhrase}
+        lifted in the gym {yearPhrase}
       </motion.p>
       {comparisonText && (
         <motion.p
@@ -111,17 +101,16 @@ export function TonnageCard({ year, isDemo, isActive = true }) {
       )}
       {equiv && (
         <motion.p
-          className="text-chart-4 mt-4 text-sm"
+          className="text-foreground mt-3 text-base leading-tight font-semibold"
           initial={{ opacity: 0, x: -20 }}
           animate={isActive ? { opacity: 1, x: 0 } : { opacity: 0, x: -20 }}
           transition={{ delay: isActive ? 0.35 : 0 }}
         >
-          About {formattedCount} {equiv.name}
-          {equiv.count !== 1 ? "s" : ""} {equiv.emoji}
+          About {equiv.count} {equiv.name} {equiv.emoji}
         </motion.p>
       )}
       {tonnageByLift.length > 0 && (
-        <div className="mt-6 w-full max-w-xs space-y-2.5">
+        <div className="mt-5 w-full max-w-xs space-y-1">
           {tonnageByLift.map(({ liftType, tonnage: liftTonnage }, i) => {
             const maxTonnage = Math.max(
               ...tonnageByLift.map((r) => r.tonnage),
@@ -144,12 +133,12 @@ export function TonnageCard({ year, isDemo, isActive = true }) {
                   delay: isActive ? 0.25 + i * 0.06 : 0,
                 }}
               >
-                <div className="flex h-20 w-20 shrink-0 items-center justify-center">
+                <div className="flex h-16 w-20 shrink-0 items-center justify-center">
                   {svgPath ? (
                     <LiftArtworkImage
                       src={svgPath}
                       alt={liftType}
-                      className="h-20 w-20 object-contain"
+                      className="h-16 w-20 object-contain"
                     />
                   ) : (
                     <span className="text-muted-foreground text-xs">
@@ -157,8 +146,16 @@ export function TonnageCard({ year, isDemo, isActive = true }) {
                     </span>
                   )}
                 </div>
-                <div className="flex min-w-0 flex-1 items-center">
-                  <div className="bg-muted/50 flex h-5 min-w-0 flex-1 overflow-hidden rounded-md">
+                <div className="min-w-0 flex-1">
+                  <p className="mb-1 flex justify-between gap-2 text-xs">
+                    <span className="text-foreground font-medium">
+                      {liftType}
+                    </span>
+                    <span className="text-muted-foreground tabular-nums">
+                      {Math.round(liftTonnage).toLocaleString()} {primaryUnit}
+                    </span>
+                  </p>
+                  <div className="bg-muted/50 flex h-4 overflow-hidden rounded-md">
                     <motion.div
                       className="h-full rounded-md"
                       style={{
@@ -190,51 +187,4 @@ export function TonnageCard({ year, isDemo, isActive = true }) {
 function formatYearTonnageTitle(value) {
   if (!value || value <= 0) return "0";
   return Math.round(value).toLocaleString();
-}
-
-const YEARLY_TONNAGE_EQUIVALENTS = {
-  kg: [
-    { name: "blue whale", weight: 150000, emoji: "🐋" },
-    { name: "elephant", weight: 6000, emoji: "🐘" },
-    { name: "school bus", weight: 5670, emoji: "🚌" },
-    { name: "car", weight: 1500, emoji: "🚗" },
-    { name: "cow", weight: 700, emoji: "🐄" },
-    { name: "grand piano", weight: 300, emoji: "🎹" },
-    { name: "vending machine", weight: 250, emoji: "🥤" },
-    { name: "Eddie Hall", weight: 180, emoji: "🦍" },
-    { name: "Labrador Retriever", weight: 30, emoji: "🐕" },
-    { name: "rotisserie chicken", weight: 1.5, emoji: "🍗" },
-  ],
-  lb: [
-    { name: "blue whale", weight: 330000, emoji: "🐋" },
-    { name: "elephant", weight: 13200, emoji: "🐘" },
-    { name: "school bus", weight: 12500, emoji: "🚌" },
-    { name: "car", weight: 3300, emoji: "🚗" },
-    { name: "cow", weight: 1540, emoji: "🐄" },
-    { name: "grand piano", weight: 660, emoji: "🎹" },
-    { name: "vending machine", weight: 550, emoji: "🥤" },
-    { name: "Eddie Hall", weight: 400, emoji: "🦍" },
-    { name: "Labrador Retriever", weight: 66, emoji: "🐕" },
-    { name: "rotisserie chicken", weight: 3.3, emoji: "🍗" },
-  ],
-};
-
-// Hashed rather than random so the saved image names the same animal as the
-// card on screen.
-function pickTonnageEquivalent(tonnage, unitType, year) {
-  const equivalents =
-    YEARLY_TONNAGE_EQUIVALENTS[unitType] ?? YEARLY_TONNAGE_EQUIVALENTS.lb;
-  const valid = equivalents.filter((eq) => tonnage / eq.weight >= 0.1);
-  const candidates = valid.length > 0 ? valid : equivalents;
-  const chosen = pickRecapPhrase(
-    candidates,
-    "tonnage",
-    year,
-    Math.round(tonnage),
-  );
-  return {
-    name: chosen.name,
-    count: tonnage / chosen.weight,
-    emoji: chosen.emoji,
-  };
 }
